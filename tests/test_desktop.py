@@ -6,15 +6,22 @@ import sqlite3
 import threading
 import zipfile
 from contextlib import closing
+from datetime import UTC, datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import pytest
 from filelock import FileLock, Timeout
 
+from wabot import market_esi
 from wabot.__main__ import _watch_desktop_stop
 from wabot.desktop_entry import _stdin_control
-from wabot.desktop_launcher import Launcher, worker_command
+from wabot.desktop_launcher import (
+    Launcher,
+    esi_footer_text,
+    is_esi_success_line,
+    worker_command,
+)
 from wabot.desktop_support import (
     DesktopProfile,
     json_bytes,
@@ -262,6 +269,7 @@ def test_failed_start_does_not_turn_next_manual_sync_into_an_automatic_start(tmp
     launcher.closing = launcher.busy = False
     launcher.status = launcher.status_label = Mock()
     launcher._log = launcher._controls = Mock()
+    launcher._refresh_esi_footer = Mock()
     launcher.action = Mock()
     launcher._sync_stamp = Mock(return_value=b"stamp")
     launcher.events.put(("exit", 1))
@@ -271,3 +279,57 @@ def test_failed_start_does_not_turn_next_manual_sync_into_an_automatic_start(tmp
     launcher.events.put(("exit", 0))
     launcher._poll()
     launcher.action.assert_not_called()
+
+
+def test_esi_footer_shows_time_today_and_date_for_older_calls():
+    zone = timezone(timedelta(hours=1))
+    now = datetime(2026, 11, 19, 21, 0, tzinfo=zone)
+    assert esi_footer_text(None, now) == "Last ESI call: none yet"
+    today = datetime(2026, 11, 19, 19, 5, 7, tzinfo=UTC)
+    assert esi_footer_text(today, now) == "Last ESI call: 20:05:07"
+    older = datetime(2026, 11, 18, 22, 59, tzinfo=UTC)
+    assert esi_footer_text(older, now) == "Last ESI call: 2026-11-18 23:59"
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        ("2026-11-19 20:05:07,1 INFO wabot.market_esi ESI type_id=34 HTTP=200 elapsed=0.2s", True),
+        (
+            "2026-11-19 20:05:07,1 INFO wabot.market_esi ESI type_id=None HTTP=304 elapsed=0.1s",
+            True,
+        ),
+        ("2026-11-19 20:05:07,1 INFO wabot.market_esi ESI type_id=34 HTTP=503 elapsed=0.1s", False),
+        ("2026-11-19 20:05:07,1 WARNING wabot.market_esi ESI type_id=34 transport=X", False),
+        ("2026-11-19 20:05:07,1 INFO wabot.bot ESI type_id=34 HTTP=200", False),
+    ],
+)
+def test_only_successful_esi_log_lines_count(line, expected):
+    assert is_esi_success_line(line) is expected
+
+
+def test_footer_uses_newest_of_worker_and_launcher_esi_calls(monkeypatch):
+    launcher = Launcher.__new__(Launcher)
+    launcher.events = queue.Queue()
+    launcher.root = Mock()
+    launcher.closing = launcher.busy = launcher.stopping = False
+    launcher.process = None
+    launcher.worker_esi_at = None
+    launcher._log = Mock()
+    footer = []
+    launcher.esi_footer = SimpleNamespace(
+        get=lambda: footer[-1] if footer else "", set=footer.append
+    )
+    monkeypatch.setattr(market_esi, "_last_success", None)
+    launcher._poll()
+    assert footer == ["Last ESI call: none yet"]
+    launcher.events.put(("log", "x INFO wabot.market_esi ESI type_id=34 HTTP=200 elapsed=0.1s"))
+    launcher._poll()
+    assert launcher.worker_esi_at is not None
+    assert footer[-1].startswith("Last ESI call: ")
+    assert footer[-1] != "Last ESI call: none yet"
+    launcher._poll()
+    assert len(footer) == 2  # unchanged text is not set again
+    monkeypatch.setattr(market_esi, "_last_success", datetime(2020, 1, 1, tzinfo=UTC))
+    launcher._poll()
+    assert len(footer) == 2  # an older launcher call does not replace the newer worker call

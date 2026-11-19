@@ -8,17 +8,20 @@ import ctypes
 import hashlib
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
 import tkinter as tk
 import webbrowser
+from datetime import UTC, datetime
 from pathlib import Path
 from tkinter import filedialog, messagebox, scrolledtext, simpledialog, ttk
 
 from filelock import FileLock, Timeout
 
 from wabot import desktop_theme as theme
+from wabot import market_esi
 from wabot.channel_test import saved_channels, send_test_messages
 from wabot.desktop_items import MarketItemsPanel
 from wabot.desktop_market_analysis import MarketAnalysisPanel
@@ -51,6 +54,24 @@ def worker_command(profile: DesktopProfile, command: str) -> list[str]:
     else:
         prefix = [sys.executable, "-m", "wabot.desktop_entry"]
     return [*prefix, "--data-dir", str(profile.directory), "--worker", command]
+
+
+# A worker log line for an ESI request that got a usable answer (see market_esi).
+ESI_SUCCESS_LINE = re.compile(r"\bwabot\.market_esi ESI type_id=\S+ HTTP=(?:200|304)\b")
+
+
+def is_esi_success_line(line: str) -> bool:
+    return ESI_SUCCESS_LINE.search(line) is not None
+
+
+def esi_footer_text(last: datetime | None, now: datetime) -> str:
+    """Sidebar footer line; times are shown in the computer's local time zone."""
+    if last is None:
+        return "Last ESI call: none yet"
+    local = last.astimezone(now.tzinfo)
+    if local.date() == now.date():
+        return f"Last ESI call: {local:%H:%M:%S}"
+    return f"Last ESI call: {local:%Y-%m-%d %H:%M}"
 
 
 class StatusPill(tk.Frame):
@@ -91,6 +112,8 @@ class Launcher:
         self.stopping = False
         self.closing = False
         self.start_after_sync = False
+        # Last ESI success reported by the bot process; the launcher's own calls are in market_esi.
+        self.worker_esi_at: datetime | None = None
         self.config = (
             read_config(profile.config_path) if profile.config_path.exists() else {"guild_ids": []}
         )
@@ -122,13 +145,21 @@ class Launcher:
         self.sidebar.pack_propagate(False)
         self.nav_frame = ttk.Frame(self.sidebar, style="Sidebar.TFrame", padding=(0, 14))
         self.nav_frame.pack(fill="x")
+        self.esi_footer = tk.StringVar(value=esi_footer_text(None, datetime.now().astimezone()))
+        ttk.Label(
+            self.sidebar,
+            textvariable=self.esi_footer,
+            style="Section.TLabel",
+            wraplength=190,
+            font=(theme.FONT, 8),
+        ).pack(side="bottom", anchor="w", padx=18, pady=(0, 14))
         ttk.Label(
             self.sidebar,
             text=f"Version {APP_VERSION}\nData: {profile.directory}",
             style="Section.TLabel",
             wraplength=190,
             font=(theme.FONT, 8),
-        ).pack(side="bottom", anchor="w", padx=18, pady=14)
+        ).pack(side="bottom", anchor="w", padx=18, pady=(14, 2))
         content = ttk.Frame(body, padding=(28, 20, 28, 18))
         content.pack(side="left", fill="both", expand=True)
         self.page_title = tk.StringVar()
@@ -871,6 +902,8 @@ class Launcher:
                 kind, value = self.events.get_nowait()
                 if kind == "log":
                     self._log(value)
+                    if is_esi_success_line(value):
+                        self.worker_esi_at = datetime.now(UTC)
                     if "Connected to Discord as bot ID" in value and not self.stopping:
                         self.status.set("Bot running")
                         self.status_label.configure(foreground="#4ade80")
@@ -928,10 +961,17 @@ class Launcher:
                     self._controls()
         except queue.Empty:
             pass
+        self._refresh_esi_footer()
         if self.closing and self.process is None and not self.busy and not self.testing_channels:
             self.root.destroy()
             return
         self.root.after(100, self._poll)
+
+    def _refresh_esi_footer(self):
+        times = [t for t in (self.worker_esi_at, market_esi.last_success()) if t is not None]
+        text = esi_footer_text(max(times, default=None), datetime.now().astimezone())
+        if self.esi_footer.get() != text:
+            self.esi_footer.set(text)
 
     def _job(self, callback):
         if self.process is not None or self.busy or self.testing_channels:

@@ -4,6 +4,7 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+- Launcher: the sidebar footer shows the bot version and the time of the last successful ESI call (from the bot or the Market analysis page).
 - Example config and docs no longer contain real Discord IDs; market reports stay off until a channel is set.
 - README and docs rewritten in English (architecture, reliability guarantees, deployment) with screenshots.
 - MIT license; CI runs with a read-only token.
