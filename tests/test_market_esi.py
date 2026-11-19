@@ -229,3 +229,20 @@ async def test_304_without_cached_body_is_unavailable():
     client, _ = client_with(Response(status=304))
     with pytest.raises(ESIError, match="without a cached"):
         await client.fetch_orders(10000002, 55831)
+
+
+async def test_last_success_tracks_only_usable_answers(retry_clock, monkeypatch):
+    monkeypatch.setattr(market_esi, "_last_success", None)
+    client, _ = client_with(Response(status=404))
+    with pytest.raises(ESIError):
+        await client.fetch_history(10000002, 55831)
+    assert market_esi.last_success() is None
+    client, _ = client_with(Response([]))
+    await client.fetch_history(10000002, 55831)
+    first = market_esi.last_success()
+    assert first is not None and first.tzinfo == UTC
+    headers = {"ETag": '"v1"', "Cache-Control": "max-age=0"}
+    client, _ = client_with(Response([], headers=headers), Response(status=304))
+    await client.fetch_history(10000002, 55831)
+    await client.fetch_history(10000002, 55831)
+    assert market_esi.last_success() >= first

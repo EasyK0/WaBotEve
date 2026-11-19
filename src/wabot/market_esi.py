@@ -20,6 +20,18 @@ log = logging.getLogger(__name__)
 BASE_URL = "https://esi.evetech.net/latest"
 MAX_ATTEMPTS = 3
 MAX_RETRY_WAIT = 30.0
+# When this process last got a usable ESI answer (HTTP 200 or 304); shown by the launcher.
+_last_success: datetime | None = None
+
+
+def last_success() -> datetime | None:
+    """Time (UTC) of the last successful ESI call made in this process, if any."""
+    return _last_success
+
+
+def _record_success(when: datetime) -> None:
+    global _last_success
+    _last_success = when
 
 
 class ESIError(RuntimeError):
@@ -176,6 +188,7 @@ class ESIClient:
                             previous.payload, merged, now, _expiry(merged, now), True
                         )
                         self._cache[key] = result
+                        _record_success(now)
                         return result
                     if status == 200:
                         try:
@@ -187,6 +200,7 @@ class ESIClient:
                             self._cache[key] = result
                         else:
                             self._cache.pop(key, None)
+                        _record_success(now)
                         return result
                     if status not in (420, 429) and not 500 <= status <= 599:
                         raise ESIError(f"ESI HTTP {status}")
