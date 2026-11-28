@@ -325,6 +325,7 @@ async def test_enabled_command_schema_preserves_existing_commands(market):
             "timer",
             "stats",
             "rank",
+            "cancel-timer",
             "market-now",
             "market-status",
             "market-analysis",

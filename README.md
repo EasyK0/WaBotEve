@@ -14,6 +14,7 @@ A Discord bot for EVE Online groups that run sites in Pochven. It schedules site
 
 **Respawn timers**
 - `/timer time:20:20 system:Kino` records a completed site and schedules an `@everyone` reminder 23 minutes after the payout. Payout times are in EVE time (UTC), and a payout typed just after midnight correctly counts as the previous day.
+- A member can have one timer waiting for its reminder at a time, and a server at most three. Administrators can list and cancel wrong timers with `/cancel-timer`.
 - `/stats` and `/rank` show completions per system and a paginated leaderboard per server, with standard competition ranking (1, 1, 3).
 - Reminders survive restarts and are never sent twice (see [Reliability](#reliability)).
 

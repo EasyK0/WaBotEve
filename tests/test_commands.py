@@ -7,7 +7,16 @@ import pytest
 import pytest_asyncio
 
 from wabot.bot import Wabot
-from wabot.commands import CONTEXT_ERROR, PERMISSION_ERROR, SAVE_ERROR, CommandHandlers
+from wabot.commands import (
+    ADMIN_ERROR,
+    AUTHOR_LIMIT_ERROR,
+    CONTEXT_ERROR,
+    GUILD_LIMIT_ERROR,
+    MAX_ACTIVE_PER_GUILD,
+    PERMISSION_ERROR,
+    SAVE_ERROR,
+    CommandHandlers,
+)
 from wabot.config import Settings
 from wabot.formatting import rank_message
 from wabot.models import RankEntry, RankPage
@@ -154,8 +163,78 @@ async def test_duplicate_and_identical_new_interaction(setup):
     duplicate = interaction()
     await commands.timer(duplicate, "20:20", "kino")
     assert "Completed sites: +0" in duplicate.followup.send.call_args.args[0]
-    await commands.timer(interaction(identity=101), "20:20", "kino")
-    assert (await repo.stats("1"))["total"] == 2
+    # The same member cannot queue a second ping while the first one is waiting.
+    second = interaction(identity=101)
+    await commands.timer(second, "20:20", "kino")
+    assert second.edit_original_response.call_args.kwargs["content"] == AUTHOR_LIMIT_ERROR
+    second.followup.send.assert_not_called()
+    assert (await repo.stats("1"))["total"] == 1
+
+
+def member(call, user_id):
+    call.user = SimpleNamespace(id=user_id, display_name=f"Pilot {user_id}")
+    return call
+
+
+async def test_server_limit_counts_only_waiting_timers(setup):
+    repo, _, commands = setup
+    for i in range(MAX_ACTIVE_PER_GUILD):
+        await commands.timer(member(interaction(identity=200 + i), 30 + i), "20:20", "kino")
+    refused = member(interaction(identity=299), 99)
+    await commands.timer(refused, "20:20", "kino")
+    assert refused.edit_original_response.call_args.kwargs["content"] == GUILD_LIMIT_ERROR
+    assert (await repo.stats("1"))["total"] == MAX_ACTIVE_PER_GUILD
+    # A timer in another server does not count against this one.
+    other = await repo.record_timer(
+        interaction_id="x",
+        guild_id="2",
+        channel_id="10",
+        author_id="99",
+        author_name="X",
+        system="kino",
+        payout_at=0,
+        due_at=1380,
+        created_at=0,
+        max_per_author=1,
+        max_per_guild=MAX_ACTIVE_PER_GUILD,
+    )
+    assert other[1]
+
+
+def admin(call, is_admin=True):
+    call.permissions = SimpleNamespace(administrator=is_admin)
+    return call
+
+
+async def test_admin_cancels_a_timer_and_it_stops_counting(setup):
+    repo, _, commands = setup
+    await commands.timer(interaction(), "20:20", "kino")
+    listing = admin(interaction(identity=300))
+    await commands.cancel_timer(listing)
+    text = listing.edit_original_response.call_args.kwargs["content"]
+    assert "Timer ID 1: Kino" in text and "by Pilot" in text
+    call = admin(interaction(identity=301))
+    await commands.cancel_timer(call, 1)
+    assert "Timer ID 1 (Kino) cancelled" in call.edit_original_response.call_args.kwargs["content"]
+    assert (await repo.get_timer(1)).status == "cancelled"
+    assert (await repo.stats("1"))["total"] == 0
+    assert await repo.claim_next_due(10**10) is None
+    again = admin(interaction(identity=302))
+    await commands.cancel_timer(again, 1)
+    assert "is not waiting" in again.edit_original_response.call_args.kwargs["content"]
+    # After the cancel the member can record the real completion.
+    await commands.timer(interaction(identity=303), "20:20", "kino")
+    assert (await repo.stats("1"))["total"] == 1
+
+
+async def test_cancel_needs_admin_and_stays_in_its_server(setup):
+    repo, _, commands = setup
+    await commands.timer(interaction(), "20:20", "kino")
+    call = admin(interaction(identity=400), is_admin=False)
+    await commands.cancel_timer(call, 1)
+    assert call.response.send_message.call_args.args[0] == ADMIN_ERROR
+    assert await repo.cancel_timer("2", 1) is None
+    assert (await repo.get_timer(1)).status == "pending"
 
 
 async def test_empty_stats_and_private_empty_ranking(setup):
@@ -239,7 +318,9 @@ async def test_command_schema_and_no_privileged_intents(setup):
             command.name: command.to_dict(bot.tree)
             for command in bot.tree.get_commands(guild=guild)
         }
-        assert set(commands) == {"timer", "stats", "rank"}
+        assert set(commands) == {"timer", "stats", "rank", "cancel-timer"}
+        assert commands["cancel-timer"]["default_member_permissions"] == 8
+        assert commands["timer"]["default_member_permissions"] is None
         options = commands["timer"]["options"]
         assert all(option["required"] for option in options)
         assert options[1]["choices"] == [
