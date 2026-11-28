@@ -4,6 +4,8 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+- Security: `/timer` refuses a new timer while the same member already has one waiting for its reminder, and a server can have at most 3 waiting timers, so one member cannot queue a pile of @everyone pings.
+- New `/cancel-timer` for server administrators: without an ID it lists the waiting timers, with an ID it cancels that reminder. A cancelled timer no longer counts in `/stats` and `/rank` (database migration 004).
 - Launcher: the sidebar footer shows the bot version and the time of the last successful ESI call (from the bot or the Market analysis page).
 - Example config and docs no longer contain real Discord IDs; market reports stay off until a channel is set.
 - README and docs rewritten in English (architecture, reliability guarantees, deployment) with screenshots.

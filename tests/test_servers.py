@@ -106,7 +106,7 @@ async def test_commands_are_registered_only_on_servers_with_the_feature(tmp_path
             guild: {c.name for c in bot.tree.get_commands(guild=discord.Object(id=int(guild)))}
             for guild in ("1", "2")
         }
-        assert names["1"] == {"timer", "stats", "rank"}
+        assert names["1"] == {"timer", "stats", "rank", "cancel-timer"}
         assert names["2"] == {"market-now", "market-status", "market-analysis"}
         assert bot.pvp is None and bot.market is not None
     finally:
