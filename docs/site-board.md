@@ -36,6 +36,10 @@ On **Timers → Site board** enter the board channel ID and the three role IDs, 
 - **Gone:** if another group finished the site, anyone presses *Gone* under the ping. The ping is removed at once, nothing is recorded and no timer starts. A claimed site can be closed this way only by the pilot running it or by someone with *Manage Messages* on the board channel. The 5-minute no-repeat rule for pings also applies after Gone. If the site respawns in another system, press that system on the board.
 - **Clean channel:** the bot deletes every other message on the board channel, also messages sent while it was off. A reported site stays until someone clicks: Claim, Gone or Done (it never expires on its own); any ping disappears after Done. If someone deletes the board message by hand, the bot posts it again; a deleted ping closes its site.
 
+### Site bugged
+
+A site that broke in the game can be taken off the board with **⚠️ Site bugged**, on Discord (a row under the site ping) and on the web page's Live tab. The first click only asks; **Yes, it is bugged** closes the site with nothing recorded, removes the ping and posts a notice without a ping in the board channel. The same rules as Gone apply: an open site anyone may close, a site being run only its pilot or a moderator. Only Trusted and higher (Trusted, Trusted+, Editor, admins, or any role that sees every tab) can use it: on Live the button shows only for them, and on Discord the pilot must have linked a web panel account with such a role. Discord moderators always can; without the web panel only they can. Live shows "Last site marked bugged" for up to 3 hours.
+
 ## Admin alerts
 
 Alerts arrive as direct messages from the bot. On **Bot token & alerts** enter the admin's Discord user ID (Discord: Settings → Advanced → Developer Mode, then right-click your name → Copy User ID) and click **Save admin ID**. Empty = alerts off. The admin must share a server with the bot and allow direct messages from server members; **Send test DM** checks this without starting the bot. An alerts channel saved by an earlier beta is ignored.
@@ -54,4 +58,4 @@ The same alert is sent at most once per 30 minutes.
 
 ## Testing a beta
 
-Use a separate test bot, or stop the main bot first: two bots with the same token send every ping twice. The beta upgrades the database (schema version 4). Before upgrading, the bot keeps a copy that the older version can open, next to the database: `bot.sqlite3.before-upgrade-v3`. You can also export a data package from the old launcher first.
+Use a separate test bot, or stop the main bot first: two bots with the same token send every ping twice. A new version upgrades the database (schema version 5 since 1.15.0). Before upgrading, the bot keeps a copy that the older version can open, next to the database, for example `bot.sqlite3.before-upgrade-v4`. You can also export a data package from the old launcher first.

@@ -33,6 +33,22 @@ Every person logs in with their own account.
 
 People create their own account on the login page. By default it waits until an admin approves it under Account (other modes: invite code, open, off). Accounts that are not admins only look. The sections below are for admins.
 
+## Live chat, map and notifications
+
+- **Live chat**: everyone who sees Live can write. Messages stay on the server (last 500). Photos (📎 or paste, made smaller in the browser, at most 2 MB, removed after 30 days), emoji (`:fire:` or `:` for suggestions), reactions, replies with a quote, and editing or removing your own message in its first 5 minutes. `@name` highlights the message for that person. "Online" lists everyone who has the page open.
+- **Map**: the 27 Pochven systems of Krai Perun, Svarog and Veles with their gates. Drag to move, scroll or pinch to zoom, full screen or a separate window. Click a system for its gates and pin a note (Hostiles, Caution, Friendly, Info) for 1, 3, 6 or 24 hours. System, chat and notes are floating windows (drag, resize, fold, hide; kept per browser); on a phone the panel sits under the map.
+- **Map chat and intel pings**: 📡 Ping (or right-click a system or gate, long-press on a phone) sends one of 17 Pochven pings for a system or a gate (fight, hostiles, gate camp, bubbles, tackled, need help, reinforcements needed, site taken by hostiles, ...) or one of 6 general pings (fleet forming, undock now, get on comms, reship, stand down, FC ping). The system blinks for 5 minutes and keeps a mark for 20. Every ping has quick answers fitted to it (for example Fight: On my way / Sending tackle / Can't come); one answer per person, everyone sees who answered what. "Clear the pings here" removes the pings of a system or gate.
+- **Sounds and push**: `@your name` plays a chime, Fight, Need help, I'm tackled and Reinforcements needed play an alarm, other red pings beep. 🔔 Sounds sets this per browser and sends a test. With notifications on, the browser also gets these as Web Push notifications (encrypted per browser) when the page is minimized or closed.
+- **Languages**: the page is in English, Chinese or Russian. The language comes with the invite code or the shared sign-up code, invite links open the page in it, and everyone can change it under Account → Language. System names show as the EVE client shows them in that language; chat messages and notes stay as written.
+- **Avatars**: an uploaded picture (Account → Avatar, PNG / JPEG / WebP, checked and cleaned on the server), else the Discord avatar after `/link`, else one of 12 emblems.
+
+## Roles
+
+- **user**: Killboard and the 7.62 list only. **user+**: also the map notes and map chat.
+- **trusted**: every tab except the admin parts (default for normal accounts). **editor**: trusted plus the right *Edit 7.62 list*.
+- **trusted+**: trusted plus the site buttons on Live without linking Discord; the bot posts on Discord under the pilot's name from Account. Admins can give this right ("Site buttons without Discord") to other roles too.
+- Admins add their own roles and tick their tabs. A hidden tab's data answers 403.
+
 ## What admins do (stage 1)
 
 - **Status**: version, running or stopped, since when, restarts, and a pending start/stop request.

@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.15.1] - 2026-12-09
+
+- README: a Web panel section (Live and its chat, Map with intel pings, push notifications, the 7.62 list, languages) with a screenshot of the Map tab on demo data; the test count and the CI systems are up to date.
+- docs/web-panel.md: Live chat, Map, intel pings and quick answers, sounds and push, languages, avatars and the roles (user, user+, trusted, editor, trusted+). docs/site-board.md: Site bugged and the current database version.
+
 ## [1.15.0] - 2026-12-09
 
 Everything planned as 1.11.0 to 1.15.0 comes in this one release: admin alerts, the site board, the web panel with its tabs, map and chat, and the 7.62 list.

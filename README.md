@@ -29,6 +29,17 @@ A Discord bot for EVE Online groups that run sites in Pochven. It schedules site
 - Killmails from Kino, Niarja, Archee or all of Pochven, polled every 30 s from zKillboard's R2Z2 feed, each system routed to its own channel.
 - Alliance kills and losses from anywhere in EVE as rich cards, with an optional `@here` above a set ISK value.
 
+**Web panel** (Linux server, see [docs/web-panel.md](docs/web-panel.md))
+- A web page next to the bot, over Tailscale only or public over HTTPS, with one login per person, roles that decide which tabs each person sees, invite codes and sign-up approval.
+- Live: the shared Kino / Niarja / Archee site, respawn countdown and site board buttons (after `/link` on Discord, or without Discord for the Trusted+ role), plus a chat with photos, emoji, reactions, replies and `@name` mentions.
+- Map: all 27 Pochven systems and their gates with notes, a map chat and intel pings (fight, gate camp, bubbles, need help, ...) with quick answers, sounds and browser push notifications.
+- Ranking, History, Statistics, Killboard (all of Pochven, from zKillboard), Market watchlists per account, and Skill plans (EVE Remap Planner).
+- 7.62 list: the characters of a multibox forum in one table, a daily check of their corporation and activity, and suggested new characters from killmails.
+- The page is in English, Chinese or Russian; the language comes with the invite code and can be changed per account.
+
+![Map tab of the web panel](docs/images/web-panel-map.png)
+<sub>Web panel, Map tab with notes, intel pings and the map chat. Demo data.</sub>
+
 **Operations**
 - Admin alerts as direct messages to one admin: a start after a crash, a stopped background task, skipped or uncertain reminders, market or killfeed outages and recovery, failed backups, setup problems and a broken site board or unpingable roles. The same alert is sent at most once per 30 minutes.
 - One bot serves many Discord servers, and each feature can be switched on per server.
@@ -106,7 +117,7 @@ python -m venv .venv
 .venv/bin/ruff check .
 ```
 
-The suite has 400+ tests. They run on a controlled clock, with fake Discord and ESI responses and a real temporary SQLite database, so no token or network is needed. CI runs lint and tests on Windows with Python 3.11 and 3.12. Manual checks against a real Discord server are listed in [docs/acceptance.md](docs/acceptance.md).
+The suite has about 900 tests. They run on a controlled clock, with fake Discord and ESI responses and a real temporary SQLite database, so no token or network is needed. CI runs lint and tests on Windows and Ubuntu with Python 3.11 and 3.12. Manual checks against a real Discord server are listed in [docs/acceptance.md](docs/acceptance.md).
 
 ## Documentation
 
