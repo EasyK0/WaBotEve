@@ -1,0 +1,1 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><filter id="g" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.2"/></filter></defs><polygon points="16,3 30,29 2,29" fill="#e0262e" opacity=".55" filter="url(#g)"/><polygon points="16,4 29,28 3,28" fill="#e0262e"/></svg>

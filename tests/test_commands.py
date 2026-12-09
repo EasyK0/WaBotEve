@@ -163,9 +163,22 @@ async def test_duplicate_and_identical_new_interaction(setup):
     duplicate = interaction()
     await commands.timer(duplicate, "20:20", "kino")
     assert "Completed sites: +0" in duplicate.followup.send.call_args.args[0]
+    # Another report of the same system and payout is the same site (also from the site board).
+    same_site = interaction(identity=101)
+    await commands.timer(same_site, "20:20", "kino")
+    assert "already recorded" in same_site.edit_original_response.call_args.kwargs["content"]
+    same_site.followup.send.assert_not_called()
+    await commands.timer(member(interaction(identity=102), 21), "20:21", "kino")
+    await commands.timer(member(interaction(identity=103), 22), "20:20", "niarja")
+    assert (await repo.stats("1"))["total"] == 3
+
+
+async def test_member_can_have_one_waiting_timer(setup):
+    repo, _, commands = setup
+    await commands.timer(interaction(), "20:20", "kino")
     # The same member cannot queue a second ping while the first one is waiting.
     second = interaction(identity=101)
-    await commands.timer(second, "20:20", "kino")
+    await commands.timer(second, "20:21", "kino")
     assert second.edit_original_response.call_args.kwargs["content"] == AUTHOR_LIMIT_ERROR
     second.followup.send.assert_not_called()
     assert (await repo.stats("1"))["total"] == 1
@@ -179,9 +192,9 @@ def member(call, user_id):
 async def test_server_limit_counts_only_waiting_timers(setup):
     repo, _, commands = setup
     for i in range(MAX_ACTIVE_PER_GUILD):
-        await commands.timer(member(interaction(identity=200 + i), 30 + i), "20:20", "kino")
+        await commands.timer(member(interaction(identity=200 + i), 30 + i), f"20:{20 + i}", "kino")
     refused = member(interaction(identity=299), 99)
-    await commands.timer(refused, "20:20", "kino")
+    await commands.timer(refused, "20:19", "kino")
     assert refused.edit_original_response.call_args.kwargs["content"] == GUILD_LIMIT_ERROR
     assert (await repo.stats("1"))["total"] == MAX_ACTIVE_PER_GUILD
     # A timer in another server does not count against this one.

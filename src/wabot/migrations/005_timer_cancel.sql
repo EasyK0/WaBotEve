@@ -1,5 +1,9 @@
 DROP VIEW completion_totals;
 DROP VIEW completion_events;
+-- board_sites points at timers, so it is set aside while timers is rebuilt
+-- (foreign keys stay on during migrations).
+CREATE TEMP TABLE board_sites_copy AS SELECT * FROM board_sites;
+DROP TABLE board_sites;
 CREATE TABLE timers_new (
     id INTEGER PRIMARY KEY,
     interaction_id TEXT NOT NULL UNIQUE,
@@ -27,6 +31,27 @@ ALTER TABLE timers_new RENAME TO timers;
 CREATE INDEX idx_timers_guild_system ON timers (guild_id, system);
 CREATE INDEX idx_timers_guild_author ON timers (guild_id, author_id);
 CREATE INDEX idx_timers_delivery ON timers (status, next_attempt_at, due_at);
+CREATE INDEX idx_timers_guild_system_payout ON timers (guild_id, system, payout_at);
+CREATE TABLE board_sites (
+    id INTEGER PRIMARY KEY,
+    guild_id TEXT NOT NULL,
+    channel_id TEXT NOT NULL,
+    system TEXT NOT NULL CHECK (system IN ('kino', 'niarja', 'archee')),
+    finder_id TEXT NOT NULL,
+    finder_name TEXT NOT NULL,
+    found_at INTEGER NOT NULL,
+    message_id TEXT,
+    status TEXT NOT NULL DEFAULT 'open' CHECK (status IN ('open', 'claimed', 'done', 'expired')),
+    claimer_id TEXT,
+    claimer_name TEXT,
+    claimed_at INTEGER,
+    timer_id INTEGER REFERENCES timers (id),
+    closed_at INTEGER
+);
+INSERT INTO board_sites SELECT * FROM board_sites_copy;
+DROP TABLE board_sites_copy;
+CREATE INDEX idx_board_sites_guild_system ON board_sites (guild_id, system, found_at);
+CREATE INDEX idx_board_sites_status ON board_sites (status, found_at);
 -- A cancelled timer was spam or a mistake, so it does not count as a completion.
 CREATE VIEW completion_events AS
     SELECT guild_id, author_id, author_name, system, 1 AS delta,

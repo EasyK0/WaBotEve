@@ -8,13 +8,18 @@ import re
 import sqlite3
 import time
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, closing
 from importlib.resources import files
 from pathlib import Path
 
 import aiosqlite
 
-from .models import PAGE_SIZE, SYSTEMS, RankEntry, RankPage, Timer
+from .models import PAGE_SIZE, SYSTEMS, BoardSite, RankEntry, RankPage, Timer
+
+
+class DuplicatePayoutError(ValueError):
+    """A completion for this server, system and payout time is already recorded."""
+
 
 # Timers that can still post a reminder.
 ACTIVE_STATUSES = ("pending", "retry", "sending")
@@ -25,8 +30,10 @@ class TimerLimitError(Exception):
 
 
 class Repository:
-    def __init__(self, path: Path | str) -> None:
+    def __init__(self, path: Path | str, *, upgrade_copy: bool = True) -> None:
         self.path = Path(path)
+        # Before migrating an existing database, keep a copy an older version can open.
+        self.upgrade_copy = upgrade_copy
         self._connection: aiosqlite.Connection | None = None
         # A transaction belongs to one coroutine, even though aiosqlite shares
         # a connection between coroutines. SQLite also protects other processes.
@@ -43,6 +50,8 @@ class Repository:
             if self._connection is not None:
                 return
             await asyncio.to_thread(self.path.parent.mkdir, parents=True, exist_ok=True)
+            if self.upgrade_copy:
+                await asyncio.to_thread(self._copy_before_upgrade)
             db = await aiosqlite.connect(str(self.path), timeout=10, isolation_level=None)
             db.row_factory = aiosqlite.Row
             try:
@@ -55,6 +64,30 @@ class Repository:
                 await db.close()
                 raise
             self._connection = db
+
+    @staticmethod
+    def _latest_version() -> int:
+        return sum(
+            1 for entry in files("wabot.migrations").iterdir() if entry.name.endswith(".sql")
+        )
+
+    def _copy_before_upgrade(self) -> Path | None:
+        if not self.path.is_file() or self.path.stat().st_size == 0:
+            return None
+        uri = self.path.resolve().as_uri() + "?mode=ro"
+        with closing(sqlite3.connect(uri, uri=True)) as source:
+            version = source.execute("PRAGMA user_version").fetchone()[0]
+            if not 0 < version < self._latest_version():
+                return None
+            target = self.path.with_name(f"{self.path.name}.before-upgrade-v{version}")
+            if target.exists():
+                return target
+            temporary = target.with_name(target.name + ".tmp")
+            temporary.unlink(missing_ok=True)
+            with closing(sqlite3.connect(temporary)) as copy:
+                source.backup(copy)
+        temporary.replace(target)
+        return target
 
     @staticmethod
     async def _migrate(db: aiosqlite.Connection) -> None:
@@ -108,11 +141,14 @@ class Repository:
             return json.loads(row[0]) if row else {}
 
     async def save_pvp_state(self, state: dict) -> None:
+        # Serialized on the event loop: json.dumps holds the GIL, so a worker thread would
+        # not keep the loop responsive, and nothing can change the state mid-dump this way.
+        payload = json.dumps(state)
         async with self._transaction() as db:
             await db.execute(
                 "INSERT INTO pvp_state (id, payload) VALUES (1, ?) "
                 "ON CONFLICT(id) DO UPDATE SET payload=excluded.payload",
-                (json.dumps(state),),
+                (payload,),
             )
 
     @asynccontextmanager
@@ -143,49 +179,357 @@ class Repository:
         payout_at: int,
         due_at: int,
         created_at: int,
+        status: str = "pending",
+        last_error: str | None = None,
+        reject_duplicate_payout: bool = False,
         max_per_author: int | None = None,
         max_per_guild: int | None = None,
     ) -> tuple[Timer, bool]:
         """Record a timer. The optional limits count timers that can still post a reminder."""
         async with self._transaction() as db:
-            # Check first: replaying an interaction always returns its original
-            # record, even if a caller has subsequently changed its parameters.
-            async with db.execute(
-                "SELECT * FROM timers WHERE interaction_id = ?", (str(interaction_id),)
-            ) as cursor:
-                existing = await cursor.fetchone()
-            if existing is not None:
-                return self._timer(existing), False
-            await self._check_limits(
-                db, str(guild_id), str(author_id), max_per_author, max_per_guild
+            return await self._insert_timer(
+                db,
+                interaction_id=interaction_id,
+                guild_id=guild_id,
+                channel_id=channel_id,
+                author_id=author_id,
+                author_name=author_name,
+                system=system,
+                payout_at=payout_at,
+                due_at=due_at,
+                created_at=created_at,
+                status=status,
+                last_error=last_error,
+                reject_duplicate_payout=reject_duplicate_payout,
+                max_per_author=max_per_author,
+                max_per_guild=max_per_guild,
             )
-            async with db.execute(
-                """INSERT INTO timers (
-                    interaction_id, guild_id, channel_id, author_id, author_name,
-                    system, payout_at, due_at, created_at, next_attempt_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                ON CONFLICT (interaction_id) DO NOTHING""",
-                (
-                    str(interaction_id),
-                    str(guild_id),
-                    str(channel_id),
-                    str(author_id),
-                    author_name,
-                    system,
-                    payout_at,
-                    due_at,
-                    created_at,
-                    due_at,
-                ),
-            ) as cursor:
-                inserted = cursor.rowcount == 1
-            async with db.execute(
-                "SELECT * FROM timers WHERE interaction_id = ?", (str(interaction_id),)
-            ) as cursor:
+
+    async def _insert_timer(
+        self,
+        db: aiosqlite.Connection,
+        *,
+        interaction_id: str,
+        guild_id: str,
+        channel_id: str,
+        author_id: str,
+        author_name: str,
+        system: str,
+        payout_at: int,
+        due_at: int,
+        created_at: int,
+        status: str = "pending",
+        last_error: str | None = None,
+        reject_duplicate_payout: bool = False,
+        max_per_author: int | None = None,
+        max_per_guild: int | None = None,
+    ) -> tuple[Timer, bool]:
+        if status not in {"pending", "skipped_expired"}:
+            raise ValueError(f"Invalid initial timer status: {status}")
+        # Check first: replaying an interaction always returns its original
+        # record, even if a caller has subsequently changed its parameters.
+        async with db.execute(
+            "SELECT * FROM timers WHERE interaction_id = ?", (str(interaction_id),)
+        ) as cursor:
+            existing = await cursor.fetchone()
+        if existing is not None:
+            return self._timer(existing), False
+        # One site has one payout: /timer and the site board's Done never count it twice.
+        if reject_duplicate_payout:
+            await self._reject_duplicate_payout(db, guild_id, system, payout_at)
+        await self._check_limits(db, str(guild_id), str(author_id), max_per_author, max_per_guild)
+        async with db.execute(
+            """INSERT INTO timers (
+                interaction_id, guild_id, channel_id, author_id, author_name,
+                system, payout_at, due_at, created_at, next_attempt_at, status, last_error
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (interaction_id) DO NOTHING""",
+            (
+                str(interaction_id),
+                str(guild_id),
+                str(channel_id),
+                str(author_id),
+                author_name,
+                system,
+                payout_at,
+                due_at,
+                created_at,
+                due_at,
+                status,
+                last_error,
+            ),
+        ) as cursor:
+            inserted = cursor.rowcount == 1
+        async with db.execute(
+            "SELECT * FROM timers WHERE interaction_id = ?", (str(interaction_id),)
+        ) as cursor:
+            row = await cursor.fetchone()
+        if row is None:
+            raise RuntimeError("Inserted timer could not be read back.")
+        return self._timer(row), inserted
+
+    @staticmethod
+    async def _reject_duplicate_payout(
+        db: aiosqlite.Connection, guild_id: str, system: str, payout_at: int
+    ) -> None:
+        async with db.execute(
+            "SELECT id FROM timers WHERE guild_id = ? AND system = ? AND payout_at = ? "
+            "AND status <> 'cancelled' LIMIT 1",
+            (str(guild_id), system, payout_at),
+        ) as cursor:
+            if await cursor.fetchone() is not None:
+                raise DuplicatePayoutError(
+                    "A completion with this system and payout time is already recorded. "
+                    "No second completion was recorded."
+                )
+
+    async def correct_timer_payout(
+        self, timer_id: int, payout_at: int, due_at: int, *, late: bool
+    ) -> Timer:
+        """Move a completion to another payout time while its reminder has not gone out."""
+        async with self._transaction() as db:
+            async with db.execute("SELECT * FROM timers WHERE id = ?", (timer_id,)) as cursor:
                 row = await cursor.fetchone()
             if row is None:
-                raise RuntimeError("Inserted timer could not be read back.")
-            return self._timer(row), inserted
+                raise ValueError("This completion no longer exists.")
+            timer = self._timer(row)
+            if timer.status not in {"pending", "retry", "skipped_expired"}:
+                raise ValueError(
+                    "The respawn reminder for this site was already sent, so the payout time "
+                    "can no longer be changed."
+                )
+            async with db.execute(
+                "SELECT id FROM timers WHERE guild_id = ? AND system = ? AND payout_at = ? "
+                "AND id != ? LIMIT 1",
+                (timer.guild_id, timer.system, payout_at, timer_id),
+            ) as cursor:
+                if await cursor.fetchone() is not None:
+                    raise DuplicatePayoutError(
+                        "A completion with this system and payout time is already recorded. "
+                        "Nothing was changed."
+                    )
+            await db.execute(
+                """UPDATE timers SET payout_at = ?, due_at = ?, next_attempt_at = ?,
+                    status = ?, attempt_count = 0, last_error = ?
+                WHERE id = ? AND status IN ('pending', 'retry', 'skipped_expired')""",
+                (
+                    payout_at,
+                    due_at,
+                    due_at,
+                    "skipped_expired" if late else "pending",
+                    "Payout corrected to a passed respawn time; no reminder." if late else None,
+                    timer_id,
+                ),
+            )
+            async with db.execute("SELECT * FROM timers WHERE id = ?", (timer_id,)) as cursor:
+                return self._timer(await cursor.fetchone())
+
+    # Site board ------------------------------------------------------------
+
+    @staticmethod
+    def _site(row: aiosqlite.Row) -> BoardSite:
+        return BoardSite(**dict(row))
+
+    async def _get_site(self, db: aiosqlite.Connection, site_id: int) -> BoardSite | None:
+        async with db.execute("SELECT * FROM board_sites WHERE id = ?", (site_id,)) as cursor:
+            row = await cursor.fetchone()
+        return self._site(row) if row is not None else None
+
+    async def get_board_site(self, site_id: int) -> BoardSite | None:
+        async with self._transaction(write=False) as db:
+            return await self._get_site(db, site_id)
+
+    async def report_board_site(
+        self,
+        *,
+        guild_id: str,
+        channel_id: str,
+        system: str,
+        finder_id: str,
+        finder_name: str,
+        now: int,
+        cooldown: int,
+    ) -> tuple[BoardSite, bool]:
+        """A new open site, or (recent site, False) if the system was reported within `cooldown`."""
+        if system not in SYSTEMS:
+            raise ValueError("Unknown system.")
+        async with self._transaction() as db:
+            async with db.execute(
+                # Every recent report counts, also one already closed with Gone, so the
+                # role cannot be pinged again and again through report -> Gone -> report.
+                """SELECT * FROM board_sites WHERE guild_id = ? AND system = ?
+                AND found_at > ?
+                ORDER BY found_at DESC, id DESC LIMIT 1""",
+                (str(guild_id), system, now - cooldown),
+            ) as cursor:
+                recent = await cursor.fetchone()
+            if recent is not None:
+                return self._site(recent), False
+            async with db.execute(
+                """INSERT INTO board_sites
+                (guild_id, channel_id, system, finder_id, finder_name, found_at)
+                VALUES (?, ?, ?, ?, ?, ?)""",
+                (str(guild_id), str(channel_id), system, str(finder_id), finder_name, now),
+            ) as cursor:
+                site_id = cursor.lastrowid
+            return await self._get_site(db, site_id), True
+
+    async def set_board_site_message(self, site_id: int, message_id: str | None) -> None:
+        async with self._transaction() as db:
+            await db.execute(
+                "UPDATE board_sites SET message_id = ? WHERE id = ?",
+                (str(message_id) if message_id is not None else None, site_id),
+            )
+
+    async def drop_board_site(self, site_id: int) -> None:
+        """The ping could not be posted, so the report never became visible."""
+        async with self._transaction() as db:
+            await db.execute(
+                "DELETE FROM board_sites WHERE id = ? AND status IN ('open', 'claimed')",
+                (site_id,),
+            )
+
+    async def undo_board_report(
+        self, site_id: int, user_id: str, since: int, *, force: bool = False
+    ) -> tuple[BoardSite | None, bool]:
+        """A misclicked report: its finder takes it back while nobody runs it yet and it is
+        newer than `since`; an admin (`force`) any time. The row goes, so nothing counts
+        and no cooldown is left."""
+        async with self._transaction() as db:
+            site = await self._get_site(db, site_id)
+            async with db.execute(
+                "DELETE FROM board_sites WHERE id = ? AND status = 'open' "
+                "AND ((finder_id = ? AND found_at >= ?) OR ?)",
+                (site_id, str(user_id), since, 1 if force else 0),
+            ) as cursor:
+                return site, cursor.rowcount == 1
+
+    async def claim_board_site(
+        self, site_id: int, user_id: str, user_name: str, now: int
+    ) -> tuple[BoardSite | None, bool]:
+        """(site, True) for the first claimer; otherwise the site as it is now and False."""
+        async with self._transaction() as db:
+            async with db.execute(
+                """UPDATE board_sites SET status = 'claimed', claimer_id = ?, claimer_name = ?,
+                claimed_at = ? WHERE id = ? AND status = 'open'""",
+                (str(user_id), user_name, now, site_id),
+            ) as cursor:
+                claimed = cursor.rowcount == 1
+            return await self._get_site(db, site_id), claimed
+
+    async def release_board_site(
+        self, site_id: int, user_id: str, *, force: bool = False
+    ) -> tuple[BoardSite | None, bool]:
+        """The runner (or an admin with `force`) gives the site back to the board."""
+        async with self._transaction() as db:
+            async with db.execute(
+                """UPDATE board_sites SET status = 'open', claimer_id = NULL,
+                claimer_name = NULL, claimed_at = NULL
+                WHERE id = ? AND status = 'claimed' AND (claimer_id = ? OR ?)""",
+                (site_id, str(user_id), 1 if force else 0),
+            ) as cursor:
+                released = cursor.rowcount == 1
+            return await self._get_site(db, site_id), released
+
+    async def dismiss_board_site(
+        self, site_id: int, user_id: str, now: int, *, force: bool = False
+    ) -> tuple[BoardSite | None, bool]:
+        """Close a site someone else finished.
+
+        A claimed site can be closed only by its pilot, or by a moderator (`force`).
+        """
+        async with self._transaction() as db:
+            async with db.execute(
+                """UPDATE board_sites SET status = 'expired', closed_at = ?
+                WHERE id = ? AND (status = 'open' OR (status = 'claimed' AND (claimer_id = ? OR ?)))""",
+                (now, site_id, str(user_id), 1 if force else 0),
+            ) as cursor:
+                dismissed = cursor.rowcount == 1
+            return await self._get_site(db, site_id), dismissed
+
+    async def complete_board_site(
+        self,
+        *,
+        site_id: int,
+        user_id: str,
+        interaction_id: str,
+        timer_channel_id: str,
+        payout_at: int,
+        due_at: int,
+        created_at: int,
+        late: bool,
+    ) -> tuple[BoardSite, Timer]:
+        """Record the completion and close the site in one transaction."""
+        async with self._transaction() as db:
+            site = await self._get_site(db, site_id)
+            if site is None or site.status != "claimed" or site.claimer_id != str(user_id):
+                raise ValueError("Only the pilot running this site can finish it.")
+            timer, _ = await self._insert_timer(
+                db,
+                interaction_id=interaction_id,
+                guild_id=site.guild_id,
+                channel_id=timer_channel_id,
+                author_id=site.claimer_id,
+                author_name=site.claimer_name or site.claimer_id,
+                system=site.system,
+                payout_at=payout_at,
+                due_at=due_at,
+                created_at=created_at,
+                status="skipped_expired" if late else "pending",
+                last_error=(
+                    "Reported after the respawn time; recorded without a reminder."
+                    if late
+                    else None
+                ),
+                reject_duplicate_payout=True,
+            )
+            await db.execute(
+                "UPDATE board_sites SET status = 'done', timer_id = ?, closed_at = ? WHERE id = ?",
+                (timer.id, created_at, site_id),
+            )
+            return await self._get_site(db, site_id), timer
+
+    async def expire_board_sites(self, now: int, max_age: int) -> list[BoardSite]:
+        """Close unclaimed reports older than `max_age`; claimed sites stay."""
+        async with self._transaction() as db:
+            async with db.execute(
+                "SELECT * FROM board_sites WHERE status = 'open' AND found_at <= ? ORDER BY id",
+                (now - max_age,),
+            ) as cursor:
+                sites = [self._site(row) for row in await cursor.fetchall()]
+            await db.execute(
+                "UPDATE board_sites SET status = 'expired', closed_at = ? "
+                "WHERE status = 'open' AND found_at <= ?",
+                (now, now - max_age),
+            )
+            return sites
+
+    async def active_board_sites(self, guild_id: str) -> list[BoardSite]:
+        async with self._transaction(write=False) as db:
+            async with db.execute(
+                "SELECT * FROM board_sites WHERE guild_id = ? AND status IN ('open', 'claimed') "
+                "ORDER BY id",
+                (str(guild_id),),
+            ) as cursor:
+                return [self._site(row) for row in await cursor.fetchall()]
+
+    async def board_message(self, guild_id: str) -> tuple[str, str] | None:
+        async with self._transaction(write=False) as db:
+            async with db.execute(
+                "SELECT channel_id, message_id FROM board_messages WHERE guild_id = ?",
+                (str(guild_id),),
+            ) as cursor:
+                row = await cursor.fetchone()
+            return (row["channel_id"], row["message_id"]) if row else None
+
+    async def save_board_message(self, guild_id: str, channel_id: str, message_id: str) -> None:
+        async with self._transaction() as db:
+            await db.execute(
+                "INSERT INTO board_messages (guild_id, channel_id, message_id) VALUES (?, ?, ?) "
+                "ON CONFLICT(guild_id) DO UPDATE SET channel_id = excluded.channel_id, "
+                "message_id = excluded.message_id",
+                (str(guild_id), str(channel_id), str(message_id)),
+            )
 
     @staticmethod
     async def _check_limits(
@@ -338,7 +682,13 @@ class Repository:
         count: int,
         expected_count: int,
     ) -> None:
-        for value in (guild_id, author_id):
+        # Pilots who use the site buttons on the web page without Discord have the ID
+        # "web:<login>"; their counts can be corrected too (audit B10).
+        web_pilot = (
+            isinstance(author_id, str)
+            and re.fullmatch(r"web:[A-Za-z0-9][A-Za-z0-9._-]{1,63}", author_id) is not None
+        )
+        for value in (guild_id,) if web_pilot else (guild_id, author_id):
             if (
                 not isinstance(value, str)
                 or not re.fullmatch(r"[1-9][0-9]{0,19}", value)
@@ -375,6 +725,29 @@ class Repository:
                     int(time.time()),
                 ),
             )
+
+    async def reset_statistics(self, now: int) -> dict[str, int]:
+        """Start statistics from zero: finished sites, corrections and closed board sites go.
+
+        Reminders still waiting to be sent and sites on the board right now stay, so
+        nothing in progress breaks; those few count toward the new statistics.
+        """
+        async with self._transaction() as db:
+            counts = {}
+            async with db.execute(
+                "DELETE FROM board_sites WHERE status IN ('done', 'expired')"
+            ) as cursor:
+                counts["board_sites"] = cursor.rowcount
+            async with db.execute(
+                "DELETE FROM timers WHERE NOT (status IN ('pending', 'sending', 'retry') "
+                "AND due_at > ?) "
+                "AND id NOT IN (SELECT timer_id FROM board_sites WHERE timer_id IS NOT NULL)",
+                (now,),
+            ) as cursor:
+                counts["timers"] = cursor.rowcount
+            async with db.execute("DELETE FROM statistics_adjustments") as cursor:
+                counts["corrections"] = cursor.rowcount
+            return counts
 
     async def claim_next_due(self, now: int) -> Timer | None:
         async with self._transaction() as db:

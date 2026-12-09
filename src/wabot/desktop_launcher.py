@@ -28,6 +28,7 @@ from wabot.desktop_market_analysis import MarketAnalysisPanel
 from wabot.desktop_messages import MessagesPanel
 from wabot.desktop_pvp import PvpPanel
 from wabot.desktop_scroll import ScrollablePage
+from wabot.desktop_site_board import AlertsPanel, SiteBoardPanel
 from wabot.desktop_statistics import StatisticsPanel
 from wabot.desktop_support import (
     APP_VERSION,
@@ -197,7 +198,7 @@ class Launcher:
                 "SERVER",
                 self.timers_tab,
                 FEATURE_TABS["timers"],
-                "Reminder messages and /stats, /rank statistics",
+                "Reminder messages, /stats and /rank statistics, and the site board",
             ),
             (
                 "SERVER",
@@ -217,7 +218,12 @@ class Launcher:
                 FEATURE_TABS["pvp"],
                 "Pochven killmails and alliance kills on server channels",
             ),
-            ("SETTINGS", self.settings_tab, "Bot token", "Connection to the Discord application"),
+            (
+                "SETTINGS",
+                self.settings_tab,
+                "Bot token & alerts",
+                "Connection to the Discord application and the admin who gets alerts",
+            ),
             (
                 "SETTINGS",
                 self.transfer_tab,
@@ -535,6 +541,10 @@ class Launcher:
         self.statistics_panel = StatisticsPanel(self.statistics_tab.body, self)
         self.statistics_panel.pack(fill="both", expand=True)
         pages.add(self.statistics_tab, text="Statistics / leaderboard")
+        self.site_board_tab = ScrollablePage(pages)
+        self.site_board_panel = SiteBoardPanel(self.site_board_tab.body, self)
+        self.site_board_panel.pack(fill="both", expand=True)
+        pages.add(self.site_board_tab, text="Site board")
         pages.bind(
             "<<NotebookTabChanged>>",
             lambda _: (
@@ -672,6 +682,8 @@ class Launcher:
             text="Open Discord Developer Portal",
             command=lambda: webbrowser.open("https://discord.com/developers/applications"),
         ).pack(side="left", padx=8)
+        self.alerts_panel = AlertsPanel(self.settings_tab, self)
+        self.alerts_panel.pack(fill="x", pady=(14, 0))
 
     def _transfer_tab(self):
         steps = theme.card(
@@ -706,6 +718,8 @@ class Launcher:
             self.pvp_panel.reload()
             self.messages_panel.reload()
         self.statistics_panel.reload()
+        self.site_board_panel.reload()
+        self.alerts_panel.reload()
         server = self.current_server()
         market = self.config.get("market", {})
         self.channel.set((server or {}).get("market", {}).get("channel_id") or "")
@@ -747,6 +761,8 @@ class Launcher:
             self.check_button,
             self.save_button,
             self.market_save_button,
+            self.site_board_panel.save_button,
+            self.alerts_panel.save_button,
             *self.server_buttons,
             *self.feature_checks,
             *self.transfer_buttons,

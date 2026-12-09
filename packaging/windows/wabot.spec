@@ -9,6 +9,7 @@ a = Analysis(
         (str(root / "src" / "wabot" / "assets" / "*.json.gz"), "wabot/assets"),
         (str(root / "docs" / "windows-launcher.md"), "."),
         (str(root / "docs" / "pvp-and-messages.md"), "."),
+        (str(root / "docs" / "site-board.md"), "."),
     ],
     hiddenimports=["wabot.migrations"],
     excludes=["pytest"],

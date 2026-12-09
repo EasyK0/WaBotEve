@@ -43,20 +43,37 @@ class UnknownDeliveryError(Exception):
     """Discord may have accepted the message, so another POST is unsafe."""
 
 
+# Default reminder on servers where the site board replaces /timer.
+BOARD_REMINDER = (
+    "{delayed}{mention}A new site is expected. Check Kino, Niarja and Archee! "
+    "Found it? Press its system on the site board in <#{board}>. Timer ID: {timer_id}"
+)
+
+
 def reminder_payload(
-    timer: Timer, *, delayed: bool, mention_everyone: bool, messages: MessageSettings | None = None
+    timer: Timer,
+    *,
+    delayed: bool,
+    mention_everyone: bool,
+    messages: MessageSettings | None = None,
+    board_channel: str | None = None,
 ) -> dict:
     messages = messages or MessageSettings()
     mention_everyone = mention_everyone and messages.timer_mentions_everyone()
+    values = dict(
+        **timer_values(timer),
+        title="Completion recorded",
+        increment="+1",
+        delayed=messages.render("timer_delayed_prefix") if delayed else "",
+        mention="@everyone — " if mention_everyone else "",
+    )
+    # An edited reminder text is always respected; only the default mentions /timer.
+    if board_channel is not None and "timer_reminder" not in messages.overrides:
+        content = BOARD_REMINDER.format(board=board_channel, **values)
+    else:
+        content = messages.render("timer_reminder", **values)
     return {
-        "content": messages.render(
-            "timer_reminder",
-            **timer_values(timer),
-            title="Completion recorded",
-            increment="+1",
-            delayed=messages.render("timer_delayed_prefix") if delayed else "",
-            mention="@everyone — " if mention_everyone else "",
-        ),
+        "content": content,
         "allowed_mentions": {
             "parse": ["everyone"] if mention_everyone else [],
             "users": [],
@@ -84,7 +101,21 @@ class DiscordReminderSender:
         self._owns_session = session is None
         self._clock = clock
         self.messages = messages or MessageSettings()
+        # guild ID -> board channel, for servers where the board replaces /timer.
+        self.board_channels: dict[str, str] = {}
+        # A global 429 pauses every send; any other 429 pauses only that channel's
+        # route, so one busy channel does not hold back reminders elsewhere (audit 5, 5B-1).
         self._rate_limited_until = 0.0
+        self._channel_limited_until: dict[str, float] = {}
+
+    def _rate_limit_remaining(self, channel_id: str) -> float:
+        now = time.monotonic()
+        for key in [k for k, until in self._channel_limited_until.items() if until <= now]:
+            del self._channel_limited_until[key]
+        return max(
+            self._rate_limited_until - now,
+            self._channel_limited_until.get(str(channel_id), 0.0) - now,
+        )
 
     async def close(self) -> None:
         if self._owns_session and self._session is not None:
@@ -95,7 +126,7 @@ class DiscordReminderSender:
             raise PermanentDeliveryError("The timer's server is no longer configured.")
         if not self.client.is_ready():
             raise TransientDeliveryError("Discord connection is not ready.")
-        remaining = self._rate_limited_until - time.monotonic()
+        remaining = self._rate_limit_remaining(timer.channel_id)
         if remaining > 0:
             raise TransientDeliveryError("Discord rate limit is active.", retry_after=remaining)
 
@@ -139,6 +170,7 @@ class DiscordReminderSender:
             delayed=delayed or late_by >= 30,
             mention_everyone=permissions.mention_everyone,
             messages=self.messages,
+            board_channel=self.board_channels.get(timer.guild_id),
         )
         delivery = await self.post_message(timer.channel_id, payload)
         warning = (
@@ -152,7 +184,7 @@ class DiscordReminderSender:
         self, channel_id: str, payload: dict, *, retry_server_errors: bool = True
     ) -> Delivery:
         """One POST, with no hidden retries. The caller owns durable delivery state."""
-        remaining = self._rate_limited_until - time.monotonic()
+        remaining = self._rate_limit_remaining(channel_id)
         if remaining > 0:
             raise TransientDeliveryError("Discord rate limit is active.", retry_after=remaining)
         if self._session is None:
@@ -171,6 +203,11 @@ class DiscordReminderSender:
             ) as response:
                 if response.status == 429:
                     retry_after = 5.0
+                    headers = response.headers
+                    is_global = (
+                        str(headers.get("X-RateLimit-Global", "")).lower() == "true"
+                        or str(headers.get("X-RateLimit-Scope", "")).lower() == "global"
+                    )
                     try:
                         candidate = float(response.headers.get("Retry-After", 5))
                         if math.isfinite(candidate) and candidate >= 0:
@@ -179,6 +216,8 @@ class DiscordReminderSender:
                         pass
                     try:
                         body = await response.json(content_type=None)
+                        if isinstance(body, dict) and body.get("global") is True:
+                            is_global = True
                         candidate = float(body.get("retry_after", retry_after))
                         if math.isfinite(candidate) and candidate >= 0:
                             retry_after = candidate
@@ -190,8 +229,11 @@ class DiscordReminderSender:
                         TimeoutError,
                     ):
                         pass
-                    # Serial sends share a rate-limit pause, including other due timers.
-                    self._rate_limited_until = time.monotonic() + retry_after
+                    until = time.monotonic() + retry_after
+                    if is_global:
+                        self._rate_limited_until = until
+                    else:
+                        self._channel_limited_until[str(channel_id)] = until
                     raise TransientDeliveryError(
                         "Discord rate limited the request.", retry_after=retry_after
                     )

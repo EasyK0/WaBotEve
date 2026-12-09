@@ -6,6 +6,7 @@ import asyncio
 import copy
 import ctypes
 import json
+import logging
 import os
 import re
 import shutil
@@ -20,14 +21,18 @@ from pathlib import Path
 
 from filelock import FileLock
 
+from wabot.alerts import parse_alerts_admin
 from wabot.backup import _validate_database, restore_database
 from wabot.market_config import _ENV_FIELDS, MarketSettings
 from wabot.messages import MessageSettings
 from wabot.pvp_config import PvpSettings
 from wabot.servers import parse_servers
 
-APP_VERSION = "1.10.0"
+APP_VERSION = "1.15.0"
 MAX_DATABASE_BYTES = 512 * 1024 * 1024
+# Safety copies made before an import; older ones are removed.
+KEEP_IMPORT_BACKUPS = 3
+log = logging.getLogger(__name__)
 
 
 def validate_config(config: object) -> dict:
@@ -37,6 +42,7 @@ def validate_config(config: object) -> dict:
         "market",
         "pvp",
         "messages",
+        "alerts",
     }:
         raise ValueError("Invalid bot configuration file.")
     servers = parse_servers(config["servers"]) if "servers" in config else None
@@ -63,6 +69,11 @@ def validate_config(config: object) -> dict:
     if "messages" in config and not isinstance(config["messages"], dict):
         raise ValueError("messages must be a configuration object.")
     messages = MessageSettings.from_config(config.get("messages"))
+    alerts_admin = parse_alerts_admin(config.get("alerts"))
+    for server in servers or ():
+        conflict = server.board_conflict()
+        if conflict:
+            raise ValueError(f"{server.label}: {conflict}")
     result = copy.deepcopy(config)
     if servers is not None:
         result["servers"] = [server.to_json() for server in servers]
@@ -71,6 +82,8 @@ def validate_config(config: object) -> dict:
         result["pvp"] = asdict(pvp)
     if "messages" in result:
         result["messages"] = messages.overrides
+    if "alerts" in result:
+        result["alerts"] = {"admin_user_id": alerts_admin}
     return result
 
 
@@ -162,6 +175,62 @@ def snapshot_database(source: Path, target: Path) -> None:
     _validate_database(target)
 
 
+def _rotate_import_backups(directory: Path) -> None:
+    """Keep the newest KEEP_IMPORT_BACKUPS before-import copies (and their token files)."""
+    stamps = sorted(
+        int(match[1])
+        for path in directory.glob("before-import-*.wabot.zip")
+        if (match := re.fullmatch(r"before-import-(\d+)\.wabot\.zip", path.name))
+    )
+    for stamp in stamps[:-KEEP_IMPORT_BACKUPS]:
+        for suffix in (".wabot.zip", ".token.dpapi"):
+            (directory / f"before-import-{stamp}{suffix}").unlink(missing_ok=True)
+    for stamp in stamps[-KEEP_IMPORT_BACKUPS:]:
+        try:
+            _scrub_import_backup(directory / f"before-import-{stamp}.wabot.zip")
+        except Exception as exc:
+            # The copy stays as it was; cleaning it must never fail the import itself.
+            log.warning(
+                "Could not remove the token from an old import copy (%s)", type(exc).__name__
+            )
+
+
+def _scrub_import_backup(path: Path) -> None:
+    """Move a plain-text token out of a before-import copy made by older versions.
+
+    The token is kept DPAPI-protected beside the copy (as new copies do), then the zip
+    is rewritten without credentials.json and atomically replaced. Nothing else changes.
+    """
+    with zipfile.ZipFile(path) as archive:
+        names = archive.namelist()
+        if "credentials.json" not in names:
+            return
+        credentials = archive.getinfo("credentials.json")
+        if credentials.file_size > 16384:
+            raise ValueError("Invalid token file.")
+        token = validate_token(
+            json.loads(archive.read(credentials).decode("utf-8"))["discord_token"]
+        )
+    token_file = path.with_name(path.name.removesuffix(".wabot.zip") + ".token.dpapi")
+    if not token_file.is_file():
+        atomic_write(token_file, protect_secret(token.encode("utf-8")))
+    descriptor, name = tempfile.mkstemp(prefix=".wabot-scrub-", dir=path.parent)
+    os.close(descriptor)
+    temporary = Path(name)
+    try:
+        with zipfile.ZipFile(path) as source, zipfile.ZipFile(temporary, "w") as target:
+            for entry in source.infolist():
+                if entry.filename == "credentials.json":
+                    continue
+                with source.open(entry) as src, target.open(copy.copy(entry), "w") as dst:
+                    shutil.copyfileobj(src, dst)
+        with temporary.open("r+b") as stream:
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 @dataclass(frozen=True)
 class DesktopProfile:
     directory: Path
@@ -228,6 +297,9 @@ class DesktopProfile:
         # Upgrades never replace an existing profile or its database/credentials.
         if self.config_path.exists():
             return
+        if not (seed / "config.json").is_file():
+            # A generic installer ships without settings; the launcher starts empty.
+            return
         if self.database_path.exists():
             raise ValueError(
                 "A bot database exists without config.json. Restore the configuration or use the data import in the launcher."
@@ -262,8 +334,19 @@ class DesktopProfile:
                 return
             # Retain the previous profile as a usable migration package before replacing it.
             if self.config_path.exists():
-                previous = self.directory / "backups" / f"before-import-{time.time_ns()}.wabot.zip"
-                self._export(previous)
+                backups = self.directory / "backups"
+                previous = backups / f"before-import-{time.time_ns()}.wabot.zip"
+                # No plain-text token in a copy nobody asked for; the DPAPI file stays
+                # protected beside it.
+                self._export(previous, include_token=False)
+                if self.token_path.is_file():
+                    atomic_write(
+                        previous.with_name(
+                            previous.name.removesuffix(".wabot.zip") + ".token.dpapi"
+                        ),
+                        self.token_path.read_bytes(),
+                    )
+                _rotate_import_backups(backups)
             with tempfile.TemporaryDirectory(
                 prefix="wabot-import-", dir=self.directory
             ) as temporary:
@@ -280,9 +363,9 @@ class DesktopProfile:
                     self.token_path.unlink(missing_ok=True)
                 (self.directory / "commands.sha256").unlink(missing_ok=True)
 
-    def _export(self, destination: Path) -> None:
+    def _export(self, destination: Path, *, include_token: bool = True) -> None:
         config = read_config(self.config_path)
-        token = self.token()
+        token = self.token() if include_token else ""
         destination.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="wabot-export-", dir=self.directory) as temporary:
             staging = Path(temporary)

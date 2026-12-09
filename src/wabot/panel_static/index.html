@@ -1,0 +1,970 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Cartel Pochven: site board, killboard and the 7.62 list for our Pochven group.">
+<title>Cartel Pochven</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="manifest" href="/manifest.webmanifest">
+<style>
+:root{--bg:#080506;--card:#150c0d;--card2:#1b0e10;--line:#3a1517;--line2:#5c1a1d;--row:#241112;--text:#f0e4e2;--muted:#a88f8c;--dim:#7d6563;--red:#e0262e;--red2:#8e1218;--amber:#f2a93b;--ok:#4cc38a;--kino:#4d9fff;--niarja:#ff4d55;--archee:#4cd17a;--c-3a0b0e:#3a0b0e;--a-224-38-46-035:rgba(224,38,46,.035);--a-8-5-6-88:rgba(8,5,6,.88);--c-0d0809:#0d0809;--a-242-169-59-35:rgba(242,169,59,.35);--a-224-38-46-5:rgba(224,38,46,.5);--c-1a0d00:#1a0d00;--c-b9a6a3:#b9a6a3;--c-111:#111;--c-a4562a:#a4562a;--a-224-38-46-12:rgba(224,38,46,.12);--c-1d3f6e:#1d3f6e;--c-6e1d20:#6e1d20;--c-1f5a35:#1f5a35;--c-1f5a3d:#1f5a3d;--c-6b4513:#6b4513;--c-fff:#fff4f2;--c-2a1517:#2a1517;--c-3a1d20:#3a1d20;--c-5c0b10:#5c0b10;--c-050304:#050304;--a-242-169-59-08:rgba(242,169,59,.08);--c-2a1a0b:#2a1a0b;--c-3a1012:#3a1012;--c-8e1218:#8e1218;--a-224-38-46-06:rgba(224,38,46,.06);--a-224-38-46-1:rgba(224,38,46,.1);--c-9fb2ff:#9fb2ff;--a-88-101-242-15:rgba(88,101,242,.15);--a-255-180-60-06:rgba(255,180,60,.06);--c-000:#060304;--c-1f5a3e:#1f5a3e;--a-0-0-0-6:rgba(0,0,0,.6);--c-120a0b:#120a0b}
+*{box-sizing:border-box}
+html{background:var(--bg);overflow-x:clip}
+body{overflow-x:clip}
+body{margin:0;color:var(--text);font:15px/1.45 "Segoe UI",system-ui,-apple-system,sans-serif;min-height:100vh;
+  background:radial-gradient(1200px 500px at 50% -200px,var(--c-3a0b0e) 0%,transparent 70%),
+  repeating-linear-gradient(60deg,transparent 0 38px,var(--a-224-38-46-035) 38px 39px),
+  repeating-linear-gradient(-60deg,transparent 0 38px,var(--a-224-38-46-035) 38px 39px),var(--bg)}
+a{color:var(--amber)}
+header{display:flex;align-items:center;gap:14px;padding:10px 20px;border-bottom:1px solid var(--line);background:var(--a-8-5-6-88);flex-wrap:wrap;position:sticky;top:0;z-index:5;backdrop-filter:blur(4px)}
+.logo{width:24px;height:22px;flex:none;background:var(--red);clip-path:polygon(50% 0,100% 100%,0 100%);box-shadow:0 0 18px var(--red)}
+h1{font-size:14px;letter-spacing:.22em;text-transform:uppercase;margin:0;white-space:nowrap}
+h1 span{color:var(--red)}
+nav{display:flex;gap:2px;flex:1;flex-wrap:nowrap;min-width:0}
+@media (max-width:1780px){header{row-gap:4px}header h1{margin-right:auto}nav{order:5;flex-basis:100%;flex-wrap:wrap}}
+nav button{background:none;border:0;border-bottom:2px solid transparent;color:var(--muted);padding:8px 11px;font:inherit;font-size:12px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;white-space:nowrap}
+nav button:hover{color:var(--text)}
+nav button.active{color:var(--text);border-color:var(--red)}
+nav button.admin{color:var(--dim)}
+nav button.admin.active{color:var(--text)}
+.bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:7px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;border:1px solid var(--line2);padding:5px 12px;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%);white-space:nowrap}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dim)}
+.dot.ok{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.bad{background:var(--red);box-shadow:0 0 8px var(--red)}.dot.warn{background:var(--amber)}
+.who{font-size:12px;color:var(--muted);letter-spacing:.06em;white-space:nowrap}
+select,textarea,input[type=text],input[type=password]{background:var(--c-0d0809);border:1px solid var(--line2);color:var(--text);padding:8px 10px;font:inherit;border-radius:0}
+select{padding:6px 8px;font-size:13px}
+input[type=text],input[type=password]{width:100%}
+.pwwrap{position:relative;display:block}.pwwrap input{padding-right:42px}
+.pweye{position:absolute;right:3px;top:50%;transform:translateY(-50%);width:36px;height:30px;background:none;border:0;color:var(--muted);font-size:17px;cursor:pointer;opacity:.55;filter:grayscale(1)}
+.pweye:hover,.pweye.on{opacity:1;filter:none}
+input:focus,textarea:focus,select:focus,button:focus-visible{outline:1px solid var(--red);outline-offset:1px}
+main{max-width:1180px;margin:0 auto;padding:20px}
+.label{font-size:11px;letter-spacing:.2em;text-transform:uppercase;color:var(--muted);margin:0 0 12px;display:flex;align-items:center;gap:10px}
+.label:after{content:"";flex:1;height:1px;background:linear-gradient(90deg,var(--line2),transparent)}
+.card{background:var(--card);border:1px solid var(--line);padding:16px;margin-bottom:18px}
+.systems{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:22px}
+.sys{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);padding:16px;position:relative;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
+.sys:before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--c)}
+.steps{padding-left:20px;line-height:1.6}.steps li{margin:4px 0}
+.siteacts{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;margin-top:14px}
+.siteacts input{width:90px}
+.siteacts .hint{color:var(--muted);font-size:13px}
+.sitebug{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:flex-end;margin-top:18px;padding-top:10px;border-top:1px dashed var(--line2)}
+.sitebug .bugbtn{font-size:11px;padding:6px 12px;opacity:.85}
+.sitebug .bugask{flex-basis:100%;margin:0;color:var(--amber);font-size:13px;text-align:right}
+.bugnote{color:var(--amber)}
+.chatlist{max-height:var(--chat-h,300px);overflow-y:auto;display:flex;flex-direction:column;gap:2px;padding-right:4px;margin-bottom:10px}
+.chatmsg{position:relative;padding:5px 8px 5px 50px;border-left:2px solid transparent;font-size:14px;min-height:42px;flex-shrink:0}
+.chatmsg>.av{position:absolute;left:8px;top:6px;width:32px;height:32px}
+img.av{border-radius:50%;object-fit:cover;flex:none;background:var(--bg);vertical-align:middle}
+.who img.av{width:24px;height:24px;margin-right:7px}
+.chatonline .op{display:inline-flex;align-items:center;gap:4px}
+.chatonline img.av{width:18px;height:18px}
+#users img.av{width:24px;height:24px;margin-right:8px}
+.avpick{display:flex;gap:16px;align-items:center;flex-wrap:wrap}
+.avpick img.av{width:88px;height:88px;border:1px solid var(--line2)}
+@media (max-width:600px){.avpick{align-items:flex-start}.avpick img.av{width:64px;height:64px}}
+.chatmsg:nth-child(odd){background:var(--a-224-38-46-035)}
+.chatmsg .head{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+.chatmsg .body{overflow-wrap:anywhere;white-space:pre-wrap;margin-top:1px}
+.chatmsg .edited{color:var(--dim);font-size:11px}
+.chatmsg .pic{margin-top:4px}
+.chatmsg.mention{background:var(--a-242-169-59-08);border-left-color:var(--amber)}
+.chatmsg .body .at{color:var(--amber);font-weight:600}
+.sysref{color:var(--text);font-weight:600;text-decoration:underline dotted;text-underline-offset:3px;cursor:pointer}
+.chatmsg .quote{font-size:12px;color:var(--muted);border-left:2px solid var(--line2);padding:1px 8px;margin:2px 0 3px;cursor:pointer;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chatmsg .quote b{font-size:12px}
+.chatmsg .acts{position:absolute;top:2px;right:6px;display:none;gap:2px;background:var(--card);border:1px solid var(--line2);padding:1px 3px}
+.chatmsg:hover .acts,.chatmsg.open .acts{display:flex}
+.chatmsg .acts button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 5px;line-height:1}
+.chatmsg .acts button:hover{color:var(--text);background:var(--a-224-38-46-12)}
+.chatmsg .acts .picker{display:flex;gap:1px;border-left:1px solid var(--line2);margin-left:2px;padding-left:2px}
+.chatmsg .acts .more{font-size:12px;letter-spacing:-.05em}
+.chatmsg .reactmenu{position:absolute;top:calc(100% + 3px);right:-1px;z-index:20;display:grid;grid-template-columns:repeat(6,32px);gap:2px;background:var(--card);border:1px solid var(--line2);box-shadow:0 10px 24px var(--a-0-0-0-6);padding:5px}
+.chatmsg .reactmenu button{font-size:18px;padding:4px 0}
+.chatmsg .reactmenu.up{top:auto;bottom:calc(100% + 3px)}
+.chatmsg .reacts{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.chatmsg .answers{display:flex;gap:4px;flex-wrap:wrap;margin:4px 0 2px}
+.chatmsg .answers button{background:var(--c-0d0809);border:1px solid var(--line2);color:var(--text);padding:3px 9px;font:inherit;font-size:12px;letter-spacing:.04em;cursor:pointer}
+.chatmsg .answers button:hover{border-color:var(--amber)}
+.chatmsg .answers button.mine{border-color:var(--ok);background:color-mix(in srgb,var(--ok) 16%,transparent)}
+.chatmsg .answers button b{font-weight:600;color:var(--amber);margin-left:4px}
+.chatmsg .answered{font-size:12px;color:var(--muted);margin:2px 0}
+.chatmsg .reacts button{background:var(--c-0d0809);border:1px solid var(--line2);color:var(--text);border-radius:10px;padding:1px 8px;font-size:13px;cursor:pointer}
+.chatmsg .reacts button.mine{border-color:var(--amber);background:var(--a-242-169-59-08)}
+.chatmsg.flash{animation:flash 1.2s}
+@keyframes flash{from{background:var(--a-242-169-59-35)}}
+.chatonline{font-size:12px;color:var(--muted);margin:-4px 0 8px;display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chatonline:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--ok);box-shadow:0 0 6px var(--ok)}
+.chatbar{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--muted);margin-bottom:8px;border-left:2px solid var(--amber);padding:3px 8px;background:var(--a-242-169-59-08)}
+.chatbar span{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.chatbar button{background:none;border:0;color:var(--muted);cursor:pointer}
+.chatmuted{font-size:13px;color:var(--red);margin-bottom:8px}
+.chatbell{margin-left:auto;background:none;border:0;color:var(--muted);cursor:pointer;font-size:12px;letter-spacing:.1em;text-transform:uppercase;padding:0}
+.chatbell:hover{color:var(--text)}
+nav button .badge{display:inline-block;min-width:17px;padding:0 5px;margin-left:6px;border-radius:9px;background:var(--red);color:var(--c-fff);font-size:10px;letter-spacing:0;line-height:16px;text-align:center}
+nav button .badge.at{background:var(--amber);color:var(--c-111)}
+.chatmsg.mine{border-left-color:var(--red)}
+.chatmsg time{color:var(--dim);font:12px ui-monospace,Consolas,monospace}
+.chatmsg b{color:var(--amber);font-weight:600;white-space:nowrap}
+.chatform{display:flex;gap:8px;flex-wrap:wrap}
+.chatform input[type=text]{flex:1 1 120px;min-width:0}
+.chatform #chatSend{padding-left:14px;padding-right:14px;flex:none}
+.chaticon{background:var(--c-0d0809);border:1px solid var(--line2);color:var(--text);font-size:18px;line-height:1;padding:0 10px;cursor:pointer}
+.chaticon:hover,.chaticon.on{border-color:var(--red)}
+.chatemoji{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:2px;background:var(--c-0d0809);border:1px solid var(--line2);padding:6px;margin-bottom:8px;max-height:170px;overflow-y:auto}
+.chatemoji button{background:none;border:0;font-size:22px;line-height:1;padding:6px 0;cursor:pointer}
+.chatemoji button:hover{background:var(--a-224-38-46-12)}
+.chatsuggest{display:flex;flex-direction:column;background:var(--c-0d0809);border:1px solid var(--line2);margin-bottom:8px;max-width:340px}
+.chatsuggest button{display:flex;align-items:center;gap:10px;background:none;border:0;color:var(--text);font:inherit;font-size:14px;text-align:left;padding:5px 10px;cursor:pointer}
+.chatsuggest button .e{font-size:20px;width:26px;text-align:center}
+.chatsuggest button.on,.chatsuggest button:hover{background:var(--a-224-38-46-12)}
+.chatsuggest button.on{box-shadow:inset 2px 0 var(--red)}
+.chatpending{display:flex;align-items:center;gap:10px;margin-bottom:8px;font-size:13px;color:var(--muted)}
+.chatpending img{height:56px;max-width:120px;object-fit:cover;border:1px solid var(--line2)}
+.chatpending button{background:none;border:0;color:var(--muted);cursor:pointer;font-size:15px}
+.chatmsg .pic img{display:block;max-width:min(100%,360px);max-height:260px;border:1px solid var(--line2);cursor:zoom-in}
+.chatmsg .gone{color:var(--dim);font-style:italic}
+.lightbox{position:fixed;inset:0;z-index:20;background:var(--a-0-0-0-6);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+.lightbox img{max-width:100%;max-height:100%;border:1px solid var(--line2)}
+.sys.site{margin-bottom:14px;padding:20px 22px}
+.sys.site .big{font-size:40px}
+.sys.quiet{opacity:.72}
+.sys h2{margin:0;font-size:20px;letter-spacing:.18em;text-transform:uppercase}
+.sys .state{font-size:11px;letter-spacing:.18em;text-transform:uppercase;margin:4px 0 12px;color:var(--c)}
+.big{font:600 32px/1.1 ui-monospace,Consolas,monospace;color:var(--amber);text-shadow:0 0 14px var(--a-242-169-59-35);overflow-wrap:anywhere}
+.big.hot{color:var(--red);text-shadow:0 0 14px var(--a-224-38-46-5)}
+.big.calm{color:var(--text);text-shadow:none}
+.sub{color:var(--muted);font-size:13px;margin-top:6px;min-height:1.4em}
+dl{display:grid;grid-template-columns:max-content 1fr;gap:3px 14px;margin:14px 0 0;font-size:13px}
+dt{color:var(--muted)}dd{margin:0}
+.grid2{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);text-align:left;font-weight:500;padding:0 6px 8px}
+td{padding:8px 6px;border-top:1px solid var(--row);vertical-align:top}
+th.n,td.n{text-align:right;font-variant-numeric:tabular-nums}
+td.total{color:var(--amber);font-weight:700}
+.rk{width:26px;height:22px;display:inline-grid;place-items:center;font-size:12px;font-weight:700;background:var(--line);clip-path:polygon(50% 0,100% 100%,0 100%);padding-top:6px}
+.rk.p1{background:var(--amber);color:var(--c-1a0d00)}.rk.p2{background:var(--c-b9a6a3);color:var(--c-111)}.rk.p3{background:var(--c-a4562a)}
+.chips{display:flex;gap:6px;margin-bottom:12px;flex-wrap:wrap}
+.chips button{font:inherit;font-size:11px;letter-spacing:.14em;text-transform:uppercase;padding:5px 11px;border:1px solid var(--line);background:none;color:var(--muted);cursor:pointer}
+.chips button.active{border-color:var(--red);color:var(--text);background:var(--a-224-38-46-12)}
+.tag{display:inline-block;font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:2px 8px;border:1px solid}
+.tag.kino{color:var(--kino);border-color:var(--c-1d3f6e)}.tag.niarja{color:var(--niarja);border-color:var(--c-6e1d20)}.tag.archee{color:var(--archee);border-color:var(--c-1f5a35)}
+.status{font-size:11px;letter-spacing:.12em;font-weight:700;padding:2px 8px;border:1px solid}
+.status.SAFE{color:var(--ok);border-color:var(--c-1f5a3d)}.status.LOW{color:var(--amber);border-color:var(--c-6b4513)}.status.STOP,.status.ERR{color:var(--red);border-color:var(--c-6e1d20)}
+.muted{color:var(--muted)}.small{font-size:12px}
+.empty{color:var(--muted);font-size:14px;padding:6px 0}
+button.btn{background:var(--red2);color:var(--c-fff);border:1px solid var(--red);padding:8px 16px;font:inherit;font-size:13px;letter-spacing:.1em;text-transform:uppercase;cursor:pointer;clip-path:polygon(8px 0,100% 0,calc(100% - 8px) 100%,0 100%)}
+button.btn:hover{background:var(--red)}
+button.btn.secondary{background:var(--c-2a1517);border-color:var(--line2)}
+button.btn.secondary:hover{background:var(--c-3a1d20)}
+button.btn.danger{background:var(--c-5c0b10)}
+button.btn:disabled{background:var(--row);color:var(--muted);border-color:var(--line);cursor:not-allowed}
+button.btn:active:not(:disabled){transform:translateY(1px)}
+button:active:not(:disabled){filter:brightness(.9)}
+a:focus-visible,summary:focus-visible,[tabindex]:focus-visible{outline:1px solid var(--red);outline-offset:1px}
+h1,h2,h3{text-wrap:balance}
+label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;letter-spacing:.04em}
+.check{display:flex;align-items:center;gap:8px;margin:8px 0;color:var(--text);font-size:14px;letter-spacing:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:0 12px}
+pre.log{background:var(--c-050304);border:1px solid var(--line);padding:10px;height:60vh;overflow:auto;font:12px/1.4 ui-monospace,Consolas,monospace;white-space:pre-wrap;word-break:break-word;margin:0}
+pre.audit{max-height:40vh;height:auto}
+.preview{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 14px;margin-bottom:16px;border:1px dashed var(--amber);background:var(--a-242-169-59-08);color:var(--amber);font-size:13px;letter-spacing:.06em}
+.preview.hidden{display:none}
+#viewAs{max-width:170px}
+.roles td,.roles th{text-align:center}.roles td:first-child,.roles th:first-child{text-align:left}
+.notice{padding:10px 12px;margin-bottom:16px;display:none;border:1px solid}
+.notice.show{display:block}
+/* Audit 2: a notice never scrolls the page; when the top of the page is out of sight it
+   floats at the top of the screen instead (tap to close). */
+.notice.float{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:60;width:min(640px,calc(100vw - 24px));margin:0;box-shadow:0 6px 24px rgba(0,0,0,.5);cursor:pointer}
+.notice.info{background:var(--c-2a1a0b);border-color:var(--c-6b4513)}
+.notice.error{background:var(--c-3a1012);border-color:var(--c-8e1218)}
+.notice .btn{margin-left:12px}
+#login{max-width:380px;margin:12vh auto;padding:24px}
+#login .logo{width:40px;height:36px;margin:0 auto 14px}
+#login h1{text-align:center;margin-bottom:12px}
+.hidden{display:none!important}
+.kb{width:100%;border-collapse:collapse}
+.plist th{cursor:pointer;white-space:nowrap}.plist th.on{color:var(--text)}
+.plist td{font-size:13px}.plist .who2{display:flex;align-items:center;gap:8px}
+.plist img{display:block;border:1px solid var(--line)}
+.plist a{color:inherit}
+.lgrid{display:grid;grid-template-columns:270px minmax(0,1fr);gap:18px;align-items:start}
+.lside{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+.plinks{display:flex;flex-direction:column;margin-top:10px}
+.plinks button{display:flex;justify-content:space-between;gap:8px;text-align:left;background:none;border:0;border-left:2px solid transparent;color:var(--muted);padding:7px 8px;font:inherit;font-size:13px;cursor:pointer}
+.plinks button:hover{color:var(--text);background:var(--a-224-38-46-06)}
+.plinks button.active{color:var(--text);border-left-color:var(--red);background:var(--a-224-38-46-1)}
+.plinks .cnt{color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+.plinks .sep{border-top:1px solid var(--row);margin:6px 0}
+.pv h3{font-size:22px;margin:0 0 8px;letter-spacing:.02em}
+.pv h4{font-size:15px;margin:22px 0 6px;padding-top:14px;border-top:1px solid var(--row);color:var(--amber)}
+.pv p{margin:4px 0;line-height:1.5}
+.pv .li{display:flex;gap:8px;margin:5px 0;line-height:1.5}.pv .li:before{content:"•";color:var(--dim)}
+.pv .gap{height:8px}
+.pv a{color:inherit}.pv .mention{color:var(--c-9fb2ff);cursor:pointer;background:var(--a-88-101-242-15);padding:0 3px}
+.pv .names{display:flex;flex-wrap:wrap;gap:4px 6px;margin:4px 0 2px}
+.pv .pilot{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--row);padding:2px 6px 2px 2px;font-size:12px;text-decoration:none}
+.pv .pilot img{display:block}
+.pv .pilot.hit{border-color:var(--amber);color:var(--amber)}
+.pv .pilot.drag{cursor:grab}.pv .pilot.site{border-style:dashed;border-color:var(--line2)}.pv .packbox{border:1px dashed transparent;margin:0 -8px;padding:0 8px 6px}
+#postView.dragging .packbox{border-color:var(--line2)}#postView.dragging .packbox.over{border-color:var(--amber);background:var(--a-255-180-60-06)}
+.plist .own{cursor:pointer;text-decoration:underline dotted}
+@media (max-width:860px){.lgrid{grid-template-columns:minmax(0,1fr)}#listTable{display:block;overflow-x:auto}.lside{position:static;max-height:280px}}
+.plist{width:100%}.plist td{overflow-wrap:break-word}.plist .nw{white-space:nowrap;overflow-wrap:normal}.plist .sub{color:var(--muted);font-size:11px}
+.plist .pick{width:100%;min-width:140px;max-width:340px}.plist .newpack{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.plist .newpack input{min-width:110px;flex:1}
+.npack{border:1px solid var(--line);border-radius:8px;padding:10px;margin:10px 0}.npack .row input{min-width:140px}.tag{display:inline-block;font-size:11px;padding:0 6px;border-radius:6px;border:1px solid var(--amber);color:var(--amber);margin-left:6px;white-space:nowrap}
+.pv .packbox .rm{margin-left:8px;font-size:12px;padding:2px 8px}.plist .btn:disabled{background:var(--row);color:var(--muted);border-color:var(--line);cursor:not-allowed}
+.plist .sub.bad{color:var(--red)}
+.plist .left{color:var(--red);font-size:11px;margin-left:4px}
+.chg{display:flex;gap:8px;font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)}.chg .t{color:var(--muted);white-space:nowrap}
+.st-active{color:var(--ok)}.st-inactive{color:var(--muted)}.st-banned{color:var(--red)}
+.rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:10px}
+.rgrid div{display:flex;align-items:center;gap:8px;font-size:13px;border:1px solid var(--row);padding:4px}
+.rgrid img{display:block;border:1px solid var(--line)}
+.kb .ours{color:var(--amber)}
+.kb tr.km{cursor:pointer}
+.kb tr.km:hover td{background:var(--a-224-38-46-06)}
+.kb tr.km.open td{background:var(--a-242-169-59-08)}
+.kb td{vertical-align:middle}
+.kb img,.kd img{display:block;background:var(--c-000);border:1px solid var(--line)}
+.kb .kw{line-height:1.35}.kb .kw b{color:var(--text)}
+.kb .grp{color:var(--muted);font-size:12px}
+.kb .isk{color:var(--amber);font-weight:700;white-space:nowrap}
+.kb .isk.big1{color:var(--red)}
+.side{font-size:10px;letter-spacing:.14em;padding:1px 6px;border:1px solid;margin-right:6px}
+.side.s-kill{color:var(--ok);border-color:var(--c-1f5a3e)}.side.s-loss{color:var(--red);border-color:var(--red2)}
+.kd .head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.kd .head h3{margin:0;font-size:20px}
+.kd .vals{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin:10px 0 16px}
+.kd .vals div{border:1px solid var(--line);padding:8px 10px}
+.kd .vals b{display:block;font-size:18px;color:var(--amber)}
+.fb{font-size:10px;letter-spacing:.14em;color:var(--red);border:1px solid var(--red2);padding:0 5px;margin-left:6px}
+.dmg{height:3px;background:var(--red2);margin-top:4px}.dmg i{display:block;height:100%;background:var(--red)}
+@media (max-width:860px){.kb .hide-sm{display:none}.kb{font-size:13px;letter-spacing:0}.kb td{padding:7px 3px}.kb .kw{overflow-wrap:anywhere;word-break:break-word}.kb{table-layout:fixed}.kb td:first-child{width:42px}.kb tr.km td:nth-last-child(2){width:70px}.kb tr.km td:last-child{width:74px}#killStats{grid-template-columns:1fr 1fr}.kd .head img{width:64px;height:64px}}
+.kgrid{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;align-items:start}
+.kgrid.open{grid-template-columns:minmax(0,1fr) 430px}
+.kgrid.open .kb .hide-open{display:none}
+.kgrid>.card{margin-bottom:0}
+#killDetail{position:sticky;top:calc(var(--hh,60px) + 12px);max-height:calc(100vh - var(--hh,60px) - 24px);overflow-y:auto;overscroll-behavior:contain}
+.kclose{position:sticky;top:4px;float:right;z-index:2;background:var(--card);border:1px solid var(--line);color:var(--text);width:34px;height:34px;font-size:18px;line-height:1;cursor:pointer;padding:0}
+.kclose:hover{border-color:var(--red);color:var(--red)}
+.kd .head{padding-right:40px}
+.kshade{display:none}
+.kd .kb{table-layout:fixed}.kd .kb th:first-child{width:44px}.kd .kb th:nth-child(3){width:44px}.kd .kb th:last-child{width:112px}.kd .kb td.n span{white-space:nowrap}.kd .kb .kw{overflow-wrap:anywhere}
+.kd .head .row img{width:32px!important;height:32px!important}
+@media (max-width:1100px){.kgrid.open{grid-template-columns:minmax(0,1fr)}.kgrid.open .kb .hide-open{display:table-cell}#killDetail{position:fixed;top:0;right:0;bottom:0;width:min(480px,100%);max-height:none;z-index:50;margin:0;border-width:0 0 0 1px;box-shadow:-18px 0 40px var(--a-0-0-0-6)}.kshade{display:block;position:fixed;inset:0;z-index:49;background:var(--a-0-0-0-6)}}
+@media (max-width:860px){.kgrid.open .kb .hide-open{display:none}}
+.kill{display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-top:1px solid var(--row);font-size:14px;flex-wrap:wrap}
+.kill b{color:var(--red)}
+.locations{font-size:12px;color:var(--muted);margin-top:4px}
+.mono{font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);padding:12px 14px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%)}
+.kpi .v{font:600 24px/1.2 ui-monospace,Consolas,monospace;color:var(--amber);margin-top:4px}
+.kpi .k{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted)}
+.kpi .h{font-size:12px;color:var(--muted);margin-top:2px}
+.bars{display:flex;align-items:flex-end;gap:3px;height:140px;padding-top:8px}
+.bars div{flex:1;background:linear-gradient(180deg,var(--red),var(--red2));min-height:2px;position:relative}
+.bars div:hover{background:var(--amber)}
+.axis{display:flex;gap:3px;font-size:10px;color:var(--dim);margin-top:4px}
+.axis span{flex:1;text-align:center;overflow:hidden}
+.results{position:absolute;left:0;right:0;top:100%;background:var(--c-120a0b);border:1px solid var(--line2);z-index:10;max-height:320px;overflow:auto}
+.results button{display:block;width:100%;text-align:left;background:none;border:0;border-top:1px solid var(--row);color:var(--text);padding:8px 10px;font:inherit;font-size:14px;cursor:pointer}
+.results button:hover{background:var(--c-2a1517)}
+.watchgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:12px;margin-top:12px}
+.witem{border:1px solid var(--line);background:var(--card2);padding:14px;position:relative}
+.witem:before{content:"";position:absolute;inset:0 auto 0 0;width:3px;background:var(--v,var(--dim))}
+.witem h3{margin:0 30px 2px 0;font-size:15px}
+.witem .x{position:absolute;top:8px;right:8px;background:none;border:0;color:var(--muted);font-size:18px;cursor:pointer}
+.verdict{font-size:12px;letter-spacing:.14em;text-transform:uppercase;font-weight:700;color:var(--v)}
+.witem dl{grid-template-columns:max-content 1fr max-content 1fr;font-size:12.5px}
+.spark{width:100%;height:46px;margin-top:10px;display:block}
+.posbar{height:6px;background:var(--c-2a1517);margin-top:10px;position:relative}
+.posbar i{position:absolute;top:-3px;width:3px;height:12px;background:var(--v)}
+@media (max-width:860px){.systems,.grid2{grid-template-columns:1fr}main{padding:14px}nav{order:5;flex-basis:100%;flex-wrap:wrap}nav button{padding:7px 8px;letter-spacing:.08em}header{padding:10px 14px;position:static}.hide-sm{display:none}}
+/* Languages and map chat pings (2026-12-01) */
+.langpick{display:flex;align-items:center;gap:10px;margin-top:14px;justify-content:flex-end}
+.langpick label{margin:0;font-size:12px;color:var(--muted)}
+.chatpings{background:var(--c-0d0809);border:1px solid var(--line2);padding:8px;margin-bottom:8px;max-height:46vh;overflow-y:auto}
+.pingwhere{gap:6px;flex-wrap:nowrap}.pingwhere select{flex:1;min-width:0}.pingwhere input{width:96px;flex:none}
+[data-ic]::before{content:attr(data-ic);margin-right:.5em;letter-spacing:0;font-size:1.05em;text-transform:none}
+.chatsound label{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:13px;cursor:pointer}
+.chatsound input[type=range]{flex:1}
+.chatsound .row{gap:6px;flex-wrap:wrap;margin-top:8px}
+.pinghead{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:8px 0 4px}
+.pingmenu{position:fixed;z-index:80;width:min(440px,calc(100vw - 12px));max-height:calc(100vh - 12px);overflow-y:auto;background:var(--card);border:1px solid var(--line2);box-shadow:0 12px 32px var(--a-0-0-0-6);padding:8px}
+.pingmenu .pmhead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.pingmenu .pmhead b{font-size:15px;letter-spacing:.06em;text-transform:uppercase;margin-right:auto}
+.pingmenu .pmhead input{width:92px}
+.pingmenu .pmclear{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;padding:9px;background:var(--c-2a1517);border:1px solid var(--red);color:var(--text);font:inherit;font-size:13px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.pingmenu .pmclear:hover{background:var(--red)}
+.pingmenu .pmgates{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.pingmenu .pmgates button{padding:9px 8px;background:var(--card2);border:1px solid var(--line2);color:var(--text);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.pingmenu .pmgates button:hover{border-color:var(--red)}
+.chatlist .newline{flex-shrink:0;display:flex;align-items:center;gap:8px;margin:4px 0;color:var(--red);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.chatlist .newline::before,.chatlist .newline::after{content:"";flex:1;border-top:1px solid var(--red)}
+.pinggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:4px}
+.pinggrid button{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line2);border-left:3px solid var(--k);color:var(--text);font:inherit;font-size:12px;text-align:left;padding:6px 7px;cursor:pointer;line-height:1.2}
+.pinggrid button:hover{background:var(--c-2a1517);border-color:var(--k)}
+.pinggrid button:disabled{opacity:.45;cursor:not-allowed}
+.pinggrid button .e{font-size:16px;flex:none}
+.chatmsg .ping{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0;padding:4px 8px;border-left:3px solid var(--k);background:linear-gradient(90deg,color-mix(in srgb,var(--k) 18%,transparent),transparent);font-size:14px}
+.chatmsg .ping .e{font-size:18px}
+.chatmsg .ping .pl{font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--k)}
+.chatmsg .ping button{background:none;border:0;border-bottom:1px dotted var(--line2);color:var(--text);font:inherit;font-weight:600;cursor:pointer;padding:0;letter-spacing:.06em;text-transform:uppercase}
+.chatmsg .ping button:hover{color:var(--amber)}
+.chatmsg .ping .cnt{font:600 13px ui-monospace,Consolas,monospace;color:var(--amber)}
+.mapside .chat{margin:0}.mapside .chatlist{max-height:var(--chat-h,40vh)}
+.chatgrip{height:9px;margin:-6px 0 6px;cursor:ns-resize;position:relative;touch-action:none}
+.chatgrip::after{content:"";position:absolute;left:calc(50% - 22px);top:3px;width:44px;height:3px;border-radius:2px;background:var(--line2)}
+.chatgrip:hover::after,.chatgrip.on::after{background:var(--red)}
+.mapsplit{cursor:ew-resize;position:relative;touch-action:none}
+.mapsplit::after{content:"";position:absolute;top:calc(50% - 24px);left:2px;width:3px;height:48px;border-radius:2px;background:var(--line2)}
+.mapsplit:hover::after,.mapsplit.on::after{background:var(--red)}
+.uisize{display:inline-flex;border:1px solid var(--line2)}
+.uisize button{background:transparent;border:0;color:var(--muted);font:600 12px/1 inherit;padding:6px 8px;cursor:pointer;min-width:30px}
+.uisize button+button{border-left:1px solid var(--line2)}
+.uisize button:hover{color:var(--text);background:var(--a-224-38-46-1)}
+.mapsvg .pingmark{font-size:22px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.mapsvg .pingring{fill:none;transform-box:fill-box;transform-origin:center;stroke-width:3;animation:ring 1.2s ease-out infinite;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.mapsvg .pingring{animation:none;opacity:.7}}
+/* Pochven map (2026-12-01) */
+body.widemain main{max-width:none;padding:0}
+@media (min-width:861px){body.widemain .mapwrap:not(.full){height:var(--map-h,calc(100vh - 120px));min-height:360px}}
+body.widemain .mapwrap:not(.full) .mapstage{border:0}
+body.widemain .mapwrap:not(.full):not(.float){gap:0}
+body.widemain .mapwrap:not(.full):not(.float) .mapside{padding:8px 8px 8px 0}
+body.widemain #notice:not(:empty){position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--head-h,110px) + 8px);z-index:950;width:min(720px,calc(100vw - 24px));margin:0}
+@media (min-width:861px){body.widemain{overflow:hidden}}
+.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 7px var(--side,340px);gap:4px;height:calc(100vh - 150px);min-height:520px}
+.mapwrap.noside{grid-template-columns:minmax(0,1fr)}.mapwrap.noside .mapside,.mapwrap.noside .mapsplit{display:none}
+.mapwrap.full{position:fixed;inset:0;z-index:60;height:auto;padding:10px;background:var(--bg)}
+.mapwrap:fullscreen{height:100vh;padding:10px;background:var(--bg)}
+.mapstage{position:relative;min-width:0;background:radial-gradient(900px 500px at 50% 40%,var(--c-3a0b0e) 0%,transparent 75%),var(--c-050304);border:1px solid var(--line);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.mapstage.drag{cursor:grabbing}
+.mapstage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.maptools{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;pointer-events:none;z-index:2}
+.maptools>*{pointer-events:auto}
+.maptools input{width:170px;padding:6px 9px;font-size:13px;background:var(--a-8-5-6-88)}
+.mapbtn{background:var(--a-8-5-6-88);border:1px solid var(--line2);color:var(--text);font:inherit;font-size:12px;letter-spacing:.1em;text-transform:uppercase;min-width:32px;height:32px;padding:0 10px;cursor:pointer}
+.mapbtn:hover{border-color:var(--red);background:var(--c-2a1517)}
+.mapbtn.on{border-color:var(--amber);color:var(--amber)}
+.mapbtn.big{font-size:17px;padding:0;letter-spacing:0}
+.maptools .gap{flex:1}
+.maplegend{position:absolute;left:10px;bottom:10px;display:flex;gap:12px;flex-wrap:wrap;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);background:var(--a-8-5-6-88);border:1px solid var(--line);padding:6px 10px;pointer-events:none;z-index:2}
+.maplegend span{display:inline-flex;align-items:center;gap:6px}
+.maplegend i{width:10px;height:10px;display:inline-block}
+.maplegend i.k{height:3px;width:14px}
+.maplegend i.n{border-radius:50%}
+.mapside{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto}
+/* Windows on the map (2026-12-01, like Wanderer): docked in the side panel, or floating over the
+   map where each one is dragged by its bar, resized from its corner, folded or hidden. */
+.mw{display:contents}.mwbar{display:none}.mw.off{display:none}
+.mapwrap.float{display:block;position:relative}
+.mapwrap.float .mapstage{position:absolute;inset:0}
+.mapwrap.float .mapsplit{display:none}
+.mapwrap.float .mapside{display:contents}
+.mapwrap.float .mw{display:flex;flex-direction:column;position:absolute;z-index:3;min-width:300px;min-height:34px;background:var(--a-8-5-6-88);border:1px solid var(--line2);box-shadow:0 10px 28px var(--a-0-0-0-6);resize:both;overflow:hidden;backdrop-filter:blur(3px)}
+.mapwrap.float .mw.off,.mw.na{display:none!important}
+.mapwrap.float .maptools{z-index:900}
+.mapwrap.float .mw.moving{opacity:.85;box-shadow:0 14px 36px var(--a-0-0-0-6),0 0 0 1px var(--red)}
+.mapwrap.float #mapChatSlot .chatlist{height:auto}
+.mapwrap.float .mwbar{display:flex;align-items:center;gap:2px;flex:none;height:30px;padding:0 4px 0 10px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);background:var(--c-2a1517);border-bottom:1px solid var(--line2);cursor:move;user-select:none;touch-action:none}
+.mapwrap.float .mwbar .t{margin-right:auto}
+.mwbar button{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;width:26px;height:26px;cursor:pointer;letter-spacing:0}
+.mwbar button:hover{color:var(--text)}
+.mapwrap.float .mwbody{flex:1;min-height:0;overflow:auto}
+.mapwrap.float .mw .card{margin:0;border:0;background:transparent;box-shadow:none}
+.mapwrap.float .mw.min{height:auto!important;min-height:0;resize:none}.mapwrap.float .mw.min .mwbody{display:none}
+.mapwrap.float .mw[data-w=chat] .mwbody{display:flex;flex-direction:column;overflow:hidden}
+.mapwrap.float .mw[data-w=chat].min .mwbody{display:none}
+.mapwrap.float #mapChatSlot{flex:1;min-height:0;display:flex;flex-direction:column}
+.mapwrap.float #mapChatSlot .chat{flex:1;min-height:0;display:flex;flex-direction:column}
+.mapwrap.float #mapChatSlot .chatlist{flex:1;max-height:none;min-height:60px}
+.mapwrap.float #mapChatSlot .chatgrip{display:none}
+.mapwrap.float .mw[data-w=chat] #chatCard>.label{display:none}
+.mwmenuwrap{position:relative}
+.mwmenu{position:absolute;top:36px;right:0;z-index:9;min-width:230px;background:var(--card);border:1px solid var(--line2);box-shadow:0 10px 28px var(--a-0-0-0-6);padding:6px;display:flex;flex-direction:column;gap:2px}
+.mwmenu.hidden{display:none}
+.mwmenu label,.mwmenu button{display:flex;align-items:center;gap:8px;background:none;border:0;color:var(--text);font:inherit;font-size:13px;text-align:left;padding:6px 8px;cursor:pointer}
+.mwmenu label:hover,.mwmenu button:hover{background:var(--c-2a1517)}
+.mwmenu label{margin:0;justify-content:flex-start;letter-spacing:.02em}.mwmenu label input{width:auto;flex:none;margin:0;padding:0}.mwmenu label span{flex:1}
+.mapwrap.float #mapNotesCard>.label{display:none}.mwbar .n{color:var(--amber);margin-left:6px}
+.mwmenu hr{border:0;border-top:1px solid var(--line2);margin:4px 0}
+.mapside .card{margin:0}
+.mapsys h3{margin:0;font-size:20px;letter-spacing:.16em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.mapsys h3:before{content:"";width:4px;height:20px;background:var(--c)}
+.mapsys .sub{font-size:12px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin:4px 0 10px}
+.mapsys .gates{font-size:13px;color:var(--muted);margin-bottom:12px}
+.mapsys .gates button{background:none;border:0;color:var(--text);cursor:pointer;font:inherit;padding:0;border-bottom:1px dotted var(--line2)}
+.mapsys .gates button:hover{color:var(--amber);border-color:var(--amber)}
+.kinds{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.kinds button{flex:1;min-width:70px;background:var(--c-0d0809);border:1px solid var(--line2);color:var(--muted);font:inherit;font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:6px 4px;cursor:pointer}
+.kinds button.on{color:var(--text);border-color:var(--k);background:var(--c-2a1517);box-shadow:inset 0 -2px 0 var(--k)}
+.noteform{display:flex;flex-direction:column;gap:8px}
+.noteform .row{flex-wrap:nowrap}.noteform .row select{flex:1}
+.notes{display:flex;flex-direction:column;gap:6px}
+.note{display:grid;grid-template-columns:20px 1fr auto;gap:4px 9px;align-items:start;padding:7px 8px;background:var(--a-224-38-46-035);border-left:2px solid var(--k)}
+.note .kd{width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--k) 22%,transparent);border:1px solid var(--k);display:grid;place-items:center;font-size:11px;line-height:1;margin-top:1px}
+.note .tx{overflow-wrap:anywhere;font-size:14px}
+.note .tx b{letter-spacing:.08em;text-transform:uppercase;font-size:12px;cursor:pointer;margin-right:6px}
+.note .tx b:hover{color:var(--amber)}
+.note .by{grid-column:2/4;font-size:11px;color:var(--dim)}
+.note .x{background:none;border:0;color:var(--dim);cursor:pointer;font-size:14px;padding:0 2px}
+.note .x:hover{color:var(--red)}
+.mapsvg .gate{stroke:var(--line2);stroke-width:2.5}
+.mapsvg .gate.cross{stroke-dasharray:7 6;stroke:var(--c-6e1d20)}
+.mapsvg .gate.lit{stroke:var(--amber);stroke-width:3.5}
+.mapsvg .gate.camp{stroke:var(--red);stroke-width:4;stroke-dasharray:none}
+.mapsvg .gatehit{stroke:transparent;stroke-width:16;cursor:context-menu}
+.mapsvg .gatehit:hover{stroke:var(--a-224-38-46-1)}
+.mapsvg .gateping{cursor:pointer}
+.mapsvg .gatepad{fill:transparent;stroke:none}
+#mapStage{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@media (pointer:coarse){.chatmsg .answers button{min-height:36px;padding-left:10px;padding-right:10px}}
+.mapsvg .gatemark{font-size:18px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.mapsvg .gatering{fill:none;stroke-width:2.5;animation:ring 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.mapsvg .gatering{animation:none;opacity:.7}}
+.mapsvg .krai{font:700 27px "Segoe UI",system-ui,sans-serif;letter-spacing:.4em;text-anchor:middle;opacity:.2;text-transform:uppercase}
+.mapsvg .sysg{cursor:pointer;outline:none}
+.mapsvg .sysg:focus-visible .box{stroke:var(--text);stroke-width:3}
+.mapsvg .box{fill:var(--card2);stroke:var(--line2);stroke-width:1.5}
+.mapsvg .sysg:hover .box{fill:var(--c-2a1517);stroke:var(--text)}
+.mapsvg .sysg.sel .box{stroke:var(--amber);stroke-width:3;fill:var(--c-2a1a0b)}
+.mapsvg .sysg.dim{opacity:.35}
+.mapsvg .stripe{stroke:none}
+.mapsvg .nm{font:600 15px "Segoe UI",system-ui,sans-serif;letter-spacing:.06em;fill:var(--text);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.mapsvg .home .nm{font-size:17px;font-weight:700}
+.mapsvg .homemark{fill:var(--red);filter:drop-shadow(0 0 4px var(--red))}
+.mapsvg .badge circle{stroke:var(--bg);stroke-width:2}
+.mapsvg .badge text{font:700 12px "Segoe UI",system-ui,sans-serif;fill:var(--c-050304);text-anchor:middle;dominant-baseline:central}
+.mapsvg .lbl{font:600 12px "Segoe UI",system-ui,sans-serif;fill:#fff;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--c-050304);stroke-width:4px;stroke-linejoin:round}
+.mapsvg .ring{fill:none;transform-box:fill-box;transform-origin:center;stroke-width:2.5;animation:ring 2s ease-out infinite;pointer-events:none}
+@keyframes ring{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.35)}}
+@media (prefers-reduced-motion:reduce){.mapsvg .ring{animation:none;opacity:.6}}
+@media (max-width:1100px){.mapwrap{grid-template-columns:minmax(0,1fr) 300px}}
+@media (max-width:860px){.mapsplit{display:none}.mapwrap,.mapwrap.noside{grid-template-columns:minmax(0,1fr);height:auto}.mapstage{height:40vh;min-height:240px}.mapwrap:not(.full) .mapside{overflow:visible}.mapside>.mw[data-w=chat]>.mwbody{order:-1}.mapside .chatlist{max-height:var(--chat-h,32vh)}.mapwrap.full .mapstage{height:100%}.mapwrap.full{grid-template-rows:1fr}.mapwrap.full .mapside{display:none}.maptools input{width:120px}.maplegend{display:none}.maptools .wide{display:none}}
+/* Audit 3: small phones (iPhone SE 320x568), touch targets, tab errors, chat "new below" */
+@media (max-width:480px){header{gap:6px 8px;padding:8px 10px}header h1{font-size:12px;letter-spacing:.12em}header .logo{width:20px;height:18px}.uisize{display:none}header .bar{gap:6px;flex-wrap:wrap}header .btn{padding:6px 10px}nav button{padding:6px 6px;font-size:11px;letter-spacing:.04em}}
+@media (max-width:860px) and (max-height:600px){.mapstage{height:62vh;min-height:280px}}
+@media (pointer:coarse){.check{min-height:44px}.check input[type=checkbox],input[type=checkbox]{width:22px;height:22px;min-width:22px}label.check{cursor:pointer}}
+.taberror{margin:0 0 12px;padding:8px 12px;border:1px solid var(--amber);color:var(--amber);font-size:13px}
+.newbelow{display:block;margin:-6px auto 8px;font-size:12px;padding:4px 12px}
+.newbelow.hidden{display:none}
+</style>
+</head>
+<body>
+<section id="login" class="card hidden">
+  <div class="logo"></div>
+  <h1>Cartel <span>//</span> Pochven</h1>
+  <form id="loginForm">
+    <label for="username">Login</label>
+    <input id="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
+    <label for="password">Password</label>
+    <input id="password" type="password" autocomplete="current-password">
+    <div id="signupFields" class="hidden">
+      <label for="password2">Repeat the password (at least 10 characters)</label>
+      <input id="password2" type="password" autocomplete="new-password">
+      <div id="codeField" class="hidden"><label for="inviteCode" id="inviteLabel">Invite code</label><input id="inviteCode" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"></div>
+    </div>
+    <label class="check"><input type="checkbox" id="remember" checked> Remember me on this device (30 days)</label>
+    <div class="row" style="margin-top:12px"><button class="btn" type="submit" id="loginButton">Log in</button></div>
+    <p id="loginError" class="small" style="color:var(--red)"></p>
+    <p id="loginInfo" class="small" style="color:var(--ok)"></p>
+    <p class="small muted" id="signupSwitch"></p>
+    <div class="langpick"><label for="loginLang">Language</label><select id="loginLang" translate="no"></select></div>
+  </form>
+</section>
+
+<div id="app" class="hidden">
+<header>
+  <div class="logo"></div>
+  <h1>Cartel <span>//</span> Pochven</h1>
+  <nav id="tabs">
+    <button data-tab="live" data-ic="📡" class="active">Live</button>
+    <button data-tab="map" data-ic="🗺️">Map</button>
+    <button data-tab="ranking" data-ic="🏆">Ranking</button>
+    <button data-tab="history" data-ic="📜">History</button>
+    <button data-tab="kills" data-ic="💀">Killboard</button>
+    <button data-tab="list762" data-ic="📋">7.62 list</button>
+    <button data-tab="intel" data-ic="📊">Statistics</button>
+    <button data-tab="market" data-ic="💰">Market</button>
+    <button data-tab="skillplans" data-ic="🧠">Skill plans</button>
+    <button data-tab="bot" data-ic="🤖" class="admin admin-only hidden">Bot</button>
+    <button data-tab="settings" data-ic="⚙️" class="admin admin-only hidden">Settings</button>
+    <button data-tab="account" data-ic="👤">Account</button>
+  </nav>
+  <div class="bar">
+    <select id="viewAs" class="hidden" aria-label="View the page as" title="See the page as another role sees it"></select>
+    <select id="guild" class="hidden" aria-label="Discord server"></select>
+    <span class="uisize" role="group" aria-label="Page size"><button type="button" id="uiSmaller" title="Smaller page">A−</button><button type="button" id="uiReset" title="Normal size">100%</button><button type="button" id="uiBigger" title="Bigger page">A+</button></span>
+    <span class="pill"><span id="dot" class="dot"></span><span id="botState">Bot …</span></span>
+    <span id="me" class="who hide-sm"></span>
+    <button class="btn secondary" id="logout">Log out</button>
+  </div>
+</header>
+<main>
+  <div id="previewBar" class="preview hidden"><span id="previewText"></span><button class="btn secondary" id="previewExit">Exit preview</button></div>
+  <div id="notice" class="notice"></div>
+  <p id="tabError" class="taberror hidden" role="status"></p>
+
+  <section data-panel="live">
+    <p class="label">Site · now</p>
+    <div class="sys site" style="--c:var(--amber)"><div id="site"></div><div id="siteActions"></div></div>
+    <div class="systems" id="systems"></div>
+    <div id="liveChatSlot">
+    <div class="card chat" id="chatCard">
+      <p class="label"><span id="chatTitle" data-ic="💬">Chat · everyone on Live</span> <button type="button" class="chatbell" id="chatBell" title="Sounds and notifications: @your name, Fight / Need help pings, every message">🔔 Sounds</button></p>
+      <div id="chatOnline" class="chatonline hidden"></div>
+      <div id="chatList" class="chatlist" aria-live="polite"><p class="empty">No messages yet. Say hello.</p></div>
+      <button type="button" id="chatNewBelow" class="btn secondary newbelow hidden"></button>
+      <div class="chatgrip" id="chatGrip" role="separator" aria-orientation="horizontal" title="Drag to make the chat taller or shorter (double-click resets)"></div>
+      <div id="chatBar" class="chatbar hidden"><span id="chatBarText" translate="no"></span><button type="button" id="chatBarDrop" aria-label="Cancel">✕</button></div>
+      <p id="chatMuted" class="chatmuted hidden">An admin has muted you in the chat. You can still read it.</p>
+      <div id="chatSuggest" translate="no" class="chatsuggest hidden" role="listbox" aria-label="Emoji suggestions"></div>
+      <div id="chatEmoji" translate="no" class="chatemoji hidden" role="dialog" aria-label="Emoji"></div>
+      <div id="chatSound" class="chatpings chatsound hidden" role="dialog" aria-label="Sounds and notifications">
+        <p class="pinghead" data-ic="🔊">Sounds on this browser</p>
+        <label><input type="checkbox" id="sndAt"> @your name (chime)</label>
+        <label><input type="checkbox" id="sndAlarm"> Fight, Need help, tackled, reinforcements (alarm)</label>
+        <label><input type="checkbox" id="sndRed"> Other pings (beep)</label>
+        <label><input type="checkbox" id="sndAll"> Every new message (soft tick)</label>
+        <label>Volume <input type="range" id="sndVol" min="0" max="100" step="5" aria-label="Volume"></label>
+        <div class="row"><button type="button" class="btn secondary" id="sndTest">▶ Test the sounds</button></div>
+        <p class="pinghead" data-ic="🔔">Notifications</p>
+        <p class="small" id="sndNoteState" style="margin:0"></p>
+        <div class="row">
+          <button type="button" class="btn" id="sndNoteOn">Turn on notifications</button>
+          <button type="button" class="btn secondary" id="sndNoteTest">Send me a test notification</button>
+        </div>
+        <p class="muted small" style="margin:6px 0 0">Your own messages and pings never ring for you. With notifications on, @your name and Fight / Need help also come when the page is minimized or closed (with the system sound; Windows Focus or Do not disturb hides them). On iPhone add the page to the home screen first.</p>
+      </div>
+      <div id="chatPings" class="chatpings hidden" role="dialog" aria-label="Pings">
+        <div class="row pingwhere">
+          <select id="pingSystem" aria-label="System"></select>
+          <select id="pingGate" aria-label="Which gate?" title="Gate camp and bubbles can sit on one gate" class="hidden"></select>
+          <input id="pingCount" type="text" inputmode="numeric" maxlength="3" placeholder="How many?" aria-label="How many">
+        </div>
+        <p class="pinghead" data-ic="📍">In a system</p>
+        <div class="pinggrid" id="pingGrid"></div>
+        <p class="pinghead" data-ic="🌐">General · whole map</p>
+        <div class="pinggrid" id="pingGeneral"></div>
+        <p class="muted small" style="margin:6px 0 0">A ping goes out at once, with the text from the box if you wrote any. Everyone sees it in their own language and hears a sound.</p>
+      </div>
+      <div id="chatPending" class="chatpending hidden"><img id="chatPendingImg" alt="Photo to send"><span id="chatPendingInfo"></span><button type="button" id="chatPendingDrop" aria-label="Do not send this photo">✕</button></div>
+      <form id="chatForm" class="chatform">
+        <button type="button" class="chaticon" id="chatEmojiOpen" title="Emoji" aria-label="Emoji">😀</button>
+        <button type="button" class="chaticon" id="chatPhoto" title="Send a photo (or paste one with Ctrl+V)" aria-label="Send a photo">📎</button>
+        <button type="button" class="chaticon hidden" id="chatPingOpen" title="Intel pings" aria-label="Intel pings">📡</button>
+        <button type="button" class="chaticon" id="chatSoundOpen" title="Sounds and notifications" aria-label="Sounds and notifications">🔔</button>
+        <input id="chatFile" type="file" accept="image/*" class="hidden">
+        <input id="chatText" type="text" maxlength="500" autocomplete="off" placeholder="Write a message…" aria-label="Chat message">
+        <button class="btn" id="chatSend">Send</button>
+      </form>
+    </div>
+    </div>
+    <div class="grid2">
+      <div class="card" data-needs="ranking">
+        <p class="label">Top pilots · this week</p>
+        <div id="liveRanking"></div>
+      </div>
+      <div>
+        <div class="card" data-needs="history"><p class="label">Recently finished</p><div id="liveHistory"></div></div>
+        <div class="card" data-needs="kills"><p class="label">Latest Pochven kills</p><div id="liveKills"></div></div>
+      </div>
+    </div>
+    <p class="muted small">Times are shown in your local time. Days, weeks and months follow EVE time (UTC).</p>
+  </section>
+
+  <section data-panel="map" class="hidden">
+    <div class="mapwrap" id="mapWrap">
+      <div class="mapstage" id="mapStage">
+        <svg id="mapSvg" class="mapsvg" aria-label="Pochven map: 27 systems and their gates"><g id="mapView"></g></svg>
+        <div class="maptools">
+          <input id="mapFind" type="text" list="mapNames" placeholder="Find a system…" autocomplete="off" aria-label="Find a system">
+          <datalist id="mapNames"></datalist>
+          <button type="button" class="mapbtn big" id="mapIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+          <button type="button" class="mapbtn big" id="mapOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
+          <button type="button" class="mapbtn" id="mapFit" title="Show all of Pochven (0)" data-ic="⤢">Fit</button>
+          <button type="button" class="mapbtn on" id="mapLabels" title="Show the newest note under each system" data-ic="📌">Notes on map</button>
+          <span class="gap"></span>
+          <button type="button" class="mapbtn wide" id="mapSideBtn" title="Hide or show the side panel" data-ic="☰">Panel</button>
+          <span class="mwmenuwrap wide"><button type="button" class="mapbtn" id="mapWidgetsBtn" title="Windows on the map: show, hide, float or dock" data-ic="▦" aria-expanded="false">Windows</button>
+            <span class="mwmenu hidden" id="mapWidgetsMenu" role="menu"></span></span>
+          <button type="button" class="mapbtn wide" id="mapWindow" title="Open the map in its own window, e.g. on a second monitor">New window ↗</button>
+          <button type="button" class="mapbtn" id="mapFull" title="Full screen (F)" data-ic="⛶">Full screen</button>
+        </div>
+        <div class="maplegend" id="mapLegend"></div>
+      </div>
+      <div class="mapsplit" id="mapSplit" role="separator" aria-orientation="vertical" title="Drag to make the side panel wider or narrower (double-click resets)"></div>
+      <aside class="mapside">
+        <div class="mw" data-w="sys"><div class="mwbar" data-ic="🛰️">System</div><div class="mwbody"><div class="card mapsys" id="mapSys"></div></div></div>
+        <div class="mw" data-w="chat"><div class="mwbar" data-ic="💬">Map chat</div><div class="mwbody"><div id="mapChatSlot"></div></div></div>
+        <div class="mw" data-w="notes"><div class="mwbar" data-ic="📌">What's happening</div><div class="mwbody"><div class="card" id="mapNotesCard">
+          <p class="label" data-ic="📌">What's happening · <span id="mapCount">0</span> notes</p>
+          <div class="notes" id="mapNotes"></div>
+        </div></div></div>
+      </aside>
+    </div>
+  </section>
+
+  <section data-panel="ranking" class="hidden">
+    <div class="card">
+      <p class="label">Pilot ranking · finished sites</p>
+      <div class="chips" id="periods">
+        <button data-period="day">Today</button>
+        <button data-period="week" class="active">This week</button>
+        <button data-period="month">This month</button>
+        <button data-period="all">All time</button>
+      </div>
+      <p class="muted small">Today, this week and this month count the sites paid in that time. Admin corrections of the ranking (/rank) only change All time.</p>
+      <div id="ranking"></div>
+    </div>
+  </section>
+
+  <section data-panel="history" class="hidden">
+    <div class="card"><p class="label">Finished sites</p><div id="history"></div></div>
+  </section>
+
+  <section data-panel="kills" class="hidden">
+    <div class="kgrid" id="killGrid">
+    <div class="card">
+      <p class="label">Killboard · Pochven only</p>
+      <div class="chips" id="killViews">
+        <button data-view="all" class="active">Pochven</button>
+        <button data-view="ours">7.62</button>
+      </div>
+      <div class="kpis" id="killStats"></div>
+      <details id="rosterBox" class="hidden" style="margin-bottom:16px"><summary class="label" id="rosterTitle" style="cursor:pointer">7.62 pilots</summary><div id="roster" class="rgrid"></div></details>
+      <div id="kills"></div>
+    </div>
+    <div class="card hidden" id="killDetail"></div>
+    </div>
+    <div class="kshade hidden" id="killShade"></div>
+  </section>
+
+  <section data-panel="list762" class="hidden">
+   <div class="chips" id="listViews">
+     <button data-view="list" class="active">List</button>
+     <button data-view="changes">Changes</button>
+     <button data-view="new" data-needs="roster" class="hidden">New characters</button>
+   </div>
+   <div class="lgrid" id="viewList">
+    <aside class="card lside">
+      <p class="label">Forum posts</p>
+      <input id="postSearch" type="text" placeholder="Find an owner or pilot" autocomplete="off" spellcheck="false">
+      <div id="postList" class="plinks"></div>
+    </aside>
+    <div>
+    <div class="card hidden" id="postView" translate="no"></div>
+    <div class="card" id="listCard">
+      <p class="label">7.62 list · multibox pilots</p>
+      <input id="listSearch" type="text" placeholder="Search a pilot, owner, pack, corporation or ship" autocomplete="off" spellcheck="false">
+      <div class="row" style="margin:10px 0 12px;gap:8px;flex-wrap:wrap">
+        <div class="chips" id="listStatus" style="margin:0">
+          <button data-status="" class="active">All</button>
+          <button data-status="active">Active</button>
+          <button data-status="inactive">Inactive</button>
+          <button data-status="banned">Banned</button>
+        </div>
+        <select id="listOwner"><option value="">Every owner</option></select>
+        <span class="muted small" id="listCount"></span>
+      </div>
+      <div style="overflow-x:auto"><table class="plist" id="listTable"></table></div>
+      <div class="row" style="margin-top:12px"><button class="btn hidden" id="listMore">Show more</button></div>
+      <p class="muted small" id="listSource"></p>
+    </div>
+    </div>
+   </div>
+   <div id="viewChanges" class="hidden">
+    <div class="card">
+      <p class="label">Changes · last 7 days</p>
+      <div id="listChangeRows"></div>
+    </div>
+   </div>
+   <div id="viewNew" class="hidden">
+    <div class="card" id="rosterNewCard">
+      <p class="label">Daily check</p>
+      <p class="muted small" id="rosterIntro"></p>
+      <div class="row" style="margin:10px 0 0;gap:12px;flex-wrap:wrap">
+        <button class="btn" id="rosterCheck">Check now</button>
+        <label class="small" style="display:flex;gap:6px;align-items:center;margin:0"><input type="checkbox" id="rosterAuto"> Add the sure ones automatically</label>
+        <span class="muted small" id="rosterState"></span>
+      </div>
+    </div>
+    <div class="card hidden" id="rosterPacksCard">
+      <p class="label" id="rosterPacksLabel">Possible new packs</p>
+      <p class="muted small">These characters attack together, with no listed pack or only a few of its pilots. That is usually an owner's next pack, not alts of a pack that is already listed. Give the new pack its owner and a name, or pick a pack for each character.</p>
+      <datalist id="rosterOwners"></datalist>
+      <div id="rosterPacks"></div>
+    </div>
+    <div class="card">
+      <p class="label" id="rosterLikelyLabel">Likely alts</p>
+      <p class="muted small">Not on the list, but flew with a pack in the pack's ship. The pack is picked for you.</p>
+      <div class="row" style="margin:10px 0;gap:8px;flex-wrap:wrap"><button class="btn" id="rosterAddAll">Add all to the suggested packs</button><button class="btn secondary" id="rosterIgnoreLikely">Ignore all</button></div>
+      <div style="overflow-x:auto"><table class="plist" id="rosterNew"></table></div>
+    </div>
+    <div class="card">
+      <p class="label" id="rosterAutoLabel">Added automatically</p>
+      <p class="muted small">The bot put these on the list by itself. Undo takes one out of its pack and it waits above for your decision. Remove takes one off for good.</p>
+      <div style="overflow-x:auto"><table class="plist" id="rosterAutoRows"></table></div>
+    </div>
+    <div class="card">
+      <p class="label" id="rosterAddedLabel">Added on the site</p>
+      <p class="muted small">Put into a pack on the site, newest first. A wrong pack? Undo takes the character out of it and it waits above for a new decision.</p>
+      <div style="overflow-x:auto"><table class="plist" id="rosterAddedRows"></table></div>
+    </div>
+    <div class="card">
+      <p class="label" id="rosterOtherLabel">Others in the same corporations</p>
+      <p class="muted small">Seen on the corporations' killmails, but not flying with a pack in its ship. Most are ordinary members.</p>
+      <div class="row" style="margin:10px 0;gap:8px;flex-wrap:wrap"><button class="btn secondary" id="rosterShowOther">Show</button><button class="btn secondary" id="rosterIgnoreOther">Ignore all</button></div>
+      <div style="overflow-x:auto"><table class="plist hidden" id="rosterOther"></table></div>
+    </div>
+   </div>
+  </section>
+
+  <section data-panel="intel" class="hidden">
+    <div class="chips" id="intelPeriods">
+      <button data-intel="7d">Last 7 days</button>
+      <button data-intel="30d" class="active">Last 30 days</button>
+      <button data-intel="all">All time</button>
+    </div>
+    <div class="kpis" id="kpis"></div>
+    <div class="card"><p class="label">Per system</p><div id="intelSystems" style="overflow-x:auto"></div></div>
+    <div class="grid2">
+      <div class="card"><p class="label">Sites done per day</p><div id="daily"></div></div>
+      <div class="card"><p class="label">Busiest hours · EVE time</p><div id="hours"></div></div>
+    </div>
+    <div class="card"><p class="label">Pilots</p><div id="intelPilots" style="overflow-x:auto"></div></div>
+    <p class="muted small">Run time = from "I'm running it" to the payout time. Pickup = from the respawn to the next report. ISK uses the values an admin sets under Settings.</p>
+  </section>
+
+  <section data-panel="market" class="hidden">
+    <div class="card">
+      <p class="label">My watchlist · is it a good time to sell?</p>
+      <div class="row" style="align-items:flex-start">
+        <div style="flex:1;min-width:220px;position:relative">
+          <input id="itemSearch" type="text" placeholder="Search an item to follow, e.g. Datacaster" autocomplete="off">
+          <div id="itemResults" class="results hidden"></div>
+        </div>
+        <div class="chips" id="windows" style="margin:0"></div>
+      </div>
+      <p class="muted small">Your items and period are saved to your account. The verdict compares today's Jita + Perimeter price with the chosen period of EVE market history.</p>
+      <div id="watch" class="watchgrid"></div>
+    </div>
+    <div class="card">
+      <p class="label">Bot report · Jita 4-4 and Perimeter</p>
+      <p id="marketUpdated" class="muted small"></p>
+      <div id="market"></div>
+    </div>
+  </section>
+
+  <section data-panel="bot" class="hidden">
+    <div class="card">
+      <p class="label">Bot</p>
+      <div class="pill" style="font-size:13px"><span id="dot2" class="dot"></span><span id="stateText">…</span></div>
+      <p id="controlStale" class="small hidden" style="color:var(--amber)"></p>
+      <dl><dt>Version</dt><dd id="version">–</dd><dt>Running since</dt><dd id="since">–</dd><dt>Automatic restarts</dt><dd id="restarts">–</dd></dl>
+      <div class="row" style="margin-top:16px">
+        <button class="btn" data-action="start">Start</button>
+        <button class="btn secondary" data-action="restart">Restart</button>
+        <button class="btn danger" data-action="stop">Stop</button>
+      </div>
+      <p class="muted small">The bot starts again by itself after a crash or a server reboot. Stop keeps it off until you press Start.</p>
+    </div>
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:8px">
+        <p class="label" style="margin:0;flex:1">Live log</p>
+        <label class="check" style="margin:0"><input type="checkbox" id="follow" checked> Follow</label>
+      </div>
+      <pre id="log" class="log" translate="no"></pre>
+    </div>
+  </section>
+
+  <section data-panel="settings" class="hidden">
+    <div class="card">
+      <p class="label">7.62 pilots</p>
+      <p class="muted small">The bot reads the 7.62 list from a Discord forum every 15 minutes (one name per line in the posts). Everyone who sees the Killboard sees the list on its 7.62 tab, and kills and losses of these pilots in Pochven count there too.</p>
+      <div class="fields">
+        <div><label for="rosterForum">Discord forum channel ID</label><input id="rosterForum" type="text" inputmode="numeric" placeholder="123456789012345678"></div>
+      </div>
+      <div class="row" style="margin-top:10px"><button class="btn secondary" id="saveRosterForum">Read the forum now</button><span class="small" id="rosterForumState"></span></div>
+      <label for="rosterText" style="margin-top:14px">Extra names, one per line (added to the forum list)</label>
+      <textarea id="rosterText" rows="10" spellcheck="false" style="width:100%"></textarea>
+      <div class="row" style="margin-top:12px"><button class="btn" id="saveRoster">Save list</button><span class="muted small" id="rosterCount"></span></div>
+    </div>
+    <div class="card">
+      <p class="label">Payout per site · for Intel</p>
+      <p class="muted small">The bot cannot see payouts. Enter what one finished site pays (ISK and LP) in each system; Statistics multiplies it by the sites done. Empty = not counted. Commas are fine: 1,608,750,000.</p>
+      <table>
+        <tr><th></th><th>ISK per site</th><th>LP per site</th></tr>
+        <tr><td><span class="tag kino">Kino</span></td><td><input id="iskKino" type="text" inputmode="decimal"></td><td><input id="lpKino" type="text" inputmode="decimal"></td></tr>
+        <tr><td><span class="tag niarja">Niarja</span></td><td><input id="iskNiarja" type="text" inputmode="decimal"></td><td><input id="lpNiarja" type="text" inputmode="decimal"></td></tr>
+        <tr><td><span class="tag archee">Archee</span></td><td><input id="iskArchee" type="text" inputmode="decimal"></td><td><input id="lpArchee" type="text" inputmode="decimal"></td></tr>
+      </table>
+      <div class="row" style="margin-top:12px"><button class="btn" id="saveIsk">Save</button></div>
+      <p class="label" style="margin-top:18px">Payout calculator · wallet before and after one site</p>
+      <div class="fields">
+        <div><label for="calcIskBefore">ISK before</label><input id="calcIskBefore" type="text" inputmode="decimal"></div>
+        <div><label for="calcIskAfter">ISK after</label><input id="calcIskAfter" type="text" inputmode="decimal"></div>
+        <div><label for="calcLpBefore">LP before</label><input id="calcLpBefore" type="text" inputmode="decimal"></div>
+        <div><label for="calcLpAfter">LP after</label><input id="calcLpAfter" type="text" inputmode="decimal"></div>
+      </div>
+      <p id="calcResult" class="mono" style="margin:12px 0 6px;font-size:16px;color:var(--amber)">–</p>
+      <div class="row">
+        <button class="btn secondary" data-calc="kino">Use for Kino</button>
+        <button class="btn secondary" data-calc="niarja">Use for Niarja</button>
+        <button class="btn secondary" data-calc="archee">Use for Archee</button>
+      </div>
+    </div>
+    <div id="servers"></div>
+    <div class="card">
+      <p class="label">Admin alerts · direct message</p>
+      <p class="muted small">The bot sends problems to this Discord user in a private message. Empty = alerts off. In Discord: Settings → Advanced → Developer Mode, then right-click your name → Copy User ID.</p>
+      <label for="admin">Admin user ID</label>
+      <input id="admin" type="text" inputmode="numeric">
+      <div class="row" style="margin-top:12px"><button class="btn" id="saveAdmin">Save</button></div>
+    </div>
+  </section>
+
+  <section data-panel="skillplans" class="hidden">
+    <div class="card" style="padding:10px">
+      <p class="muted small" style="margin:0 0 8px">EVE Remap Planner: paste a skill plan or a ship fit to get the fastest remap and training order. It runs in your browser, not on this server. <a href="https://easyk0.github.io/EveRemapPlanner/" target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a></p>
+      <div id="plannerBox" style="height:calc(100vh - 190px);min-height:480px;border-radius:6px;overflow:hidden;background:var(--bg)"></div>
+    </div>
+  </section>
+
+  <section data-panel="account" class="hidden">
+    <div class="card" id="avatarCard">
+      <p class="label">Avatar</p>
+      <div class="avpick">
+        <img class="av" id="avatarNow" alt="Your avatar">
+        <div style="flex:1;min-width:220px">
+          <p class="small" id="avatarState" style="margin-top:0"></p>
+          <div class="row">
+            <button class="btn" id="avatarUpload">Upload a picture</button>
+            <button class="btn secondary hidden" id="avatarDiscord">Use my Discord avatar</button>
+            <button class="btn secondary" id="avatarAuto">Use the default</button>
+          </div>
+          <p class="muted small">PNG, JPEG or WebP. The page cuts out the middle square and makes it 256×256 before sending; the server checks the file and removes hidden data such as GPS.</p>
+        </div>
+      </div>
+      <input type="file" id="avatarFile" accept="image/png,image/jpeg,image/webp" class="hidden">
+    </div>
+    <div class="card" id="discordCard" data-needs="live">
+      <p class="label">Discord · use the site board from this page</p>
+      <p id="discordState" class="big calm" style="font-size:20px">–</p>
+      <div id="discordHow">
+        <p class="small">Link your Discord account once, and the site buttons on <b>Live</b> (found a site, I'm running it, Done with the payout time, Release, Gone) work from your phone exactly like the buttons on Discord, under your Discord name.</p>
+        <ol class="small steps">
+          <li>Press <b>Get a code</b> below.</li>
+          <li>Open Discord on the server with the site board and type <span class="mono">/link</span>, then paste the code, for example <span class="mono">/link ABCD-2345</span>, and send it. Only you see the bot's answer.</li>
+          <li>Come back here: it says <b>Linked</b>. Done. The Live tab now shows the buttons.</li>
+        </ol>
+        <p class="muted small">The code works once, for 10 minutes. Keep it to yourself: whoever types it on Discord is linked to your panel account. You can unlink at any time. The bot only takes your Discord name and ID, nothing else.</p>
+      </div>
+      <div id="boardNameBox" class="hidden">
+        <p class="small">Your role uses the site buttons on <b>Live</b> without Discord. The bot posts your reports, runs and finished sites on Discord under the name below, as if your Discord account were linked. The chat on Live shows this name too.</p>
+        <div class="row" style="margin-top:8px;align-items:flex-end">
+          <div style="flex:1;min-width:180px"><label for="boardName">Your name (EVE pilot)</label><input id="boardName" type="text" maxlength="37" autocomplete="off"></div>
+          <button class="btn" id="boardNameSave">Save name</button>
+        </div>
+      </div>
+      <p id="discordCode" class="mono hidden" style="font-size:28px;color:var(--amber);letter-spacing:.12em;margin:10px 0"></p>
+      <div class="row" style="margin-top:8px">
+        <button class="btn" id="discordGet">Get a code</button>
+        <button class="btn secondary hidden" id="discordUnlink">Unlink</button>
+      </div>
+    </div>
+    <div class="card">
+      <p class="label">Language</p>
+      <p class="muted small">The language of this page for your account. Chat messages and notes stay as people wrote them; intel pings on the map are shown in your language.</p>
+      <div class="row" style="align-items:flex-end"><select id="myLang" translate="no" style="min-width:180px" aria-label="Language"></select></div>
+    </div>
+    <div class="card">
+      <p class="label">My password</p>
+      <div class="fields">
+        <div><label for="oldPassword">Current password</label><input id="oldPassword" type="password" autocomplete="current-password"></div>
+        <div><label for="newPassword">New password (at least 10 characters)</label><input id="newPassword" type="password" autocomplete="new-password"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="changePassword">Change password</button></div>
+    </div>
+    <div class="card admin-only hidden">
+      <p class="label">Sign-up</p>
+      <div class="fields">
+        <div><label for="signupMode">Who can create an account</label>
+          <select id="signupMode" style="width:100%">
+            <option value="approval">Anyone, after an admin approves</option>
+            <option value="code">Only with an invite code</option>
+            <option value="open">Anyone, at once</option>
+            <option value="off">Only with a one-time code (or admins add accounts)</option>
+          </select></div>
+        <div><label for="signupCode">Shared code (optional, works many times)</label><input id="signupCode" type="text" autocomplete="off"></div>
+        <div><label for="signupCodeRole">Role for the shared code</label><select id="signupCodeRole" style="width:100%"></select></div>
+        <div><label for="signupCodeLang">Page language for the shared code</label><select id="signupCodeLang" translate="no" style="width:100%"></select></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="saveSignup">Save</button></div>
+    </div>
+    <div class="card admin-only hidden">
+      <p class="label">Invite codes</p>
+      <p class="muted small">Make a code and send it (or the link). Whoever types it when creating an account gets in at once, with the role and page language you pick, no approval needed, even when sign-up is closed. Pick how many accounts the code can make and how long it works; once used up or expired it stops working.</p>
+      <div class="fields">
+        <div><label for="inviteRole">Role</label><select id="inviteRole" style="width:100%"></select></div>
+        <div><label for="inviteLang">Page language</label><select id="inviteLang" translate="no" style="width:100%"></select></div>
+        <div><label for="inviteUses">Accounts it can make</label><select id="inviteUses" style="width:100%">
+          <option value="1">1 (one person)</option><option value="5">5</option><option value="10">10</option>
+          <option value="25">25</option><option value="100">100</option><option value="0">No limit</option></select></div>
+        <div><label for="inviteDays">Works for</label><select id="inviteDays" style="width:100%">
+          <option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></div>
+        <div><label for="inviteNote">For whom (optional)</label><input id="inviteNote" type="text" maxlength="40" placeholder="e.g. Kowal or 2nd Discord"></div>
+      </div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="makeInvite">Generate code</button></div>
+      <div id="inviteNew" class="hidden" style="margin-top:12px"></div>
+      <div id="inviteList" style="margin-top:12px;overflow-x:auto"></div>
+    </div>
+    <div class="card admin-only mod-ok hidden">
+      <p class="label">Roles · what each role sees</p>
+      <p class="muted small">Every account that is not an admin has a role. A role only sees the ticked tabs (Account is always there; Bot and Settings are for admins only). <b>trusted</b> is the default for normal accounts and sees everything except the admin parts. Use <b>View as</b> at the top to see the page exactly as a role sees it.</p>
+      <div style="overflow-x:auto"><table class="roles" id="roles"></table></div>
+      <div class="row" style="margin-top:12px;gap:8px">
+        <input id="newRole" type="text" placeholder="new role, e.g. scout" autocapitalize="none" spellcheck="false" style="max-width:220px">
+        <button class="btn secondary" id="addRole">Add role</button>
+        <button class="btn" id="saveRoles">Save roles</button>
+      </div>
+    </div>
+    <div class="card admin-only mod-ok hidden">
+      <p class="label">Panel accounts</p>
+      <p class="muted small">Everyone gets their own login. Normal accounts can only look; admins can also run the bot, change settings and manage accounts. A removed account is logged out at once.</p>
+      <div style="overflow-x:auto"><table id="users"></table></div>
+      <div class="admin-only hidden">
+      <p class="label" style="margin-top:18px">Add an account or set a new password</p>
+      <div class="fields">
+        <div><label for="newUser">Login (letters, digits, . - _)</label><input id="newUser" type="text" autocapitalize="none" spellcheck="false"></div>
+        <div><label for="newUserPassword">Password (at least 10 characters)</label><input id="newUserPassword" type="password" autocomplete="new-password"></div>
+      </div>
+      <label class="check"><input type="checkbox" id="newUserAdmin"> Admin</label>
+      <div class="row"><button class="btn" id="saveUser">Save account</button></div>
+      <p class="label" style="margin-top:18px" data-ic="🔒">Blocked logins</p>
+      <p class="muted small">Wrong passwords make the next try wait longer: 30 s, 1, 3, 5, 10, 15 min. One more after that blocks the address for a day (after 5 wrong). An account is never blocked: after 10 wrong, new browsers wait up to 15 minutes, while browsers and places it logged in from before get in. You can end a block or a wait here; you get a Discord message (at most one an hour).</p>
+      <div id="blocks"></div>
+      </div>
+    </div>
+    <div class="card admin-only hidden">
+      <p class="label">Activity</p>
+      <p class="muted small">Logins and changes, newest first: time, login, address, action.</p>
+      <pre id="audit" class="log audit" translate="no"></pre>
+    </div>
+  </section>
+</main>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

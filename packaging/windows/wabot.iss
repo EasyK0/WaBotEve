@@ -11,7 +11,7 @@
 [Setup]
 AppId={{CC340B42-F94C-4F3F-B250-6148294B287F}
 AppName=Wabot
-AppVersion=1.10.0
+AppVersion=1.15.0
 AppPublisher=Wabot
 DefaultDirName={localappdata}\Programs\Wabot
 DefaultGroupName=Wabot
@@ -39,7 +39,7 @@ Name: "desktopicon"; Description: "Create a desktop shortcut to the launcher"; G
 
 [Files]
 Source: "{#PayloadDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
-Source: "{#SeedDir}\config.json"; DestDir: "{tmp}\WabotSeed"; Flags: ignoreversion deleteafterinstall
+Source: "{#SeedDir}\config.json"; DestDir: "{tmp}\WabotSeed"; Flags: ignoreversion deleteafterinstall skipifsourcedoesntexist
 Source: "{#SeedDir}\bot.sqlite3"; DestDir: "{tmp}\WabotSeed"; Flags: ignoreversion deleteafterinstall skipifsourcedoesntexist
 Source: "{#SeedDir}\credentials.json"; DestDir: "{tmp}\WabotSeed"; Flags: ignoreversion deleteafterinstall skipifsourcedoesntexist
 

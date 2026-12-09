@@ -3,11 +3,13 @@
 import asyncio
 import logging
 import math
+from collections import OrderedDict
 from dataclasses import replace
 from datetime import UTC, datetime
 
 import discord
 
+from wabot.panel_data import RECENT_KILLS, recent_kill
 from wabot.pvp_feed import PvpESI, ZkillFeed
 from wabot.transport import DiscordReminderSender, PermanentDeliveryError, TransientDeliveryError
 
@@ -24,6 +26,36 @@ FUTURE_TOLERANCE_SECONDS = 24 * 60 * 60
 MAX_KILL_AGE_SECONDS = 60 * 60
 # An alliance killmail Discord keeps refusing is dropped after this many attempts.
 ALLIANCE_MAX_ATTEMPTS = 5
+# A Pochven killmail is dropped when it is older than MAX_KILL_AGE_SECONDS or failed this
+# many scans: fixing a channel's permissions must not flood it with old @everyone pings.
+# Only permanent failures (missing permissions, refused request) count as attempts; a
+# Discord outage or reconnect is bounded by MAX_KILL_AGE_SECONDS alone.
+KILL_MAX_ATTEMPTS = 10
+# Delivery markers are kept twice as long as the feed may still replay the killmail,
+# counted from the later of the marker time and the kill time (kills may be stamped
+# up to FUTURE_TOLERANCE_SECONDS ahead of the local clock).
+DELIVERY_KEEP_SECONDS = 2 * MAX_KILL_AGE_SECONDS
+FINISHED_DELIVERIES = ("sent", "delivery_unknown", "expired")
+# Cached EVE names (character, corporation, ...), least recently used dropped first.
+MAX_NAMES = 5000
+
+
+class DiscordUnavailableError(ValueError):
+    """Discord or the channel's server is temporarily unreachable; retry later."""
+
+
+def _is_permanent(exc):
+    """True for failures a retry will not fix (permissions, refused request, bad channel)."""
+    if isinstance(exc, (PermanentDeliveryError, discord.Forbidden, discord.NotFound)):
+        return True
+    return isinstance(exc, ValueError) and not isinstance(exc, DiscordUnavailableError)
+
+
+def _marker(channel_id, status, at, kill_time):
+    entry = {"channel_id": channel_id, "status": status, "at": at}
+    if isinstance(kill_time, (int, float)):
+        entry["kill_time"] = kill_time
+    return entry
 
 
 def parse_kill(packet, systems, now):
@@ -162,22 +194,31 @@ class PvpMonitor:
         self.alliance_servers = [
             (guild, config) for guild, config in self.servers if config.alliance_feed_active
         ]
-        self._names = {}
+        self._names = OrderedDict()
         self.repository = repository
         self.feed = feed or ZkillFeed()
         self.esi = esi or PvpESI()
         self.clock = clock or (lambda: datetime.now(UTC).timestamp())
         self.state = None
         self.systems = None
+        self._board_tried = False
+        self._backfilled = False
         self.routes = {}
         self._stop = asyncio.Event()
         self.sender = sender or DiscordReminderSender(client, settings.token, settings.guild_ids)
         self._owns_sender = sender is None
         self._lock = asyncio.Lock()
         self._next_gap_check = 0.0
+        self.alerts = None
+        self.feed_failed = False
 
     def stop(self):
         self._stop.set()
+
+    @property
+    def scanning(self):
+        """True while a scan (and possibly a Discord POST) is in progress."""
+        return self._lock.locked()
 
     async def close(self):
         self.stop()
@@ -190,10 +231,18 @@ class PvpMonitor:
         loop = asyncio.get_running_loop()
         deadline = loop.time()
         while not self._stop.is_set():
+            self.feed_failed = False
+            failed = False
             try:
                 await self.run_once()
             except Exception as exc:
+                failed = True
                 log.warning("Pochven monitor cycle failed (%s)", type(exc).__name__)
+            if self.alerts is not None and not self._stop.is_set():
+                if failed or self.feed_failed:
+                    self.alerts.failure("pvp", "The killfeed (zKillboard/ESI)")
+                else:
+                    self.alerts.success("pvp", "The killfeed (zKillboard/ESI)")
             interval = POLL_SECONDS
             # Anchor scans to a fixed cadence, rather than adding 30s after each scan.
             # Slow network operations may skip a slot, but never start overlapping scans.
@@ -209,18 +258,16 @@ class PvpMonitor:
     async def alert_channel(self, channel_id, config=None):
         config = config or self.servers[0][1]
         if not self.client.is_ready():
-            raise ValueError("Discord is reconnecting")
+            raise DiscordUnavailableError("Discord is reconnecting")
         channel = self.client.get_channel(int(channel_id))
         if channel is None:
             channel = await self.client.fetch_channel(int(channel_id))
         if not isinstance(channel, discord.TextChannel) or channel.type != discord.ChannelType.text:
             raise ValueError("PvP alerts require a normal server text channel")
-        if (
-            str(channel.guild.id) not in self.settings.guild_ids
-            or channel.guild.unavailable
-            or channel.guild.me is None
-        ):
+        if str(channel.guild.id) not in self.settings.guild_ids:
             raise ValueError("PvP channel server is unavailable or not configured")
+        if channel.guild.unavailable or channel.guild.me is None:
+            raise DiscordUnavailableError("PvP channel server is unavailable or not configured")
         permissions = channel.permissions_for(channel.guild.me)
         if not (permissions.view_channel and permissions.send_messages and permissions.embed_links):
             raise ValueError("PvP channel requires View Channel, Send Messages and Embed Links")
@@ -236,6 +283,54 @@ class PvpMonitor:
                 raise ValueError("PvP role is missing or cannot be mentioned")
         return channel
 
+    async def _backfill(self):
+        """Fill a short killboard with Pochven's latest killmails from zKillboard, once per start."""
+        if self._backfilled or not self.systems:
+            return
+        self._backfilled = True
+        # Entries from bots before 1.14 have no victim or attackers: fetch them again.
+        recent = [k for k in self.state.get("recent", []) if isinstance(k, dict) and "victim" in k]
+        self.state["recent"] = recent
+        if len(recent) >= RECENT_KILLS // 2:
+            return
+        known = {k.get("id") for k in recent}
+        added = []
+        try:
+            for kill_id, zkb in (await self.feed.history())[:RECENT_KILLS]:
+                if kill_id in known:
+                    continue
+                data = await self.esi.killmail(kill_id, zkb["hash"])
+                system = data.get("solar_system_id")
+                if system not in self.systems or data.get("killmail_id") != kill_id:
+                    continue
+                stamp = datetime.fromisoformat(data["killmail_time"].replace("Z", "+00:00"))
+                route = self.routes.get(system)
+                kill = {"id": kill_id, "system": system, "time": stamp.timestamp()}
+                added.append(
+                    recent_kill({"esi": data, "zkb": zkb}, kill, route[0] if route else None)
+                )
+        except Exception as exc:
+            log.info("Killboard backfill stopped (%s)", type(exc).__name__)
+        if added:
+            merged = sorted([*recent, *added], key=lambda k: k.get("time") or 0, reverse=True)
+            self.state["recent"] = merged[:RECENT_KILLS]
+            log.info("Killboard backfilled with %s Pochven killmails", len(added))
+
+    def _remember(self, packet):
+        """Recent kills in every Pochven system for the web panel's killboard, newest first."""
+        if not self.systems:
+            return
+        try:
+            kill = parse_kill(packet, self.systems, self.clock())
+            if kill is None:
+                return
+            route = self.routes.get(kill["system"])
+            entry = recent_kill(packet, kill, route[0] if route else None)
+        except (KeyError, TypeError, ValueError, OverflowError, AttributeError):
+            return
+        recent = [k for k in self.state.get("recent", []) if k.get("id") != kill["id"]]
+        self.state["recent"] = [entry, *recent][:RECENT_KILLS]
+
     async def _save(self):
         await self.repository.save_pvp_state(self.state)
 
@@ -247,11 +342,19 @@ class PvpMonitor:
     async def _scan(self):
         if self.state is None:
             self.state = await self.repository.load_pvp_state()
+            self._settle_interrupted_posts()
         # Each system maps to every server channel that wants its killmails.
         wanted = {name for _, config in self.servers for name in config.system_channels}
         everything = any(config.pochven_channel for _, config in self.servers)
         if (wanted or everything) and self.systems is None:
             self.systems = await self.esi.pochven_systems()
+        elif self.systems is None and not self._board_tried:
+            # Alliance feed only: the panel's killboard still lists all of Pochven.
+            self._board_tried = True
+            try:
+                self.systems = await self.esi.pochven_systems()
+            except Exception:
+                log.info("Pochven system list unavailable; panel killboard stays empty")
         if (wanted or everything) and not self.routes:
             routes = {}
             found = set()
@@ -270,6 +373,7 @@ class PvpMonitor:
             if not wanted <= found:
                 raise ValueError("Could not resolve all configured killmail systems")
             self.routes = routes
+        await self._backfill()
         if not self.state.get("sequence"):
             self.state["sequence"] = await self.feed.latest_sequence()
         # Upgrade persisted state without replaying killmails from old fight alerts.
@@ -277,8 +381,12 @@ class PvpMonitor:
         for alert in self.state.pop("alerts", {}).values():
             for kill_id in alert.get("ids", []):
                 delivered.setdefault(str(kill_id), {"status": "sent"})
+        self._prune_deliveries()
         self.state["kills"] = kills = {
-            key: {name: kill[name] for name in ("id", "system", "time")}
+            key: {
+                **{name: kill[name] for name in ("id", "system", "time")},
+                "attempts": int(kill.get("attempts") or 0),
+            }
             for key, kill in self.state.get("kills", {}).items()
             if kill["system"] in self.routes
         }
@@ -320,6 +428,7 @@ class PvpMonitor:
                     kill = None
                 if kill is not None:
                     kills[str(kill["id"])] = kill
+                self._remember(packet)
                 alliance_keys = self._queue_alliance(packet)
                 self.state["sequence"] += 1
                 self.state["updated_at"] = self.clock()
@@ -334,9 +443,48 @@ class PvpMonitor:
                     await self._forward_alliance(keys=alliance_keys)
         except Exception as exc:
             # Preserve successfully processed packets and still evaluate available kills.
+            self.feed_failed = True
             log.warning("PvP feed read interrupted (%s)", type(exc).__name__)
         finally:
             await self._save()
+
+    def _settle_interrupted_posts(self):
+        """A "sending" marker in saved state is a POST cut off by a shutdown or crash.
+
+        Discord may or may not have shown it, so it is never retried (a duplicate
+        @everyone is worse than a missing one); it becomes "delivery_unknown" so pruning
+        forgets it once the feed can no longer replay the kill.
+        """
+        delivered = self.state.get("killmail_deliveries")
+        if not isinstance(delivered, dict):
+            return
+        now = self.clock()
+        for key, entry in delivered.items():
+            if isinstance(entry, dict) and entry.get("status") == "sending":
+                entry["status"] = "delivery_unknown"
+                entry.setdefault("at", now)
+                log.warning("Killmail delivery interrupted by a shutdown; marker=%s", key)
+
+    def _prune_deliveries(self):
+        """Forget finished delivery markers once the feed can no longer replay their kill."""
+        delivered = self.state["killmail_deliveries"]
+        now = self.clock()
+        for key, entry in list(delivered.items()):
+            if not isinstance(entry, dict):
+                continue
+            # Markers saved by older versions have no time: their age starts now.
+            stamp = entry.setdefault("at", now)
+            if entry.get("status") not in FINISHED_DELIVERIES:
+                continue
+            if not isinstance(stamp, (int, float)):
+                del delivered[key]
+                continue
+            # A kill stamped ahead of the local clock stays replayable for longer.
+            kill_time = entry.get("kill_time")
+            if isinstance(kill_time, (int, float)) and kill_time > stamp:
+                stamp = kill_time
+            if stamp < now - DELIVERY_KEEP_SECONDS:
+                del delivered[key]
 
     async def _forward_killmails(self, *, keys=None):
         delivered = self.state.setdefault("killmail_deliveries", {})
@@ -350,7 +498,12 @@ class PvpMonitor:
                 del kills[key]
                 continue
             name, targets = self.routes[kill["system"]]
+            if self.clock() - kill["time"] > MAX_KILL_AGE_SECONDS:
+                self._expire(key, kill, targets, "too old")
+                await self._save()
+                continue
             done = True
+            failed = False
             for channel_id, config in targets:
                 if self._stop.is_set():
                     done = False
@@ -358,12 +511,31 @@ class PvpMonitor:
                 delivery = f"{key}:{channel_id}"
                 if delivery in delivered:
                     continue
-                if not await self._deliver(kill, name, channel_id, config, delivery):
+                result = await self._deliver(kill, name, channel_id, config, delivery)
+                if result is not True:
                     done = False
+                    # Transient failures (Discord 5xx/429, reconnect) are bounded by age only.
+                    failed = failed or result == "permanent"
+            if failed:
+                kill["attempts"] = kill.get("attempts", 0) + 1
+                if kill["attempts"] >= KILL_MAX_ATTEMPTS:
+                    self._expire(key, kill, targets, f"{kill['attempts']} failed attempts")
+                    done = True
             if done:
-                del kills[key]
+                kills.pop(key, None)
                 await self._save()
         await self._save()
+
+    def _expire(self, key, kill, targets, reason):
+        """Give up a killmail on every channel it has not reached yet; never sent later."""
+        delivered = self.state["killmail_deliveries"]
+        log.warning("Dropping undelivered killmail (%s); kill=%s", reason, kill["id"])
+        for channel_id, _ in targets:
+            delivered.setdefault(
+                f"{key}:{channel_id}",
+                _marker(channel_id, "expired", self.clock(), kill.get("time")),
+            )
+        self.state["kills"].pop(key, None)
 
     async def _deliver(self, kill, name, channel_id, config, delivery):
         try:
@@ -383,7 +555,7 @@ class PvpMonitor:
                 f"https://zkillboard.com/kill/{kill['id']}/",
                 "allowed_mentions": mentions.to_dict(),
             }
-            await self._post(delivery, channel_id, payload, kill["id"])
+            await self._post(delivery, channel_id, payload, kill["id"], kill["time"])
             return True
         except Exception as exc:
             log.warning(
@@ -392,12 +564,12 @@ class PvpMonitor:
                 channel_id,
                 type(exc).__name__,
             )
-            return False
+            return "permanent" if _is_permanent(exc) else "transient"
 
-    async def _post(self, delivery, channel_id, payload, kill_id):
+    async def _post(self, delivery, channel_id, payload, kill_id, kill_time=None):
         """Mark, save, then POST once; a failed POST is retried, an uncertain one never."""
         delivered = self.state["killmail_deliveries"]
-        delivered[delivery] = {"channel_id": channel_id, "status": "sending"}
+        delivered[delivery] = _marker(channel_id, "sending", self.clock(), kill_time)
         try:
             await self._save()
         except BaseException:
@@ -446,14 +618,19 @@ class PvpMonitor:
         if not entity:
             return None
         key = (kind, entity)
-        if key not in self._names:
-            try:
-                self._names[key] = await self.esi.name(kind, entity)
-            except Exception as exc:
-                # A missing name never blocks the killmail; the embed shows the ID.
-                log.warning("EVE name lookup failed; %s=%s (%s)", kind, entity, type(exc).__name__)
-                return None
-        return self._names[key]
+        if key in self._names:
+            self._names.move_to_end(key)
+            return self._names[key]
+        try:
+            found = await self.esi.name(kind, entity)
+        except Exception as exc:
+            # A missing name never blocks the killmail; the embed shows the ID.
+            log.warning("EVE name lookup failed; %s=%s (%s)", kind, entity, type(exc).__name__)
+            return None
+        self._names[key] = found
+        while len(self._names) > MAX_NAMES:
+            self._names.popitem(last=False)
+        return found
 
     async def alliance_payload(self, kill, config):
         names = {}
@@ -496,14 +673,22 @@ class PvpMonitor:
                 continue
             channel_id = config.alliance_channel
             kill = entry["kill"]
+            if self.clock() - kill["time"] > MAX_KILL_AGE_SECONDS:
+                # After downtime a pending kill is stale; never ping @here for it.
+                log.warning("Dropping undelivered alliance killmail (too old); kill=%s", kill["id"])
+                delivered[key] = _marker(channel_id, "expired", self.clock(), kill["time"])
+                pending.pop(key, None)
+                await self._save()
+                continue
             try:
                 await self.alert_channel(channel_id, replace(config, ping="none"))
                 payload = await self.alliance_payload(kill, config)
-                await self._post(key, channel_id, payload, kill["id"])
+                await self._post(key, channel_id, payload, kill["id"], kill["time"])
             except asyncio.CancelledError:
                 raise
             except Exception as exc:
-                entry["attempts"] += 1
+                if _is_permanent(exc):
+                    entry["attempts"] += 1
                 log.warning(
                     "Alliance killmail forwarding failed; kill=%s channel=%s (%s)",
                     kill["id"],

@@ -6,7 +6,7 @@ from discord import app_commands
 from wabot.config import Settings
 from wabot.formatting import NO_MENTIONS, rank_message, safe_name, stats_message, timer_message
 from wabot.models import SYSTEMS
-from wabot.repository import Repository, TimerLimitError
+from wabot.repository import DuplicatePayoutError, Repository, TimerLimitError
 from wabot.timekeeping import eve_time, resolve_payout
 
 log = logging.getLogger(__name__)
@@ -34,6 +34,8 @@ class CommandHandlers:
     def __init__(self, repository: Repository, settings: Settings):
         self.repository = repository
         self.settings = settings
+        # Set by the bot: False while a server's site board is broken, so /timer works.
+        self.board_healthy = lambda guild_id: True
 
     async def private(self, interaction: discord.Interaction, message: str) -> None:
         if interaction.response.is_done():
@@ -98,6 +100,15 @@ class CommandHandlers:
         system=[app_commands.Choice(name=name, value=key) for key, name in SYSTEMS.items()]
     )
     async def timer(self, interaction: discord.Interaction, time: str, system: str) -> None:
+        board_channel = self.settings.buttons_only_guilds().get(str(interaction.guild_id))
+        if board_channel is not None and self.board_healthy(interaction.guild_id):
+            # The command may still be visible until the next command sync.
+            await self.private(
+                interaction,
+                f"/timer is turned off on this server. Use the site board in <#{board_channel}>: "
+                "press the system, then I'm running it, then Done. No completion was recorded.",
+            )
+            return
         if not await self.context(interaction, timer=True):
             return
         if system not in SYSTEMS:
@@ -122,7 +133,11 @@ class CommandHandlers:
                 created_at=int(interaction.created_at.timestamp()),
                 max_per_author=MAX_ACTIVE_PER_AUTHOR,
                 max_per_guild=MAX_ACTIVE_PER_GUILD,
+                reject_duplicate_payout=True,
             )
+        except DuplicatePayoutError as exc:
+            await self.private(interaction, str(exc))
+            return
         except TimerLimitError as exc:
             log.info("Timer refused (%s limit) guild=%s", exc, interaction.guild_id)
             await self.private(
@@ -229,23 +244,38 @@ class CommandHandlers:
         )
 
 
+TIMER_DESCRIPTION = "Record a completed site and remind everyone 23 minutes after its payout."
+
+
+def timer_command(handlers: CommandHandlers) -> app_commands.Command:
+    return app_commands.Command(
+        name="timer", description=TIMER_DESCRIPTION, callback=handlers.timer
+    )
+
+
 def register_commands(
-    tree: app_commands.CommandTree, handlers: CommandHandlers, guilds=None
+    tree: app_commands.CommandTree, handlers: CommandHandlers, guilds=None, timer_guilds=None
 ) -> None:
-    """Global commands by default; `guilds` limits them to servers with timers enabled."""
+    """Global commands by default; `guilds` limits them to servers with timers enabled.
+
+    `timer_guilds` narrows /timer further: servers whose site board replaces it are left out.
+    """
     if guilds is not None and not guilds:
         return
     for name, description in (
-        ("timer", "Record a completed site and remind everyone 23 minutes after its payout."),
+        ("timer", TIMER_DESCRIPTION),
         ("stats", "Show reported site completions in this server, for all time."),
         ("rank", "Show the all-time completion reports leaderboard for this server."),
         ("cancel-timer", "Admins: cancel a wrong timer so it does not ping everyone."),
     ):
+        targets = timer_guilds if name == "timer" and timer_guilds is not None else guilds
+        if targets is not None and not targets:
+            continue
         tree.add_command(
             app_commands.Command(
                 name=name,
                 description=description,
                 callback=getattr(handlers, name.replace("-", "_")),
             ),
-            **({} if guilds is None else {"guilds": guilds}),
+            **({} if targets is None else {"guilds": targets}),
         )

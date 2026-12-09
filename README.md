@@ -17,6 +17,7 @@ A Discord bot for EVE Online groups that run sites in Pochven. It schedules site
 - A member can have one timer waiting for its reminder at a time, and a server at most three. Administrators can list and cancel wrong timers with `/cancel-timer`.
 - `/stats` and `/rank` show completions per system and a paginated leaderboard per server, with standard competition ranking (1, 1, 3).
 - Reminders survive restarts and are never sent twice (see [Reliability](#reliability)).
+- **Site board** (optional): one channel with Kino / Niarja / Archee buttons. A click pings that system's role, the first pilot to press *I'm running it* takes the site, and *Done* asks for the payout time and starts the same 23-minute reminder. The bot keeps the channel clean, *X done* buttons record a site that was never reported, and a *Fix payout time* button corrects a typo. `/timer` is removed on servers with a working board unless you keep it, and comes back by itself while the board is broken. See [docs/site-board.md](docs/site-board.md).
 
 **Market**
 - Hourly report for watched items, combining Jita 4-4 and Perimeter into one market: best buy/sell, depth at those prices, spread, and a *safe volume* above a price floor, with 🟢 SAFE / 🟠 LOW DEPTH / 🔴 STOP status.
@@ -29,6 +30,7 @@ A Discord bot for EVE Online groups that run sites in Pochven. It schedules site
 - Alliance kills and losses from anywhere in EVE as rich cards, with an optional `@here` above a set ISK value.
 
 **Operations**
+- Admin alerts as direct messages to one admin: a start after a crash, a stopped background task, skipped or uncertain reminders, market or killfeed outages and recovery, failed backups, setup problems and a broken site board or unpingable roles. The same alert is sent at most once per 30 minutes.
 - One bot serves many Discord servers, and each feature can be switched on per server.
 - Every message text is editable, with a live preview.
 - Desktop launcher (Tkinter) with start/stop, logs, settings, statistics corrections and one-click data transfer to another PC.
@@ -109,6 +111,8 @@ The suite has 400+ tests. They run on a controlled clock, with fake Discord and 
 ## Documentation
 
 - [docs/windows-launcher.md](docs/windows-launcher.md): installer, launcher, item catalog, moving data
+- [docs/site-board.md](docs/site-board.md): site board setup and rules, admin alerts
+- [docs/web-panel.md](docs/web-panel.md): running on a Linux server with the web panel
 - [docs/pvp-and-messages.md](docs/pvp-and-messages.md): killmail channels, channel tests, message templates, statistics corrections
 - [docs/acceptance.md](docs/acceptance.md): acceptance test plan for Discord and hosting
 - [docs/specification.txt](docs/specification.txt): original requirements (in Polish)

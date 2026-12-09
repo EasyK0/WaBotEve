@@ -426,3 +426,26 @@ def test_all_pochven_channel_settings():
     assert settings.channels_for("Vale") == ["44"]
     with pytest.raises(ValueError):
         PvpSettings(pochven_channel="abc")
+
+
+async def test_short_killboard_is_backfilled_once_from_zkillboard(monitor):
+    worker, _, _ = monitor
+
+    class HistoryFeed(Feed):
+        calls = 0
+
+        async def history(self):
+            HistoryFeed.calls += 1
+            return [(901, {"hash": "ab12", "totalValue": 1e9}), (902, {"hash": "cd34"})]
+
+    old = {901: packet(901, age=2 * 86400)["esi"], 902: packet(902, system=999)["esi"]}
+    worker.esi.killmail = AsyncMock(side_effect=lambda kill_id, hash_: old[kill_id])
+    worker.feed = HistoryFeed([])
+    worker.state = await worker.repository.load_pvp_state()
+    worker.state["recent"] = [{"id": 901, "system": "Kino", "time": 1, "value": 5.0}]  # old format
+    await worker.run_once()
+    recent = worker.state["recent"]
+    # Old Pochven kills are kept for the killboard; other regions' are not.
+    assert [kill["id"] for kill in recent] == [901] and recent[0]["value"] == 1e9
+    await worker.run_once()
+    assert HistoryFeed.calls == 1

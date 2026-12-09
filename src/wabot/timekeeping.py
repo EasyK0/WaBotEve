@@ -9,6 +9,17 @@ EXPIRED_TIME = "The respawn time has already passed. No completion was recorded.
 
 def resolve_payout(value: str, now: datetime) -> tuple[int, int]:
     """Resolve the last occurrence of HH:MM using the interaction's UTC creation time."""
+    payout, due, late = resolve_payout_allow_late(value, now)
+    if late:
+        raise ValueError(EXPIRED_TIME)
+    return payout, due
+
+
+def resolve_payout_allow_late(value: str, now: datetime) -> tuple[int, int, bool]:
+    """Like resolve_payout, but a passed respawn time returns late=True instead of failing.
+
+    The site board's Done still records such a site for /stats and /rank, without a ping.
+    """
     if now.tzinfo is None:
         raise ValueError("Interaction creation time must be timezone-aware.")
     value = value.strip()
@@ -20,9 +31,7 @@ def resolve_payout(value: str, now: datetime) -> tuple[int, int]:
     if payout > now:
         payout -= timedelta(days=1)
     due = payout + timedelta(seconds=TIMER_SECONDS)
-    if due <= now:
-        raise ValueError(EXPIRED_TIME)
-    return int(payout.timestamp()), int(due.timestamp())
+    return int(payout.timestamp()), int(due.timestamp()), due <= now
 
 
 def eve_time(timestamp: int) -> str:

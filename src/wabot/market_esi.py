@@ -7,6 +7,7 @@ import math
 import random
 import re
 import time
+from collections import OrderedDict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from datetime import UTC, date, datetime
@@ -20,6 +21,10 @@ log = logging.getLogger(__name__)
 BASE_URL = "https://esi.evetech.net/latest"
 MAX_ATTEMPTS = 3
 MAX_RETRY_WAIT = 30.0
+# Cached responses (one per path and parameters), least recently used dropped first.
+MAX_CACHE_ENTRIES = 5000
+
+
 # When this process last got a usable ESI answer (HTTP 200 or 304); shown by the launcher.
 _last_success: datetime | None = None
 
@@ -106,7 +111,7 @@ class ESIClient:
             raise ValueError("ESI timeout must be positive and finite")
         self._timeout = aiohttp.ClientTimeout(total=timeout_seconds)
         self._session: aiohttp.ClientSession | None = None
-        self._cache: dict[tuple, _Response] = {}
+        self._cache: OrderedDict[tuple, _Response] = OrderedDict()
         self._cooldown_until = 0.0
         self._request_lock = asyncio.Lock()
 
@@ -114,6 +119,12 @@ class ESIClient:
         if self._session is not None:
             await self._session.close()
             self._session = None
+
+    def _remember(self, key: tuple, result: _Response) -> None:
+        self._cache[key] = result
+        self._cache.move_to_end(key)
+        while len(self._cache) > MAX_CACHE_ENTRIES:
+            self._cache.popitem(last=False)
 
     def _check_cooldown(self) -> None:
         remaining = self._cooldown_until - time.monotonic()
@@ -148,6 +159,8 @@ class ESIClient:
     ) -> _Response:
         key = (path, tuple(sorted(params.items())))
         previous = self._cache.get(key)
+        if previous is not None:
+            self._cache.move_to_end(key)
         self._check_cooldown()
         if previous is not None and previous.expires_at > time.monotonic():
             return replace(previous, cached=True)
@@ -187,7 +200,7 @@ class ESIClient:
                         result = _Response(
                             previous.payload, merged, now, _expiry(merged, now), True
                         )
-                        self._cache[key] = result
+                        self._remember(key, result)
                         _record_success(now)
                         return result
                     if status == 200:
@@ -197,7 +210,7 @@ class ESIClient:
                             raise ESIError("ESI returned invalid JSON") from exc
                         result = _Response(payload, headers, now, _expiry(headers, now))
                         if "no-store" not in headers.get("cache-control", "").lower():
-                            self._cache[key] = result
+                            self._remember(key, result)
                         else:
                             self._cache.pop(key, None)
                         _record_success(now)

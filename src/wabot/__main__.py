@@ -34,13 +34,29 @@ async def execute(
         await repository.initialize()
         if args.command == "check":
             print(f"Configuration and database OK. Configured servers: {len(settings.guild_ids)}.")
+        elif args.command == "reset-stats":
+            destination = await BackupManager(
+                repository, settings.backup_dir, settings.offsite_backup_dir
+            ).create_backup()
+            print(f"Backup created first: {destination}")
+            counts = await repository.reset_statistics(int(time.time()))
+            print(
+                "Statistics start from zero now. Removed: "
+                f"{counts['timers']} finished sites, {counts['corrections']} corrections, "
+                f"{counts['board_sites']} closed board sites. Waiting reminders were kept."
+            )
         elif args.command == "backup":
             destination = await BackupManager(
                 repository, settings.backup_dir, settings.offsite_backup_dir
             ).create_backup()
             print(f"Backup created: {destination}")
         else:
-            client = Wabot(settings, repository)
+            marker = run_marker(settings.database_path)
+            unclean_start = args.command == "run" and marker.exists()
+            if args.command == "run":
+                # Removed on every controlled stop; left behind by a crash, kill or power loss.
+                marker.write_text(str(int(time.time())), encoding="utf-8")
+            client = Wabot(settings, repository, unclean_start=unclean_start)
             async with client:
                 if args.command == "sync":
                     # login runs setup_hook; sync needs no workers or gateway.
@@ -49,6 +65,10 @@ async def execute(
                     for guild_id in settings.guild_ids:
                         commands = await client.tree.sync(guild=discord.Object(id=int(guild_id)))
                         print(f"Registered {len(commands)} commands in server {guild_id}.")
+                elif args.command == "forum-check":
+                    client.setup_hook = _no_setup
+                    await client.login(settings.token)
+                    await forum_check(client, settings, args.channel_id)
                 else:
                     loop = asyncio.get_running_loop()
                     previous_handlers = {}
@@ -70,6 +90,7 @@ async def execute(
                         await client.start(settings.token)
                         if client.background_failed:
                             raise RuntimeError("A background worker stopped unexpectedly.")
+                        marker.unlink(missing_ok=True)
                     finally:
                         if stop_task is not None:
                             stop_event.set()
@@ -79,6 +100,34 @@ async def execute(
     finally:
         await repository.close()
         log.info("Database closed")
+
+
+async def forum_check(client, settings: Settings, channel_id: str) -> None:
+    """Read the 7.62 forum like the panel sync does and print what was found (no token)."""
+    from wabot.panel_bridge import read_forum
+    from wabot.panel_data import forum_names
+    from wabot.panel_link import ROSTER_SOURCE_FILE, write_json
+
+    data = await read_forum(client, int(channel_id), time.time())
+    texts = [thread["text"] for thread in data["threads"]]
+    names = forum_names(texts)
+    for thread in data["threads"]:
+        found = [n for n in forum_names([thread["text"]]) if n in names]
+        print(f"Post: {thread['title']!r}: {len(thread['text'])} characters, {len(found)} names")
+        for line in thread["text"].splitlines()[:8]:
+            print("    " + line[:120])
+    print(f"Posts: {len(data['threads'])}. Names found: {len(names)}.")
+    print("Problem: " + data["error"] if data["error"] else "Message text: readable.")
+    panel = settings.database_path.parent / "panel"
+    if panel.is_dir():
+        write_json(
+            panel / ROSTER_SOURCE_FILE, {"channel_id": channel_id, "requested_at": time.time()}
+        )
+        print("The web panel now takes the 7.62 list from this forum.")
+
+
+def run_marker(database_path: Path) -> Path:
+    return database_path.with_name(database_path.name + ".running")
 
 
 async def _no_setup() -> None:
@@ -95,21 +144,29 @@ def main(*, stop_event: threading.Event | None = None) -> None:
     subparsers = parser.add_subparsers(dest="command")
     for name in ("run", "sync", "check", "backup"):
         subparsers.add_parser(name)
+    forum = subparsers.add_parser(
+        "forum-check", help="Read a Discord forum with the bot and print the 7.62 names found"
+    )
+    forum.add_argument("channel_id")
     restore = subparsers.add_parser(
         "restore", help="Restore a backup while the bot is stopped; skip old reminders"
     )
     restore.add_argument("source", help="Path to a SQLite backup")
+    subparsers.add_parser(
+        "reset-stats", help="Back up, then start statistics from zero (bot stopped)"
+    )
     args = parser.parse_args()
     args.command = args.command or "run"
     try:
-        settings = Settings.from_env(require_token=args.command in {"run", "sync"})
+        settings = Settings.from_env(require_token=args.command in {"run", "sync", "forum-check"})
         settings.database_path.parent.mkdir(parents=True, exist_ok=True)
         configure_logging(
             settings.log_level, settings.token, settings.database_path.parent / "logs"
         )
         # Online backups can coexist with run, but cannot overlap an offline restore.
         with ExitStack() as locks:
-            if args.command != "backup":
+            # Backups and the forum check also work while the bot runs.
+            if args.command not in ("backup", "forum-check"):
                 locks.enter_context(FileLock(str(settings.database_path) + ".lock", timeout=0))
             if args.command != "run":
                 locks.enter_context(

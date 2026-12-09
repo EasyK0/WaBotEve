@@ -1,0 +1,96 @@
+# Linux server and web panel
+
+Since 1.13.0 the bot can run 24/7 on a small Linux server (tested on Debian 13 with Python 3.13) with a web panel next to it. The panel runs in one of two modes:
+
+- **Tailscale only** (default): reachable only through [Tailscale](https://tailscale.com), a private network between your own devices.
+- **Public**: `https://<server name>` in any browser, with an automatic HTTPS certificate (Caddy). Install with `bash install.sh --public [DOMAIN]`; `--tailscale-only` closes it again. The choice is remembered for updates.
+
+Every person logs in with their own account.
+
+## What everyone sees
+
+- **Live**: the one site that Kino, Niarja and Archee share: where it is reported or being run, or the respawn countdown from the last finished site in any of the three; per system the last finish and done today; top pilots of the week; recent finishes and kills.
+- **Ranking**: finished sites per pilot and system, today / this week / this month / all time (EVE time).
+- **Killboard**: our own killboard for every Pochven system (the last 60 kills): victim ship, pilot, corporation and alliance, final blow, system, value and attackers; click a kill for the attackers with ships, weapons and damage, and destroyed / dropped value. The killmail opens on the right of the list and stays in view while the list scrolls; on screens narrower than 1100 px it slides in over the list (full width on a phone). ×, Esc, a click outside or a second click on the kill closes it. The **7.62** tab keeps the kills and losses of the alliances chosen for the Discord alliance feed. Names come from the EVE item catalogue and ESI and are kept in `/var/lib/wabot/panel/names.json`; pictures load from `images.evetech.net`.
+- **History** and **Market** (the last report the bot sent to Discord, written to `/var/lib/wabot/panel/market.json`).
+- **Intel**: average and median run time (I'm running it → payout), wait for a runner, respawn pickup (respawn → next report), sites reported and done per day, ISK and LP per site / day / pilot from the payout an admin enters (with a wallet before/after calculator), busiest hours and a daily trend.
+
+- **My watchlist** (Market): each account searches EVE items, follows up to 30 and chooses 7 to 365 days of history for the sell-timing verdict. The panel reads ESI itself; lists live in `/var/lib/wabot/panel/watchlists.json`.
+
+- **Site board from the page**: after linking Discord (Account → Discord: press Get a code, type `/link CODE` on the Discord server with the site board), the Live tab shows the board's buttons: Kino / Niarja / Archee when the site is found, I'm running it, Gone, and Done with the payout time or Release for the pilot running it. The bot does exactly what the Discord buttons do, as the linked Discord user, and checks that this user is still on the server. Codes work once for 10 minutes and are stored as hashes; only the bot writes the links (`/var/lib/wabot/panel/discord-links.json`). Unlink at any time on the same card. A new `/link` command needs `wabot-cli sync`, which the update script runs.
+
+- **7.62 list** tab: every character of the multibox forum in one table with owner, pack, corporation (zKillboard link), ship, peak hours and status (active, inactive, banned). Search matches pilot, owner, pack, corporation and ship; filter by status or owner; click a column to sort. A side list shows the forum posts (owners, largest first, 🚫 banned and 💤 inactive marked); clicking one shows the post split like on Discord: pack headings, ship groups and every pilot as a chip that opens zKillboard. Searching the side list for a pilot opens the owner's post with that pilot highlighted, and clicking an owner in the table opens the post too. Roles can hide the tab like any other.
+- **7.62 list, sub-tabs**: **List** (the table and the forum posts), **Changes** (what the daily check found in the last 7 days) and **New characters** with the number waiting, for admins and roles with the right **Edit 7.62 list** (Account → Roles, last column). The built-in role `editor` sees what `trusted` sees and has that right, so an admin can hand the list to someone: Account → Users → role `editor`, or an invite code for that role. Such an account can Add, Ignore and Check now, and nothing else an admin can; every decision is in the activity log.
+- **7.62 list, moving pilots**: open an owner's post from the side list and drag a pilot onto another pack of the same owner (admins and roles with *Edit 7.62 list*; with a mouse, not on a phone). The pilot takes the new pack's corporation, peak hours and status in the table and in the daily check; in the post it is drawn like the forum would have it: in the new pack, in the group of its ship (a new group when the pack has none, from the ship on its last killmail for added characters), with a dashed frame; the numbers in the group, the pack heading, the pack list and *Accounts* are counted again. Characters added from the daily check are shown the same way and take the pack's corporation, peak hours, status and the owner's note. Dragging it back undoes the move. Moves are kept in `roster-review.json`; the Discord forum is never edited, so a pilot later moved on the forum itself should be dragged back here.
+- **7.62 list, character analysis**: for the characters added on the site and for the likely alts, the daily check reads each one's own last 100 killmails from zKillboard and ESI: the ship flown most, other ships with a fair share (the forum's "also") and the six hours with the most killmails (the forum's "peak", EVE time; needs 10 killmails). An added character shows its own ship and peak in the table and stands in that ship's group in the owner's post. A candidate shows *Flies · TZ* next to the pack's hours, in red when they share no hour, and is then never added automatically. To stay light on a small server and inside zKillboard's limit of one request per second, at most 40 characters are analysed per check and each again after 7 days; the status line says how many wait.
+- **7.62 list, daily check**: once a day after 12:00 UTC (after downtime) the bot checks the listed characters in EVE and writes `roster-watch.json` to the panel folder. The table shows Status, TZ and **Last seen** right after the pilot, the pack under the owner, and under the corporation "now: …" marked *moved* when the pilot left it. **Last seen** is the days since the last killmail, linking to it, with the ship. A pack with a killmail in the last 30 days is active; after 30 days without one it turns inactive (banned stays banned). Below the table, **Changes · last 7 days** lists new characters, corporation moves and pack status changes. **New characters** sorts the characters that are on the killmails of the packs' corporations but not on the list. The bot counts the killmails on which such a character attacks together with at least two listed pilots of one pack, flying the same ship as most of them (shown as *in the pack's ship / with the pack / all killmails*). With 5 or more such killmails, making up most of what the character was seen on, and in the pack's corporation, the character is **added automatically** to that pack (listed with a **Remove** button; the checkbox *Add the sure ones automatically* turns this off). With 2 or more it is a **likely alt**: the pack is picked, **Add** or **Ignore** one by one, or *Add all to the suggested packs* / *Ignore all*. Everyone else is under **Others in the same corporations**, folded away, with its own *Ignore all*. Added characters show a note on the list ("Added automatically" or "Added from the daily check"); ignored or removed ones are never proposed again. **Check now** asks the bot for a run within 5 minutes. Decisions are kept in `roster-review.json`; the Discord forum is never edited. The bot sends a short summary of the day's changes as a DM to the alert admin (Settings → admin ID); the first run only sets the starting point. Data comes from ESI and zKillboard (one request per second, at most 200 new killmails per corporation per day).
+- **Killboard history**: the board keeps the last 150 Pochven killmails. When the bot starts with fewer than 75, it fills the board once from zKillboard's latest Pochven killmails (details from ESI). Kills saved by older versions (without victim and attackers) are hidden and fetched again.
+- **7.62 pilots**: the bot reads the 7.62 list from a Discord forum every 15 minutes (Settings → forum channel ID, Read the forum now; extra names can be typed below) and the Killboard's 7.62 tab shows the pilots with portraits; their kills and losses in Pochven count there, and their names are highlighted. When the forum lists multibox packs (lines like `- **Barghest** (10), also **Raven**: Name One, Name Two`), the bot takes the characters from those lines only; otherwise it takes one name per line and leaves out lines that are not EVE characters. The forum needs Message Content Intent for the bot (Discord Developer Portal → Bot); without it the panel says so. `wabot-cli forum-check CHANNEL_ID` reads the forum once, prints what it found and points the panel at it.
+- **Invite codes** (Account → Invite codes, admins): Generate code makes a code like `ABCD-2345` for a role you pick, for 1, 5, 10, 25, 100 or unlimited accounts and 1, 7, 30 or 90 days (and a note for whom); the list shows how many accounts each code has made. The person types it when creating an account, or opens the link `https://…/#invite=ABCD-2345`, and gets in at once with that role, also when sign-up needs approval. A code stops when it is used up, expires or is deleted; the list shows each waiting code in full with Copy code and Copy link. One-time codes also work when sign-up is set to "Only with a one-time code" (closed); the login page then shows "I have an invite code". With sign-up set to "Only with an invite code", nobody gets in without one (an optional shared code still works many times). The shared code gets its own role (Sign-up → Role for the shared code), so one code in a Discord post can let many people in, for example as `user`; it also skips approval.
+- **Built-in role `user`**: sees only the Killboard and the 7.62 list. Its tabs can be changed under Roles; it cannot be removed.
+- **Name**: the page is called Cartel // Pochven.
+- **Roles**: every account that is not an admin has a role, and a role sees only its ticked tabs (Account → Roles). **trusted** is the default for normal accounts and sees every tab except the admin parts; admins add more roles and give them to accounts in the account list. The server enforces it: a hidden tab's data answers 403. **View as** in the header shows the page exactly as a role sees it (the server then also applies that role's rights), with an Exit preview bar.
+
+People create their own account on the login page. By default it waits until an admin approves it under Account (other modes: invite code, open, off). Accounts that are not admins only look. The sections below are for admins.
+
+## What admins do (stage 1)
+
+- **Status**: version, running or stopped, since when, restarts, and a pending start/stop request.
+- **Start / Restart / Stop** the bot (Stop asks first).
+- **Logs**: the bot log, live, with a Follow switch.
+- **Servers & site board**: server name, features (timers, market, PvP), board channel, reminder channel (empty = the board channel), Kino / Niarja / Archee role IDs and the keep /timer switch.
+- **Alerts**: the admin user ID that receives alert DMs (empty = alerts off).
+- **Accounts**: change your own password. Panel admins also add and remove accounts (a removed account is logged out at once) and see the activity log: logins, failed logins, start/stop/restart and saved settings, with login and address.
+
+Saved settings take effect after a restart; the panel offers one right after saving.
+
+## Security
+
+- The panel never reads or shows the Discord token. The token stays in `/etc/wabot/wabot.env`, readable only by root.
+- Tailscale mode: only Tailscale addresses (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`) and the server itself may connect. The firewall opens the panel port only on the `tailscale0` interface.
+- Public mode: the panel listens on `127.0.0.1` only, Caddy serves it over HTTPS on ports 80/443, and the session cookie is `Secure` with HSTS.
+- Passwords are stored as scrypt hashes (at least 10 characters). Five wrong passwords lock the address out for 15 minutes, ten wrong passwords for one account lock that account for 15 minutes from every address. With **Remember me** (on by default) a login lasts 30 days and renews itself while the account is used; it survives browser restarts and panel updates. Without it the login ends when the browser closes, at the latest after 12 hours. Only SHA-256 hashes of the login cookies are stored (`/var/lib/wabot/panel/sessions.json`, mode 600); a removed or password-changed account is logged out everywhere.
+- Every viewer route is read-only; admin routes answer 403 to other accounts. All pages are built with text nodes (no HTML from data), with a strict Content-Security-Policy, no framing, no referrer and no server version in the headers.
+- The panel runs as the unprivileged `wabot` user. Start / stop / restart go through a request file that a small root service (`wabot-control`) turns into `systemctl` calls; it accepts only those three words. The helper never trusts the panel folder (it belongs to the `wabot` user): it reads the request in place only if it is a plain file, never following a link and never more than 64 bytes, then deletes it. A request not taken within a minute is shown to admins as stale and no longer blocks new ones. After updating the code, run the new `install.sh` once so the server gets the new helper.
+- Run the bot with a given token in one place only. Stop the Windows launcher's bot before the server bot starts.
+
+## Install
+
+1. On the server: `curl -fsSL https://tailscale.com/install.sh | sh && tailscale up --hostname=wabot-vps`, then log in with the link it prints.
+2. Install Tailscale on your PC and phone and log in with the same account.
+3. In the Windows launcher, export a package (`.wabot.zip`: settings, token and database).
+4. Copy `scripts/vps/install.sh`, a source zip of the bot (`WaBotEve-src.zip`) and the package to `/root/` and run as root:
+
+   ```
+   bash /root/install.sh /root/Wabot-data.wabot.zip
+   ```
+
+   Add `--public` for the public panel. The script asks for the password of the panel account `admin` (at least 10 characters) and whether the Windows bot is stopped.
+5. Delete the package from the server and the PC: it contains the token in plain form.
+6. Open `https://<server name>` (public) or `http://wabot-vps:8787` (Tailscale) and log in as `admin`. Add other people under Accounts.
+
+## Update
+
+Copy a new `WaBotEve-src.zip` and `install.sh` to `/root/` and run `bash /root/install.sh` without a package. Settings, token, database and the panel password stay as they are.
+
+- The new code is prepared while the bot still runs; the bot and the panel stop only for the swap. The previous code stays in `/opt/wabot/app.old` and `venv.old` until the bot has started on the new one. If anything fails before that (a failed check, Ctrl+C, a dropped SSH connection), the previous code is put back and whatever was running starts again. A swap cut off by a power loss is put back by the next run.
+- A bot you stopped yourself (`systemctl stop wabot`) stays stopped after an update; start it with `wabot-cli sync && systemctl start wabot`.
+- After a crash or a Discord or DNS outage the bot is started again once a minute, for as long as it takes.
+- `wabot-cli` reads only `DISCORD_TOKEN`, `LOG_LEVEL`, `BACKUP_DIR` and `OFFSITE_BACKUP_DIR` from `/etc/wabot/wabot.env`, as plain values (the file is never run as a script). The installer accepts a token of letters, digits, `.`, `_` and `-` only.
+
+## Files and commands
+
+| Path | What |
+|---|---|
+| `/opt/wabot/app`, `/opt/wabot/venv` | code and Python environment |
+| `/etc/wabot/wabot.env` | `DISCORD_TOKEN` (root only) |
+| `/etc/wabot/bot/config.json` | settings (edited by the panel) |
+| `/etc/wabot/bot/panel-auth.json` | panel accounts (password hashes) |
+| `/etc/wabot/panel-domain` | public panel address (absent = Tailscale only) |
+| `/var/lib/wabot/panel/audit.log` | panel activity log |
+| `/var/lib/wabot/bot.sqlite3` | database; `logs/` and `backups/` next to it |
+
+- `systemctl status wabot` / `wabot-panel`: the services.
+- `wabot-cli check | sync | backup | restore FILE`: bot commands as the `wabot` user.
+- `systemctl stop wabot && wabot-cli reset-stats && systemctl start wabot`: back up the database and start statistics from zero.
+- `wabot-cli panel-user NAME [--admin]`: add an account or set its password; `wabot-cli panel-users` lists them; `wabot-cli panel-password` sets the `admin` password (for a forgotten password).

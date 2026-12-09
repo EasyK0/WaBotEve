@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
+from .alerts import parse_alerts_admin
 from .market_config import MarketSettings
 from .messages import MessageSettings
 from .pvp_config import PvpSettings
@@ -29,11 +30,30 @@ class Settings:
     pvp: PvpSettings = field(default_factory=PvpSettings)
     messages: MessageSettings = field(default_factory=MessageSettings)
     servers: tuple[ServerSettings, ...] = ()
+    alerts_admin_id: str | None = None
 
     @property
     def server_settings(self) -> tuple[ServerSettings, ...]:
         """Per-server features; older profiles are migrated from the global settings."""
         return self.servers or legacy_servers(self.guild_ids, self.market, self.pvp)
+
+    def board_servers(self) -> tuple[ServerSettings, ...]:
+        """Servers whose site board can run: timers on, board set, channel not shared."""
+        return tuple(
+            server
+            for server in self.server_settings
+            if server.guild_id in self.guild_ids
+            and server.board_active
+            and server.board_conflict() is None
+        )
+
+    def buttons_only_guilds(self) -> dict[str, str]:
+        """Servers where the working site board replaces /timer: guild ID -> board channel."""
+        return {
+            server.guild_id: server.site_board.channel_id
+            for server in self.board_servers()
+            if not server.site_board.keep_timer_command
+        }
 
     def feature_enabled(self, guild_id, feature: str) -> bool:
         return str(guild_id) in self.feature_guilds(feature)
@@ -60,10 +80,10 @@ class Settings:
         if (
             not isinstance(config, dict)
             or ("guild_ids" not in config and "servers" not in config)
-            or set(config) - {"guild_ids", "servers", "market", "pvp", "messages"}
+            or set(config) - {"guild_ids", "servers", "market", "pvp", "messages", "alerts"}
         ):
             raise ConfigurationError(
-                "Configuration requires guild_ids or servers and permits optional market, pvp and messages settings."
+                "Configuration requires guild_ids or servers and permits optional market, pvp, messages and alerts settings."
             )
         servers = ()
         if "servers" in config:
@@ -108,6 +128,7 @@ class Settings:
             if "messages" in config and not isinstance(config["messages"], dict):
                 raise ValueError("messages must be a configuration object.")
             messages = MessageSettings.from_config(config.get("messages"))
+            alerts_admin_id = parse_alerts_admin(config.get("alerts"))
         except ValueError as exc:
             raise ConfigurationError(str(exc)) from exc
         return cls(
@@ -123,4 +144,5 @@ class Settings:
             pvp=pvp,
             messages=messages,
             servers=servers,
+            alerts_admin_id=alerts_admin_id,
         )

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import discord
 
@@ -63,6 +65,10 @@ class MarketMonitor:
         self.next_report_at: datetime | None = None
         self.last_state = "Not read yet"
         self.last_error: str | None = None
+        self.alerts = None
+        # The web panel shows the last report; only on servers that have a panel folder.
+        panel = settings.database_path.parent / "panel"
+        self.snapshot_path: Path | None = panel / "market.json" if panel.is_dir() else None
 
     def stop(self) -> None:
         self._stop.set()
@@ -86,7 +92,13 @@ class MarketMonitor:
         self.next_report_at = self.clock()
         try:
             while not self._stop.is_set():
-                await self.run_once()
+                result = await self.run_once()
+                if self.alerts is not None and not self._stop.is_set():
+                    # A report from stale cache only means ESI is down.
+                    if result.sent and self.last_state != "Error":
+                        self.alerts.success("market", "Market reports (ESI)")
+                    else:
+                        self.alerts.failure("market", "Market reports (ESI)")
                 deadline += interval
                 now = loop.time()
                 if deadline <= now:
@@ -316,6 +328,7 @@ class MarketMonitor:
                         )
                 now = self.clock()
                 snapshots = self._refresh_state(snapshots, now)
+                self._publish(snapshots, names, now)
                 batches = build_report(
                     self.config, snapshots, names, now, self.settings.messages, analyses
                 )
@@ -365,6 +378,19 @@ class MarketMonitor:
                     self.last_state,
                 )
                 self._cycle_task = None
+
+    def _publish(self, snapshots, names, now) -> None:
+        if self.snapshot_path is None:
+            return
+        from wabot.desktop_support import atomic_write
+        from wabot.panel_data import market_snapshot
+
+        try:
+            data = market_snapshot(self.config, snapshots, names, now)
+            atomic_write(self.snapshot_path, json.dumps(data).encode())
+        except Exception as exc:
+            # The Discord report matters more than the web copy.
+            log.warning("Market snapshot for the panel failed (%s)", type(exc).__name__)
 
     def status_message(self, guild_id: int | None = None) -> str:
         def stamp(value: datetime | None) -> str:

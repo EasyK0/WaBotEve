@@ -268,3 +268,25 @@ def test_channel_lookup_cannot_send_after_delivery_window():
         session.post.assert_not_called()
 
     asyncio.run(scenario())
+
+
+def test_board_servers_get_a_reminder_without_the_timer_command():
+    from wabot.messages import MessageSettings
+    from wabot.transport import reminder_payload
+
+    plain = reminder_payload(make_timer(), delayed=False, mention_everyone=True)
+    board = reminder_payload(
+        make_timer(), delayed=False, mention_everyone=True, board_channel="555"
+    )
+    assert "<#555>" in board["content"] and "/timer" not in board["content"]
+    assert "Timer ID: 42" in board["content"] and board["content"].startswith("@everyone")
+    assert "<#555>" not in plain["content"]
+    # An edited reminder text wins over the board default.
+    custom = reminder_payload(
+        make_timer(),
+        delayed=False,
+        mention_everyone=False,
+        messages=MessageSettings({"timer_reminder": "Go! {timer_id}"}),
+        board_channel="555",
+    )
+    assert custom["content"] == "Go! 42"

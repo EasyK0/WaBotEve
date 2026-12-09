@@ -10,6 +10,8 @@ import aiohttp
 from wabot.market_esi import ESIClient, ESIError
 
 FEED_URL = "https://r2z2.zkillboard.com/ephemeral/"
+# zKillboard's list of the latest killmails in a region (IDs and hashes, newest first).
+HISTORY_URL = "https://zkillboard.com/api/kills/regionID/{region}/"
 POCHVEN_REGION_ID = 10000070
 EMPTY_POLL_SECONDS = 6
 REQUEST_INTERVAL_SECONDS = 1 / 15
@@ -74,6 +76,31 @@ class ZkillFeed:
                 self._next_request, time.monotonic() + REQUEST_INTERVAL_SECONDS
             )
 
+    async def history(self, region=POCHVEN_REGION_ID):
+        """The latest killmails of a region as (id, zkb) pairs, newest first."""
+        if self._session is None:
+            self._session = aiohttp.ClientSession(
+                timeout=aiohttp.ClientTimeout(total=15),
+                headers={
+                    "User-Agent": "Wabot-Pochven/1.6 (Discord killmail monitor)",
+                    "Accept": "application/json",
+                },
+            )
+        async with self._session.get(HISTORY_URL.format(region=int(region))) as response:
+            if response.status != 200:
+                raise FeedError(f"zKillboard history HTTP {response.status}")
+            rows = await response.json(content_type=None)
+        if not isinstance(rows, list):
+            raise FeedError("Invalid zKillboard history")
+        found = []
+        for row in rows:
+            if not isinstance(row, dict) or not isinstance(row.get("zkb"), dict):
+                continue
+            kill_id, hash_ = row.get("killmail_id"), row["zkb"].get("hash")
+            if type(kill_id) is int and kill_id > 0 and isinstance(hash_, str) and hash_.isalnum():
+                found.append((kill_id, row["zkb"]))
+        return found
+
     async def latest_sequence(self):
         payload = await self._get("sequence.json")
         sequence = payload.get("sequence") if payload else None
@@ -101,6 +128,9 @@ class PvpESI(ESIClient):
         if not systems:
             raise ESIError("Pochven system list is empty")
         return systems
+
+    async def killmail(self, kill_id, hash_):
+        return await self.record(f"/killmails/{int(kill_id)}/{hash_}/")
 
     async def name(self, kind, entity_id):
         paths = {

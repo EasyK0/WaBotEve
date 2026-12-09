@@ -41,3 +41,21 @@ class RankPage:
     page: int
     total_pages: int
     total_authors: int
+
+
+@dataclass(frozen=True, slots=True)
+class BoardSite:
+    id: int
+    guild_id: str
+    channel_id: str
+    system: str
+    finder_id: str
+    finder_name: str
+    found_at: int
+    message_id: str | None = None
+    status: str = "open"
+    claimer_id: str | None = None
+    claimer_name: str | None = None
+    claimed_at: int | None = None
+    timer_id: int | None = None
+    closed_at: int | None = None

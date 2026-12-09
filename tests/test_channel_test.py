@@ -101,3 +101,37 @@ async def test_uncertain_send_is_not_retried(error):
     )
     assert not results[0].success and "secret" not in str(results)
     sender.post_message.assert_awaited_once()
+
+
+async def test_test_dm_goes_to_the_admin_and_explains_failures():
+    from wabot.channel_test import send_test_dm
+    from wabot.transport import PermanentDeliveryError
+
+    def parts(**changes):
+        user = SimpleNamespace(create_dm=AsyncMock(return_value=SimpleNamespace(id=77)))
+        client = SimpleNamespace(
+            login=AsyncMock(), fetch_user=AsyncMock(return_value=user), close=AsyncMock()
+        )
+        sender = SimpleNamespace(post_message=AsyncMock(), close=AsyncMock())
+        for name, value in changes.items():
+            target, attribute = name.split("__")
+            setattr({"client": client, "sender": sender}[target], attribute, value)
+        return client, sender
+
+    client, sender = parts()
+    assert "Test DM sent" in await send_test_dm("token", "123", client=client, sender=sender)
+    client.fetch_user.assert_awaited_once_with(123)
+    channel, payload = sender.post_message.call_args.args
+    assert channel == "77" and payload["allowed_mentions"]["parse"] == []
+    client.close.assert_awaited_once()
+
+    missing = discord.NotFound(Mock(status=404), "x")
+    client, sender = parts(client__fetch_user=AsyncMock(side_effect=missing))
+    assert "no Discord user" in await send_test_dm("token", "1", client=client, sender=sender)
+    refused = PermanentDeliveryError("no")
+    client, sender = parts(sender__post_message=AsyncMock(side_effect=refused))
+    assert "allow direct messages" in await send_test_dm("t", "1", client=client, sender=sender)
+    client, sender = parts(client__login=AsyncMock(side_effect=discord.LoginFailure("bad")))
+    assert "invalid bot token" in await send_test_dm("t", "1", client=client, sender=sender)
+    client, sender = parts(client__login=AsyncMock(side_effect=OSError("down")))
+    assert "could not reach Discord" in await send_test_dm("t", "1", client=client, sender=sender)

@@ -47,14 +47,72 @@ def _fsync_directory(path: Path) -> None:
             os.close(descriptor)
 
 
-def _rotate(directory: Path, keep: int) -> None:
-    snapshots = sorted(
+def _snapshots(directory: Path) -> list[Path]:
+    """Snapshot files, oldest first (the name starts with the UTC time).
+
+    A name that matches the pattern but holds an impossible date (month 13) is not
+    one of ours; it is skipped so it can neither crash the worker nor be rotated away.
+    """
+    return sorted(
         path
         for path in directory.iterdir()
-        if _BACKUP_NAME.fullmatch(path.name) and path.is_file() and not path.is_symlink()
+        if _BACKUP_NAME.fullmatch(path.name)
+        and _parse_snapshot_time(path) is not None
+        and path.is_file()
+        and not path.is_symlink()
     )
-    for obsolete in snapshots[:-keep]:
-        obsolete.unlink()
+
+
+def _parse_snapshot_time(path: Path) -> datetime | None:
+    try:
+        return datetime.strptime(path.name[6:27], "%Y%m%dT%H%M%S%f").replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
+def _snapshot_time(path: Path) -> datetime:
+    parsed = _parse_snapshot_time(path)
+    if parsed is None:
+        raise ValueError(f"Invalid snapshot timestamp: {path.name}")
+    return parsed
+
+
+def _rotate(directory: Path, keep: int) -> None:
+    """Keep the newest `keep` snapshots and the newest one of each of the last `keep` days.
+
+    Restarts create extra snapshots on one day; they must not push out the older days.
+    """
+    snapshots = _snapshots(directory)
+    daily: dict[str, Path] = {}
+    for path in snapshots:
+        daily[path.name[6:14]] = path  # the newest of each day wins
+    kept = set(snapshots[-keep:]) | set(list(daily.values())[-keep:])
+    for obsolete in snapshots:
+        if obsolete not in kept:
+            # A manual `wabot backup` may rotate the same directory concurrently.
+            obsolete.unlink(missing_ok=True)
+
+
+def _newest_snapshot_age(directory: Path) -> float | None:
+    """Seconds since the newest snapshot, or None when there is none."""
+    if not directory.is_dir():
+        return None
+    snapshots = _snapshots(directory)
+    if not snapshots:
+        return None
+    return (datetime.now(UTC) - _snapshot_time(snapshots[-1])).total_seconds()
+
+
+def _close_as_rollback_journal(path: Path) -> None:
+    """The copy inherits WAL mode; switch it back so opening it leaves no -wal/-shm files."""
+    with closing(sqlite3.connect(path)) as db:
+        db.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+        db.execute("PRAGMA journal_mode=DELETE")
+
+
+def _remove_sidecars(path: Path) -> None:
+    for suffix in ("-wal", "-shm"):
+        Path(str(path) + suffix).unlink(missing_ok=True)
 
 
 def _publish_copy(source: Path, directory: Path) -> None:
@@ -71,7 +129,7 @@ def _publish_copy(source: Path, directory: Path) -> None:
 
 
 class BackupManager:
-    """Create a startup snapshot, then one each day; retain at least seven."""
+    """Snapshot at startup (unless one is under a day old), then daily; keep at least seven."""
 
     def __init__(
         self,
@@ -91,6 +149,8 @@ class BackupManager:
         self._stop = asyncio.Event()
         self._lock = asyncio.Lock()
         self._running = False
+        # Called with the error type name when a scheduled backup fails.
+        self.on_failure = None
 
     async def create_backup(self) -> Path:
         async with self._lock:
@@ -100,12 +160,14 @@ class BackupManager:
             temporary = destination.with_suffix(".tmp")
             try:
                 await self.repository.backup(temporary)
+                await asyncio.to_thread(_close_as_rollback_journal, temporary)
                 await asyncio.to_thread(_validate_database, temporary)
                 await asyncio.to_thread(_fsync_file, temporary)
                 os.replace(temporary, destination)
                 await asyncio.to_thread(_fsync_directory, self.directory)
             finally:
                 temporary.unlink(missing_ok=True)
+                _remove_sidecars(temporary)
             logger.info("Local database backup created: %s", destination.name)
             if self.offsite_directory:
                 await asyncio.to_thread(_publish_copy, destination, self.offsite_directory)
@@ -119,6 +181,24 @@ class BackupManager:
             raise RuntimeError("The backup worker is already running.")
         self._running = True
         try:
+            # A restart does not need a new snapshot when today's one is recent; frequent
+            # restarts would otherwise leave only snapshots of the last few hours.
+            try:
+                age = await asyncio.to_thread(_newest_snapshot_age, self.directory)
+            except Exception as exc:
+                # An unreadable directory must not kill the worker (and with it the bot);
+                # take a snapshot now, and the loop below reports a failure if it fails.
+                logger.warning(
+                    "Could not check existing database backups (%s); creating one now.",
+                    type(exc).__name__,
+                )
+                age = None
+            if age is not None and 0 <= age < BACKUP_INTERVAL_SECONDS:
+                logger.info("Recent database backup found; the next one is due later.")
+                try:
+                    await asyncio.wait_for(self._stop.wait(), timeout=BACKUP_INTERVAL_SECONDS - age)
+                except TimeoutError:
+                    pass
             while not self._stop.is_set():
                 try:
                     await self.create_backup()
@@ -126,6 +206,8 @@ class BackupManager:
                     logger.error(
                         "Database backup failed (%s); retrying in one hour.", type(exc).__name__
                     )
+                    if self.on_failure is not None:
+                        self.on_failure(type(exc).__name__)
                     interval = 3600
                 else:
                     interval = BACKUP_INTERVAL_SECONDS
@@ -201,7 +283,7 @@ async def restore_database(source: Path, destination: Path, now: int) -> None:
     temporary = Path(name)
     try:
         await asyncio.to_thread(_clone_database, source, temporary)
-        repository = Repository(temporary)
+        repository = Repository(temporary, upgrade_copy=False)
         try:
             await repository.initialize()
         finally:

@@ -50,8 +50,12 @@ class DeliveryQueue:
         *,
         clock: Callable[[], float] = time.time,
         poll_seconds: float = POLL_SECONDS,
+        on_problem: Callable[[int, Timer | None, str, str], None] | None = None,
     ) -> None:
         self.repository = repository
+        # Called as on_problem(timer_id, timer, status, reason) for every reminder that
+        # was skipped, failed or whose delivery is unknown. Never awaited.
+        self.on_problem = on_problem
         self.sender = sender
         self.clock = clock
         self.poll_seconds = poll_seconds
@@ -59,6 +63,14 @@ class DeliveryQueue:
         self._lock = asyncio.Lock()
         self._recovered = False
         self._running = False
+
+    def _problem(self, timer_id: int, timer: Timer | None, status: str, reason: str) -> None:
+        if self.on_problem is None:
+            return
+        try:
+            self.on_problem(timer_id, timer, status, reason)
+        except Exception as exc:
+            logger.warning("Reminder problem report failed (%s)", type(exc).__name__)
 
     def stop(self) -> None:
         """Stop after the current request and its database update have finished."""
@@ -98,6 +110,12 @@ class DeliveryQueue:
                         "Timer ID: %s delivery_unknown after restart; no automatic retry",
                         timer_id,
                     )
+                    self._problem(
+                        timer_id,
+                        None,
+                        "delivery_unknown",
+                        "The bot stopped while sending it.",
+                    )
             timer = await self.repository.claim_next_due(int(self.clock()))
             if timer is None:
                 return False
@@ -121,6 +139,7 @@ class DeliveryQueue:
                 timer.id, "skipped_expired", last_error="Reminder is over five minutes late."
             )
             logger.info("Timer ID: %s skipped_expired", timer.id)
+            self._problem(timer.id, timer, "skipped_expired", "It was over five minutes late.")
             return
 
         try:
@@ -128,9 +147,11 @@ class DeliveryQueue:
         except ExpiredDeliveryError as exc:
             await self.repository.update_delivery(timer.id, "skipped_expired", last_error=str(exc))
             logger.info("Timer ID: %s skipped_expired before POST", timer.id)
+            self._problem(timer.id, timer, "skipped_expired", str(exc))
         except PermanentDeliveryError as exc:
             await self.repository.update_delivery(timer.id, "failed", last_error=str(exc))
             logger.warning("Timer ID: %s failed: %s", timer.id, exc)
+            self._problem(timer.id, timer, "failed", str(exc))
         except TransientDeliveryError as exc:
             delay = (5, 15, 30, 60)[min(max(timer.attempt_count - 1, 0), 3)]
             if exc.retry_after is not None:
@@ -143,6 +164,12 @@ class DeliveryQueue:
                     last_error="No retry is possible within the five-minute delivery window.",
                 )
                 logger.warning("Timer ID: %s skipped_expired after transient failure", timer.id)
+                self._problem(
+                    timer.id,
+                    timer,
+                    "skipped_expired",
+                    f"Discord kept failing: {exc}",
+                )
             else:
                 await self.repository.update_delivery(
                     timer.id,
@@ -159,6 +186,7 @@ class DeliveryQueue:
                 )
             )
             logger.warning("Timer ID: %s delivery_unknown after interruption", timer.id)
+            self._problem(timer.id, timer, "delivery_unknown", "Sending was interrupted.")
             raise
         except Exception as exc:
             error = (
@@ -168,6 +196,7 @@ class DeliveryQueue:
             )
             await self.repository.update_delivery(timer.id, "delivery_unknown", last_error=error)
             logger.warning("Timer ID: %s delivery_unknown: %s", timer.id, error)
+            self._problem(timer.id, timer, "delivery_unknown", error)
         else:
             await self.repository.update_delivery(
                 timer.id,

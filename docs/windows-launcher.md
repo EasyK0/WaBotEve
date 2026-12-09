@@ -15,6 +15,10 @@ Reinstalling keeps existing settings, the database and the saved token. Uninstal
 
 The token is encrypted with [Windows DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata) for your Windows account, and it is redacted from the logs.
 
+## Site board and admin alerts
+
+The site board is set up on **Timers → Site board**, and the admin user ID for alerts (sent as direct messages) on **Bot token & alerts**. See [site-board.md](site-board.md).
+
 ## Watching EVE items
 
 1. Stop the bot and open the **Market** page.
