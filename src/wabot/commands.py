@@ -4,10 +4,10 @@ import discord
 from discord import app_commands
 
 from wabot.config import Settings
-from wabot.formatting import NO_MENTIONS, rank_message, stats_message, timer_message
+from wabot.formatting import NO_MENTIONS, rank_message, safe_name, stats_message, timer_message
 from wabot.models import SYSTEMS
-from wabot.repository import Repository
-from wabot.timekeeping import resolve_payout
+from wabot.repository import Repository, TimerLimitError
+from wabot.timekeeping import eve_time, resolve_payout
 
 log = logging.getLogger(__name__)
 CONTEXT_ERROR = "Use this command in a configured server text channel."
@@ -16,6 +16,18 @@ PERMISSION_ERROR = (
 )
 SAVE_ERROR = "Could not save the timer. No site was recorded."
 FEATURE_ERROR = "This feature is turned off for this server in the Wabot launcher."
+# Each timer pings @everyone later, so one member cannot queue a pile of pings.
+MAX_ACTIVE_PER_AUTHOR = 1
+MAX_ACTIVE_PER_GUILD = 3
+AUTHOR_LIMIT_ERROR = (
+    "You already have a timer waiting for its reminder. No completion was recorded. "
+    "An administrator can cancel a wrong timer with /cancel-timer."
+)
+GUILD_LIMIT_ERROR = (
+    f"This server already has {MAX_ACTIVE_PER_GUILD} timers waiting for their reminders. "
+    "No completion was recorded. An administrator can cancel a wrong timer with /cancel-timer."
+)
+ADMIN_ERROR = "Only server administrators can cancel timers."
 
 
 class CommandHandlers:
@@ -108,7 +120,15 @@ class CommandHandlers:
                 payout_at=payout_at,
                 due_at=due_at,
                 created_at=int(interaction.created_at.timestamp()),
+                max_per_author=MAX_ACTIVE_PER_AUTHOR,
+                max_per_guild=MAX_ACTIVE_PER_GUILD,
             )
+        except TimerLimitError as exc:
+            log.info("Timer refused (%s limit) guild=%s", exc, interaction.guild_id)
+            await self.private(
+                interaction, AUTHOR_LIMIT_ERROR if str(exc) == "author" else GUILD_LIMIT_ERROR
+            )
+            return
         except Exception as exc:
             log.error(
                 "Timer insert failed; interaction=%s error=%s", interaction.id, type(exc).__name__
@@ -118,6 +138,55 @@ class CommandHandlers:
         log.info("Timer ID: %s accepted (inserted=%s) guild=%s", timer.id, inserted, timer.guild_id)
         await self.public_result(
             interaction, timer_message(timer, inserted=inserted, messages=self.settings.messages)
+        )
+
+    @app_commands.guild_only()
+    @app_commands.default_permissions(administrator=True)
+    @app_commands.describe(
+        timer_id="Timer ID from the confirmation; leave empty to list waiting timers"
+    )
+    async def cancel_timer(
+        self, interaction: discord.Interaction, timer_id: app_commands.Range[int, 1] | None = None
+    ) -> None:
+        if not await self.context(interaction):
+            return
+        if not interaction.permissions.administrator:
+            await self.private(interaction, ADMIN_ERROR)
+            return
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        guild_id = str(interaction.guild_id)
+        try:
+            if timer_id is None:
+                waiting = await self.repository.active_timers(guild_id)
+            else:
+                timer = await self.repository.cancel_timer(guild_id, timer_id)
+        except Exception as exc:
+            log.error("Timer cancel failed: %s", type(exc).__name__)
+            await self.private(interaction, "Could not cancel the timer. Please try again.")
+            return
+        if timer_id is None:
+            if not waiting:
+                await self.private(interaction, "No timers are waiting for a reminder.")
+                return
+            rows = "\n".join(
+                f"Timer ID {t.id}: {SYSTEMS[t.system]}, reminder {eve_time(t.due_at)}, "
+                f"by {safe_name(t.author_name) or 'User ' + t.author_id}"
+                for t in waiting
+            )
+            await self.private(interaction, "Waiting timers:\n" + rows)
+            return
+        if timer is None:
+            await self.private(
+                interaction, f"Timer ID {timer_id} is not waiting for a reminder in this server."
+            )
+            return
+        log.info(
+            "Timer ID: %s cancelled by admin=%s guild=%s", timer.id, interaction.user.id, guild_id
+        )
+        await self.private(
+            interaction,
+            f"Timer ID {timer.id} ({SYSTEMS[timer.system]}) cancelled. "
+            "No reminder will be sent and it no longer counts as a completion.",
         )
 
     @app_commands.guild_only()
@@ -170,10 +239,13 @@ def register_commands(
         ("timer", "Record a completed site and remind everyone 23 minutes after its payout."),
         ("stats", "Show reported site completions in this server, for all time."),
         ("rank", "Show the all-time completion reports leaderboard for this server."),
+        ("cancel-timer", "Admins: cancel a wrong timer so it does not ping everyone."),
     ):
         tree.add_command(
             app_commands.Command(
-                name=name, description=description, callback=getattr(handlers, name)
+                name=name,
+                description=description,
+                callback=getattr(handlers, name.replace("-", "_")),
             ),
             **({} if guilds is None else {"guilds": guilds}),
         )

@@ -16,6 +16,13 @@ import aiosqlite
 
 from .models import PAGE_SIZE, SYSTEMS, RankEntry, RankPage, Timer
 
+# Timers that can still post a reminder.
+ACTIVE_STATUSES = ("pending", "retry", "sending")
+
+
+class TimerLimitError(Exception):
+    """A new timer was refused because too many reminders are already waiting."""
+
 
 class Repository:
     def __init__(self, path: Path | str) -> None:
@@ -136,7 +143,10 @@ class Repository:
         payout_at: int,
         due_at: int,
         created_at: int,
+        max_per_author: int | None = None,
+        max_per_guild: int | None = None,
     ) -> tuple[Timer, bool]:
+        """Record a timer. The optional limits count timers that can still post a reminder."""
         async with self._transaction() as db:
             # Check first: replaying an interaction always returns its original
             # record, even if a caller has subsequently changed its parameters.
@@ -146,6 +156,9 @@ class Repository:
                 existing = await cursor.fetchone()
             if existing is not None:
                 return self._timer(existing), False
+            await self._check_limits(
+                db, str(guild_id), str(author_id), max_per_author, max_per_guild
+            )
             async with db.execute(
                 """INSERT INTO timers (
                     interaction_id, guild_id, channel_id, author_id, author_name,
@@ -173,6 +186,53 @@ class Repository:
             if row is None:
                 raise RuntimeError("Inserted timer could not be read back.")
             return self._timer(row), inserted
+
+    @staticmethod
+    async def _check_limits(
+        db: aiosqlite.Connection,
+        guild_id: str,
+        author_id: str,
+        max_per_author: int | None,
+        max_per_guild: int | None,
+    ) -> None:
+        marks = ", ".join("?" * len(ACTIVE_STATUSES))
+        if max_per_author is not None:
+            async with db.execute(
+                f"SELECT COUNT(*) FROM timers WHERE guild_id = ? AND author_id = ? AND status IN ({marks})",
+                (guild_id, author_id, *ACTIVE_STATUSES),
+            ) as cursor:
+                if (await cursor.fetchone())[0] >= max_per_author:
+                    raise TimerLimitError("author")
+        if max_per_guild is not None:
+            async with db.execute(
+                f"SELECT COUNT(*) FROM timers WHERE guild_id = ? AND status IN ({marks})",
+                (guild_id, *ACTIVE_STATUSES),
+            ) as cursor:
+                if (await cursor.fetchone())[0] >= max_per_guild:
+                    raise TimerLimitError("guild")
+
+    async def active_timers(self, guild_id: str) -> list[Timer]:
+        marks = ", ".join("?" * len(ACTIVE_STATUSES))
+        async with self._transaction(write=False) as db:
+            async with db.execute(
+                f"SELECT * FROM timers WHERE guild_id = ? AND status IN ({marks}) ORDER BY due_at, id",
+                (str(guild_id), *ACTIVE_STATUSES),
+            ) as cursor:
+                return [self._timer(row) for row in await cursor.fetchall()]
+
+    async def cancel_timer(self, guild_id: str, timer_id: int) -> Timer | None:
+        """Cancel a waiting reminder of this server. None if there is no such waiting timer."""
+        async with self._transaction() as db:
+            async with db.execute(
+                """UPDATE timers SET status = 'cancelled'
+                WHERE id = ? AND guild_id = ? AND status IN ('pending', 'retry')""",
+                (timer_id, str(guild_id)),
+            ) as cursor:
+                changed = cursor.rowcount == 1
+            if not changed:
+                return None
+            async with db.execute("SELECT * FROM timers WHERE id = ?", (timer_id,)) as cursor:
+                return self._timer(await cursor.fetchone())
 
     async def get_timer(self, timer_id: int) -> Timer | None:
         async with self._lock:

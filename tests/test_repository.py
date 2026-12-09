@@ -1,5 +1,6 @@
 import asyncio
 import sqlite3
+from pathlib import Path
 
 import pytest
 import pytest_asyncio
@@ -36,7 +37,7 @@ async def record(repo, interaction="100", **overrides):
 @pytest.mark.asyncio
 async def test_first_start_versions_schema_and_creates_required_indexes(repository):
     with sqlite3.connect(repository.path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (3,)
+        assert db.execute("PRAGMA user_version").fetchone() == (4,)
         assert db.execute("PRAGMA journal_mode").fetchone() == ("wal",)
         indexes = {row[1] for row in db.execute("PRAGMA index_list(timers)")}
     assert {"idx_timers_guild_system", "idx_timers_guild_author", "idx_timers_delivery"} <= indexes
@@ -240,3 +241,33 @@ async def test_backup_captures_wal_and_is_independent_of_later_writes(repository
         await snapshot.close()
     with pytest.raises(ValueError, match="must differ"):
         await repository.backup(repository.path)
+
+
+def test_migration_keeps_old_timers_and_allows_cancel(tmp_path):
+    import asyncio
+
+    from wabot.repository import Repository
+
+    path = tmp_path / "old.sqlite3"
+    migrations = sorted((Path(__file__).parents[1] / "src/wabot/migrations").glob("00[123]_*.sql"))
+    with sqlite3.connect(path) as db:
+        for migration in migrations:
+            db.executescript(migration.read_text(encoding="utf-8"))
+        db.execute("PRAGMA user_version = 3")
+        db.execute(
+            "INSERT INTO timers (interaction_id, guild_id, channel_id, author_id, author_name,"
+            " system, payout_at, due_at, created_at, next_attempt_at, status)"
+            " VALUES ('1', 'g', 'c', 'a', 'A', 'kino', 0, 1380, 0, 1380, 'sent')"
+        )
+
+    async def check():
+        repo = Repository(path)
+        await repo.initialize()
+        try:
+            assert (await repo.stats("g"))["total"] == 1
+            assert (await repo.get_timer(1)).status == "sent"
+            assert await repo.cancel_timer("g", 1) is None  # already sent
+        finally:
+            await repo.close()
+
+    asyncio.run(check())
