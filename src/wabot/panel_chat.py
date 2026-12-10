@@ -107,6 +107,7 @@ class DiscordChat:
         self.channel_ids = set(self.rooms)
         self.clock = clock
         self.hooks: dict[int, discord.Webhook] = {}
+        self.avatars: dict[int, tuple[str | None, float]] = {}  # Discord ID -> (url, when)
         # panel message ID (text) -> {"channel ID": Discord message ID}, plus "origin".
         self.map: dict[str, dict] = read_json(folder / MAP_FILE)
 
@@ -266,15 +267,28 @@ class DiscordChat:
         self.hooks[channel_id] = found
         return found
 
-    def _avatar(self, event: dict, links: dict) -> tuple[str | None, bool]:
+    async def _avatar(self, event: dict, links: dict) -> tuple[str | None, bool]:
         """The Discord picture to show and whether the account is linked."""
         user = str(event.get("user") or "")
         link = links.get(user)
         discord_id = link.get("discord_id") if isinstance(link, dict) else None
         if discord_id is None and user.startswith("discord:"):
             discord_id = user[len("discord:") :]
-        member = self.client.get_user(int(discord_id)) if str(discord_id).isdigit() else None
-        return (member.display_avatar.url if member else None), discord_id is not None
+        if not str(discord_id).isdigit():
+            return None, discord_id is not None
+        # The bot keeps no member list, so someone who has not written lately is not in
+        # its cache (1.17.5): ask Discord once a day.
+        url, at = self.avatars.get(int(discord_id), (None, -1e9))
+        if self.clock() - at > 86400:
+            member = self.client.get_user(int(discord_id))
+            try:
+                if member is None:
+                    member = await self.client.fetch_user(int(discord_id))
+            except discord.HTTPException:
+                member = None
+            url = member.display_avatar.url if member else None
+            self.avatars[int(discord_id)] = (url, self.clock())
+        return url, True
 
     def content(self, event: dict) -> str:
         text = event.get("text") or ""
@@ -333,7 +347,7 @@ class DiscordChat:
             if hook is None:
                 continue
             if event.get("op") == "send":
-                avatar, linked = self._avatar(event, links)
+                avatar, linked = await self._avatar(event, links)
                 own = event.get("avatar_url")  # the picture from the web panel (1.17.3)
                 if isinstance(own, str) and own.startswith("https://"):
                     avatar = own

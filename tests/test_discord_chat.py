@@ -201,6 +201,7 @@ def make_chat(folder, clock=1200.0):
     client = Mock()
     client.user = SimpleNamespace(id=1)
     client.get_channel.return_value = channel
+    client.fetch_user = AsyncMock(side_effect=discord.NotFound(Mock(status=404), "x"))
     client.get_user.side_effect = lambda i: (
         SimpleNamespace(display_avatar=SimpleNamespace(url="https://cdn/77.png"))
         if i == 77
@@ -408,3 +409,22 @@ async def test_bot_uses_the_panel_picture_when_given(tmp_path):
     )
     await chat.send_out()
     assert hook.send.await_args.kwargs["avatar_url"] == "https://panel.example/pub/avatars/x.png"
+
+
+async def test_bot_asks_discord_for_a_linked_avatar_it_has_not_seen(tmp_path):
+    chat, hook, _ = make_chat(tmp_path)
+    chat.client.get_user.side_effect = lambda i: None  # not in the bot's cache
+    chat.client.fetch_user = AsyncMock(
+        return_value=SimpleNamespace(display_avatar=SimpleNamespace(url="https://cdn/99.png"))
+    )
+    panel_link.write_json(tmp_path / panel_link.LINKS_FILE, {"wheezy": {"discord_id": "99"}})
+    for panel_id in (3, 4):
+        panel_chat.write_event(
+            tmp_path / panel_chat.OUT_DIR,
+            {"op": "send", "id": panel_id, "user": "wheezy", "name": "Wheezy", "text": "hi"},
+        )
+    await chat.send_out()
+    sent = hook.send.await_args_list
+    assert [c.kwargs["avatar_url"] for c in sent] == ["https://cdn/99.png"] * 4
+    assert sent[0].kwargs["username"] == "Wheezy"
+    assert chat.client.fetch_user.await_count == 1  # once a day, not per message

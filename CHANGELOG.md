@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.17.5] - 2026-12-10
+
+- Fix: a web message from an account linked to Discord could show the default Discord avatar on Discord. The bot keeps no member list, so a pilot it had not seen lately was missing from its cache. It now asks Discord for that pilot's avatar, at most once a day per pilot.
+
 ## [1.17.4] - 2026-12-10
 
 - Server install: the Caddy site of the public panel now imports `/etc/caddy/wabot-site.d/*.caddy`, so other apps on the same domain (JobScout under `/jobs/`) keep their settings when WaBotEve is updated.
