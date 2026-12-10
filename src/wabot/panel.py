@@ -508,6 +508,7 @@ def board_view(board: SiteBoardSettings) -> dict:
         "archee_role_id": board.archee_role_id or "",
         "keep_timer_command": board.keep_timer_command,
         "chat_channel_id": board.chat_channel_id or "",
+        "map_chat_channel_id": board.map_chat_channel_id or "",
     }
 
 
@@ -572,6 +573,7 @@ def apply_server(config: dict, guild_id: str, changes: dict) -> dict:
             archee_role_id=_id(board.get("archee_role_id")),
             keep_timer_command=keep,
             chat_channel_id=_id(board.get("chat_channel_id")),
+            map_chat_channel_id=_id(board.get("map_chat_channel_id")),
         )
         item["site_board"] = settings.to_json()
     return validate_config(result)
@@ -3070,8 +3072,7 @@ class Panel:
             else:
                 message.pop("mentions", None)
             self._save_chat(room)
-            if room == "live":
-                self._to_discord("edit", message)
+            self._to_discord("edit", message, room)
         return web.json_response(self._chat_view(request))
 
     async def chat_react(self, request: web.Request) -> web.Response:
@@ -3278,19 +3279,19 @@ class Panel:
         chat["next_id"] += 1
         self._save_chat(room)
         self._push_message(message, room)
-        if room == "live":
-            self._to_discord("send", message)
+        self._to_discord("send", message, room)
 
-    # Live chat <-> Discord (1.17.0): see wabot.panel_chat ---------------------
+    # Live and Map chat <-> Discord (1.17.0, 1.17.1): see wabot.panel_chat -------
 
-    def _discord_chat_on(self) -> bool:
+    def _discord_chat_on(self, room: str) -> bool:
         if self.link_folder is None:
             return False
         try:
             servers = read_config(self.config_path).get("servers", [])
         except (OSError, ValueError):
             return False
-        return any((s.get("site_board") or {}).get("chat_channel_id") for s in servers)
+        key = "chat_channel_id" if room == "live" else "map_chat_channel_id"
+        return any((s.get("site_board") or {}).get(key) for s in servers)
 
     def _discord_login(self, discord_id: str, links: dict) -> str | None:
         """The panel account linked to this Discord user, if any."""
@@ -3303,20 +3304,22 @@ class Panel:
             None,
         )
 
-    def _to_discord(self, op: str, message: dict) -> None:
-        """Leaves a sent, edited or removed Live chat message for the bot to copy."""
-        if not self._discord_chat_on():
+    def _to_discord(self, op: str, message: dict, room: str = "live") -> None:
+        """Leaves a sent, edited or removed chat message for the bot to copy."""
+        if not self._discord_chat_on(room):
             return
-        event = {"op": op, "id": message["id"]}
+        event = {"op": op, "room": room, "id": message["id"]}
         if op != "delete":
             text = message["text"]
+            if message.get("ping"):
+                text = f"{panel_map.ping_text(message['ping'])} {text}".strip()
             links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
             for user in message.get("mentions") or []:  # @name pings the linked person
                 link = links.get(user)
                 if isinstance(link, dict) and str(link.get("discord_id", "")).isdigit():
                     text = self._mention_pattern(user).sub(f"<@{link['discord_id']}>", text)
             quoted = next(
-                (m for m in self.chat("live")["messages"] if m["id"] == message.get("reply_to")),
+                (m for m in self.chat(room)["messages"] if m["id"] == message.get("reply_to")),
                 None,
             )
             event.update(
@@ -3324,7 +3327,11 @@ class Panel:
                 name=message.get("name") or message["user"],
                 text=text,
                 image=message.get("image"),
-                reply={"name": quoted.get("name") or quoted.get("user"), "text": quoted["text"]}
+                reply={
+                    "name": quoted.get("name") or quoted.get("user"),
+                    "text": quoted["text"]
+                    or (panel_map.ping_text(quoted["ping"]) if quoted.get("ping") else ""),
+                }
                 if quoted
                 else None,
                 origin=message.get("origin"),
@@ -3335,7 +3342,7 @@ class Panel:
             LOG.warning("Live chat message not passed to Discord: %s", exc)
 
     def take_discord(self) -> None:
-        """Adds what was written in the Discord chat channels to the Live chat."""
+        """Adds what was written in the Discord chat channels to the panel's chats."""
         if self.link_folder is None:
             return
         panel_chat.waiting_events(self.link_folder / panel_chat.OUT_DIR, self.clock, read=False)
@@ -3362,7 +3369,10 @@ class Panel:
 
     def _from_discord(self, event: dict, path: Path) -> None:
         links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
-        chat = self.chat("live")
+        room = event.get("room", "live")
+        if room not in ("live", "map"):
+            return
+        chat = self.chat(room)
         op = event.get("op")
         if op in ("edit", "delete"):
             message = next(
@@ -3373,8 +3383,8 @@ class Panel:
                 return
             if op == "delete":
                 chat["messages"] = [m for m in chat["messages"] if m is not message]
-                self._save_chat("live")
-                self._to_discord("delete", message)
+                self._save_chat(room)
+                self._to_discord("delete", message, room)
                 return
             text = self._discord_text(event, links)
             if not text and not message.get("image"):
@@ -3386,8 +3396,8 @@ class Panel:
                 message["mentions"] = mentioned
             else:
                 message.pop("mentions", None)
-            self._save_chat("live")
-            self._to_discord("edit", message)
+            self._save_chat(room)
+            self._to_discord("edit", message, room)
             return
         discord_id = str(event.get("discord_id") or "")
         if op != "send" or not discord_id.isdigit():
@@ -3396,7 +3406,7 @@ class Panel:
         if login is not None and self.chat_muted(login):
             return
         text = self._discord_text(event, links)
-        image = self._discord_image(path, event)
+        image = self._discord_image(path, event, room)
         if not text and image is None:
             return
         reply_to = event.get("reply_to")
@@ -3404,16 +3414,17 @@ class Panel:
             reply_to = None
         origin = {"channel": str(event.get("channel")), "message": str(event.get("message"))}
         if login is not None:
-            self._add_chat(login, text, image, reply_to, extra={"origin": origin})
+            self._add_chat(login, text, image, reply_to, room, extra={"origin": origin})
         else:
             name = clean_chat_text(event.get("name"))[:40] or "Discord pilot"
             extra = {"origin": origin, "discord": True}
-            self._add_chat(f"discord:{discord_id}", text, image, reply_to, shown=name, extra=extra)
+            user = f"discord:{discord_id}"
+            self._add_chat(user, text, image, reply_to, room, shown=name, extra=extra)
 
-    def _discord_image(self, path: Path, event: dict) -> str | None:
+    def _discord_image(self, path: Path, event: dict, room: str) -> str | None:
         """A photo from Discord, checked and cleaned like one sent on the panel."""
         name = event.get("image_file")
-        folder = self._images("live")
+        folder = self._images(room)
         if not isinstance(name, str) or folder is None:
             return None
         try:
@@ -3692,8 +3703,7 @@ class Panel:
         chat = self.chat(room)
         chat["messages"] = [m for m in chat["messages"] if m["id"] != removed["id"]]
         self._save_chat(room)  # also deletes its photo
-        if room == "live":
-            self._to_discord("delete", removed)
+        self._to_discord("delete", removed, room)
         if removed.get("user") == request[PANEL_USER]:
             self.audit(request, f"removed own {room} chat message")
         else:
@@ -3730,10 +3740,13 @@ class Panel:
 
         chat = self.chat("map")
         kept = [m for m in chat["messages"] if not hit(m)]
-        removed = len(chat["messages"]) - len(kept)
+        gone = [m for m in chat["messages"] if hit(m)]
+        removed = len(gone)
         if removed:
             chat["messages"] = kept
             self._save_chat("map")
+            for message in gone:
+                self._to_discord("delete", message, "map")
             where = f"on the {name} - {gate} gate" if gate else f"in {name}"
             self.audit(request, f"cleared {removed} pings {where}")
         return web.json_response({**self._chat_view(request), "cleared": removed})

@@ -17,6 +17,7 @@ from wabot.servers import SiteBoardSettings
 
 CHAT = "444444444444444444"
 OTHER = 555555555555555555
+MAP = 666666666666666666
 
 
 def test_chat_channel_cannot_be_the_board_channel():
@@ -27,11 +28,12 @@ def test_chat_channel_cannot_be_the_board_channel():
     assert SiteBoardSettings.from_json(board.to_json()) == board
 
 
-async def chat_client(tmp_path, chat_channel=CHAT):
+async def chat_client(tmp_path, chat_channel=CHAT, map_channel=None):
     board = {
         "channel_id": "222222222222222222",
         "roles": {"kino": "441", "niarja": "442", "archee": "443"},
         "chat_channel_id": chat_channel,
+        "map_chat_channel_id": map_channel,
     }
     config = {
         "guild_ids": [GUILD],
@@ -61,6 +63,7 @@ async def chat_client(tmp_path, chat_channel=CHAT):
         control_path=tmp_path / "request",
         link_folder=folder,
         chat_path=folder / "chat.json",
+        map_chat_path=folder / "map-chat.json",
         show_status=lambda service: None,
         clock=lambda: 1200.0,
     )
@@ -120,7 +123,7 @@ async def test_web_messages_go_out_and_discord_messages_come_in(tmp_path):
 
         # Removing on the web goes out too.
         await client.delete(f"/api/chat/{first['id']}", headers=HEADERS)
-        assert out_events(folder)[-1] == {"op": "delete", "id": first["id"]}
+        assert out_events(folder)[-1] == {"op": "delete", "room": "live", "id": first["id"]}
     finally:
         await client.close()
 
@@ -133,6 +136,53 @@ async def test_nothing_goes_out_without_a_chat_channel(tmp_path):
         assert out_events(folder) == []
     finally:
         await client.close()
+
+
+async def test_map_chat_pings_go_out_as_a_line_and_discord_comes_in(tmp_path):
+    client, panel, folder = await chat_client(tmp_path, map_channel=str(MAP))
+    try:
+        await login(client, "kowal")
+        ping = {"kind": "gatecamp", "system": "Kino", "gate": "Otela", "count": 5}
+        sent = await client.post("/api/map-chat", json={"text": "", "ping": ping}, headers=HEADERS)
+        assert sent.status == 200, await sent.text()
+        (event,) = out_events(folder)
+        assert event["room"] == "map"
+        assert event["text"] == "**🚧 Gate camp** · Kino → Otela ×5"
+        # Clearing the pings in a system removes them on Discord too.
+        await client.post(
+            "/api/map-chat/clear", json={"system": "Kino", "gate": "Otela"}, headers=HEADERS
+        )
+        assert out_events(folder)[-1]["op"] == "delete"
+
+        panel_chat.write_event(
+            folder / panel_chat.IN_DIR,
+            {
+                "op": "send",
+                "room": "map",
+                "channel": str(MAP),
+                "message": "9",
+                "discord_id": "77",
+                "name": "Mira",
+                "text": "camp gone",
+            },
+        )
+        panel.take_discord()
+        assert panel.chat("map")["messages"][-1]["text"] == "camp gone"
+        assert panel.chat("live")["messages"] == []
+    finally:
+        await client.close()
+
+
+async def test_bot_sends_map_events_to_the_map_channel_only(tmp_path):
+    chat, hook, channel = make_chat(tmp_path)
+    panel_chat.write_event(
+        tmp_path / panel_chat.OUT_DIR,
+        {"op": "send", "room": "map", "id": 3, "user": "x", "name": "X", "text": "hi"},
+    )
+    await chat.send_out()
+    assert hook.send.await_count == 1
+    assert chat.map == {"map:3": {str(MAP): 1001}}
+    assert chat.panel_id(MAP, 1001) == 3
 
 
 # The bot's side ---------------------------------------------------------------
@@ -156,7 +206,8 @@ def make_chat(folder, clock=1200.0):
         if i == 77
         else None
     )
-    chat = panel_chat.DiscordChat(client, folder, [int(CHAT), OTHER], clock=lambda: clock)
+    rooms = {int(CHAT): "live", OTHER: "live", MAP: "map"}
+    chat = panel_chat.DiscordChat(client, folder, rooms, clock=lambda: clock)
     return chat, hook, channel
 
 
@@ -268,8 +319,8 @@ async def test_bot_reads_people_in_chat_channels_only(tmp_path):
     chat.on_delete(int(CHAT), 950)
     events = [json.loads(p.read_text()) for p in sorted((tmp_path / panel_chat.IN_DIR).glob("*"))]
     assert events[1:] == [
-        {"op": "edit", "id": 7, "text": "fixed", "names": {}},
-        {"op": "delete", "id": 7},
+        {"op": "edit", "room": "live", "id": 7, "text": "fixed", "names": {}},
+        {"op": "delete", "room": "live", "id": 7},
     ]
 
 

@@ -7,8 +7,11 @@ Like the other panel <-> bot work, it goes through files in the panel folder:
   channel, under the person's name (and Discord avatar when the account is linked).
 - `discord-chat-in/<n>.json` (bot writes, panel deletes): a message was written, edited
   or removed in a chat channel on Discord. A photo comes next to it as `<n>.img`.
-- `discord-chat-map.json` (bot only): panel message ID -> its Discord messages, so edits,
-  removals and Discord replies find each other.
+- `discord-chat-map.json` (bot only): panel message ID ("map:<id>" in the Map chat) -> its
+  Discord messages, so edits, removals and Discord replies find each other.
+
+Each event names its `room`: "live" (1.17.0) or "map" (1.17.1); a chat channel belongs to
+one of them. A map ping goes to Discord as one English line.
 
 A message written on Discord comes back out of the panel with `origin`, so the bot copies
 it to the other chat channels too, never to the one it came from. Messages from webhooks
@@ -97,10 +100,11 @@ def webhook_name(name: str, linked: bool) -> str:
 class DiscordChat:
     """The bot's side: posts web messages on Discord and passes Discord messages back."""
 
-    def __init__(self, client, folder: Path, channel_ids, *, clock=time.time) -> None:
+    def __init__(self, client, folder: Path, channels: dict, *, clock=time.time) -> None:
         self.client = client
         self.folder = folder
-        self.channel_ids = set(channel_ids)
+        self.rooms = dict(channels)  # channel ID -> "live" or "map"
+        self.channel_ids = set(self.rooms)
         self.clock = clock
         self.hooks: dict[int, discord.Webhook] = {}
         # panel message ID (text) -> {"channel ID": Discord message ID}, plus "origin".
@@ -108,10 +112,14 @@ class DiscordChat:
 
     # Discord -> panel ---------------------------------------------------------
 
+    @staticmethod
+    def key(room: str, panel_id) -> str:
+        return str(panel_id) if room == "live" else f"{room}:{panel_id}"
+
     def panel_id(self, channel_id: int, message_id: int) -> int | None:
-        for panel_id, sent in self.map.items():
+        for key, sent in self.map.items():
             if sent.get(str(channel_id)) == message_id:
-                return int(panel_id)
+                return int(key.rsplit(":", 1)[-1])
         return None
 
     def _readable(self, message) -> bool:
@@ -161,6 +169,7 @@ class DiscordChat:
             self.folder / IN_DIR,
             {
                 "op": "send",
+                "room": self.rooms[message.channel.id],
                 "channel": str(message.channel.id),
                 "message": str(message.id),
                 "discord_id": str(message.author.id),
@@ -190,7 +199,13 @@ class DiscordChat:
         text = re.sub(r"<a?:(\w+):[0-9]+>", r":\1:", data["content"])[:TEXT_MAX]
         write_event(
             self.folder / IN_DIR,
-            {"op": "edit", "id": panel_id, "text": text, "names": names},
+            {
+                "op": "edit",
+                "room": self.rooms[payload.channel_id],
+                "id": panel_id,
+                "text": text,
+                "names": names,
+            },
             self.clock,
         )
 
@@ -198,9 +213,14 @@ class DiscordChat:
         """Only the writer's own message counts: the bot's copies are removed by the bot."""
         if channel_id not in self.channel_ids:
             return
+        room = self.rooms[channel_id]
         panel_id = self.panel_id(channel_id, message_id)
-        if panel_id is not None and self.map[str(panel_id)].get("origin") == str(channel_id):
-            write_event(self.folder / IN_DIR, {"op": "delete", "id": panel_id}, self.clock)
+        if panel_id is None:
+            return
+        if self.map[self.key(room, panel_id)].get("origin") == str(channel_id):
+            write_event(
+                self.folder / IN_DIR, {"op": "delete", "room": room, "id": panel_id}, self.clock
+            )
 
     # Panel -> Discord ---------------------------------------------------------
 
@@ -261,8 +281,10 @@ class DiscordChat:
     async def _send(self, event: dict) -> None:
         if event.get("op") not in ("send", "edit", "delete") or type(event.get("id")) is not int:
             return
-        panel_id = str(event["id"])
-        sent = self.map.setdefault(panel_id, {})
+        room = event.get("room", "live")
+        if room not in ("live", "map"):
+            return
+        sent = self.map.setdefault(self.key(room, event["id"]), {})
         origin = event.get("origin") or {}
         if event.get("op") == "send" and origin:
             sent["origin"] = str(origin.get("channel"))
@@ -275,7 +297,7 @@ class DiscordChat:
             ],
         )
         links = read_json(self.folder / LINKS_FILE)
-        for channel_id in sorted(self.channel_ids):
+        for channel_id in sorted(c for c, r in self.rooms.items() if r == room):
             key = str(channel_id)
             if key == sent.get("origin"):
                 if event.get("op") == "delete":  # removed on the web: the original goes too
@@ -293,7 +315,8 @@ class DiscordChat:
                 avatar, linked = self._avatar(event, links)
                 kwargs = {}
                 if event.get("image"):
-                    image = self.folder / "chat-images" / str(event["image"])
+                    images = "chat-images" if room == "live" else "map-chat-images"
+                    image = self.folder / images / Path(str(event["image"])).name
                     if image.is_file():
                         kwargs["file"] = discord.File(image)
                 text = self.content(event)
@@ -319,7 +342,6 @@ class DiscordChat:
                     pass
 
     def _save_map(self) -> None:
-        if len(self.map) > MAP_KEEP:
-            keep = sorted(self.map, key=int)[-MAP_KEEP:]
-            self.map = {k: self.map[k] for k in keep}
+        if len(self.map) > MAP_KEEP:  # the newest stay (they were added last)
+            self.map = dict(list(self.map.items())[-MAP_KEEP:])
         write_json(self.folder / MAP_FILE, self.map)

@@ -47,13 +47,18 @@ class Settings:
             and server.board_conflict() is None
         )
 
-    def chat_channels(self) -> tuple[int, ...]:
-        """Discord channels that share the web panel's Live chat (1.17.0)."""
-        return tuple(
-            int(server.site_board.chat_channel_id)
-            for server in self.board_servers()
-            if server.site_board.chat_channel_id
-        )
+    def chat_channels(self) -> dict[int, str]:
+        """Discord channel -> the web panel chat it shares: "live" or "map" (1.17.1)."""
+        channels = {}
+        for server in self.board_servers():
+            board = server.site_board
+            for room, channel in (
+                ("live", board.chat_channel_id),
+                ("map", board.map_chat_channel_id),
+            ):
+                if channel:
+                    channels[int(channel)] = room
+        return channels
 
     def buttons_only_guilds(self) -> dict[str, str]:
         """Servers where the working site board replaces /timer: guild ID -> board channel."""

@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.17.1] - 2026-12-10
+
+- Map chat on Discord: the Map chat can now be shared with its own Discord channel too (**Map chat channel ID** in Settings). An intel ping goes over as one line, for example **🚧 Gate camp** · Kino → Otela ×5, and clearing the pings in a system removes them on Discord as well. Messages written in that channel show in the Map chat.
+- Settings: each Discord server card is split into clear parts: name and features, **Site board** (board and reminder channel, the three roles, /timer), and **Chats on Discord** (Live and Map chat channels). Shorter labels, hints inside empty fields, and the server cards and admin alerts come first, before the 7.62 list and payouts.
+
 ## [1.17.0] - 2026-12-10
 
 - Live chat on Discord: the web panel's Live chat can be shared with a Discord channel, both ways, through the bot. Set **Live chat on Discord (channel ID)** per server in Settings (or the launcher's Site board page) and restart the bot; empty keeps it off. It needs its own channel, not the board's.
