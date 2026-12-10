@@ -327,3 +327,26 @@ async def test_bot_reads_people_in_chat_channels_only(tmp_path):
 def test_webhook_names_follow_discord_rules():
     assert panel_chat.webhook_name("Discord King", True) == "King"
     assert panel_chat.webhook_name("clyde", False) == "pilot (web)"
+
+
+def test_a_chat_channel_works_on_a_server_without_a_board(tmp_path, monkeypatch):
+    from wabot.config import Settings
+
+    roles = {"kino": "441", "niarja": "442", "archee": "443"}
+    server = {"features": {"timers": True, "market": False, "pvp": False}}
+    config = {
+        "guild_ids": [GUILD, "999999999999999999"],
+        "servers": [
+            {
+                **server,
+                "id": GUILD,
+                "site_board": {"channel_id": "222", "roles": roles, "chat_channel_id": CHAT},
+            },
+            {**server, "id": "999999999999999999", "site_board": {"map_chat_channel_id": str(MAP)}},
+        ],
+    }
+    (tmp_path / "config.json").write_bytes(json_bytes(config))
+    monkeypatch.setenv("CONFIG_PATH", str(tmp_path / "config.json"))
+    monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "bot.sqlite3"))
+    settings = Settings.from_env(require_token=False)
+    assert settings.chat_channels() == {int(CHAT): "live", MAP: "map"}

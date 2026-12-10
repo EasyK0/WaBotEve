@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.17.2] - 2026-12-10
+
+- Fix: a chat channel set on a server without a site board (for example Map chat on a second server) was ignored by the bot, so those messages never reached Discord. Every server of the bot can now carry a Live or Map chat channel.
+- The bot log says when a chat message has no Discord channel to go to.
+
 ## [1.17.1] - 2026-12-10
 
 - Map chat on Discord: the Map chat can now be shared with its own Discord channel too (**Map chat channel ID** in Settings). An intel ping goes over as one line, for example **🚧 Gate camp** · Kino → Otela ×5, and clearing the pings in a system removes them on Discord as well. Messages written in that channel show in the Map chat.

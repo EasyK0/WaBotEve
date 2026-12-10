@@ -297,7 +297,10 @@ class DiscordChat:
             ],
         )
         links = read_json(self.folder / LINKS_FILE)
-        for channel_id in sorted(c for c, r in self.rooms.items() if r == room):
+        channels = sorted(c for c, r in self.rooms.items() if r == room)
+        if not channels:
+            log.warning("No Discord channel is set for the %s chat; restart the bot", room)
+        for channel_id in channels:
             key = str(channel_id)
             if key == sent.get("origin"):
                 if event.get("op") == "delete":  # removed on the web: the original goes too

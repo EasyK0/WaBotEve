@@ -42,7 +42,7 @@ class Wabot(discord.Client):
         super().__init__(
             intents=discord.Intents(
                 guilds=True,
-                guild_messages=bool(board_servers),
+                guild_messages=bool(board_servers or chat_channels),
                 message_content=bool(chat_channels),
             ),
             allowed_mentions=discord.AllowedMentions.none(),
@@ -104,7 +104,7 @@ class Wabot(discord.Client):
         panel_folder = settings.database_path.parent / "panel"
         self.panel_bridge = (
             PanelBridge(self, self.site_board, panel_folder, chat_channels=chat_channels)
-            if self.site_board is not None and panel_folder.is_dir()
+            if (self.site_board is not None or chat_channels) and panel_folder.is_dir()
             else None
         )
         # The daily 7.62 list check needs only the panel folder (the web panel's server).

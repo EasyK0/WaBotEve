@@ -393,6 +393,8 @@ class PanelBridge:
         return True
 
     async def handle(self, request: dict) -> tuple[bool, str]:
+        if self.board is None and request["action"] != "unlink":
+            return False, "The site board is off on every server."
         links = read_json(self.folder / LINKS_FILE)
         link = links.get(request["user"])
         if request["action"] == "unlink":
