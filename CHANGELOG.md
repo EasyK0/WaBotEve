@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.17.6] - 2026-12-10
+
+- Chat on Discord: messages from the web panel no longer get a "(web)" tag after the name. Everyone shows under their plain panel name.
+
 ## [1.17.5] - 2026-12-10
 
 - Fix: a web message from an account linked to Discord could show the default Discord avatar on Discord. The bot keeps no member list, so a pilot it had not seen lately was missing from its cache. It now asks Discord for that pilot's avatar, at most once a day per pilot.
@@ -31,7 +35,7 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 ## [1.17.0] - 2026-12-10
 
 - Live chat on Discord: the web panel's Live chat can be shared with a Discord channel, both ways, through the bot. Set **Live chat on Discord (channel ID)** per server in Settings (or the launcher's Site board page) and restart the bot; empty keeps it off. It needs its own channel, not the board's.
-- Messages from the panel are posted through a webhook under the person's name, with their Discord avatar when the account is linked; accounts without a Discord link (Trusted+) show as "Name (web)". Photos go as images, a reply as a short quote, and @name pings the linked person on Discord. @everyone and roles never ping.
+- Messages from the panel are posted through a webhook under the person's name, with their Discord avatar when the account is linked; accounts without a Discord link (Trusted+) show as "Name (web)" (removed in 1.17.6). Photos go as images, a reply as a short quote, and @name pings the linked person on Discord. @everyone and roles never ping.
 - Messages from Discord show in the Live chat: a pilot who used /link shows as their panel account (so @mentions, sounds and push work), anyone else with their Discord name and a small Discord tag. Photos up to 2 MB are copied in without EXIF/GPS, other files come as a link.
 - Edits and removals follow both ways. Messages from muted accounts, bots and webhooks are not copied. With more than one server set, a message from one Discord channel is copied to the others too.
 - The bot needs **Message Content Intent** switched on in the Discord Developer Portal (Bot page) and **Manage Webhooks** in the chat channel. Switch the intent on before setting the channel: without it Discord refuses the bot's login.

@@ -239,7 +239,7 @@ async def test_bot_posts_web_messages_with_names_and_follows_edits(tmp_path):
     assert first.kwargs["avatar_url"] == "https://cdn/77.png"
     assert [u.id for u in first.kwargs["allowed_mentions"].users] == [88]
     assert first.kwargs["allowed_mentions"].everyone is False
-    assert second.kwargs["username"] == "Ivan (web)" and second.kwargs["avatar_url"] is None
+    assert second.kwargs["username"] == "Ivan" and second.kwargs["avatar_url"] is None
     assert second.args == ("> **Mira**: hi\n",) and isinstance(second.kwargs["file"], discord.File)
     saved = json.loads((tmp_path / panel_chat.MAP_FILE).read_text())
     assert saved["3"] == {CHAT: 1001, str(OTHER): 1002}
@@ -329,8 +329,8 @@ async def test_bot_reads_people_in_chat_channels_only(tmp_path):
 
 
 def test_webhook_names_follow_discord_rules():
-    assert panel_chat.webhook_name("Discord King", True) == "King"
-    assert panel_chat.webhook_name("clyde", False) == "pilot (web)"
+    assert panel_chat.webhook_name("Discord King") == "King"
+    assert panel_chat.webhook_name("clyde") == "pilot"
 
 
 def test_a_chat_channel_works_on_a_server_without_a_board(tmp_path, monkeypatch):

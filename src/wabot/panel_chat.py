@@ -91,10 +91,10 @@ def drop_event(path: Path) -> None:
     path.with_suffix(".img").unlink(missing_ok=True)
 
 
-def webhook_name(name: str, linked: bool) -> str:
-    """Discord refuses webhook names with "discord" or "clyde" in them."""
-    name = re.sub(r"(?i)discord|clyde", "", name).strip() or "pilot"
-    return (name if linked else f"{name} (web)")[:80]
+def webhook_name(name: str) -> str:
+    """Discord refuses webhook names with "discord" or "clyde" in them. No "(web)" tag
+    since 1.17.6: Dawid wants the plain name for everyone."""
+    return (re.sub(r"(?i)discord|clyde", "", name).strip() or "pilot")[:80]
 
 
 class DiscordChat:
@@ -267,15 +267,15 @@ class DiscordChat:
         self.hooks[channel_id] = found
         return found
 
-    async def _avatar(self, event: dict, links: dict) -> tuple[str | None, bool]:
-        """The Discord picture to show and whether the account is linked."""
+    async def _avatar(self, event: dict, links: dict) -> str | None:
+        """The Discord picture of the writer, when they have a Discord account."""
         user = str(event.get("user") or "")
         link = links.get(user)
         discord_id = link.get("discord_id") if isinstance(link, dict) else None
         if discord_id is None and user.startswith("discord:"):
             discord_id = user[len("discord:") :]
         if not str(discord_id).isdigit():
-            return None, discord_id is not None
+            return None
         # The bot keeps no member list, so someone who has not written lately is not in
         # its cache (1.17.5): ask Discord once a day.
         url, at = self.avatars.get(int(discord_id), (None, -1e9))
@@ -288,7 +288,7 @@ class DiscordChat:
                 member = None
             url = member.display_avatar.url if member else None
             self.avatars[int(discord_id)] = (url, self.clock())
-        return url, True
+        return url
 
     def content(self, event: dict) -> str:
         text = event.get("text") or ""
@@ -347,7 +347,7 @@ class DiscordChat:
             if hook is None:
                 continue
             if event.get("op") == "send":
-                avatar, linked = await self._avatar(event, links)
+                avatar = await self._avatar(event, links)
                 own = event.get("avatar_url")  # the picture from the web panel (1.17.3)
                 if isinstance(own, str) and own.startswith("https://"):
                     avatar = own
@@ -362,7 +362,7 @@ class DiscordChat:
                     continue
                 message = await hook.send(
                     text,
-                    username=webhook_name(str(event.get("name") or "?"), linked),
+                    username=webhook_name(str(event.get("name") or "?")),
                     avatar_url=avatar,
                     allowed_mentions=allowed,
                     wait=True,
