@@ -992,5 +992,7 @@
  "EVE Remap Planner inside the panel": "面板内的 EVE Remap Planner",
  "Avatar, Discord, language, password": "头像、Discord、语言、密码",
  "Bot state and live log": "机器人状态和实时日志",
- "Payouts, alerts, roles": "收益、提醒、角色"
+ "Payouts, alerts, roles": "收益、提醒、角色",
+ "The Live chat needs its own channel, not the board's.": "实时页聊天需要单独的频道，不能用看板频道。",
+ "Live chat on Discord (channel ID, empty = off)": "Discord 上的实时页聊天（频道 ID，留空 = 关闭）"
 }

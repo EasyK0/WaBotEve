@@ -20,6 +20,7 @@ from discord import app_commands
 from filelock import Timeout
 
 from wabot.desktop_support import atomic_write
+from wabot.panel_chat import DiscordChat
 from wabot.panel_link import (
     ACTION_ID,
     ACTION_SECONDS,
@@ -58,8 +59,11 @@ MAX_TRIES_KEPT = 1000
 
 
 class PanelBridge:
-    def __init__(self, client, board, folder: Path, *, clock=time.time) -> None:
+    def __init__(self, client, board, folder: Path, *, clock=time.time, chat_channels=()) -> None:
         self.client = client
+        self.chat = (
+            DiscordChat(client, folder, chat_channels, clock=clock) if chat_channels else None
+        )
         self.board = board
         self.folder = folder
         self.clock = clock
@@ -174,6 +178,11 @@ class PanelBridge:
                 await self.process()
             except Exception as exc:
                 log.warning("Panel actions failed (%s)", type(exc).__name__)
+            if self.chat is not None:
+                try:
+                    await self.chat.send_out()
+                except Exception as exc:
+                    log.warning("Live chat to Discord failed (%s)", type(exc).__name__)
             try:
                 await self.refresh_avatars()
             except Exception as exc:

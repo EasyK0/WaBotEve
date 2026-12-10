@@ -4,6 +4,14 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.17.0] - 2026-12-10
+
+- Live chat on Discord: the web panel's Live chat can be shared with a Discord channel, both ways, through the bot. Set **Live chat on Discord (channel ID)** per server in Settings (or the launcher's Site board page) and restart the bot; empty keeps it off. It needs its own channel, not the board's.
+- Messages from the panel are posted through a webhook under the person's name, with their Discord avatar when the account is linked; accounts without a Discord link (Trusted+) show as "Name (web)". Photos go as images, a reply as a short quote, and @name pings the linked person on Discord. @everyone and roles never ping.
+- Messages from Discord show in the Live chat: a pilot who used /link shows as their panel account (so @mentions, sounds and push work), anyone else with their Discord name and a small Discord tag. Photos up to 2 MB are copied in without EXIF/GPS, other files come as a link.
+- Edits and removals follow both ways. Messages from muted accounts, bots and webhooks are not copied. With more than one server set, a message from one Discord channel is copied to the others too.
+- The bot needs **Message Content Intent** switched on in the Discord Developer Portal (Bot page) and **Manage Webhooks** in the chat channel. Switch the intent on before setting the channel: without it Discord refuses the bot's login.
+
 ## [1.16.0] - 2026-12-10
 
 - Web panel: a Home page with tiles replaces the row of tabs at the top. It opens after login and shows one tile per page the account can see (Live, Map, Ranking, History, Killboard, 7.62 list, Statistics, Market, Skill plans, Account), with a line on what each page is for; admins get Bot and Settings in their own Admin row. The Live tile says where the site is now, and Live and Map show their unread chat count.

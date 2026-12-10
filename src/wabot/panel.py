@@ -34,7 +34,7 @@ from pathlib import Path
 from aiohttp import web
 from filelock import Timeout
 
-from wabot import __version__, panel_data, panel_link, panel_map
+from wabot import __version__, panel_chat, panel_data, panel_link, panel_map
 from wabot.desktop_support import atomic_write, json_bytes, read_config, validate_config
 from wabot.panel_names import NameCache
 from wabot.panel_push import PUSH_PINGS, PushCenter, endpoint_ok, keys_ok
@@ -507,6 +507,7 @@ def board_view(board: SiteBoardSettings) -> dict:
         "niarja_role_id": board.niarja_role_id or "",
         "archee_role_id": board.archee_role_id or "",
         "keep_timer_command": board.keep_timer_command,
+        "chat_channel_id": board.chat_channel_id or "",
     }
 
 
@@ -570,6 +571,7 @@ def apply_server(config: dict, guild_id: str, changes: dict) -> dict:
             niarja_role_id=_id(board.get("niarja_role_id")),
             archee_role_id=_id(board.get("archee_role_id")),
             keep_timer_command=keep,
+            chat_channel_id=_id(board.get("chat_channel_id")),
         )
         item["site_board"] = settings.to_json()
     return validate_config(result)
@@ -2931,6 +2933,7 @@ class Panel:
                 "name": m.get("name") or m.get("user") or "?",
                 "avatar": avatars.get(m.get("user")) or auto_avatar_url(m.get("user") or "?"),
                 "text": m["text"],
+                "discord": bool(m.get("discord")),
                 "ping": m.get("ping"),
                 "image": images + m["image"] if m.get("image") else None,
                 "image_gone": bool(m.get("image_gone")),
@@ -3067,6 +3070,8 @@ class Panel:
             else:
                 message.pop("mentions", None)
             self._save_chat(room)
+            if room == "live":
+                self._to_discord("edit", message)
         return web.json_response(self._chat_view(request))
 
     async def chat_react(self, request: web.Request) -> web.Response:
@@ -3248,14 +3253,17 @@ class Panel:
         reply_to: int | None = None,
         room: str = "live",
         ping: dict | None = None,
+        shown: str | None = None,
+        extra: dict | None = None,
     ) -> None:
         chat = self.chat(room)
         message = {
             "id": chat["next_id"],
             "at": int(self.clock()),
             "user": name,
-            "name": self.board_name(name),
+            "name": shown or self.board_name(name),
             "text": text,
+            **(extra or {}),
         }
         if image:
             message["image"] = image
@@ -3270,6 +3278,157 @@ class Panel:
         chat["next_id"] += 1
         self._save_chat(room)
         self._push_message(message, room)
+        if room == "live":
+            self._to_discord("send", message)
+
+    # Live chat <-> Discord (1.17.0): see wabot.panel_chat ---------------------
+
+    def _discord_chat_on(self) -> bool:
+        if self.link_folder is None:
+            return False
+        try:
+            servers = read_config(self.config_path).get("servers", [])
+        except (OSError, ValueError):
+            return False
+        return any((s.get("site_board") or {}).get("chat_channel_id") for s in servers)
+
+    def _discord_login(self, discord_id: str, links: dict) -> str | None:
+        """The panel account linked to this Discord user, if any."""
+        return next(
+            (
+                user
+                for user, link in links.items()
+                if isinstance(link, dict) and link.get("discord_id") == discord_id
+            ),
+            None,
+        )
+
+    def _to_discord(self, op: str, message: dict) -> None:
+        """Leaves a sent, edited or removed Live chat message for the bot to copy."""
+        if not self._discord_chat_on():
+            return
+        event = {"op": op, "id": message["id"]}
+        if op != "delete":
+            text = message["text"]
+            links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
+            for user in message.get("mentions") or []:  # @name pings the linked person
+                link = links.get(user)
+                if isinstance(link, dict) and str(link.get("discord_id", "")).isdigit():
+                    text = self._mention_pattern(user).sub(f"<@{link['discord_id']}>", text)
+            quoted = next(
+                (m for m in self.chat("live")["messages"] if m["id"] == message.get("reply_to")),
+                None,
+            )
+            event.update(
+                user=message["user"],
+                name=message.get("name") or message["user"],
+                text=text,
+                image=message.get("image"),
+                reply={"name": quoted.get("name") or quoted.get("user"), "text": quoted["text"]}
+                if quoted
+                else None,
+                origin=message.get("origin"),
+            )
+        try:
+            panel_chat.write_event(self.link_folder / panel_chat.OUT_DIR, event, self.clock)
+        except OSError as exc:
+            LOG.warning("Live chat message not passed to Discord: %s", exc)
+
+    def take_discord(self) -> None:
+        """Adds what was written in the Discord chat channels to the Live chat."""
+        if self.link_folder is None:
+            return
+        panel_chat.waiting_events(self.link_folder / panel_chat.OUT_DIR, self.clock, read=False)
+        for path, event in panel_chat.waiting_events(
+            self.link_folder / panel_chat.IN_DIR, self.clock
+        ):
+            try:
+                self._from_discord(event, path)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                LOG.warning("A Discord chat message was skipped: %s", type(exc).__name__)
+            panel_chat.drop_event(path)
+
+    def _discord_text(self, event: dict, links: dict) -> str:
+        text = clean_chat_text(event.get("text"))[:CHAT_MAX_TEXT]
+        names = event.get("names") if isinstance(event.get("names"), dict) else {}
+
+        def name_of(match: re.Match) -> str:
+            login = self._discord_login(match.group(1), links)
+            if login is not None:
+                return "@" + self.board_name(login)
+            return "@" + clean_chat_text(names.get(match.group(1)) or "someone")[:40]
+
+        return panel_chat.USER_MENTION.sub(name_of, text)
+
+    def _from_discord(self, event: dict, path: Path) -> None:
+        links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
+        chat = self.chat("live")
+        op = event.get("op")
+        if op in ("edit", "delete"):
+            message = next(
+                (m for m in chat["messages"] if m["id"] == event.get("id") and m.get("origin")),
+                None,
+            )
+            if message is None:
+                return
+            if op == "delete":
+                chat["messages"] = [m for m in chat["messages"] if m is not message]
+                self._save_chat("live")
+                self._to_discord("delete", message)
+                return
+            text = self._discord_text(event, links)
+            if not text and not message.get("image"):
+                return
+            message["text"] = text
+            message["edited_at"] = int(self.clock())
+            mentioned = self._mentioned(text, message["user"])
+            if mentioned:
+                message["mentions"] = mentioned
+            else:
+                message.pop("mentions", None)
+            self._save_chat("live")
+            self._to_discord("edit", message)
+            return
+        discord_id = str(event.get("discord_id") or "")
+        if op != "send" or not discord_id.isdigit():
+            return
+        login = self._discord_login(discord_id, links)
+        if login is not None and self.chat_muted(login):
+            return
+        text = self._discord_text(event, links)
+        image = self._discord_image(path, event)
+        if not text and image is None:
+            return
+        reply_to = event.get("reply_to")
+        if type(reply_to) is not int or not any(m["id"] == reply_to for m in chat["messages"]):
+            reply_to = None
+        origin = {"channel": str(event.get("channel")), "message": str(event.get("message"))}
+        if login is not None:
+            self._add_chat(login, text, image, reply_to, extra={"origin": origin})
+        else:
+            name = clean_chat_text(event.get("name"))[:40] or "Discord pilot"
+            extra = {"origin": origin, "discord": True}
+            self._add_chat(f"discord:{discord_id}", text, image, reply_to, shown=name, extra=extra)
+
+    def _discord_image(self, path: Path, event: dict) -> str | None:
+        """A photo from Discord, checked and cleaned like one sent on the panel."""
+        name = event.get("image_file")
+        folder = self._images("live")
+        if not isinstance(name, str) or folder is None:
+            return None
+        try:
+            data = (path.parent / Path(name).name).read_bytes()
+        except OSError:
+            return None
+        kind = image_kind(data) if len(data) <= CHAT_IMAGE_MAX_BYTES else None
+        data = strip_metadata(data, kind) if kind else None
+        side = image_size(data, kind) if data else None
+        if side is None or not all(1 <= x <= CHAT_IMAGE_MAX_SIDE for x in side):
+            return None
+        file_name = f"{secrets.token_hex(16)}.{kind}"
+        folder.mkdir(parents=True, exist_ok=True)
+        atomic_write(folder / file_name, data)
+        return file_name
 
     # Web push (2026-12-01): @name and Fight / Need help pings reach people whose
     # page is minimized or closed.
@@ -3533,6 +3692,8 @@ class Panel:
         chat = self.chat(room)
         chat["messages"] = [m for m in chat["messages"] if m["id"] != removed["id"]]
         self._save_chat(room)  # also deletes its photo
+        if room == "live":
+            self._to_discord("delete", removed)
         if removed.get("user") == request[PANEL_USER]:
             self.audit(request, f"removed own {room} chat message")
         else:
@@ -5058,6 +5219,25 @@ def create_app(panel: Panel) -> web.Application:
             await panel.market_watch.close()
 
     app.on_cleanup.append(close_market)
+
+    async def discord_chat(app):
+        stop = asyncio.Event()
+
+        async def run():
+            while not stop.is_set():
+                try:
+                    panel.take_discord()
+                except Exception as exc:  # the next round tries again
+                    LOG.warning("Discord chat failed: %s", type(exc).__name__)
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(stop.wait(), 2)
+
+        task = asyncio.create_task(run())
+        yield
+        stop.set()
+        await task
+
+    app.cleanup_ctx.append(discord_chat)
     app.add_routes(
         [
             web.get("/", panel.index),

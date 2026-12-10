@@ -35,10 +35,16 @@ REMINDER_PROBLEMS = {
 class Wabot(discord.Client):
     def __init__(self, settings: Settings, repository: Repository, *, unclean_start: bool = False):
         board_servers = settings.board_servers()
-        # Message events are needed only to keep the site board channel clean. Their
-        # content is never read, so no privileged intent is required.
+        # Message events keep the site board channel clean. Their content is read only
+        # in the Live chat channels (1.17.0): that needs Message Content Intent switched
+        # on for the bot in the Discord Developer Portal.
+        chat_channels = settings.chat_channels()
         super().__init__(
-            intents=discord.Intents(guilds=True, guild_messages=bool(board_servers)),
+            intents=discord.Intents(
+                guilds=True,
+                guild_messages=bool(board_servers),
+                message_content=bool(chat_channels),
+            ),
             allowed_mentions=discord.AllowedMentions.none(),
         )
         self.settings = settings
@@ -97,7 +103,7 @@ class Wabot(discord.Client):
         # With a web panel on this machine, pilots can use the board from the panel too.
         panel_folder = settings.database_path.parent / "panel"
         self.panel_bridge = (
-            PanelBridge(self, self.site_board, panel_folder)
+            PanelBridge(self, self.site_board, panel_folder, chat_channels=chat_channels)
             if self.site_board is not None and panel_folder.is_dir()
             else None
         )
@@ -269,15 +275,27 @@ class Wabot(discord.Client):
             "on" if self.pvp is not None else "off",
         )
 
+    def _chat(self):
+        bridge = getattr(self, "panel_bridge", None)
+        return bridge.chat if bridge is not None else None
+
     async def on_message(self, message: discord.Message) -> None:
         if self.site_board is not None:
             await self.site_board.on_message(message)
+        if self._chat() is not None:
+            await self._chat().on_message(message)
+
+    async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent) -> None:
+        if self._chat() is not None:
+            self._chat().on_edit(payload)
 
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
         if self.site_board is not None:
             await self.site_board.on_message_delete(
                 payload.guild_id, payload.channel_id, payload.message_id
             )
+        if self._chat() is not None:
+            self._chat().on_delete(payload.channel_id, payload.message_id)
 
     async def on_disconnect(self) -> None:
         log.warning("Discord gateway disconnected; reconnect handled by discord.py")

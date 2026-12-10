@@ -1655,7 +1655,8 @@ function renderChat(data) {
   for (const m of data.messages) {
     const row = el('div', {class: 'chatmsg' + (m.mine ? ' mine' : '') + (m.mentions_me ? ' mention' : '') + (String(m.id) === openId ? ' open' : ''), 'data-id': String(m.id)});
     const head = el('div', {class: 'head'},
-      el('b', {text: m.name, translate: 'no'}), el('time', {text: when(m.at), title: new Date(m.at * 1000).toLocaleString()}),
+      el('b', {text: m.name, translate: 'no'}), m.discord ? el('span', {class: 'src', text: 'Discord'}) : null,
+      el('time', {text: when(m.at), title: new Date(m.at * 1000).toLocaleString()}),
       m.edited ? el('span', {class: 'edited', text: '(edited)'}) : null);
     row.append(avatarImg(m.avatar), head);
     if (m.reply) {
@@ -2767,6 +2768,7 @@ const BOARD_FIELDS = [
   ['channel_id', 'Site board channel (ID)'],
   ['timer_channel_id', 'Reminder channel (ID, empty = the board channel)'],
   ['kino_role_id', '@Kino role (ID)'], ['niarja_role_id', '@Niarja role (ID)'], ['archee_role_id', '@Archee role (ID)'],
+  ['chat_channel_id', 'Live chat on Discord (channel ID, empty = off)'],
 ];
 const FEATURE_NAMES = {timers: 'Respawn timers', market: 'Market reports', pvp: 'PvP killfeed'};
 

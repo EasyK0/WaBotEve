@@ -992,5 +992,7 @@
  "EVE Remap Planner inside the panel": "EVE Remap Planner прямо в панели",
  "Avatar, Discord, language, password": "Аватар, Discord, язык, пароль",
  "Bot state and live log": "Состояние бота и живой лог",
- "Payouts, alerts, roles": "Выплаты, оповещения, роли"
+ "Payouts, alerts, roles": "Выплаты, оповещения, роли",
+ "The Live chat needs its own channel, not the board's.": "Для чата Лайва нужен свой канал, не канал доски.",
+ "Live chat on Discord (channel ID, empty = off)": "Чат Лайва в Discord (ID канала, пусто = выкл.)"
 }

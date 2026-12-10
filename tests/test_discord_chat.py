@@ -1,0 +1,278 @@
+"""The Live chat shared with Discord channels (1.17.0)."""
+
+import json
+from types import SimpleNamespace
+from unittest.mock import AsyncMock, Mock
+
+import discord
+import pytest
+from aiohttp.test_utils import TestClient, TestServer
+from test_panel_chat import GPS, PNG
+from test_panel_link import GUILD, HEADERS, login
+
+from wabot import panel_chat, panel_link
+from wabot.desktop_support import json_bytes
+from wabot.panel import Panel, create_app, set_user
+from wabot.servers import SiteBoardSettings
+
+CHAT = "444444444444444444"
+OTHER = 555555555555555555
+
+
+def test_chat_channel_cannot_be_the_board_channel():
+    roles = {"kino_role_id": "1", "niarja_role_id": "2", "archee_role_id": "3"}
+    with pytest.raises(ValueError):
+        SiteBoardSettings(channel_id="222", chat_channel_id="222", **roles)
+    board = SiteBoardSettings(channel_id="222", chat_channel_id=CHAT, **roles)
+    assert SiteBoardSettings.from_json(board.to_json()) == board
+
+
+async def chat_client(tmp_path, chat_channel=CHAT):
+    board = {
+        "channel_id": "222222222222222222",
+        "roles": {"kino": "441", "niarja": "442", "archee": "443"},
+        "chat_channel_id": chat_channel,
+    }
+    config = {
+        "guild_ids": [GUILD],
+        "servers": [
+            {
+                "id": GUILD,
+                "features": {"timers": True, "market": False, "pvp": False},
+                "market": {"channel_id": None},
+                "site_board": board,
+            }
+        ],
+    }
+    (tmp_path / "config.json").write_bytes(json_bytes(config))
+    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
+    for name in ("kowal", "mira"):
+        set_user(tmp_path / "auth.json", name, "long enough password", admin=False)
+    folder = tmp_path / "panel"
+    folder.mkdir()
+    panel_link.write_json(
+        folder / panel_link.LINKS_FILE,
+        {"mira": {"discord_id": "77"}, "kowal": {"discord_id": "88"}},
+    )
+    panel = Panel(
+        config_path=tmp_path / "config.json",
+        log_path=tmp_path / "wabot.log",
+        auth_path=tmp_path / "auth.json",
+        control_path=tmp_path / "request",
+        link_folder=folder,
+        chat_path=folder / "chat.json",
+        show_status=lambda service: None,
+        clock=lambda: 1200.0,
+    )
+    client = TestClient(TestServer(create_app(panel)))
+    await client.start_server()
+    return client, panel, folder
+
+
+def out_events(folder):
+    return [e for _, e in panel_chat.waiting_events(folder / panel_chat.OUT_DIR, lambda: 1200.0)]
+
+
+async def test_web_messages_go_out_and_discord_messages_come_in(tmp_path):
+    client, panel, folder = await chat_client(tmp_path)
+    try:
+        await login(client, "kowal")
+        sent = await client.post("/api/chat", json={"text": "hi @mira"}, headers=HEADERS)
+        first = (await sent.json())["messages"][-1]
+        (event,) = out_events(folder)
+        assert event["op"] == "send" and event["user"] == "kowal"
+        assert event["text"] == "hi <@77>" and event["origin"] is None
+
+        # Mira (linked) answers on Discord, a stranger writes too.
+        inbox = folder / panel_chat.IN_DIR
+        reply = {"op": "send", "channel": CHAT, "message": "900", "reply_to": first["id"]}
+        panel_chat.write_event(
+            inbox, {**reply, "discord_id": "77", "name": "Mira D", "text": "ok <@88>"}
+        )
+        panel_chat.write_event(
+            inbox,
+            {"op": "send", "channel": CHAT, "message": "901", "discord_id": "5", "name": "Rook"},
+            image=PNG,
+        )
+        panel.take_discord()
+        live = panel.chat("live")["messages"]
+        assert live[-2]["user"] == "mira" and live[-2]["text"] == "ok @kowal"
+        assert live[-2]["mentions"] == ["kowal"] and live[-2]["reply_to"] == first["id"]
+        assert live[-1]["user"] == "discord:5" and live[-1]["discord"] is True
+        assert live[-1]["name"] == "Rook" and live[-1]["image"].endswith(".png")
+        assert GPS not in (folder / "chat-images" / live[-1]["image"]).read_bytes()
+        assert not list(inbox.iterdir())
+        view = await (await client.get("/api/chat")).json()
+        assert view["messages"][-1]["discord"] and view["messages"][-2]["mentions_me"]
+        # Both go back out with their origin, for the other chat channels.
+        events = out_events(folder)
+        assert [e["origin"]["message"] for e in events[1:]] == ["900", "901"]
+        assert events[1]["reply"]["name"] == "kowal"
+
+        # Edits and removals on Discord follow.
+        panel_chat.write_event(inbox, {"op": "edit", "id": live[-1]["id"], "text": "new"})
+        panel_chat.write_event(inbox, {"op": "delete", "id": live[-2]["id"]})
+        panel_chat.write_event(inbox, {"op": "delete", "id": first["id"]})  # a web message
+        panel.take_discord()
+        live = panel.chat("live")["messages"]
+        assert [m["text"] for m in live] == ["hi @mira", "new"]
+        assert [e["op"] for e in out_events(folder)[3:]] == ["edit", "delete"]
+
+        # Removing on the web goes out too.
+        await client.delete(f"/api/chat/{first['id']}", headers=HEADERS)
+        assert out_events(folder)[-1] == {"op": "delete", "id": first["id"]}
+    finally:
+        await client.close()
+
+
+async def test_nothing_goes_out_without_a_chat_channel(tmp_path):
+    client, panel, folder = await chat_client(tmp_path, chat_channel=None)
+    try:
+        await login(client, "kowal")
+        await client.post("/api/chat", json={"text": "hi"}, headers=HEADERS)
+        assert out_events(folder) == []
+    finally:
+        await client.close()
+
+
+# The bot's side ---------------------------------------------------------------
+
+
+def make_chat(folder, clock=1200.0):
+    hook = Mock()
+    hook.name = panel_chat.WEBHOOK_NAME
+    hook.user = SimpleNamespace(id=1)
+    hook.send = AsyncMock(side_effect=[SimpleNamespace(id=1001 + i) for i in range(4)])
+    hook.edit_message = AsyncMock()
+    hook.delete_message = AsyncMock()
+    channel = Mock()
+    channel.webhooks = AsyncMock(return_value=[hook])
+    channel.get_partial_message.return_value.delete = AsyncMock()
+    client = Mock()
+    client.user = SimpleNamespace(id=1)
+    client.get_channel.return_value = channel
+    client.get_user.side_effect = lambda i: (
+        SimpleNamespace(display_avatar=SimpleNamespace(url="https://cdn/77.png"))
+        if i == 77
+        else None
+    )
+    chat = panel_chat.DiscordChat(client, folder, [int(CHAT), OTHER], clock=lambda: clock)
+    return chat, hook, channel
+
+
+async def test_bot_posts_web_messages_with_names_and_follows_edits(tmp_path):
+    chat, hook, channel = make_chat(tmp_path)
+    panel_link.write_json(tmp_path / panel_link.LINKS_FILE, {"mira": {"discord_id": "77"}})
+    out = tmp_path / panel_chat.OUT_DIR
+    (tmp_path / "chat-images").mkdir()
+    (tmp_path / "chat-images" / "a.png").write_bytes(PNG)
+    panel_chat.write_event(
+        out, {"op": "send", "id": 3, "user": "mira", "name": "Mira", "text": "hi <@88>"}
+    )
+    panel_chat.write_event(
+        out,
+        {
+            "op": "send",
+            "id": 4,
+            "user": "ivan",
+            "name": "Ivan Discord",
+            "text": "",
+            "image": "a.png",
+            "reply": {"name": "Mira", "text": "hi"},
+        },
+    )
+    await chat.send_out()
+    first, _, second, _ = hook.send.await_args_list
+    assert first.args == ("hi <@88>",) and first.kwargs["username"] == "Mira"
+    assert first.kwargs["avatar_url"] == "https://cdn/77.png"
+    assert [u.id for u in first.kwargs["allowed_mentions"].users] == [88]
+    assert first.kwargs["allowed_mentions"].everyone is False
+    assert second.kwargs["username"] == "Ivan (web)" and second.kwargs["avatar_url"] is None
+    assert second.args == ("> **Mira**: hi\n",) and isinstance(second.kwargs["file"], discord.File)
+    saved = json.loads((tmp_path / panel_chat.MAP_FILE).read_text())
+    assert saved["3"] == {CHAT: 1001, str(OTHER): 1002}
+
+    panel_chat.write_event(out, {"op": "edit", "id": 3, "user": "mira", "text": "edited"})
+    panel_chat.write_event(out, {"op": "delete", "id": 3})
+    await chat.send_out()
+    assert hook.edit_message.await_count == 2 and hook.delete_message.await_count == 2
+    assert not list(out.glob("*.json"))
+
+
+async def test_bot_copies_discord_messages_only_to_other_channels(tmp_path):
+    chat, hook, channel = make_chat(tmp_path)
+    hook.send = AsyncMock(return_value=SimpleNamespace(id=2001))
+    origin = {"channel": CHAT, "message": "900"}
+    panel_chat.write_event(
+        tmp_path / panel_chat.OUT_DIR,
+        {
+            "op": "send",
+            "id": 5,
+            "user": "discord:5",
+            "name": "Rook",
+            "text": "yo",
+            "origin": origin,
+        },
+    )
+    await chat.send_out()
+    assert hook.send.await_count == 1  # only the other channel
+    assert chat.map["5"] == {"origin": CHAT, CHAT: 900, str(OTHER): 2001}
+    assert chat.panel_id(int(CHAT), 900) == 5 and chat.panel_id(OTHER, 2001) == 5
+
+    # Removed on the web: the bot removes the original as well.
+    panel_chat.write_event(tmp_path / panel_chat.OUT_DIR, {"op": "delete", "id": 5})
+    await chat.send_out()
+    channel.get_partial_message.assert_called_with(900)
+    assert hook.delete_message.await_args.args == (2001,)
+
+
+def discord_message(**changes):
+    author = SimpleNamespace(id=5, bot=False, display_name="Rook")
+    message = SimpleNamespace(
+        id=950,
+        channel=SimpleNamespace(id=int(CHAT)),
+        guild=object(),
+        webhook_id=None,
+        author=author,
+        content="hey <@77> <:pog:123> <#9>",
+        mentions=[SimpleNamespace(id=77, display_name="Mira")],
+        role_mentions=[],
+        channel_mentions=[SimpleNamespace(id=9, name="general")],
+        attachments=[],
+        reference=SimpleNamespace(message_id=1001),
+    )
+    for key, value in changes.items():
+        setattr(message, key, value)
+    return message
+
+
+async def test_bot_reads_people_in_chat_channels_only(tmp_path):
+    chat, _, _ = make_chat(tmp_path)
+    chat.map = {"3": {CHAT: 1001}}
+    await chat.on_message(discord_message(webhook_id=1))  # its own posts
+    await chat.on_message(discord_message(author=SimpleNamespace(id=6, bot=True)))
+    await chat.on_message(discord_message(channel=SimpleNamespace(id=1)))
+    await chat.on_message(discord_message())
+    (path,) = (tmp_path / panel_chat.IN_DIR).glob("*.json")
+    event = json.loads(path.read_text())
+    assert event["text"] == "hey <@77> :pog: #general"
+    assert event["names"] == {"77": "Mira"} and event["reply_to"] == 3
+    assert event["discord_id"] == "5" and event["message"] == "950"
+
+    chat.map["7"] = {"origin": CHAT, CHAT: 950}
+    edit = SimpleNamespace(
+        channel_id=int(CHAT), message_id=950, data={"content": "fixed", "author": {"id": "5"}}
+    )
+    chat.on_edit(edit)
+    chat.on_delete(int(CHAT), 1001)  # the bot's own copy: not a removal by the writer
+    chat.on_delete(int(CHAT), 950)
+    events = [json.loads(p.read_text()) for p in sorted((tmp_path / panel_chat.IN_DIR).glob("*"))]
+    assert events[1:] == [
+        {"op": "edit", "id": 7, "text": "fixed", "names": {}},
+        {"op": "delete", "id": 7},
+    ]
+
+
+def test_webhook_names_follow_discord_rules():
+    assert panel_chat.webhook_name("Discord King", True) == "King"
+    assert panel_chat.webhook_name("clyde", False) == "pilot (web)"

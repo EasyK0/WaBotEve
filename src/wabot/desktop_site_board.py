@@ -18,6 +18,7 @@ FIELDS = (
     ("kino_role_id", "@Kino role (ID)"),
     ("niarja_role_id", "@Niarja role (ID)"),
     ("archee_role_id", "@Archee role (ID)"),
+    ("chat_channel_id", "Web panel Live chat channel (ID, empty = off)"),
 )
 SETUP_TEXT = (
     "On Discord:\n"
