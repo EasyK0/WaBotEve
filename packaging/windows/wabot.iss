@@ -11,7 +11,7 @@
 [Setup]
 AppId={{CC340B42-F94C-4F3F-B250-6148294B287F}
 AppName=Wabot
-AppVersion=1.17.6
+AppVersion=1.18.0
 AppPublisher=Wabot
 DefaultDirName={localappdata}\Programs\Wabot
 DefaultGroupName=Wabot
