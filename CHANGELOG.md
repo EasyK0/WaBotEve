@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.17.3] - 2026-12-10
+
+- Avatars both ways: a chat message copied to Discord now shows the picture the person chose on the web panel (an uploaded picture or the default one). Accounts linked to Discord that did not upload a picture keep their Discord avatar. Discord loads the picture from the public panel at `/pub/avatars/<random name>`, which needs no login. Only uploaded pictures are served there, and only by their random file names.
+- Someone writing in a Discord chat channel without a panel account now shows with their Discord avatar in the panel chat instead of a default picture. The bot saves it at most once a day and removes it after 30 days without messages.
+
 ## [1.17.2] - 2026-12-10
 
 - Fix: a chat channel set on a server without a site board (for example Map chat on a second server) was ignored by the bot, so those messages never reached Discord. Every server of the bot can now carry a Live or Map chat channel.

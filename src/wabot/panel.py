@@ -114,6 +114,7 @@ AVATAR_MAX_SIDE = 1024
 AVATAR_CHANGES_PER_HOUR = 10
 AVATAR_NAME = re.compile(r"[0-9a-f]{32}\.(jpg|png|webp)")
 DISCORD_AVATAR_NAME = re.compile(r"[0-9a-f]{32}\.png")
+CHAT_AVATAR_NAME = re.compile(r"[0-9]{1,20}\.png")
 AUTO_AVATARS = 12
 # An avatar file is only ever shown as a picture: no scripts, no page, no frame.
 AVATAR_CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
@@ -668,6 +669,9 @@ class Panel:
     names: object = None
     service: str = "wabot"
     public: bool = False
+    # "https://<domain>" of the public panel, from the requests it gets (1.17.3): Discord
+    # loads the pictures of web pilots from here.
+    public_base: str | None = None
     show_status: object = systemctl_show
     clock: object = time.time
     sessions: dict = field(default_factory=dict)
@@ -2355,9 +2359,12 @@ class Panel:
     # Avatars ---------------------------------------------------------------
 
     def _avatar_folder(self, kind: str) -> Path | None:
-        """`avatars` (uploaded here) or `discord-avatars` (saved by the bot)."""
+        """`avatars` (uploaded here), `discord-avatars` and `discord-chat-avatars` (saved
+        by the bot)."""
         if self.link_folder is None:
             return None
+        if kind == "c":
+            return self.link_folder / panel_link.CHAT_AVATARS_DIR
         return self.link_folder / (
             panel_link.DISCORD_AVATARS_DIR if kind == "d" else panel_link.AVATARS_DIR
         )
@@ -2373,9 +2380,15 @@ class Panel:
         if self.link_folder is not None:
             links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
         out = {}
+        chat_avatars = self._avatar_folder("c")
         for name in names:
             if not isinstance(name, str):
                 continue
+            if name.startswith("discord:") and chat_avatars is not None:
+                path = chat_avatars / f"{name[len('discord:'):]}.png"
+                if CHAT_AVATAR_NAME.fullmatch(path.name) and path.is_file():
+                    out[name] = f"/api/avatars/c/{path.name}?v={int(path.stat().st_mtime)}"
+                    continue
             entry = users.get(name) if isinstance(users.get(name), dict) else {}
             out[name] = self._avatar_url(name, entry, links.get(name))
         return out
@@ -2528,8 +2541,8 @@ class Panel:
 
     async def avatar_get(self, request: web.Request) -> web.StreamResponse:
         kind, file_name = request.match_info["kind"], request.match_info["name"]
-        pattern = DISCORD_AVATAR_NAME if kind == "d" else AVATAR_NAME
-        folder = self._avatar_folder(kind) if kind in ("u", "d") else None
+        pattern = {"d": DISCORD_AVATAR_NAME, "c": CHAT_AVATAR_NAME}.get(kind, AVATAR_NAME)
+        folder = self._avatar_folder(kind) if kind in ("u", "d", "c") else None
         if folder is None or not pattern.fullmatch(file_name):
             return error("Unknown picture.", 404)
         path = folder / file_name
@@ -2546,6 +2559,43 @@ class Panel:
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         response[AVATAR_RESPONSE] = True
         return response
+
+    async def public_avatar(self, request: web.Request) -> web.StreamResponse:
+        """An uploaded picture without login, for Discord's copy of a chat message (1.17.3).
+        Only by its random name, which the panel gives out in chat messages on Discord."""
+        file_name = request.match_info["name"]
+        folder = self._avatar_folder("u")
+        if folder is None or not AVATAR_NAME.fullmatch(file_name):
+            return error("Unknown picture.", 404)
+        path = folder / file_name
+        if not path.is_file() or path.stat().st_size > AVATAR_MAX_BYTES * 2:
+            return error("Unknown picture.", 404)
+        data = path.read_bytes()
+        ext = file_name.rsplit(".", 1)[1]
+        if image_kind(data) != ext:
+            return error("Unknown picture.", 404)
+        response = web.Response(body=data, content_type=CHAT_IMAGE_TYPES[ext])
+        response.headers["Cache-Control"] = "public, max-age=86400"
+        response[AVATAR_RESPONSE] = True
+        return response
+
+    def _public_avatar_url(self, user: str) -> str | None:
+        """The full address of a panel account's picture, for Discord; None when Discord
+        should show the linked Discord avatar (or the panel is not public)."""
+        if not self.public_base or user.startswith("discord:"):
+            return None
+        url = self.avatar_urls([user]).get(user, "")
+        if url.startswith("/api/avatars/u/"):
+            return f"{self.public_base}/pub/avatars/{url.rsplit('/', 1)[1]}"
+        try:
+            mode = (load_users(self.auth_path).get(user) or {}).get("avatar")
+        except (OSError, ValueError):
+            mode = None
+        if mode != "auto" and self.discord_link(user):  # their real Discord picture
+            return None
+        if url.startswith("/avatars/"):
+            return self.public_base + url
+        return None
 
     async def auto_avatar(self, request: web.Request) -> web.StreamResponse:
         number = request.match_info["number"]
@@ -3335,6 +3385,7 @@ class Panel:
                 if quoted
                 else None,
                 origin=message.get("origin"),
+                avatar_url=self._public_avatar_url(message["user"]),
             )
         try:
             panel_chat.write_event(self.link_folder / panel_chat.OUT_DIR, event, self.clock)
@@ -5162,6 +5213,8 @@ def create_app(panel: Panel) -> web.Application:
         # Public mode: the HTTPS proxy on this server connects from loopback.
         if not panel.public and not allowed_address(request.remote):
             return web.Response(status=403, text="Forbidden")
+        if panel.public and re.fullmatch(r"[A-Za-z0-9.-]{1,253}", request.host or ""):
+            panel.public_base = "https://" + request.host
         path = request.path
         if path.startswith("/api/"):
             # Same-origin fetch only: a form or link on another site cannot add this header.
@@ -5265,6 +5318,7 @@ def create_app(panel: Panel) -> web.Application:
             web.post("/api/push/test", panel.push_test),
             web.post("/api/push/pending", panel.push_pending),
             web.get("/avatars/{number}.png", panel.auto_avatar),
+            web.get("/pub/avatars/{name}", panel.public_avatar),
             web.get("/api/avatars/{kind}/{name}", panel.avatar_get),
             web.post("/api/me/avatar", panel.upload_avatar),
             web.put("/api/me/avatar", panel.choose_avatar),

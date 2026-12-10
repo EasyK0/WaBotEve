@@ -12,7 +12,7 @@ from test_panel_link import GUILD, HEADERS, login
 
 from wabot import panel_chat, panel_link
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, set_user
+from wabot.panel import Panel, create_app, load_users, save_users, set_user
 from wabot.servers import SiteBoardSettings
 
 CHAT = "444444444444444444"
@@ -278,7 +278,9 @@ async def test_bot_copies_discord_messages_only_to_other_channels(tmp_path):
 
 
 def discord_message(**changes):
-    author = SimpleNamespace(id=5, bot=False, display_name="Rook")
+    avatar = Mock()
+    avatar.replace.return_value.read = AsyncMock(return_value=PNG)
+    author = SimpleNamespace(id=5, bot=False, display_name="Rook", display_avatar=avatar)
     message = SimpleNamespace(
         id=950,
         channel=SimpleNamespace(id=int(CHAT)),
@@ -309,6 +311,7 @@ async def test_bot_reads_people_in_chat_channels_only(tmp_path):
     assert event["text"] == "hey <@77> :pog: #general"
     assert event["names"] == {"77": "Mira"} and event["reply_to"] == 3
     assert event["discord_id"] == "5" and event["message"] == "950"
+    assert (tmp_path / panel_link.CHAT_AVATARS_DIR / "5.png").read_bytes() == PNG
 
     chat.map["7"] = {"origin": CHAT, CHAT: 950}
     edit = SimpleNamespace(
@@ -350,3 +353,58 @@ def test_a_chat_channel_works_on_a_server_without_a_board(tmp_path, monkeypatch)
     monkeypatch.setenv("DATABASE_PATH", str(tmp_path / "bot.sqlite3"))
     settings = Settings.from_env(require_token=False)
     assert settings.chat_channels() == {int(CHAT): "live", MAP: "map"}
+
+
+async def test_avatars_go_both_ways(tmp_path):
+    client, panel, folder = await chat_client(tmp_path)
+    try:
+        # Not public: Discord could not load a picture from here.
+        await login(client, "kowal")
+        await client.post("/api/chat", json={"text": "a"}, headers=HEADERS)
+        assert out_events(folder)[-1]["avatar_url"] is None
+
+        panel.public_base = "https://panel.example"
+        (folder / "avatars").mkdir()
+        name = "ab" * 16 + ".png"
+        (folder / "avatars" / name).write_bytes(PNG)
+        users = load_users(tmp_path / "auth.json")
+        users["kowal"].update(avatar="upload", avatar_file=name)
+        save_users(tmp_path / "auth.json", users)
+        await client.post("/api/chat", json={"text": "b"}, headers=HEADERS)
+        assert out_events(folder)[-1]["avatar_url"] == f"https://panel.example/pub/avatars/{name}"
+        await login(client, "mira")  # mira chose nothing and is linked: her Discord avatar
+        await client.post("/api/chat", json={"text": "c"}, headers=HEADERS)
+        assert out_events(folder)[-1]["avatar_url"] is None
+
+        client.session.cookie_jar.clear()  # Discord loads it without logging in
+        picture = await client.get(f"/pub/avatars/{name}")
+        assert picture.status == 200 and await picture.read() == PNG
+        assert (await client.get("/pub/avatars/" + "cd" * 16 + ".png")).status == 404
+        assert (await client.get(f"/api/avatars/u/{name}")).status == 401
+
+        # A Discord writer without a panel account gets their Discord picture on the panel.
+        (folder / panel_link.CHAT_AVATARS_DIR).mkdir()
+        (folder / panel_link.CHAT_AVATARS_DIR / "5.png").write_bytes(PNG)
+        url = panel.avatar_urls(["discord:5"])["discord:5"]
+        assert url.startswith("/api/avatars/c/5.png?v=")
+        await login(client, "kowal")
+        assert (await client.get(url)).status == 200
+    finally:
+        await client.close()
+
+
+async def test_bot_uses_the_panel_picture_when_given(tmp_path):
+    chat, hook, _ = make_chat(tmp_path)
+    panel_chat.write_event(
+        tmp_path / panel_chat.OUT_DIR,
+        {
+            "op": "send",
+            "id": 3,
+            "user": "mira",
+            "name": "Mira",
+            "text": "hi",
+            "avatar_url": "https://panel.example/pub/avatars/x.png",
+        },
+    )
+    await chat.send_out()
+    assert hook.send.await_args.kwargs["avatar_url"] == "https://panel.example/pub/avatars/x.png"

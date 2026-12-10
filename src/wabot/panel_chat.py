@@ -31,7 +31,7 @@ from pathlib import Path
 import discord
 
 from wabot.desktop_support import atomic_write
-from wabot.panel_link import LINKS_FILE, read_json, write_json
+from wabot.panel_link import CHAT_AVATARS_DIR, LINKS_FILE, read_json, write_json
 
 log = logging.getLogger(__name__)
 
@@ -141,9 +141,27 @@ class DiscordChat:
         text = re.sub(r"<a?:(\w+):[0-9]+>", r":\1:", text)  # server emoji
         return text, names
 
+    async def save_avatar(self, author) -> None:
+        """The writer's Discord picture for the panel, refreshed at most once a day."""
+        folder = self.folder / CHAT_AVATARS_DIR
+        path = folder / f"{author.id}.png"
+        try:
+            if path.is_file() and self.clock() - path.stat().st_mtime < 86400:
+                return
+            data = await author.display_avatar.replace(size=128, format="png").read()
+        except (discord.HTTPException, ValueError, OSError):
+            return
+        if not data.startswith(b"\x89PNG\r\n\x1a\n") or len(data) > 512 * 1024:
+            return
+        atomic_write(path, data)
+        for old in folder.glob("*.png"):  # people who stopped writing
+            if self.clock() - old.stat().st_mtime > 30 * 86400:
+                old.unlink(missing_ok=True)
+
     async def on_message(self, message) -> None:
         if not self._readable(message):
             return
+        await self.save_avatar(message.author)
         text, names = self.text_of(message)
         image = None
         for attachment in message.attachments:
@@ -316,6 +334,9 @@ class DiscordChat:
                 continue
             if event.get("op") == "send":
                 avatar, linked = self._avatar(event, links)
+                own = event.get("avatar_url")  # the picture from the web panel (1.17.3)
+                if isinstance(own, str) and own.startswith("https://"):
+                    avatar = own
                 kwargs = {}
                 if event.get("image"):
                     images = "chat-images" if room == "live" else "map-chat-images"

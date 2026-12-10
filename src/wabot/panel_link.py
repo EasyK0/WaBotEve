@@ -42,6 +42,9 @@ ALERTS_DIR = "admin-alerts"
 AVATARS_DIR = "avatars"
 DISCORD_AVATARS_DIR = "discord-avatars"
 DISCORD_AVATAR_SECONDS = 24 * 3600
+# Avatars of people who write in a Discord chat channel without a panel account (1.17.3):
+# `<Discord user ID>.png`, saved by the bot at most once a day, gone after 30 days unused.
+CHAT_AVATARS_DIR = "discord-chat-avatars"
 CODE_SECONDS = 10 * 60
 CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 CODE_LENGTH = 8
