@@ -462,7 +462,7 @@ function applyAccess() {
   $('#me').append(avatarImg(me.avatar), el('span', {text: me.username, translate: 'no'}),
     document.createTextNode(me.preview ? ' · viewing as ' + me.preview : me.admin ? ' · admin' : me.role !== 'trusted' ? ' · ' + me.role : ''));
   $$('.admin-only').forEach(node => node.classList.toggle('hidden', !(me.admin || (me.moderator && node.classList.contains('mod-ok')))));
-  $$('#tabs button').forEach(b => { if (ROLE_TABS.includes(b.dataset.tab)) b.classList.toggle('hidden', !canSee(b.dataset.tab)); });
+  $$('button[data-tab]').forEach(b => { if (ROLE_TABS.includes(b.dataset.tab)) b.classList.toggle('hidden', !canSee(b.dataset.tab)); });
   $$('[data-needs]').forEach(node => node.classList.toggle('hidden', !canSee(node.dataset.needs)));
   $('#previewBar').classList.toggle('hidden', !me.preview);
   $('#previewText').textContent = me.preview ? 'Preview: you see the page as the role "' + me.preview + '" sees it. Nothing you could not do as that role works here.' : '';
@@ -545,6 +545,7 @@ function openTab(name) {
   $('#tabError').classList.toggle('hidden', true);
   if (!/invite=/.test(location.hash) && location.hash !== '#' + name) history.replaceState(null, '', name === 'home' ? location.pathname : '#' + name);
   $$('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== name));
+  $$('#topnav button, #dock button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   if (name === 'bot') { logGen++; logBusy = false; logOffset = null; logFile = null; $('#log').textContent = ''; }
   if (name === 'settings') loadSettings();
   if (name === 'account' && canSee('live')) loadDiscord().catch(e => notice(e.message, 'error'));
@@ -561,7 +562,8 @@ function openTab(name) {
   if (name === roomTab(chatRoom)) { placeChat(seenBefore[chatRoom]); updateUnread(); }
   refreshTab();
 }
-$$('#tabs button').forEach(b => b.onclick = () => openTab(b.dataset.tab));
+$$('button[data-tab]').forEach(b => b.onclick = () => openTab(b.dataset.tab));
+$('#me').onclick = () => openTab('account');
 $('#homeLogo').onclick = ev => { ev.preventDefault(); openTab('home'); };
 
 // Skill plans: the EVE Remap Planner page, loaded only when this tab is first opened.
@@ -1165,8 +1167,6 @@ function updateUnread() {
   markSeen();
   let total = 0;
   for (const room of ['live', 'map']) {
-    const button = $('#tabs button[data-tab=' + roomTab(room) + ']');
-    let badge = button.querySelector('.badge');
     const data = chatRooms[room].data;
     // A new device starts with everything read, not "150 new".
     if (data && roomAllowed(room) && !storeGet(roomKey(CHAT_SEEN_KEY, room))) storeSet(roomKey(CHAT_SEEN_KEY, room), data.messages.reduce((a, m) => Math.max(a, m.id), 0) || 1);
@@ -1174,10 +1174,14 @@ function updateUnread() {
     const fresh = data && roomAllowed(room) ? data.messages.filter(m => m.id > seen && !m.mine) : [];
     const atMe = fresh.some(m => m.mentions_me || loudPing(m.ping));
     total += fresh.length;
-    if (!fresh.length) { if (badge) badge.remove(); continue; }
-    if (!badge) { badge = el('span', {class: 'badge', translate: 'no'}); button.append(badge); }
-    badge.className = 'badge' + (atMe ? ' at' : '');
-    badge.textContent = (atMe ? (room === 'map' ? '! ' : '@ ') : '') + fresh.length;
+    // The tile, the top bar and the phone bar all carry the count.
+    for (const button of $$('button[data-tab=' + roomTab(room) + ']')) {
+      let badge = button.querySelector('.badge');
+      if (!fresh.length) { if (badge) badge.remove(); continue; }
+      if (!badge) { badge = el('span', {class: 'badge', translate: 'no'}); button.append(badge); }
+      badge.className = 'badge' + (atMe ? ' at' : '');
+      badge.textContent = (atMe ? (room === 'map' ? '! ' : '@ ') : '') + fresh.length;
+    }
   }
   document.title = total ? '(' + total + ') ' + baseTitle : baseTitle;
   const home = $('#homeLogo'), dot = home.querySelector('.badge');
@@ -3704,9 +3708,9 @@ window.addEventListener('resize', () => { clearTimeout(mwResize); mwResize = set
 // (the page size setting zooms everything), minus the menu bar.
 function sizeMapToPage() {
   const zoom = parseFloat(document.documentElement.style.zoom) || 1, head = $('header');
-  const headH = head ? head.offsetHeight : 0;
+  const headH = head ? head.offsetHeight : 0, dockH = $('#dock') ? $('#dock').offsetHeight : 0;
   document.documentElement.style.setProperty('--head-h', headH * zoom + 'px');
-  document.documentElement.style.setProperty('--map-h', Math.max(360, Math.floor(innerHeight / zoom - headH)) + 'px');
+  document.documentElement.style.setProperty('--map-h', Math.max(360, Math.floor(innerHeight / zoom - headH - dockH)) + 'px');
 }
 if ($('header')) new ResizeObserver(sizeMapToPage).observe($('header'));
 window.addEventListener('resize', sizeMapToPage);
