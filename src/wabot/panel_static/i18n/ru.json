@@ -979,5 +979,18 @@
  "Mark player banned": "Пометить игрока забаненным",
  "Player not banned": "Игрок не забанен",
  "All packs of this player, only on the site. The forum post stays as it is.": "Все пачки этого игрока, только на сайте. Пост на форуме не меняется.",
- "No such owner on the list.": "Такого владельца нет в списке."
+ "No such owner on the list.": "Такого владельца нет в списке.",
+ "Home": "Главная",
+ "Where the site is now, the three systems and the chat": "Где сейчас сайт, три системы и чат",
+ "Pochven map with notes, pings and the map chat": "Карта Почвена с заметками, пингами и чатом",
+ "Pilot ranking from finished sites": "Рейтинг пилотов по закрытым сайтам",
+ "Finished sites and payouts": "Закрытые сайты и выплаты",
+ "Kills and losses, Pochven only": "Киллы и лоссы, только Почвен",
+ "Multibox pilots, changes and the daily check": "Мультибоксеры, изменения и ежедневная проверка",
+ "Sites per day, busiest hours, pilots": "Сайты по дням, самые активные часы, пилоты",
+ "Your watchlist and the Jita report": "Ваш вотчлист и отчёт по Жите",
+ "EVE Remap Planner inside the panel": "EVE Remap Planner прямо в панели",
+ "Avatar, Discord, language, password": "Аватар, Discord, язык, пароль",
+ "Bot state and live log": "Состояние бота и живой лог",
+ "Payouts, alerts, roles": "Выплаты, оповещения, роли"
 }

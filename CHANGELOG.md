@@ -4,6 +4,12 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.16.0] - 2026-12-10
+
+- Web panel: a Home page with tiles replaces the row of tabs at the top. It opens after login and shows one tile per page the account can see (Live, Map, Ranking, History, Killboard, 7.62 list, Statistics, Market, Skill plans, Account), with a line on what each page is for; admins get Bot and Settings in their own Admin row. The Live tile says where the site is now, and Live and Map show their unread chat count.
+- Web panel: the header is now the logo, a Home button, the bot status and the account. Clicking the logo also goes Home, and the Home button carries the unread chat count. The tabs no longer run under "View as" and the size buttons on narrower screens.
+- Home page texts in Russian and Chinese.
+
 ## [1.15.1] - 2026-12-09
 
 - README: a Web panel section (Live and its chat, Map with intel pings, push notifications, the 7.62 list, languages) with a screenshot of the Map tab on demo data; the test count and the CI systems are up to date.

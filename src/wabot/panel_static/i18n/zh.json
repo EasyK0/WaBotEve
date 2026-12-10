@@ -979,5 +979,18 @@
  "Mark player banned": "标记玩家为封禁",
  "Player not banned": "玩家未封禁",
  "All packs of this player, only on the site. The forum post stays as it is.": "该玩家的所有多开组，只在网站上。论坛帖子保持不变。",
- "No such owner on the list.": "名单上没有这个号主。"
+ "No such owner on the list.": "名单上没有这个号主。",
+ "Home": "主页",
+ "Where the site is now, the three systems and the chat": "站点现在在哪、三个星系和聊天",
+ "Pochven map with notes, pings and the map chat": "Pochven 地图，含备注、信号和地图聊天",
+ "Pilot ranking from finished sites": "按已完成站点的飞行员排行",
+ "Finished sites and payouts": "已完成的站点和收益",
+ "Kills and losses, Pochven only": "击杀和损失，仅 Pochven",
+ "Multibox pilots, changes and the daily check": "多开飞行员、变动和每日检查",
+ "Sites per day, busiest hours, pilots": "每日站点、最忙时段、飞行员",
+ "Your watchlist and the Jita report": "你的关注列表和吉他报告",
+ "EVE Remap Planner inside the panel": "面板内的 EVE Remap Planner",
+ "Avatar, Discord, language, password": "头像、Discord、语言、密码",
+ "Bot state and live log": "机器人状态和实时日志",
+ "Payouts, alerts, roles": "收益、提醒、角色"
 }
