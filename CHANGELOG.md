@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.17.4] - 2026-12-10
+
+- Server install: the Caddy site of the public panel now imports `/etc/caddy/wabot-site.d/*.caddy`, so other apps on the same domain (JobScout under `/jobs/`) keep their settings when WaBotEve is updated.
+- Home: admins get a **Jobs** tile that opens JobScout at `/jobs/`.
+
 ## [1.17.3] - 2026-12-10
 
 - Avatars both ways: a chat message copied to Discord now shows the picture the person chose on the web panel (an uploaded picture or the default one). Accounts linked to Discord that did not upload a picture keep their Discord avatar. Discord loads the picture from the public panel at `/pub/avatars/<random name>`, which needs no login. Only uploaded pictures are served there, and only by their random file names.

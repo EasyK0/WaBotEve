@@ -1009,5 +1009,7 @@
  "Leave the board channel empty to turn the board off. Needs Respawn timers on.": "看板频道留空即关闭看板。需要开启刷新计时。",
  "Chats on Discord": "Discord 上的聊天",
  "The panel chat and this Discord channel share messages both ways. Each chat needs its own channel. The bot needs Message Content Intent (Discord Developer Portal) and Manage Webhooks in the channel.": "面板聊天与此 Discord 频道双向同步消息。每个聊天需要单独的频道。机器人需要 Message Content Intent（Discord 开发者门户）以及该频道的 Manage Webhooks 权限。",
- "The bot uses the changes after a restart (Bot page).": "重启机器人后生效（机器人页面）。"
+ "The bot uses the changes after a restart (Bot page).": "重启机器人后生效（机器人页面）。",
+ "Jobs": "工作",
+ "JobScout job finder": "JobScout 职位搜索"
 }
