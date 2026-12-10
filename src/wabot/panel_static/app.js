@@ -544,7 +544,6 @@ function openTab(name) {
   tab = name; clearNotice();
   $('#tabError').classList.toggle('hidden', true);
   if (!/invite=/.test(location.hash) && location.hash !== '#' + name) history.replaceState(null, '', name === 'home' ? location.pathname : '#' + name);
-  $('#homeBtn').classList.toggle('hidden', name === 'home');
   $$('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== name));
   if (name === 'bot') { logGen++; logBusy = false; logOffset = null; logFile = null; $('#log').textContent = ''; }
   if (name === 'settings') loadSettings();
@@ -563,7 +562,7 @@ function openTab(name) {
   refreshTab();
 }
 $$('#tabs button').forEach(b => b.onclick = () => openTab(b.dataset.tab));
-$('#homeBtn').onclick = $('#homeTitle').onclick = () => openTab('home');
+$('#homeLogo').onclick = ev => { ev.preventDefault(); openTab('home'); };
 
 // Skill plans: the EVE Remap Planner page, loaded only when this tab is first opened.
 const PLANNER_URL = 'https://easyk0.github.io/EveRemapPlanner/';
@@ -1181,7 +1180,7 @@ function updateUnread() {
     badge.textContent = (atMe ? (room === 'map' ? '! ' : '@ ') : '') + fresh.length;
   }
   document.title = total ? '(' + total + ') ' + baseTitle : baseTitle;
-  const home = $('#homeBtn'), dot = home.querySelector('.badge');
+  const home = $('#homeLogo'), dot = home.querySelector('.badge');
   if (dot) dot.remove();
   if (total) home.append(el('span', {class: 'badge', translate: 'no', text: total}));
 }

@@ -449,7 +449,7 @@ body.widemain #notice:not(:empty){position:fixed;left:50%;transform:translateX(-
 .taberror{margin:0 0 12px;padding:8px 12px;border:1px solid var(--amber);color:var(--amber);font-size:13px}
 .newbelow{display:block;margin:-6px auto 8px;font-size:12px;padding:4px 12px}
 .newbelow.hidden{display:none}
-h1{cursor:pointer}header h1{margin-right:auto}
+.homelink{display:flex;align-items:center;gap:6px;margin-right:auto;padding:6px 4px;text-decoration:none}.homelink:hover .logo,.homelink:focus-visible .logo{background:var(--c-fff);box-shadow:0 0 22px var(--red)}.homelink:focus-visible{outline:0}
 .home{max-width:1180px;margin:0 auto}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-bottom:22px}
 .tile{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;font:inherit;color:var(--text);cursor:pointer;min-height:128px;position:relative;background:linear-gradient(180deg,var(--card2),var(--card));border:1px solid var(--line);padding:16px 18px;clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}
@@ -460,7 +460,7 @@ h1{cursor:pointer}header h1{margin-right:auto}
 .tile .d{font-size:13px;color:var(--muted);line-height:1.35}
 .tile .st{margin-top:auto;font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--amber)}
 .tile .badge{position:absolute;top:14px;right:24px;min-width:20px;padding:0 6px;border-radius:10px;background:var(--red);color:var(--c-fff);font-size:11px;line-height:18px;text-align:center}
-.homebtn .badge{display:inline-block;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--red);font-size:10px;letter-spacing:0;line-height:16px}
+.homelink .badge{color:var(--c-fff);display:inline-block;margin-left:6px;padding:0 5px;border-radius:9px;background:var(--red);font-size:10px;letter-spacing:0;line-height:16px}
 .tile .badge.at{background:var(--amber);color:var(--c-111)}
 @media (max-width:860px){.tiles{grid-template-columns:1fr 1fr;gap:10px}.tile{min-height:0;padding:12px 14px 14px}.tile .d{display:none}.tile b{font-size:12px;letter-spacing:.1em}}
 </style>
@@ -468,7 +468,7 @@ h1{cursor:pointer}header h1{margin-right:auto}
 <body>
 <section id="login" class="card hidden">
   <div class="logo"></div>
-  <h1 id="homeTitle" title="Home">Cartel <span>//</span> Pochven</h1>
+  <h1>Cartel <span>//</span> Pochven</h1>
   <form id="loginForm">
     <label for="username">Login</label>
     <input id="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false">
@@ -490,16 +490,13 @@ h1{cursor:pointer}header h1{margin-right:auto}
 
 <div id="app" class="hidden">
 <header>
-  <div class="logo"></div>
-  <h1>Cartel <span>//</span> Pochven</h1>
-  <button type="button" id="homeBtn" class="btn secondary homebtn hidden" data-ic="🏠">Home</button>
+  <a id="homeLogo" class="homelink" href="/" title="Home" aria-label="Home"><span class="logo"></span></a>
   <div class="bar">
     <select id="viewAs" class="hidden" aria-label="View the page as" title="See the page as another role sees it"></select>
     <select id="guild" class="hidden" aria-label="Discord server"></select>
     <span class="uisize" role="group" aria-label="Page size"><button type="button" id="uiSmaller" title="Smaller page">A−</button><button type="button" id="uiReset" title="Normal size">100%</button><button type="button" id="uiBigger" title="Bigger page">A+</button></span>
     <span class="pill"><span id="dot" class="dot"></span><span id="botState">Bot …</span></span>
     <span id="me" class="who hide-sm"></span>
-    <button class="btn secondary" id="logout">Log out</button>
   </div>
 </header>
 <main>
@@ -907,6 +904,10 @@ h1{cursor:pointer}header h1{margin-right:auto}
         <div><label for="newPassword">New password (at least 10 characters)</label><input id="newPassword" type="password" autocomplete="new-password"></div>
       </div>
       <div class="row" style="margin-top:12px"><button class="btn" id="changePassword">Change password</button></div>
+    </div>
+    <div class="card">
+      <p class="label">Log out</p>
+      <div class="row"><button class="btn secondary" id="logout">Log out</button></div>
     </div>
     <div class="card admin-only hidden">
       <p class="label">Sign-up</p>
