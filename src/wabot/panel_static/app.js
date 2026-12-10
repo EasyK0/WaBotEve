@@ -197,7 +197,7 @@ const ROLE_TABS = ['live', 'map', 'ranking', 'history', 'kills', 'list762', 'int
 const ROLE_RIGHTS = ['roster', 'nolink', 'mapnotes', 'users'], ROLE_CHOICES = [...ROLE_TABS, ...ROLE_RIGHTS];
 const TAB_NAMES = {live: 'Live', map: 'Map', ranking: 'Ranking', history: 'History', kills: 'Killboard', list762: '7.62 list', intel: 'Statistics', market: 'Market', roster: 'Edit 7.62 list', nolink: 'Site buttons without Discord', mapnotes: 'Map notes, chat and pings', users: 'Moderator: accounts and roles'};
 let previewRole = null, realAdmin = false, roles = null;
-let me = null, guild = null, tab = 'live', period = 'week', logOffset = null, logFile = null, logGen = 0, logBusy = false, timers = [], live = null, clockSkew = 0;
+let me = null, guild = null, tab = 'home', period = 'week', logOffset = null, logFile = null, logGen = 0, logBusy = false, timers = [], live = null, clockSkew = 0;
 
 function el(tag, attrs={}, ...children) {
   const node = document.createElement(tag);
@@ -538,13 +538,12 @@ const chatPlaces = {};
 function openTab(name) {
   if (tab === roomTab(chatRoom) && $('#chatList').clientHeight)
     chatPlaces[chatRoom] = {top: $('#chatList').scrollTop, follow: chatFollow};
-  if (!me.admin && (name === 'bot' || name === 'settings')) name = 'live';
+  if (!me.admin && (name === 'bot' || name === 'settings')) name = 'home';
   const seenBefore = {live: storeGet(CHAT_SEEN_KEY), map: storeGet(roomKey(CHAT_SEEN_KEY, 'map'))};
   if (!canSee(name)) name = ROLE_TABS.find(t => me.tabs.includes(t)) || 'account';
   tab = name; clearNotice();
   $('#tabError').classList.toggle('hidden', true);
-  if (!/invite=/.test(location.hash) && location.hash !== '#' + name) history.replaceState(null, '', name === 'live' ? location.pathname : '#' + name);
-  $$('#tabs button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
+  if (!/invite=/.test(location.hash) && location.hash !== '#' + name) history.replaceState(null, '', name === 'home' ? location.pathname : '#' + name);
   $$('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== name));
   if (name === 'bot') { logGen++; logBusy = false; logOffset = null; logFile = null; $('#log').textContent = ''; }
   if (name === 'settings') loadSettings();
@@ -563,6 +562,7 @@ function openTab(name) {
   refreshTab();
 }
 $$('#tabs button').forEach(b => b.onclick = () => openTab(b.dataset.tab));
+$('#homeLogo').onclick = ev => { ev.preventDefault(); openTab('home'); };
 
 // Skill plans: the EVE Remap Planner page, loaded only when this tab is first opened.
 const PLANNER_URL = 'https://easyk0.github.io/EveRemapPlanner/';
@@ -606,7 +606,13 @@ async function refreshTab() {
   const which = tab;
   if (tabLoaded[which] === undefined) $('#tabError').classList.add('hidden');
   try {
-    if (tab === 'live') await refreshLive();
+    if (tab === 'home' && canSee('live')) {  // the Live tile says where the site is
+      const overview = (await viewApi('/api/overview' + q())).data;
+      clockSkew = Date.now() / 1000 - overview.now;
+      const view = siteView(overview.site);
+      $('#homeLive').replaceChildren(view.state, view.cls ? '' : ' · ' + view.big);
+    }
+    else if (tab === 'live') await refreshLive();
     else if (tab === 'map') await refreshMap();
     else if (tab === 'ranking') await refreshRanking();
     else if (tab === 'history') await refreshHistory('#history', 30);
@@ -1174,6 +1180,9 @@ function updateUnread() {
     badge.textContent = (atMe ? (room === 'map' ? '! ' : '@ ') : '') + fresh.length;
   }
   document.title = total ? '(' + total + ') ' + baseTitle : baseTitle;
+  const home = $('#homeLogo'), dot = home.querySelector('.badge');
+  if (dot) dot.remove();
+  if (total) home.append(el('span', {class: 'badge', translate: 'no', text: total}));
 }
 const baseTitle = document.title;
 // "@name" in a message: the person named gets it highlighted, a short sound and, if they
