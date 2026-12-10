@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wabot"
-version = "1.17.5"
+version = "1.17.6"
 description = "Discord bot for EVE Online: site respawn timers, market reports and killmail feeds"
 license = "MIT"
 requires-python = ">=3.11"
