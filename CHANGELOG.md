@@ -4,6 +4,18 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.19.0] - 2026-12-11
+
+- 7.62 list: an owner's page has a new look. A banner on top shows the owner, their status, number of packs and where they hunt, with pilots, last seen and peak hours as big numbers. Under it each pack has its own table (pilot, corporation, ship, peak, last seen), newest first. Admins and editors can drag a row onto another pack to move the pilot.
+- The forum post text with the pack buttons (mark banned, remove empty pack) is still there, folded under the tables.
+- Phone: the owner list is hidden while an owner is open, and the pack tables drop the corporation and ship columns so nothing runs off the screen.
+
+## [1.18.0] - 2026-12-11
+
+- Web panel: the top bar is back, as an icon bar. Every page has its icon and name in the header (Bot and Settings for admins), the open page is underlined in red and the Live and Map chat counts show on their icons. On narrower screens the bar gets its own row under the header.
+- Phone: a bar at the bottom of the screen with Live, Map, Killboard, 7.62 list and More. More opens the Home tiles with all pages.
+- Your name in the header opens Account. The Home tiles stay as they were.
+
 ## [1.17.6] - 2026-12-10
 
 - Chat on Discord: messages from the web panel no longer get a "(web)" tag after the name. Everyone shows under their plain panel name.

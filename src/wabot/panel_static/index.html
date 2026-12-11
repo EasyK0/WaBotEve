@@ -210,7 +210,7 @@ pre.audit{max-height:40vh;height:auto}
 .pv .pilot.hit{border-color:var(--amber);color:var(--amber)}
 .pv .pilot.drag{cursor:grab}.pv .pilot.site{border-style:dashed;border-color:var(--line2)}.pv .packbox{border:1px dashed transparent;margin:0 -8px;padding:0 8px 6px}
 #postView.dragging .packbox{border-color:var(--line2)}#postView.dragging .packbox.over{border-color:var(--amber);background:var(--a-255-180-60-06)}
-.plist .own{cursor:pointer;text-decoration:underline dotted}
+.plist .own{cursor:pointer;text-decoration:underline dotted}.oban{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;padding:18px 20px;margin-bottom:16px;border:1px solid var(--line2);position:relative;background:radial-gradient(600px 160px at 0 0,var(--a-224-38-46-12),transparent 70%),linear-gradient(180deg,var(--card2),var(--card));clip-path:polygon(0 0,calc(100% - 18px) 0,100% 18px,100% 100%,18px 100%,0 calc(100% - 18px))}.oban:before{content:"";position:absolute;inset:0 0 auto 0;height:2px;background:var(--ok)}.oban.st-inactive:before{background:var(--muted)}.oban.st-banned:before{background:var(--red)}.oban h2{margin:0 0 4px;font-size:22px;letter-spacing:.16em;text-transform:uppercase;color:var(--text);overflow-wrap:anywhere}.okpi{display:flex;gap:22px}.okpi div{display:flex;flex-direction:column}.okpi b{font:600 20px ui-monospace,Consolas,monospace;color:var(--amber);white-space:nowrap}.okpi b.ok{color:var(--ok)}.okpi span{font-size:10px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted)}.ppack{margin:0 -8px 16px}.phead{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:4px 0 6px}.phead b{font-size:14px;letter-spacing:.12em;text-transform:uppercase}.shiptag{font-size:10px;letter-spacing:.14em;text-transform:uppercase;background:var(--red2);color:var(--c-fff);padding:2px 9px;clip-path:polygon(6px 0,100% 0,calc(100% - 6px) 100%,0 100%);white-space:nowrap}.ptab{table-layout:fixed}.ptab th:nth-child(1){width:34%}.ptab th:nth-child(2){width:26%}.ptab th:nth-child(3){width:14%}.ptab th:nth-child(4){width:10%}.ptab th:nth-child(5){width:16%}.ptab .mono{font-family:ui-monospace,Consolas,monospace}.ptab tr.hit td{background:var(--a-242-169-59-08)}.ptab tr.drag{cursor:grab}.ptab .tag{margin-left:2px}.fpost{border-top:1px solid var(--line2);margin-top:8px;padding-top:10px}.fpost summary{cursor:pointer;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);padding:4px 0}.fpost summary:hover{color:var(--text)}@media (max-width:860px){.lgrid.haspost .lside{display:none}.oban{padding:14px}.okpi{gap:14px}}
 @media (max-width:860px){.lgrid{grid-template-columns:minmax(0,1fr)}#listTable{display:block;overflow-x:auto}.lside{position:static;max-height:280px}}
 .plist{width:100%}.plist td{overflow-wrap:break-word}.plist .nw{white-space:nowrap;overflow-wrap:normal}.plist .sub{color:var(--muted);font-size:11px}
 .plist .pick{width:100%;min-width:140px;max-width:340px}.plist .newpack{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap}.plist .newpack input{min-width:110px;flex:1}
@@ -453,6 +453,7 @@ body.widemain #notice:not(:empty){position:fixed;left:50%;transform:translateX(-
 .taberror{margin:0 0 12px;padding:8px 12px;border:1px solid var(--amber);color:var(--amber);font-size:13px}
 .newbelow{display:block;margin:-6px auto 8px;font-size:12px;padding:4px 12px}
 .newbelow.hidden{display:none}
+#topnav{display:flex;align-self:stretch;flex:1;min-width:0;gap:2px;overflow-x:auto;scrollbar-width:none;margin:-10px 0}#topnav button,#dock button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;position:relative;background:none;border:0;color:var(--muted);font:inherit;font-size:10px;letter-spacing:.1em;text-transform:uppercase;white-space:nowrap;cursor:pointer}#topnav button{flex:none;min-width:62px;padding:8px 8px}#topnav button:first-child{margin-left:auto}#topnav button:last-child{margin-right:auto}#topnav i,#dock i{font-style:normal;font-size:19px;line-height:1;letter-spacing:0;filter:grayscale(1) brightness(.85)}#topnav button:hover,#topnav button.on,#dock button.on{color:var(--text)}#topnav button:hover i,#topnav button.on i,#dock button.on i{filter:none}#topnav button.on{background:linear-gradient(180deg,transparent,var(--a-224-38-46-12))}#topnav button.on:after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:2px;background:var(--red);box-shadow:0 0 10px var(--red)}#topnav button.admin-only{color:var(--dim)}#topnav .badge,#dock .badge{position:absolute;top:4px;left:calc(50% + 6px);margin:0}#me{cursor:pointer}#me:hover{color:var(--text)}#dock{display:none}@media (max-width:1300px){#topnav{order:5;flex-basis:100%;margin:0 -20px -10px;border-top:1px solid var(--line)}}@media (max-width:860px){#topnav{display:none}header{justify-content:space-between}#dock{display:flex;position:fixed;left:0;right:0;bottom:0;z-index:15;background:rgba(10,6,7,.96);border-top:1px solid var(--line2);padding-bottom:env(safe-area-inset-bottom)}#dock button{flex:1;min-width:0;height:58px;font-size:9.5px;letter-spacing:.08em}#dock i{font-size:20px}#dock button.on:before{content:"";position:absolute;top:-1px;left:22%;right:22%;height:2px;background:var(--red);box-shadow:0 0 10px var(--red)}body{padding-bottom:calc(58px + env(safe-area-inset-bottom))}}
 .homelink{display:flex;align-items:center;gap:6px;margin-right:auto;padding:6px 4px;text-decoration:none}.homelink:hover .logo,.homelink:focus-visible .logo{background:var(--c-fff);box-shadow:0 0 22px var(--red)}.homelink:focus-visible{outline:0}
 .home{max-width:1180px;margin:0 auto}
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px;margin-bottom:22px}
@@ -496,6 +497,19 @@ a.tile{text-decoration:none}
 <div id="app" class="hidden">
 <header>
   <a id="homeLogo" class="homelink" href="/" title="Home" aria-label="Home"><span class="logo"></span></a>
+  <nav id="topnav" aria-label="Pages">
+    <button type="button" data-tab="live"><i>📡</i>Live</button>
+    <button type="button" data-tab="map"><i>🗺️</i>Map</button>
+    <button type="button" data-tab="kills"><i>💀</i>Killboard</button>
+    <button type="button" data-tab="list762"><i>📋</i>7.62 list</button>
+    <button type="button" data-tab="ranking"><i>🏆</i>Ranking</button>
+    <button type="button" data-tab="history"><i>📜</i>History</button>
+    <button type="button" data-tab="intel"><i>📊</i>Statistics</button>
+    <button type="button" data-tab="market"><i>💰</i>Market</button>
+    <button type="button" data-tab="skillplans"><i>🧠</i>Skill plans</button>
+    <button type="button" data-tab="bot" class="admin-only hidden"><i>🤖</i>Bot</button>
+    <button type="button" data-tab="settings" class="admin-only hidden"><i>⚙️</i>Settings</button>
+  </nav>
   <div class="bar">
     <select id="viewAs" class="hidden" aria-label="View the page as" title="See the page as another role sees it"></select>
     <select id="guild" class="hidden" aria-label="Discord server"></select>
@@ -503,6 +517,13 @@ a.tile{text-decoration:none}
     <span id="me" class="who hide-sm"></span>
   </div>
 </header>
+<nav id="dock" aria-label="Pages">
+  <button type="button" data-tab="live"><i>📡</i>Live</button>
+  <button type="button" data-tab="map"><i>🗺️</i>Map</button>
+  <button type="button" data-tab="kills"><i>💀</i>Killboard</button>
+  <button type="button" data-tab="list762"><i>📋</i>7.62 list</button>
+  <button type="button" data-tab="home"><i>☰</i>More</button>
+</nav>
 <main>
   <div id="previewBar" class="preview hidden"><span id="previewText"></span><button class="btn secondary" id="previewExit">Exit preview</button></div>
   <div id="notice" class="notice"></div>
