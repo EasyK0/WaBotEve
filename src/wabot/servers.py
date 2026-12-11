@@ -45,6 +45,10 @@ class SiteBoardSettings:
     archee_role_id: str | None = None
     # With a working board, /timer is removed so everyone uses the buttons.
     keep_timer_command: bool = False
+    # The web panel's Live chat (1.17.0) and Map chat (1.17.1), copied both ways to these
+    # Discord channels.
+    chat_channel_id: str | None = None
+    map_chat_channel_id: str | None = None
 
     def __post_init__(self):
         if type(self.keep_timer_command) is not bool:
@@ -55,10 +59,15 @@ class SiteBoardSettings:
             "kino_role_id",
             "niarja_role_id",
             "archee_role_id",
+            "chat_channel_id",
+            "map_chat_channel_id",
         ):
             value = getattr(self, name)
             if value is not None and not _snowflake(value):
                 raise ValueError("Site board channel and role IDs must be valid Discord IDs.")
+        chats = [c for c in (self.chat_channel_id, self.map_chat_channel_id) if c is not None]
+        if len(set(chats)) < len(chats) or {self.channel_id, self.timer_channel_id} & set(chats):
+            raise ValueError("Each chat needs its own Discord channel, not the board's.")
         if self.channel_id is None:
             return
         if self.timer_channel_id is None:
@@ -85,6 +94,8 @@ class SiteBoardSettings:
             "timer_channel_id": self.timer_channel_id,
             "roles": {system: self.role_id(system) for system in BOARD_SYSTEMS},
             "keep_timer_command": self.keep_timer_command,
+            "chat_channel_id": self.chat_channel_id,
+            "map_chat_channel_id": self.map_chat_channel_id,
         }
 
     @classmethod
@@ -94,6 +105,8 @@ class SiteBoardSettings:
             "timer_channel_id",
             "roles",
             "keep_timer_command",
+            "chat_channel_id",
+            "map_chat_channel_id",
         }:
             raise ValueError("Invalid site board settings.")
         roles = value.get("roles", {})
@@ -106,6 +119,8 @@ class SiteBoardSettings:
             niarja_role_id=roles.get("niarja"),
             archee_role_id=roles.get("archee"),
             keep_timer_command=value.get("keep_timer_command", False),
+            chat_channel_id=value.get("chat_channel_id"),
+            map_chat_channel_id=value.get("map_chat_channel_id"),
         )
 
 

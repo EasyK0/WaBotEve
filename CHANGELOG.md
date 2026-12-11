@@ -4,6 +4,42 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.17.6] - 2026-12-10
+
+- Chat on Discord: messages from the web panel no longer get a "(web)" tag after the name. Everyone shows under their plain panel name.
+
+## [1.17.5] - 2026-12-10
+
+- Fix: a web message from an account linked to Discord could show the default Discord avatar on Discord. The bot keeps no member list, so a pilot it had not seen lately was missing from its cache. It now asks Discord for that pilot's avatar, at most once a day per pilot.
+
+## [1.17.4] - 2026-12-10
+
+- Server install: the Caddy site of the public panel now imports `/etc/caddy/wabot-site.d/*.caddy`, so other apps on the same domain (JobScout under `/jobs/`) keep their settings when WaBotEve is updated.
+- Home: admins get a **Jobs** tile that opens JobScout at `/jobs/`.
+
+## [1.17.3] - 2026-12-10
+
+- Avatars both ways: a chat message copied to Discord now shows the picture the person chose on the web panel (an uploaded picture or the default one). Accounts linked to Discord that did not upload a picture keep their Discord avatar. Discord loads the picture from the public panel at `/pub/avatars/<random name>`, which needs no login. Only uploaded pictures are served there, and only by their random file names.
+- Someone writing in a Discord chat channel without a panel account now shows with their Discord avatar in the panel chat instead of a default picture. The bot saves it at most once a day and removes it after 30 days without messages.
+
+## [1.17.2] - 2026-12-10
+
+- Fix: a chat channel set on a server without a site board (for example Map chat on a second server) was ignored by the bot, so those messages never reached Discord. Every server of the bot can now carry a Live or Map chat channel.
+- The bot log says when a chat message has no Discord channel to go to.
+
+## [1.17.1] - 2026-12-10
+
+- Map chat on Discord: the Map chat can now be shared with its own Discord channel too (**Map chat channel ID** in Settings). An intel ping goes over as one line, for example **🚧 Gate camp** · Kino → Otela ×5, and clearing the pings in a system removes them on Discord as well. Messages written in that channel show in the Map chat.
+- Settings: each Discord server card is split into clear parts: name and features, **Site board** (board and reminder channel, the three roles, /timer), and **Chats on Discord** (Live and Map chat channels). Shorter labels, hints inside empty fields, and the server cards and admin alerts come first, before the 7.62 list and payouts.
+
+## [1.17.0] - 2026-12-10
+
+- Live chat on Discord: the web panel's Live chat can be shared with a Discord channel, both ways, through the bot. Set **Live chat on Discord (channel ID)** per server in Settings (or the launcher's Site board page) and restart the bot; empty keeps it off. It needs its own channel, not the board's.
+- Messages from the panel are posted through a webhook under the person's name, with their Discord avatar when the account is linked; accounts without a Discord link (Trusted+) show as "Name (web)" (removed in 1.17.6). Photos go as images, a reply as a short quote, and @name pings the linked person on Discord. @everyone and roles never ping.
+- Messages from Discord show in the Live chat: a pilot who used /link shows as their panel account (so @mentions, sounds and push work), anyone else with their Discord name and a small Discord tag. Photos up to 2 MB are copied in without EXIF/GPS, other files come as a link.
+- Edits and removals follow both ways. Messages from muted accounts, bots and webhooks are not copied. With more than one server set, a message from one Discord channel is copied to the others too.
+- The bot needs **Message Content Intent** switched on in the Discord Developer Portal (Bot page) and **Manage Webhooks** in the chat channel. Switch the intent on before setting the channel: without it Discord refuses the bot's login.
+
 ## [1.16.0] - 2026-12-10
 
 - Web panel: a Home page with tiles replaces the row of tabs at the top. It opens after login and shows one tile per page the account can see (Live, Map, Ranking, History, Killboard, 7.62 list, Statistics, Market, Skill plans, Account), with a line on what each page is for; admins get Bot and Settings in their own Admin row. The Live tile says where the site is now, and Live and Map show their unread chat count.

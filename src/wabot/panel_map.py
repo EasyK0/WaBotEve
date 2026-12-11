@@ -179,6 +179,46 @@ PINGS = (
     "pingfc",
 )
 GENERAL_PINGS = ("forming", "undock", "comms", "reship", "standdown", "pingfc")
+# How a ping reads on Discord (1.17.1); the page has the same words in app.js PINGS.
+PING_TEXT = {
+    "fight": "⚔️ Fight",
+    "hostiles": "🔴 Hostiles",
+    "gatecamp": "🚧 Gate camp",
+    "bubbles": "🫧 Bubbles on the gate",
+    "tackled": "🎯 I'm tackled",
+    "help": "🆘 Need help",
+    "reinforce": "➕ Reinforcements needed",
+    "scout": "👁️ Need a scout",
+    "fleet": "🛡️ Our fleet",
+    "comehere": "📢 Come here",
+    "retreat": "🏃 Get out",
+    "dockup": "🏠 Dock up",
+    "clear": "✅ Clear",
+    "left": "👋 Hostiles left",
+    "kill": "🏆 Kill",
+    "site": "📍 Site here",
+    "sitetaken": "🏴‍☠️ Site taken by hostiles",
+    "forming": "🚩 Fleet forming",
+    "undock": "🚀 Undock now",
+    "comms": "🎧 Get on comms",
+    "reship": "🔧 Reship",
+    "standdown": "🛑 Stand down",
+    "pingfc": "⭐ FC ping",
+}
+
+
+def ping_text(ping: dict) -> str:
+    """ "**⚔️ Fight** · Kino → Arvi ×5", like the ping line on the page."""
+    line = f"**{PING_TEXT.get(ping.get('kind'), '📡 Ping')}**"
+    if ping.get("system"):
+        line += f" · {ping['system']}"
+    if ping.get("gate"):
+        line += f" → {ping['gate']}"
+    if ping.get("count"):
+        line += f" ×{ping['count']}"
+    return line
+
+
 # The red ones: the same one about the same system at most once per person every
 # LOUD_PING_SECONDS (fix plan 2026-12-01).
 LOUD_PINGS = frozenset(
