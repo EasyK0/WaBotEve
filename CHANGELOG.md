@@ -4,6 +4,8 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+- README: web panel screenshots of Home, Live and the current Map, plus a short GIF, all on made-up demo data.
+
 ## [1.19.0] - 2026-12-11
 
 - 7.62 list: an owner's page has a new look. A banner on top shows the owner, their status, number of packs and where they hunt, with pilots, last seen and peak hours as big numbers. Under it each pack has its own table (pilot, corporation, ship, peak, last seen), newest first. Admins and editors can drag a row onto another pack to move the pilot.
