@@ -2366,6 +2366,7 @@ function openPost(post, highlight) {
   list.post = post ? post.id : null;
   $('#postView').classList.toggle('hidden', !post);
   $('#listCard').classList.toggle('hidden', !!post);
+  $('#viewList').classList.remove('haspost');
   renderPosts();
   if (!post) return;
   const q = (highlight || '').toLowerCase();
@@ -2560,8 +2561,57 @@ function openPost(post, highlight) {
     banOwner = el('button', {class: 'btn secondary', text: tr(ownerBanned ? 'Player not banned' : 'Mark player banned'), title: tr('All packs of this player, only on the site. The forum post stays as it is.')});
     banOwner.onclick = () => packView(post, {action: ownerBanned ? 'unban_owner' : 'ban_owner', owner: post.owner});
   }
-  view.append(el('div', {class: 'row', style: 'justify-content:space-between;margin-bottom:12px;gap:12px;flex-wrap:wrap'}, back, banOwner, el('span', {class: 'muted small', text: tr(source)})), body);
-  if (first) first.scrollIntoView({block: 'center'}); else view.scrollIntoView({block: 'start'});
+  // The owner on top, then one table per pack (2026-12-11); the forum post stays below, folded.
+  let hitRow = null;
+  const ownerStatus = ownerBanned || post.status === 'banned' ? 'banned' : post.status === 'inactive' ? 'inactive' : 'active';
+  const lastSeen = Math.max(0, ...mine.map(p => p.last_seen || 0));
+  const where = huntText(mine.find(x => x.hunt_area), false);
+  const kpiBox = (value, label, cls) => el('div', {}, el('b', {class: cls || '', text: value}), el('span', {text: tr(label)}));
+  const banner = el('div', {class: 'oban st-' + ownerStatus},
+    el('div', {}, el('h2', {text: post.owner}),
+      el('div', {class: 'muted small'}, el('span', {class: 'st-' + ownerStatus, text: tr(STATUS_TEXT[ownerStatus])}),
+        el('span', {text: ' · ' + packNames.filter(Boolean).length + ' ' + tr('packs') + (where ? ' · ' + where : '')}))),
+    el('div', {class: 'okpi'}, kpiBox(String(mine.length), 'pilots'),
+      kpiBox(lastSeen ? agoText(lastSeen) : '–', 'last seen', lastSeen && Date.now() / 1000 - lastSeen < 7 * 86400 ? 'ok' : ''),
+      kpiBox(most(mine.map(p => p.peak)) || '–', 'peak EVE')));
+  const packTables = el('div');
+  for (const name of packNames.filter(Boolean)) {
+    const rows = mine.filter(p => p.pack === name).sort((a, b) => (b.last_seen || 0) - (a.last_seen || 0));
+    const f = packFacts(name), ship = most(rows.map(p => p.ship || p.last_ship));
+    const table = el('table', {class: 'plist ptab'}, el('tr', {},
+      ...['Pilot', 'Corporation', 'Ship', 'Peak', 'Last seen'].map((h, i) => el('th', {class: i === 1 || i === 2 ? 'hide-sm' : '', text: tr(h)}))));
+    for (const p of rows) {
+      const hit = q && (p.name + ' ' + (p.now || '')).toLowerCase().includes(q);
+      const mark = p.added === 'auto' ? 'Added automatically' : p.added ? 'Added from the daily check' : p.moved_from ? 'Moved here from ' + p.moved_from : '';
+      const tr2 = el('tr', {class: hit ? 'hit' : ''},
+        el('td', {}, el('div', {class: 'who2'}, img('char', p.id, 64, 24),
+          p.id ? el('a', {href: 'https://zkillboard.com/character/' + encodeURIComponent(p.id) + '/', target: '_blank', rel: 'noopener noreferrer', text: p.now || p.name}) : el('span', {text: p.name}),
+          mark ? el('span', {class: 'tag', title: tr(mark), text: tr('site')}) : ''),
+          p.now ? el('div', {class: 'sub', text: 'was ' + p.name}) : null),
+        el('td', {class: 'hide-sm'}, el('span', {text: p.corp || '–'}), p.left ? el('span', {class: 'left', text: 'moved', title: 'now: ' + (p.corp_now || '?')}) : ''),
+        el('td', {class: 'hide-sm', text: p.ship || p.last_ship || '–'}),
+        el('td', {class: 'nw mono', text: p.peak || '–'}),
+        el('td', {class: 'nw st-' + p.status}, p.kill ? el('a', {href: 'https://zkillboard.com/kill/' + encodeURIComponent(p.kill) + '/', target: '_blank', rel: 'noopener noreferrer', text: agoText(p.last_seen)}) : el('span', {text: agoText(p.last_seen)})));
+      if (canMove) {
+        tr2.draggable = true; tr2.classList.add('drag'); tr2.title = tr('drag to another pack');
+        tr2.addEventListener('dragstart', e => { e.dataTransfer.setData('text/plain', p.name); e.dataTransfer.effectAllowed = 'move'; $('#postView').classList.add('dragging'); });
+        tr2.addEventListener('dragend', () => { $('#postView').classList.remove('dragging'); $$('.packbox.over').forEach(b => b.classList.remove('over')); });
+      }
+      if (hit && !hitRow) hitRow = tr2;
+      table.append(tr2);
+    }
+    const box = el('div', {class: 'packbox ppack'},
+      el('div', {class: 'phead'}, ship && ship.toLowerCase() !== name.toLowerCase() ? el('span', {class: 'shiptag', text: ship}) : '', el('b', {text: name}),
+        el('span', {class: 'muted small', text: [rows.length + ' ' + tr('accounts'), f.corp, f.status].filter(Boolean).join(' · ')})),
+      el('div', {style: 'overflow-x:auto'}, table));
+    dropZone(box, name);
+    packTables.append(box);
+  }
+  const forum = el('details', {class: 'fpost'}, el('summary', {text: tr('Forum post') + (canEdit ? ' · ' + tr('pack buttons') : '')}), body);
+  view.append(el('div', {class: 'row', style: 'justify-content:space-between;margin-bottom:12px;gap:12px;flex-wrap:wrap'}, back, banOwner, el('span', {class: 'muted small', text: tr(source)})),
+    banner, packTables, forum);
+  $('#viewList').classList.add('haspost');
+  if (hitRow) hitRow.scrollIntoView({block: 'center'}); else view.scrollIntoView({block: 'start'});
 }
 $('#postSearch').oninput = () => renderPosts();
 function showListView(view) {
