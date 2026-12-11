@@ -28,7 +28,7 @@ from wabot.messages import MessageSettings
 from wabot.pvp_config import PvpSettings
 from wabot.servers import parse_servers
 
-APP_VERSION = "1.19.0"
+APP_VERSION = "1.19.1"
 MAX_DATABASE_BYTES = 512 * 1024 * 1024
 # Safety copies made before an import; older ones are removed.
 KEEP_IMPORT_BACKUPS = 3

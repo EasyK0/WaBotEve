@@ -2250,30 +2250,32 @@ function renderList() {
     head.append(th);
   }
   table.append(head);
-  const ext = (href, text) => el('a', {href, target: '_blank', rel: 'noopener noreferrer', text});
+  const ext = (href, text) => el('a', {href, target: '_blank', rel: 'noopener noreferrer', text, title: text});
   for (const p of rows.slice(0, list.shown)) {
     const also = p.also && p.also.length ? p.also : null;
     const own = ownerCell(p);
-    if (p.pack) own.append(el('div', {class: 'sub', text: p.pack}));
-    if (p.hunt_area) own.append(el('div', {class: 'sub', text: huntText(p, false), title: huntText(p, true)}));
+    // Class per column: phones lay each row out as a card (c-pilot, c-st, ...).
     table.append(el('tr', {},
-      el('td', {}, el('div', {class: 'who2'}, img('char', p.id, 64, 26),
+      el('td', {class: 'c-pilot'}, el('div', {class: 'who2'}, img('char', p.id, 64, 26),
         p.id ? ext('https://zkillboard.com/character/' + encodeURIComponent(p.id) + '/', p.now || p.name) : el('span', {text: p.name, title: 'Not found in EVE'})),
         p.now ? el('div', {class: 'sub', text: 'was ' + p.name}) : null),
-      el('td', {class: 'nw st-' + p.status, text: STATUS_TEXT[p.status] || p.status}),
-      el('td', {class: 'nw', text: p.peak || '–', title: p.analysed ? 'From its own last ' + p.analysed + ' killmails' + (p.pack_peak && p.pack_peak !== p.peak ? ' · the pack: ' + p.pack_peak : '') : ''}),
-      el('td', {class: 'nw'}, p.kill ? el('a', {href: 'https://zkillboard.com/kill/' + encodeURIComponent(p.kill) + '/', target: '_blank', rel: 'noopener noreferrer', text: agoText(p.last_seen), title: p.last_ship || ''}) : el('span', {text: agoText(p.last_seen)})),
+      el('td', {class: 'c-st nw st-' + p.status, text: STATUS_TEXT[p.status] || p.status}),
+      el('td', {class: 'c-tz nw', text: p.peak || '–', title: p.analysed ? 'From its own last ' + p.analysed + ' killmails' + (p.pack_peak && p.pack_peak !== p.peak ? ' · the pack: ' + p.pack_peak : '') : ''}),
+      el('td', {class: 'c-seen nw'}, p.kill ? el('a', {href: 'https://zkillboard.com/kill/' + encodeURIComponent(p.kill) + '/', target: '_blank', rel: 'noopener noreferrer', text: agoText(p.last_seen), title: p.last_ship || ''}) : el('span', {text: agoText(p.last_seen)})),
       own,
-      el('td', {}, el('div', {class: 'who2'}, img('corp', p.corp_id, 64, 22),
+      el('td', {class: 'c-corp'}, el('div', {class: 'who2'}, img('corp', p.corp_id, 64, 22),
         p.corp_id ? ext('https://zkillboard.com/corporation/' + encodeURIComponent(p.corp_id) + '/', p.corp) : el('span', {text: p.corp})),
         p.left ? el('div', {class: 'sub'}, el('span', {text: 'now: ' + (p.corp_now || '?')}), el('span', {class: 'left', text: 'moved', title: 'Not in the corporation the forum names any more'})) : ''),
-      el('td', {title: also ? 'Also: ' + also.join(', ') : ''}, el('span', {text: p.ship || p.last_ship || '–'}), also ? el('span', {class: 'sub', text: ' +' + also.length}) : '')));
+      el('td', {class: 'c-ship', title: also ? 'Also: ' + also.join(', ') : ''}, el('span', {text: p.ship || p.last_ship || '–'}), also ? el('span', {class: 'sub', text: ' +' + also.length}) : '')));
   }
   if (!rows.length) table.append(el('tr', {}, el('td', {colspan: LIST_COLUMNS.length, class: 'muted', text: list.pilots.length ? 'Nobody matches.' : 'No pilots yet.'})));
   $('#listMore').classList.toggle('hidden', rows.length <= list.shown);
 }
 function ownerCell(p) {
-  const td = el('td', {style: 'cursor:pointer', title: (p.note ? p.note + ' · ' : '') + tr('Open the forum post')}, el('span', {class: 'own', text: p.owner}));
+  // Two lines at most: owner, then pack and hunting area (three stacked lines made every row tall).
+  const td = el('td', {class: 'c-own', style: 'cursor:pointer', title: (p.note ? p.note + ' · ' : '') + tr('Open the forum post')}, el('span', {class: 'own', text: p.owner}));
+  if (p.pack || p.hunt_area) td.append(el('div', {class: 'sub opk'}, p.pack ? el('span', {class: 'pk', text: p.pack}) : null,
+    p.hunt_area ? el('span', {text: huntText(p, false), title: huntText(p, true)}) : null));
   td.onclick = () => openPost(list.posts.find(x => x.owner === p.owner), p.name);
   return td;
 }
