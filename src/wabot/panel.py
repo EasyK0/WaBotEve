@@ -34,7 +34,7 @@ from pathlib import Path
 from aiohttp import web
 from filelock import Timeout
 
-from wabot import __version__, panel_data, panel_link, panel_map
+from wabot import __version__, panel_chat, panel_data, panel_link, panel_map
 from wabot.desktop_support import atomic_write, json_bytes, read_config, validate_config
 from wabot.panel_names import NameCache
 from wabot.panel_push import PUSH_PINGS, PushCenter, endpoint_ok, keys_ok
@@ -114,6 +114,7 @@ AVATAR_MAX_SIDE = 1024
 AVATAR_CHANGES_PER_HOUR = 10
 AVATAR_NAME = re.compile(r"[0-9a-f]{32}\.(jpg|png|webp)")
 DISCORD_AVATAR_NAME = re.compile(r"[0-9a-f]{32}\.png")
+CHAT_AVATAR_NAME = re.compile(r"[0-9]{1,20}\.png")
 AUTO_AVATARS = 12
 # An avatar file is only ever shown as a picture: no scripts, no page, no frame.
 AVATAR_CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
@@ -507,6 +508,8 @@ def board_view(board: SiteBoardSettings) -> dict:
         "niarja_role_id": board.niarja_role_id or "",
         "archee_role_id": board.archee_role_id or "",
         "keep_timer_command": board.keep_timer_command,
+        "chat_channel_id": board.chat_channel_id or "",
+        "map_chat_channel_id": board.map_chat_channel_id or "",
     }
 
 
@@ -570,6 +573,8 @@ def apply_server(config: dict, guild_id: str, changes: dict) -> dict:
             niarja_role_id=_id(board.get("niarja_role_id")),
             archee_role_id=_id(board.get("archee_role_id")),
             keep_timer_command=keep,
+            chat_channel_id=_id(board.get("chat_channel_id")),
+            map_chat_channel_id=_id(board.get("map_chat_channel_id")),
         )
         item["site_board"] = settings.to_json()
     return validate_config(result)
@@ -664,6 +669,9 @@ class Panel:
     names: object = None
     service: str = "wabot"
     public: bool = False
+    # "https://<domain>" of the public panel, from the requests it gets (1.17.3): Discord
+    # loads the pictures of web pilots from here.
+    public_base: str | None = None
     show_status: object = systemctl_show
     clock: object = time.time
     sessions: dict = field(default_factory=dict)
@@ -2351,9 +2359,12 @@ class Panel:
     # Avatars ---------------------------------------------------------------
 
     def _avatar_folder(self, kind: str) -> Path | None:
-        """`avatars` (uploaded here) or `discord-avatars` (saved by the bot)."""
+        """`avatars` (uploaded here), `discord-avatars` and `discord-chat-avatars` (saved
+        by the bot)."""
         if self.link_folder is None:
             return None
+        if kind == "c":
+            return self.link_folder / panel_link.CHAT_AVATARS_DIR
         return self.link_folder / (
             panel_link.DISCORD_AVATARS_DIR if kind == "d" else panel_link.AVATARS_DIR
         )
@@ -2369,9 +2380,15 @@ class Panel:
         if self.link_folder is not None:
             links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
         out = {}
+        chat_avatars = self._avatar_folder("c")
         for name in names:
             if not isinstance(name, str):
                 continue
+            if name.startswith("discord:") and chat_avatars is not None:
+                path = chat_avatars / f"{name[len('discord:'):]}.png"
+                if CHAT_AVATAR_NAME.fullmatch(path.name) and path.is_file():
+                    out[name] = f"/api/avatars/c/{path.name}?v={int(path.stat().st_mtime)}"
+                    continue
             entry = users.get(name) if isinstance(users.get(name), dict) else {}
             out[name] = self._avatar_url(name, entry, links.get(name))
         return out
@@ -2524,8 +2541,8 @@ class Panel:
 
     async def avatar_get(self, request: web.Request) -> web.StreamResponse:
         kind, file_name = request.match_info["kind"], request.match_info["name"]
-        pattern = DISCORD_AVATAR_NAME if kind == "d" else AVATAR_NAME
-        folder = self._avatar_folder(kind) if kind in ("u", "d") else None
+        pattern = {"d": DISCORD_AVATAR_NAME, "c": CHAT_AVATAR_NAME}.get(kind, AVATAR_NAME)
+        folder = self._avatar_folder(kind) if kind in ("u", "d", "c") else None
         if folder is None or not pattern.fullmatch(file_name):
             return error("Unknown picture.", 404)
         path = folder / file_name
@@ -2542,6 +2559,43 @@ class Panel:
         response.headers["Cross-Origin-Resource-Policy"] = "same-origin"
         response[AVATAR_RESPONSE] = True
         return response
+
+    async def public_avatar(self, request: web.Request) -> web.StreamResponse:
+        """An uploaded picture without login, for Discord's copy of a chat message (1.17.3).
+        Only by its random name, which the panel gives out in chat messages on Discord."""
+        file_name = request.match_info["name"]
+        folder = self._avatar_folder("u")
+        if folder is None or not AVATAR_NAME.fullmatch(file_name):
+            return error("Unknown picture.", 404)
+        path = folder / file_name
+        if not path.is_file() or path.stat().st_size > AVATAR_MAX_BYTES * 2:
+            return error("Unknown picture.", 404)
+        data = path.read_bytes()
+        ext = file_name.rsplit(".", 1)[1]
+        if image_kind(data) != ext:
+            return error("Unknown picture.", 404)
+        response = web.Response(body=data, content_type=CHAT_IMAGE_TYPES[ext])
+        response.headers["Cache-Control"] = "public, max-age=86400"
+        response[AVATAR_RESPONSE] = True
+        return response
+
+    def _public_avatar_url(self, user: str) -> str | None:
+        """The full address of a panel account's picture, for Discord; None when Discord
+        should show the linked Discord avatar (or the panel is not public)."""
+        if not self.public_base or user.startswith("discord:"):
+            return None
+        url = self.avatar_urls([user]).get(user, "")
+        if url.startswith("/api/avatars/u/"):
+            return f"{self.public_base}/pub/avatars/{url.rsplit('/', 1)[1]}"
+        try:
+            mode = (load_users(self.auth_path).get(user) or {}).get("avatar")
+        except (OSError, ValueError):
+            mode = None
+        if mode != "auto" and self.discord_link(user):  # their real Discord picture
+            return None
+        if url.startswith("/avatars/"):
+            return self.public_base + url
+        return None
 
     async def auto_avatar(self, request: web.Request) -> web.StreamResponse:
         number = request.match_info["number"]
@@ -2931,6 +2985,7 @@ class Panel:
                 "name": m.get("name") or m.get("user") or "?",
                 "avatar": avatars.get(m.get("user")) or auto_avatar_url(m.get("user") or "?"),
                 "text": m["text"],
+                "discord": bool(m.get("discord")),
                 "ping": m.get("ping"),
                 "image": images + m["image"] if m.get("image") else None,
                 "image_gone": bool(m.get("image_gone")),
@@ -3067,6 +3122,7 @@ class Panel:
             else:
                 message.pop("mentions", None)
             self._save_chat(room)
+            self._to_discord("edit", message, room)
         return web.json_response(self._chat_view(request))
 
     async def chat_react(self, request: web.Request) -> web.Response:
@@ -3248,14 +3304,17 @@ class Panel:
         reply_to: int | None = None,
         room: str = "live",
         ping: dict | None = None,
+        shown: str | None = None,
+        extra: dict | None = None,
     ) -> None:
         chat = self.chat(room)
         message = {
             "id": chat["next_id"],
             "at": int(self.clock()),
             "user": name,
-            "name": self.board_name(name),
+            "name": shown or self.board_name(name),
             "text": text,
+            **(extra or {}),
         }
         if image:
             message["image"] = image
@@ -3270,6 +3329,168 @@ class Panel:
         chat["next_id"] += 1
         self._save_chat(room)
         self._push_message(message, room)
+        self._to_discord("send", message, room)
+
+    # Live and Map chat <-> Discord (1.17.0, 1.17.1): see wabot.panel_chat -------
+
+    def _discord_chat_on(self, room: str) -> bool:
+        if self.link_folder is None:
+            return False
+        try:
+            servers = read_config(self.config_path).get("servers", [])
+        except (OSError, ValueError):
+            return False
+        key = "chat_channel_id" if room == "live" else "map_chat_channel_id"
+        return any((s.get("site_board") or {}).get(key) for s in servers)
+
+    def _discord_login(self, discord_id: str, links: dict) -> str | None:
+        """The panel account linked to this Discord user, if any."""
+        return next(
+            (
+                user
+                for user, link in links.items()
+                if isinstance(link, dict) and link.get("discord_id") == discord_id
+            ),
+            None,
+        )
+
+    def _to_discord(self, op: str, message: dict, room: str = "live") -> None:
+        """Leaves a sent, edited or removed chat message for the bot to copy."""
+        if not self._discord_chat_on(room):
+            return
+        event = {"op": op, "room": room, "id": message["id"]}
+        if op != "delete":
+            text = message["text"]
+            if message.get("ping"):
+                text = f"{panel_map.ping_text(message['ping'])} {text}".strip()
+            links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
+            for user in message.get("mentions") or []:  # @name pings the linked person
+                link = links.get(user)
+                if isinstance(link, dict) and str(link.get("discord_id", "")).isdigit():
+                    text = self._mention_pattern(user).sub(f"<@{link['discord_id']}>", text)
+            quoted = next(
+                (m for m in self.chat(room)["messages"] if m["id"] == message.get("reply_to")),
+                None,
+            )
+            event.update(
+                user=message["user"],
+                name=message.get("name") or message["user"],
+                text=text,
+                image=message.get("image"),
+                reply={
+                    "name": quoted.get("name") or quoted.get("user"),
+                    "text": quoted["text"]
+                    or (panel_map.ping_text(quoted["ping"]) if quoted.get("ping") else ""),
+                }
+                if quoted
+                else None,
+                origin=message.get("origin"),
+                avatar_url=self._public_avatar_url(message["user"]),
+            )
+        try:
+            panel_chat.write_event(self.link_folder / panel_chat.OUT_DIR, event, self.clock)
+        except OSError as exc:
+            LOG.warning("Live chat message not passed to Discord: %s", exc)
+
+    def take_discord(self) -> None:
+        """Adds what was written in the Discord chat channels to the panel's chats."""
+        if self.link_folder is None:
+            return
+        panel_chat.waiting_events(self.link_folder / panel_chat.OUT_DIR, self.clock, read=False)
+        for path, event in panel_chat.waiting_events(
+            self.link_folder / panel_chat.IN_DIR, self.clock
+        ):
+            try:
+                self._from_discord(event, path)
+            except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
+                LOG.warning("A Discord chat message was skipped: %s", type(exc).__name__)
+            panel_chat.drop_event(path)
+
+    def _discord_text(self, event: dict, links: dict) -> str:
+        text = clean_chat_text(event.get("text"))[:CHAT_MAX_TEXT]
+        names = event.get("names") if isinstance(event.get("names"), dict) else {}
+
+        def name_of(match: re.Match) -> str:
+            login = self._discord_login(match.group(1), links)
+            if login is not None:
+                return "@" + self.board_name(login)
+            return "@" + clean_chat_text(names.get(match.group(1)) or "someone")[:40]
+
+        return panel_chat.USER_MENTION.sub(name_of, text)
+
+    def _from_discord(self, event: dict, path: Path) -> None:
+        links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
+        room = event.get("room", "live")
+        if room not in ("live", "map"):
+            return
+        chat = self.chat(room)
+        op = event.get("op")
+        if op in ("edit", "delete"):
+            message = next(
+                (m for m in chat["messages"] if m["id"] == event.get("id") and m.get("origin")),
+                None,
+            )
+            if message is None:
+                return
+            if op == "delete":
+                chat["messages"] = [m for m in chat["messages"] if m is not message]
+                self._save_chat(room)
+                self._to_discord("delete", message, room)
+                return
+            text = self._discord_text(event, links)
+            if not text and not message.get("image"):
+                return
+            message["text"] = text
+            message["edited_at"] = int(self.clock())
+            mentioned = self._mentioned(text, message["user"])
+            if mentioned:
+                message["mentions"] = mentioned
+            else:
+                message.pop("mentions", None)
+            self._save_chat(room)
+            self._to_discord("edit", message, room)
+            return
+        discord_id = str(event.get("discord_id") or "")
+        if op != "send" or not discord_id.isdigit():
+            return
+        login = self._discord_login(discord_id, links)
+        if login is not None and self.chat_muted(login):
+            return
+        text = self._discord_text(event, links)
+        image = self._discord_image(path, event, room)
+        if not text and image is None:
+            return
+        reply_to = event.get("reply_to")
+        if type(reply_to) is not int or not any(m["id"] == reply_to for m in chat["messages"]):
+            reply_to = None
+        origin = {"channel": str(event.get("channel")), "message": str(event.get("message"))}
+        if login is not None:
+            self._add_chat(login, text, image, reply_to, room, extra={"origin": origin})
+        else:
+            name = clean_chat_text(event.get("name"))[:40] or "Discord pilot"
+            extra = {"origin": origin, "discord": True}
+            user = f"discord:{discord_id}"
+            self._add_chat(user, text, image, reply_to, room, shown=name, extra=extra)
+
+    def _discord_image(self, path: Path, event: dict, room: str) -> str | None:
+        """A photo from Discord, checked and cleaned like one sent on the panel."""
+        name = event.get("image_file")
+        folder = self._images(room)
+        if not isinstance(name, str) or folder is None:
+            return None
+        try:
+            data = (path.parent / Path(name).name).read_bytes()
+        except OSError:
+            return None
+        kind = image_kind(data) if len(data) <= CHAT_IMAGE_MAX_BYTES else None
+        data = strip_metadata(data, kind) if kind else None
+        side = image_size(data, kind) if data else None
+        if side is None or not all(1 <= x <= CHAT_IMAGE_MAX_SIDE for x in side):
+            return None
+        file_name = f"{secrets.token_hex(16)}.{kind}"
+        folder.mkdir(parents=True, exist_ok=True)
+        atomic_write(folder / file_name, data)
+        return file_name
 
     # Web push (2026-12-01): @name and Fight / Need help pings reach people whose
     # page is minimized or closed.
@@ -3533,6 +3754,7 @@ class Panel:
         chat = self.chat(room)
         chat["messages"] = [m for m in chat["messages"] if m["id"] != removed["id"]]
         self._save_chat(room)  # also deletes its photo
+        self._to_discord("delete", removed, room)
         if removed.get("user") == request[PANEL_USER]:
             self.audit(request, f"removed own {room} chat message")
         else:
@@ -3569,10 +3791,13 @@ class Panel:
 
         chat = self.chat("map")
         kept = [m for m in chat["messages"] if not hit(m)]
-        removed = len(chat["messages"]) - len(kept)
+        gone = [m for m in chat["messages"] if hit(m)]
+        removed = len(gone)
         if removed:
             chat["messages"] = kept
             self._save_chat("map")
+            for message in gone:
+                self._to_discord("delete", message, "map")
             where = f"on the {name} - {gate} gate" if gate else f"in {name}"
             self.audit(request, f"cleared {removed} pings {where}")
         return web.json_response({**self._chat_view(request), "cleared": removed})
@@ -4988,6 +5213,8 @@ def create_app(panel: Panel) -> web.Application:
         # Public mode: the HTTPS proxy on this server connects from loopback.
         if not panel.public and not allowed_address(request.remote):
             return web.Response(status=403, text="Forbidden")
+        if panel.public and re.fullmatch(r"[A-Za-z0-9.-]{1,253}", request.host or ""):
+            panel.public_base = "https://" + request.host
         path = request.path
         if path.startswith("/api/"):
             # Same-origin fetch only: a form or link on another site cannot add this header.
@@ -5058,6 +5285,25 @@ def create_app(panel: Panel) -> web.Application:
             await panel.market_watch.close()
 
     app.on_cleanup.append(close_market)
+
+    async def discord_chat(app):
+        stop = asyncio.Event()
+
+        async def run():
+            while not stop.is_set():
+                try:
+                    panel.take_discord()
+                except Exception as exc:  # the next round tries again
+                    LOG.warning("Discord chat failed: %s", type(exc).__name__)
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(stop.wait(), 2)
+
+        task = asyncio.create_task(run())
+        yield
+        stop.set()
+        await task
+
+    app.cleanup_ctx.append(discord_chat)
     app.add_routes(
         [
             web.get("/", panel.index),
@@ -5072,6 +5318,7 @@ def create_app(panel: Panel) -> web.Application:
             web.post("/api/push/test", panel.push_test),
             web.post("/api/push/pending", panel.push_pending),
             web.get("/avatars/{number}.png", panel.auto_avatar),
+            web.get("/pub/avatars/{name}", panel.public_avatar),
             web.get("/api/avatars/{kind}/{name}", panel.avatar_get),
             web.post("/api/me/avatar", panel.upload_avatar),
             web.put("/api/me/avatar", panel.choose_avatar),

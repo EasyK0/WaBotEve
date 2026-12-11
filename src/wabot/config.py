@@ -47,6 +47,22 @@ class Settings:
             and server.board_conflict() is None
         )
 
+    def chat_channels(self) -> dict[int, str]:
+        """Discord channel -> the web panel chat it shares: "live" or "map" (1.17.1)."""
+        channels = {}
+        # Any server of this bot, also one without a site board (1.17.2).
+        for server in self.server_settings:
+            if server.guild_id not in self.guild_ids:
+                continue
+            board = server.site_board
+            for room, channel in (
+                ("live", board.chat_channel_id),
+                ("map", board.map_chat_channel_id),
+            ):
+                if channel:
+                    channels[int(channel)] = room
+        return channels
+
     def buttons_only_guilds(self) -> dict[str, str]:
         """Servers where the working site board replaces /timer: guild ID -> board channel."""
         return {
