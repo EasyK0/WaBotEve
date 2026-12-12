@@ -6,6 +6,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 - README: web panel screenshots of Home, Live and the current Map, plus a short GIF, all on made-up demo data.
 
+## [1.19.2] - 2026-12-12
+
+- 7.62 list, all pilots table: a long pack name (like "Caldari Citizen 2115348426") no longer runs into the corporation column. The pack is in normal letters and the hunting area goes under it when there is no room. Ship names no longer break in the middle of a word, and long corporation names end with "…" (full name on hover). Column widths rebalanced so "days ago" fits.
+
 ## [1.19.1] - 2026-12-12
 
 - 7.62 list, all pilots table: rows are compact again. Owner on one line, pack and hunting area on a small second line (it was three lines), fixed column widths, and links are no longer underlined until you point at them.

@@ -2265,7 +2265,7 @@ function renderList() {
       own,
       el('td', {class: 'c-corp'}, el('div', {class: 'who2'}, img('corp', p.corp_id, 64, 22),
         p.corp_id ? ext('https://zkillboard.com/corporation/' + encodeURIComponent(p.corp_id) + '/', p.corp) : el('span', {text: p.corp})),
-        p.left ? el('div', {class: 'sub'}, el('span', {text: 'now: ' + (p.corp_now || '?')}), el('span', {class: 'left', text: 'moved', title: 'Not in the corporation the forum names any more'})) : ''),
+        p.left ? el('div', {class: 'sub'}, el('span', {text: 'now: ' + (p.corp_now || '?'), title: p.corp_now || ''}), el('span', {class: 'left', text: 'moved', title: 'Not in the corporation the forum names any more'})) : ''),
       el('td', {class: 'c-ship', title: also ? 'Also: ' + also.join(', ') : ''}, el('span', {text: p.ship || p.last_ship || '–'}), also ? el('span', {class: 'sub', text: ' +' + also.length}) : '')));
   }
   if (!rows.length) table.append(el('tr', {}, el('td', {colspan: LIST_COLUMNS.length, class: 'muted', text: list.pilots.length ? 'Nobody matches.' : 'No pilots yet.'})));
@@ -2274,7 +2274,7 @@ function renderList() {
 function ownerCell(p) {
   // Two lines at most: owner, then pack and hunting area (three stacked lines made every row tall).
   const td = el('td', {class: 'c-own', style: 'cursor:pointer', title: (p.note ? p.note + ' · ' : '') + tr('Open the forum post')}, el('span', {class: 'own', text: p.owner}));
-  if (p.pack || p.hunt_area) td.append(el('div', {class: 'sub opk'}, p.pack ? el('span', {class: 'pk', text: p.pack}) : null,
+  if (p.pack || p.hunt_area) td.append(el('div', {class: 'sub opk'}, p.pack ? el('span', {class: 'pk', text: p.pack, title: p.pack}) : null,
     p.hunt_area ? el('span', {text: huntText(p, false), title: huntText(p, true)}) : null));
   td.onclick = () => openPost(list.posts.find(x => x.owner === p.owner), p.name);
   return td;
