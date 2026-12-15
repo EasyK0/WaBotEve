@@ -111,6 +111,23 @@ def shared_site(systems: dict) -> dict:
     }
 
 
+def top_crabs(db: sqlite3.Connection, guild_id: str, now: float) -> dict[str, int]:
+    """The three pilots with the most sites this week: board ID -> place, as in Ranking."""
+    rows = db.execute(
+        """SELECT author_id, COUNT(*) AS count FROM timers
+           WHERE guild_id = ? AND payout_at >= ? GROUP BY author_id
+           ORDER BY count DESC, author_id LIMIT 3""",
+        (guild_id, period_start("week", now)),
+    ).fetchall()
+    places: dict[str, int] = {}
+    place, previous = 0, None
+    for number, row in enumerate(rows, start=1):
+        if row["count"] != previous:
+            place, previous = number, row["count"]
+        places[row["author_id"]] = place
+    return places
+
+
 def ranking(db: sqlite3.Connection, guild_id: str, period: str, now: float) -> list[dict]:
     """Pilots by finished sites in the period, per system, like /rank."""
     start = period_start(period, now)

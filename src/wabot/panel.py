@@ -714,6 +714,8 @@ class Panel:
     answer_pushes: dict = field(default_factory=dict)  # (message id, login) -> last push
     image_bytes: dict = field(default_factory=dict)  # login -> [(time, bytes)]
     page_seen: dict = field(default_factory=dict)  # login -> last chat check from a visible page
+    crabs: dict = field(default_factory=dict)  # chat user -> place among the week's top three
+    crabs_at: float = 0.0
     ops: Ops | None = field(default=None, repr=False)  # admin Ops dashboard, made by create_app
 
     # Sessions and login. Only a hash of each token is kept, in memory and in
@@ -2962,6 +2964,33 @@ class Panel:
         alternatives = "|".join(re.escape(n) for n in sorted(names, key=len, reverse=True))
         return re.compile(rf"@(?:{alternatives})(?![\w])", re.IGNORECASE)
 
+    async def _refresh_crabs(self) -> None:
+        """Who wears the crab badge in the chat: the week's top three, read every 5 minutes."""
+        now = self.clock()
+        if now - self.crabs_at < 300:
+            return
+        self.crabs_at = now
+        guilds = self._guilds()
+        try:
+            places = await self._query(panel_data.top_crabs, guilds[0]["id"], now) if guilds else {}
+            accounts = load_users(self.auth_path)
+            links = {}
+            if self.link_folder is not None:
+                links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
+        except (OSError, ValueError, sqlite3.Error):
+            return
+        crabs = {}
+        for board_id, place in places.items():
+            if board_id.startswith(WEB_ID_PREFIX):
+                web = board_id[len(WEB_ID_PREFIX) :]
+                login = next((u for u, e in accounts.items() if e.get("web_id") == web), web)
+            else:
+                crabs[f"discord:{board_id}"] = place
+                login = self._discord_login(board_id, links)
+            if login is not None:
+                crabs[login] = place
+        self.crabs = crabs
+
     def _chat_view(self, request: web.Request) -> dict:
         room = self._room(request)
         chat = self.chat(room)
@@ -3004,6 +3033,7 @@ class Panel:
                 "avatar": avatars.get(m.get("user")) or auto_avatar_url(m.get("user") or "?"),
                 "text": m["text"],
                 "discord": bool(m.get("discord")),
+                "crab": self.crabs.get(m.get("user")),
                 "ping": m.get("ping"),
                 "image": images + m["image"] if m.get("image") else None,
                 "image_gone": bool(m.get("image_gone")),
@@ -3055,6 +3085,7 @@ class Panel:
                 self.ops.count_person(name)
         if request.query.get("seen") == "1":  # the page is on screen and rings by itself
             self.page_seen[name] = self.clock()
+        await self._refresh_crabs()
         since = request.query.get("since", "")
         if plain_number(since) and int(since) == self.chat(room)["version"]:
             return web.json_response(

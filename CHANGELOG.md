@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.23.0] - 2026-12-15
+
+- Live chat: the three pilots with the most sites this week (the Ranking tab, This week) wear a crab badge with their place next to their name, in gold, silver and bronze. It follows the linked Discord account or the Trusted+ account, also for messages that come from Discord, and is read again every 5 minutes.
+
 ## [1.22.0] - 2026-12-15
 
 - Chats on Discord: a GIF sent on Discord shows as a moving GIF in the web chat instead of a link. This covers GIF files, GIFs from Discord's picker (Tenor), Giphy links and links to a `.gif` file on Discord.

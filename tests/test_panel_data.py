@@ -377,3 +377,14 @@ async def test_web_pilots_can_be_corrected(tmp_path):
             expected_count=0,
         )
     await repo.close()
+
+
+async def test_the_weeks_top_pilots_wear_a_crab_in_the_chat(viewer, database):
+    assert panel_data.top_crabs(panel_data.connect(database), GUILD, NOW) == {
+        "id-Kowal": 1,
+        "id-Mira": 1,
+    }
+    viewer.panel._add_chat("discord:id-Mira", "hi", shown="Mira", extra={"discord": True})
+    assert (await viewer.post("/api/chat", json={"text": "o7"}, headers=HEADERS)).status == 200
+    messages = (await (await viewer.get("/api/chat")).json())["messages"]
+    assert [m["crab"] for m in messages] == [1, None]
