@@ -106,8 +106,14 @@ CHAT_QUOTE = 90
 CHAT_IMAGE_MAX_BYTES = 2 * 1024 * 1024
 CHAT_IMAGE_DAYS = 30
 CHAT_IMAGES_MAX_BYTES = 2 * 1024 * 1024 * 1024
-CHAT_IMAGE_NAME = re.compile(r"[0-9a-f]{32}\.(jpg|png|webp)")
-CHAT_IMAGE_TYPES = {"jpg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+CHAT_IMAGE_NAME = re.compile(r"[0-9a-f]{32}\.(jpg|png|webp|gif)")
+CHAT_IMAGE_TYPES = {
+    "jpg": "image/jpeg",
+    "png": "image/png",
+    "webp": "image/webp",
+    "gif": "image/gif",
+}
+CHAT_GIF_MAX_BYTES = 6 * 1024 * 1024  # GIFs come from Discord only (panel_chat.GIF_MAX_BYTES)
 # Avatars (2026-12-01): an uploaded picture, else the Discord avatar the bot saved, else
 # one of the AUTO_AVATARS pictures in panel_static/avatars, always the same per account.
 AVATAR_MAX_BYTES = 512 * 1024
@@ -2397,7 +2403,7 @@ class Panel:
             if not isinstance(name, str):
                 continue
             if name.startswith("discord:") and chat_avatars is not None:
-                path = chat_avatars / f"{name[len('discord:'):]}.png"
+                path = chat_avatars / f"{name[len('discord:') :]}.png"
                 if CHAT_AVATAR_NAME.fullmatch(path.name) and path.is_file():
                     out[name] = f"/api/avatars/c/{path.name}?v={int(path.stat().st_mtime)}"
                     continue
@@ -3496,10 +3502,17 @@ class Panel:
             data = (path.parent / Path(name).name).read_bytes()
         except OSError:
             return None
-        kind = image_kind(data) if len(data) <= CHAT_IMAGE_MAX_BYTES else None
-        data = strip_metadata(data, kind) if kind else None
-        side = image_size(data, kind) if data else None
-        if side is None or not all(1 <= x <= CHAT_IMAGE_MAX_SIDE for x in side):
+        if data[:6] in (b"GIF87a", b"GIF89a") and len(data) <= CHAT_GIF_MAX_BYTES:
+            kind, data = "gif", clean_gif(data)
+            side = data and (
+                int.from_bytes(data[6:8], "little"),
+                int.from_bytes(data[8:10], "little"),
+            )
+        else:
+            kind = image_kind(data) if len(data) <= CHAT_IMAGE_MAX_BYTES else None
+            data = strip_metadata(data, kind) if kind else None
+            side = image_size(data, kind) if data else None
+        if not side or not all(1 <= x <= CHAT_IMAGE_MAX_SIDE for x in side):
             return None
         file_name = f"{secrets.token_hex(16)}.{kind}"
         folder.mkdir(parents=True, exist_ok=True)
@@ -5105,6 +5118,33 @@ def image_kind(data: bytes) -> str | None:
 JPEG_DROP = {0xE1, *range(0xE3, 0xF0), 0xFE}  # APP1 (EXIF, XMP), APP3-APP15, comments
 PNG_DROP = {b"eXIf", b"tEXt", b"zTXt", b"iTXt", b"tIME"}
 WEBP_DROP = {b"EXIF", b"XMP "}
+
+
+def clean_gif(data: bytes) -> bytes | None:
+    """The GIF with only its pictures, timing and loop count: comments, other application
+    data and anything after the end mark are dropped. None when the file is broken."""
+    try:
+        pos = 13 + (3 * (2 << (data[10] & 7)) if data[10] & 0x80 else 0)
+        out = [data[:pos]]
+        while True:
+            start, block = pos, data[pos]
+            if block == 0x3B:  # the end
+                return b"".join(out) + b";"
+            if block == 0x21:  # extension: keep timing (F9) and the loop count
+                keep = data[pos + 1] == 0xF9 or data[pos + 3 : pos + 14] == b"NETSCAPE2.0"
+                pos += 2
+            elif block == 0x2C:  # a picture
+                keep = True
+                pos += 11 + (3 * (2 << (data[pos + 9] & 7)) if data[pos + 9] & 0x80 else 0)
+            else:
+                return None
+            while data[pos]:
+                pos += 1 + data[pos]
+            pos += 1
+            if keep:
+                out.append(data[start:pos])
+    except IndexError:
+        return None
 
 
 def strip_metadata(data: bytes, kind: str) -> bytes | None:

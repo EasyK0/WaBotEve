@@ -4,6 +4,12 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.22.0] - 2026-12-15
+
+- Chats on Discord: a GIF sent on Discord shows as a moving GIF in the web chat instead of a link. This covers GIF files, GIFs from Discord's picker (Tenor), Giphy links and links to a `.gif` file on Discord.
+- How it is kept safe and light: the bot downloads the GIF itself (only from Discord, Tenor and Giphy, also after a redirect, at most 6 MB, 15 seconds) and the panel keeps it like a chat photo: checked by its first bytes, comments and hidden data removed, deleted after 30 days. The page loads nothing from other sites, so nobody's address reaches Tenor or Giphy. Pictures load only when scrolled into view and are cached by the browser. A bigger GIF stays a link.
+- Phones: the Blocked logins table scrolls sideways instead of overlapping. Map with docked windows on a narrow window: the map and the side panel line up again.
+
 ## [1.21.1] - 2026-12-15
 
 Fixes after a layout review of the new look:
