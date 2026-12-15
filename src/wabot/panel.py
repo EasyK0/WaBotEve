@@ -3007,6 +3007,14 @@ class Panel:
         muted = set()
         if admin:
             muted = {u for u, e in accounts.items() if e.get("chat_muted")}
+        discord_logins = {}  # "discord:<id>" -> the linked account
+        if self.link_folder is not None:
+            links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
+            discord_logins = {
+                f"discord:{link.get('discord_id')}": user
+                for user, link in links.items()
+                if isinstance(link, dict)
+            }
         images = "/api/map-chat/image/" if room == "map" else "/api/chat/image/"
         avatars = self.avatar_urls({m.get("user") for m in chat["messages"][-CHAT_SHOWN:]})
         messages = []
@@ -3015,15 +3023,23 @@ class Panel:
             fresh = now - (m.get("at") or 0) < CHAT_EDIT_SECONDS
             quoted = by_id.get(m.get("reply_to"))
             reactions = []
-            for emoji in CHAT_REACTIONS:
-                users = (m.get("reactions") or {}).get(emoji) or []
+            given = m.get("reactions") or {}
+            # The panel's own reactions first, then the other emoji used on Discord.
+            for emoji in (*CHAT_REACTIONS, *(e for e in given if e not in CHAT_REACTIONS)):
+                # A linked person who reacted here and on Discord counts once.
+                users = list(
+                    dict.fromkeys(discord_logins.get(u, u) for u in given.get(emoji) or [])
+                )
                 if users:
                     reactions.append(
                         {
                             "emoji": emoji,
                             "count": len(users),
                             "mine": name in users,
-                            "names": [shown_name(accounts, u) for u in users[:20]],
+                            "names": [
+                                (m.get("reaction_names") or {}).get(u) or shown_name(accounts, u)
+                                for u in users[:20]
+                            ],
                         }
                     )
             item = {
@@ -3186,7 +3202,8 @@ class Panel:
         if message is None:
             return error("Unknown message.", 404)
         emoji = body.get("emoji")
-        if emoji not in CHAT_REACTIONS:
+        # An emoji that came from Discord can be joined, not started here.
+        if emoji not in CHAT_REACTIONS and emoji not in (message.get("reactions") or {}):
             return error("Unknown reaction.", 400)
         name = request[PANEL_USER]
         if not self._spend("react", name, REACTIONS_PER_MINUTE, 60):
@@ -3197,9 +3214,16 @@ class Panel:
             users.remove(name)
         else:
             users.append(name)
+        on = any(not user.startswith("discord:") for user in users)
         if not users:
             del reactions[emoji]
         self._save_chat(room)
+        if self._discord_chat_on(room):
+            event = {"op": "react", "room": room, "id": message["id"], "emoji": emoji, "on": on}
+            try:
+                panel_chat.write_event(self.link_folder / panel_chat.OUT_DIR, event, self.clock)
+            except OSError as exc:
+                LOG.warning("Chat reaction not passed to Discord: %s", exc)
         return web.json_response(self._chat_view(request))
 
     def _answers_view(self, message: dict, name: str, accounts: dict | None = None) -> list[dict]:
@@ -3476,6 +3500,9 @@ class Panel:
             return
         chat = self.chat(room)
         op = event.get("op")
+        if op == "react":
+            self._discord_reaction(event, chat, room)
+            return
         if op in ("edit", "delete"):
             message = next(
                 (m for m in chat["messages"] if m["id"] == event.get("id") and m.get("origin")),
@@ -3522,6 +3549,32 @@ class Panel:
             extra = {"origin": origin, "discord": True}
             user = f"discord:{discord_id}"
             self._add_chat(user, text, image, reply_to, room, shown=name, extra=extra)
+
+    def _discord_reaction(self, event: dict, chat: dict, room: str) -> None:
+        """A reaction given or taken back on Discord, kept under "discord:<id>"."""
+        message = next((m for m in chat["messages"] if m["id"] == event.get("id")), None)
+        emoji = event.get("emoji")
+        discord_id = str(event.get("discord_id") or "")
+        if message is None or not discord_id.isdigit() or not isinstance(emoji, str):
+            return
+        emoji = next((e for e in CHAT_REACTIONS if e.replace("\ufe0f", "") == emoji), emoji)
+        reactions = message.setdefault("reactions", {})
+        if emoji not in reactions and emoji not in CHAT_REACTIONS:
+            # Other emoji: plain emoji only, at most 20 kinds on a message (as on Discord).
+            if not 0 < len(emoji) <= 16 or any(c.isascii() for c in emoji) or len(reactions) >= 20:
+                return
+        user = f"discord:{discord_id}"
+        users = reactions.setdefault(emoji, [])
+        if event.get("on") and user not in users:
+            users.append(user)
+            name = clean_chat_text(event.get("name"))[:40]
+            if name:
+                message.setdefault("reaction_names", {})[user] = name
+        elif not event.get("on") and user in users:
+            users.remove(user)
+        if not users:
+            del reactions[emoji]
+        self._save_chat(room)
 
     def _discord_image(self, path: Path, event: dict, room: str) -> str | None:
         """A photo from Discord, checked and cleaned like one sent on the panel."""

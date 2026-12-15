@@ -43,6 +43,7 @@ class Wabot(discord.Client):
             intents=discord.Intents(
                 guilds=True,
                 guild_messages=bool(board_servers or chat_channels),
+                guild_reactions=bool(chat_channels),
                 message_content=bool(chat_channels),
             ),
             allowed_mentions=discord.AllowedMentions.none(),
@@ -288,6 +289,14 @@ class Wabot(discord.Client):
     async def on_raw_message_edit(self, payload: discord.RawMessageUpdateEvent) -> None:
         if self._chat() is not None:
             self._chat().on_edit(payload)
+
+    async def on_raw_reaction_add(self, payload: discord.RawReactionActionEvent) -> None:
+        if self._chat() is not None:
+            self._chat().on_reaction(payload, True)
+
+    async def on_raw_reaction_remove(self, payload: discord.RawReactionActionEvent) -> None:
+        if self._chat() is not None:
+            self._chat().on_reaction(payload, False)
 
     async def on_raw_message_delete(self, payload: discord.RawMessageDeleteEvent) -> None:
         if self.site_board is not None:

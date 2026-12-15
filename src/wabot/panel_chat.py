@@ -106,6 +106,7 @@ async def fetch_gif(link: str) -> bytes | None:
     return None
 
 
+SALUTE = "\U0001fae1"  # the panel's "o7" reaction on Discord
 WEBHOOK_NAME = "WaBot chat"
 QUOTE_MAX = 90
 EVENT_NAME = re.compile(r"[0-9]{15}-[0-9a-f]{8}\.json")
@@ -293,6 +294,30 @@ class DiscordChat:
             self.clock,
         )
 
+    def on_reaction(self, payload, on: bool) -> None:
+        """A person's reaction on Discord goes to the same message on the panel."""
+        if payload.channel_id not in self.channel_ids or payload.user_id == self.client.user.id:
+            return
+        if payload.emoji.id is not None or (payload.member is not None and payload.member.bot):
+            return  # server emoji have no picture on the panel
+        panel_id = self.panel_id(payload.channel_id, payload.message_id)
+        if panel_id is None:
+            return
+        emoji = payload.emoji.name
+        write_event(
+            self.folder / IN_DIR,
+            {
+                "op": "react",
+                "room": self.rooms[payload.channel_id],
+                "id": panel_id,
+                "emoji": "o7" if emoji == SALUTE else emoji,
+                "on": on,
+                "discord_id": str(payload.user_id),
+                "name": payload.member.display_name if payload.member is not None else "",
+            },
+            self.clock,
+        )
+
     def on_delete(self, channel_id: int, message_id: int) -> None:
         """Only the writer's own message counts: the bot's copies are removed by the bot."""
         if channel_id not in self.channel_ids:
@@ -376,10 +401,24 @@ class DiscordChat:
         self._save_map()
 
     async def _send(self, event: dict) -> None:
-        if event.get("op") not in ("send", "edit", "delete") or type(event.get("id")) is not int:
+        ops = ("send", "edit", "delete", "react")
+        if event.get("op") not in ops or type(event.get("id")) is not int:
             return
         room = event.get("room", "live")
         if room not in ("live", "map"):
+            return
+        if event["op"] == "react":
+            # The bot's own reaction stands for everyone who reacted on the web.
+            emoji = SALUTE if event.get("emoji") == "o7" else str(event.get("emoji"))
+            for key, message_id in self.map.get(self.key(room, event["id"]), {}).items():
+                channel = self.client.get_channel(int(key)) if key.isdigit() else None
+                if channel is None:
+                    continue
+                message = channel.get_partial_message(message_id)
+                if event.get("on"):
+                    await message.add_reaction(emoji)
+                else:
+                    await message.remove_reaction(emoji, self.client.user)
             return
         sent = self.map.setdefault(self.key(room, event["id"]), {})
         origin = event.get("origin") or {}

@@ -501,3 +501,87 @@ async def test_a_gif_from_discord_stays_a_gif_on_the_panel(tmp_path, monkeypatch
         assert await answer.read() == kept
     finally:
         await client.close()
+
+
+async def test_reactions_go_both_ways(tmp_path):
+    client, panel, folder = await chat_client(tmp_path)
+    try:
+        await login(client, "kowal")
+        sent = await client.post("/api/chat", json={"text": "hero"}, headers=HEADERS)
+        first = (await sent.json())["messages"][-1]["id"]
+        react = f"/api/chat/{first}/react"
+
+        # From the web: the bot is told to set, then to take back, its own reaction.
+        assert (await client.post(react, json={"emoji": "o7"}, headers=HEADERS)).status == 200
+        assert (await client.post(react, json={"emoji": "o7"}, headers=HEADERS)).status == 200
+        events = [e for e in out_events(folder) if e["op"] == "react"]
+        assert [(e["id"], e["emoji"], e["on"]) for e in events] == [
+            (first, "o7", True),
+            (first, "o7", False),
+        ]
+
+        # From Discord: Mira (linked), a stranger, and an emoji the panel does not offer.
+        inbox = folder / panel_chat.IN_DIR
+        base = {"op": "react", "room": "live", "id": first, "on": True}
+        thumb = {**base, "emoji": "👍"}
+        panel_chat.write_event(inbox, {**thumb, "discord_id": "77", "name": "Mira D"})
+        panel_chat.write_event(inbox, {**thumb, "discord_id": "5", "name": "Rook"})
+        panel_chat.write_event(inbox, {**base, "emoji": "🎉", "discord_id": "5", "name": "Rook"})
+        panel_chat.write_event(inbox, {**base, "emoji": "<b>", "discord_id": "5"})
+        panel.take_discord()
+        seen = (await (await client.get("/api/chat")).json())["messages"][-1]["reactions"]
+        assert [(r["emoji"], r["count"], r["names"]) for r in seen] == [
+            ("👍", 2, ["mira", "Rook"]),
+            ("🎉", 1, ["Rook"]),
+        ]
+        # Joining the Discord emoji on the web works; a Discord reaction alone tells the bot nothing.
+        assert (await client.post(react, json={"emoji": "🎉"}, headers=HEADERS)).status == 200
+        assert (await client.post(react, json={"emoji": "🍕"}, headers=HEADERS)).status == 400
+
+        panel_chat.write_event(inbox, {**thumb, "on": False, "discord_id": "5"})
+        panel.take_discord()
+        seen = (await (await client.get("/api/chat")).json())["messages"][-1]["reactions"]
+        assert [(r["emoji"], r["count"]) for r in seen] == [("👍", 1), ("🎉", 2)]
+    finally:
+        await client.close()
+
+
+async def test_bot_passes_reactions(tmp_path):
+    chat, hook, channel = make_chat(tmp_path)
+    chat.map = {"3": {CHAT: 900, "origin": CHAT, str(OTHER): 1001}}
+    message = channel.get_partial_message.return_value
+    message.add_reaction = AsyncMock()
+    message.remove_reaction = AsyncMock()
+    out = tmp_path / panel_chat.OUT_DIR
+    panel_chat.write_event(out, {"op": "react", "id": 3, "emoji": "o7", "on": True})
+    await chat.send_out()
+    assert message.add_reaction.await_count == 2  # the original and its copy
+    message.add_reaction.assert_awaited_with(panel_chat.SALUTE)
+    panel_chat.write_event(out, {"op": "react", "id": 3, "emoji": "👍", "on": False})
+    await chat.send_out()
+    message.remove_reaction.assert_awaited_with("👍", chat.client.user)
+
+    def reaction(user_id, name, emoji_id=None):
+        return SimpleNamespace(
+            channel_id=int(CHAT),
+            message_id=900,
+            user_id=user_id,
+            emoji=SimpleNamespace(id=emoji_id, name=name),
+            member=SimpleNamespace(bot=False, display_name="Rook"),
+        )
+
+    chat.on_reaction(reaction(1, "👍"), True)  # the bot's own
+    chat.on_reaction(reaction(5, "pepe", emoji_id=123), True)  # a server emoji
+    chat.on_reaction(reaction(5, panel_chat.SALUTE), True)
+    (event,) = [
+        e for _, e in panel_chat.waiting_events(tmp_path / panel_chat.IN_DIR, lambda: 1200.0)
+    ]
+    assert event == {
+        "op": "react",
+        "room": "live",
+        "id": 3,
+        "emoji": "o7",
+        "on": True,
+        "discord_id": "5",
+        "name": "Rook",
+    }
