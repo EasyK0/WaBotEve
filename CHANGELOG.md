@@ -4,6 +4,19 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.21.1] - 2026-12-15
+
+Fixes after a layout review of the new look:
+
+- Map: with "Floating windows over the map" off, the map collapsed to a thin strip (the sidebar colour had taken the name of the side panel's width). Full screen covers the screen again in floating mode. A notice no longer covers the map toolbar.
+- Light theme: readable text in the bot log and the activity log, on secondary buttons (Restart, Log out, Copy code...) and on the selected system of the map; warnings (LOSS, Banned, Stop, wrong password, hostiles) are red again instead of the accent colour.
+- Phones: Home numbers and tiles, market cards and wide tables no longer run past the edge (tables scroll sideways), the chat Send button stays on the line of the message box.
+- 7.62 list: long pilot names end with "..." instead of running over the next column; under 1400 px the forum list sits above the table so the columns are not cut.
+- Sidebar: the menu no longer slides under the logo or the theme button on low windows; unread badges are pills; the open Bot and Settings entries are white.
+- Mentions are highlighted on every message, not every second one; round rank badges; sound and check boxes use the theme colour.
+- Ops: its sidebar is the same menu as the rest of the panel (the "O" tile is gone), and light / dark is shared with the panel.
+- Live: the site card is called World Ark Sites.
+
 ## [1.21.0] - 2026-12-15
 
 - New look for the whole web panel, in the style of the Ops dashboard: a sidebar menu on the left instead of the top bar (icons only on narrow windows and on the Map page, so the map keeps its width), rounded cards, plain-case headings and a light theme next to the dark one. The switch is at the bottom of the sidebar (on a phone: a round button on Home) and is remembered in the browser. The map, the bot log and the site banner stay dark in the light theme.
