@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.19.3] - 2026-12-15
+
+- Security updates: aiohttp 3.14.3 → 3.14.4 (17 advisories), multidict 6.8.0 → 6.9.1 (1 advisory) and filelock 3.32.7 → 4.3.0 (40 advisories). `pip-audit` finds nothing left in `requirements.txt`. Updating the server reinstalls them.
+- Messages sent straight to Discord carry the User-Agent Discord asks bots for (`DiscordBot (https://github.com/EasyK0/WaBotEve, 1.19.3)`) instead of `Wabot/1.0`.
+- Tests: on a Python without Tk (a Linux server, say) the desktop tests are skipped instead of the whole run stopping at `import tkinter`.
 - README: web panel screenshots of Home, Live and the current Map, plus a short GIF, all on made-up demo data.
 
 ## [1.19.2] - 2026-12-12

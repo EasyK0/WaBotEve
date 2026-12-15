@@ -1,13 +1,20 @@
 """Use one Tcl interpreter, as the real launcher does, with isolated test windows."""
 
 import gc
-import tkinter as tk
 
 import pytest
+
+try:
+    import tkinter as tk
+except ImportError:  # Python without Tk (e.g. a Linux server): the bot and panel tests still run
+    tk = None
+    collect_ignore_glob = ["test_desktop*.py"]
 
 
 @pytest.fixture(scope="session")
 def tk_application():
+    if tk is None:
+        pytest.skip("Tk is not installed")
     try:
         root = tk.Tk()
     except tk.TclError as exc:
