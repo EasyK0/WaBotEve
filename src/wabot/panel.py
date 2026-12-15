@@ -3049,7 +3049,7 @@ class Panel:
                 "avatar": avatars.get(m.get("user")) or auto_avatar_url(m.get("user") or "?"),
                 "text": m["text"],
                 "discord": bool(m.get("discord")),
-                "crab": self.crabs.get(m.get("user")),
+                "crab": self.crabs.get(m.get("user")) if room == "live" else None,
                 "ping": m.get("ping"),
                 "image": images + m["image"] if m.get("image") else None,
                 "image_gone": bool(m.get("image_gone")),
