@@ -610,3 +610,86 @@ async def test_bot_passes_reactions(tmp_path):
         "discord_id": "5",
         "name": "Rook",
     }
+
+
+async def test_the_gif_picker_searches_sends_and_keeps_favourites(tmp_path, monkeypatch):
+    from wabot import panel as panel_module
+
+    base = "https://static2.klipy.com/ii/abc/57/3e/"
+    row = {
+        "title": "Yes cat",
+        "file": {
+            "sm": {"webp": {"url": base + "small.webp", "width": 200, "height": 150}},
+            "md": {"gif": {"url": base + "full.gif", "width": 498, "height": 373}},
+        },
+    }
+    advert = {"type": "ad", "file": {"md": {"gif": {"url": "https://evil.example/x.gif"}}}}
+    answer = {"result": True, "data": {"data": [row, advert, "junk"], "has_next": True}}
+    asked = AsyncMock(return_value=answer)
+    monkeypatch.setattr(panel_module, "klipy_search", asked)
+    monkeypatch.setattr(panel_chat, "fetch_gif", AsyncMock(return_value=GIF))
+    client, panel, folder = await chat_client(tmp_path)
+    panel.options_path = tmp_path / "options.json"
+    try:
+        await login(client, "kowal")
+        off = await (await client.get("/api/chat/gifs")).json()
+        assert off == {"on": False, "items": [], "more": False} and not asked.called
+        refused = await client.put("/api/admin-gifs", json={"key": "k" * 20}, headers=HEADERS)
+        assert refused.status == 403  # only an admin sets the key
+
+        await login(client, "boss")
+        assert (
+            await client.put("/api/admin-gifs", json={"key": "bad key"}, headers=HEADERS)
+        ).status == 400
+        saved = await client.put("/api/admin-gifs", json={"key": "k" * 20}, headers=HEADERS)
+        assert await saved.json() == {"set": True}
+        assert "kkkk" not in await (await client.get("/api/admin-gifs")).text()
+
+        await login(client, "kowal")
+        found = await (await client.get("/api/chat/gifs", params={"q": "Cat"})).json()
+        item = {"gif": base + "full.gif", "preview": base + "small.webp", "w": 200, "h": 150}
+        assert found == {"on": True, "items": [{**item, "title": "Yes cat"}], "more": True}
+        await client.get("/api/chat/gifs", params={"q": "cat"})  # the same words: no second call
+        assert asked.await_count == 1 and asked.await_args.args[:3] == ("k" * 20, "Cat", 1)
+
+        bad = await client.post(
+            "/api/chat/gif", json={"url": "https://evil.example/x.gif"}, headers=HEADERS
+        )
+        assert bad.status == 400
+        sent = await client.post("/api/chat/gif", json={"url": item["gif"]}, headers=HEADERS)
+        (message,) = (await sent.json())["messages"]
+        assert message["image"].endswith(".gif") and message["gif"] == item["gif"]
+        (event,) = out_events(folder)  # Discord gets the stored file
+        assert event["image"] and (folder / "chat-images" / event["image"]).is_file()
+
+        starred = await client.put(
+            "/api/chat/gif-favourites", json={**item, "on": True}, headers=HEADERS
+        )
+        assert (await starred.json())["items"] == [item]
+        await client.put("/api/chat/gif-favourites", json={**item, "on": True}, headers=HEADERS)
+        assert (await (await client.get("/api/chat/gif-favourites")).json())["items"] == [item]
+        outside = {"gif": "https://evil.example/x.gif", "on": True}
+        assert (
+            await client.put("/api/chat/gif-favourites", json=outside, headers=HEADERS)
+        ).status == 400
+        gone = await client.put(
+            "/api/chat/gif-favourites", json={"gif": item["gif"], "on": False}, headers=HEADERS
+        )
+        assert (await gone.json())["items"] == []
+
+        # A Klipy GIF that came from Discord can be starred too: the bot says where it was.
+        event = {"op": "send", "channel": CHAT, "message": "970", "discord_id": "5", "name": "R"}
+        panel_chat.write_event(folder / panel_chat.IN_DIR, {**event, "gif": item["gif"]}, image=GIF)
+        panel_chat.write_event(
+            folder / panel_chat.IN_DIR,
+            {**event, "message": "971", "gif": "https://x.example/a.gif"},
+            image=GIF,
+        )
+        panel.take_discord()
+        assert [m.get("gif") for m in panel.chat("live")["messages"]] == [
+            item["gif"],
+            item["gif"],
+            None,
+        ]
+    finally:
+        await client.close()

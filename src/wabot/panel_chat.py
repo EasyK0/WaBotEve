@@ -205,7 +205,7 @@ class DiscordChat:
         text = re.sub(r"<a?:(\w+):[0-9]+>", r":\1:", text)  # server emoji
         return text, names
 
-    async def preview_gif(self, message) -> tuple[bytes | None, str]:
+    async def preview_gif(self, message) -> tuple[bytes | None, str, str]:
         """The moving picture of Discord's preview of a link (it comes a moment after the
         message): a .gif or .webp on one of GIF_HOSTS. What was found is noted in the log."""
         fresh = message
@@ -215,7 +215,7 @@ class DiscordChat:
                 fresh = await message.channel.fetch_message(message.id)
             except discord.HTTPException as exc:
                 log.info("GIF preview could not be read (%s)", type(exc).__name__)
-                return None, ""
+                return None, "", ""
             if fresh.embeds:
                 break
         seen = []
@@ -227,9 +227,9 @@ class DiscordChat:
                 parts = urlsplit(address)
                 seen.append(f"{embed.type} {parts.hostname}{Path(parts.path).suffix}")
                 if gif_address(address) == address and (image := await fetch_gif(address)):
-                    return image, embed.url or ""
+                    return image, embed.url or "", address
         log.info("GIF preview without a picture to keep: %s", ", ".join(seen) or "no preview")
-        return None, ""
+        return None, "", ""
 
     async def save_avatar(self, author) -> None:
         """The writer's Discord picture for the panel, refreshed at most once a day."""
@@ -253,7 +253,7 @@ class DiscordChat:
             return
         await self.save_avatar(message.author)
         text, names = self.text_of(message)
-        image = None
+        image, source = None, ""
         for attachment in message.attachments:
             if image is None and (
                 (attachment.content_type in IMAGE_TYPES and attachment.size <= IMAGE_MAX_BYTES)
@@ -273,10 +273,11 @@ class DiscordChat:
             ]
             for link in links:
                 if gif_address(link) and (image := await fetch_gif(link)):
+                    source = gif_address(link)
                     text = text.replace(link, "", 1).strip()
                     break
             if image is None and links:  # Klipy and others: Discord's own preview knows the file
-                image, page = await self.preview_gif(message)
+                image, page, source = await self.preview_gif(message)
                 if image is not None:
                     text = text.replace(page if page in text else links[0], "", 1).strip()
         if not text and image is None:
@@ -298,6 +299,7 @@ class DiscordChat:
                 "text": text,
                 "names": names,
                 "reply_to": reply,
+                "gif": source,
             },
             self.clock,
             image,
