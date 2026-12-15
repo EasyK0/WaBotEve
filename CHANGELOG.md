@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.26.4] - 2026-12-15
+
+Chats: coming back to the tab always lands on the newest message (it used to stop at the first unread one or at the old reading place) and stays there while pictures load.
+
 ## [1.26.3] - 2026-12-15
 
 Ops: Online now shows the profile pictures from the site instead of letter circles (OpsBoard 0.3.1).
