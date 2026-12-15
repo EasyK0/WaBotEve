@@ -142,7 +142,7 @@ def test_429_honors_retry_after_and_pauses_other_posts():
         assert caught.value.retry_after == 42.5
         with pytest.raises(TransientDeliveryError) as caught:
             await sender.send(make_timer())
-        assert 0 < caught.value.retry_after <= 42.5
+        assert 0 < caught.value.retry_after <= 42.5 + 1e-6
         assert session.post.call_count == 1
 
     asyncio.run(scenario())

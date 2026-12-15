@@ -65,7 +65,8 @@ async def test_a_route_429_pauses_only_that_channel():
     assert (await send.post_message("222", {"content": "respawn"})).message_id == "999"
     with pytest.raises(TransientDeliveryError) as caught:
         await send.post_message("111", {"content": "kill"})
-    assert 0 < caught.value.retry_after <= 4.0
+    # Windows' monotonic clock ticks every ~16 ms, so (t + 4.0) - t can land a hair over 4.0.
+    assert 0 < caught.value.retry_after <= 4.0 + 1e-6
     assert session.calls == ["111", "222"]  # the paused channel was not asked again
 
 
