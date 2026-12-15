@@ -8,6 +8,7 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 - New admin tile **Ops** on Home (next to Jobs): a dashboard of the server, the site and its services at `/ops/`, for panel admins only. It is the [OpsBoard](https://github.com/EasyK0/OpsBoard) page built into the panel, and the cards can be moved, resized, added, removed and renamed (the layout is kept in the browser). Light and dark theme.
 - What it shows, refreshed every 5 seconds from the new admin-only `/api/ops`: CPU, RAM, disk, load and uptime of the VPS; the site's response time (through Caddy); visits and logged-in people per day for the last 7 days; logins (from the activity log) and chat messages per day; who is on the site now; errors in the last 24 hours (bot log ERROR lines and panel answers with HTTP 500); the last activity-log entries and bot errors; the state of the `wabot`, `wabot-panel`, `caddy` and `jobscout` services; and how many days the HTTPS certificate has left.
+- Disk use is counted like `df` and also works on Windows (the desktop panel).
 - Visit and people counters are kept for 14 days in `ops-stats.json` in the panel folder. No new libraries; nothing is sent anywhere.
 
 ## [1.19.3] - 2026-12-15

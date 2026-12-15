@@ -13,6 +13,7 @@ import contextlib
 import json
 import os
 import re
+import shutil
 import socket
 import ssl
 import time
@@ -62,8 +63,8 @@ def read_memory() -> int | None:
 
 def read_disk(path: str = "/") -> int | None:
     try:
-        st = os.statvfs(path)
-        return round(100 * (1 - st.f_bavail / st.f_blocks))
+        usage = shutil.disk_usage(path)  # also on Windows (the desktop panel)
+        return round(100 * usage.used / (usage.used + usage.free))  # like df
     except (OSError, ZeroDivisionError):
         return None
 
