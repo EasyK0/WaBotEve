@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.26.3] - 2026-12-15
+
+Ops: Online now shows the profile pictures from the site instead of letter circles (OpsBoard 0.3.1).
+
 ## [1.26.2] - 2026-12-15
 
 Chats: a button to jump to the newest message shows whenever the chat is scrolled up.
