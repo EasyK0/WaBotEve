@@ -1022,5 +1022,13 @@
  "The bot uses the changes after a restart (Bot page).": "重启机器人后生效（机器人页面）。",
  "Jobs": "工作",
  "JobScout job finder": "JobScout 职位搜索",
- "Server, site and services": "服务器、网站和服务"
+ "Server, site and services": "服务器、网站和服务",
+ "Welcome back,": "欢迎回来，",
+ "Light / dark": "浅色 / 深色",
+ "Sites done today": "今日完成站点",
+ "Sites this week": "本周站点",
+ "ISK this week": "本周 ISK",
+ "Busiest hour (EVE)": "最忙时段（EVE）",
+ "sites done by hour, last 7 days": "最近 7 天各小时完成的站点",
+ "{0} per day": "每天 {0}"
 }

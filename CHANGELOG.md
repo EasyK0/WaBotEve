@@ -4,6 +4,13 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.21.0] - 2026-12-15
+
+- New look for the whole web panel, in the style of the Ops dashboard: a sidebar menu on the left instead of the top bar (icons only on narrow windows and on the Map page, so the map keeps its width), rounded cards, plain-case headings and a light theme next to the dark one. The switch is at the bottom of the sidebar (on a phone: a round button on Home) and is remembered in the browser. The map, the bot log and the site banner stay dark in the light theme.
+- Home greets you and shows four numbers above the tiles: sites done today, sites this week with a small chart, ISK this week and the busiest hour (the last three for roles that see Statistics).
+- The sidebar also has Home and, for admins, Jobs and Ops.
+- Only the look changed: pages, buttons, the map and the chats work as before.
+
 ## [1.20.2] - 2026-12-15
 
 - Ops dashboard: the icons in its sidebar did nothing. They now open the panel's pages: Home, Live, Map, Killboard, 7.62 list and Settings.
