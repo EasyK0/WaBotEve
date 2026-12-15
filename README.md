@@ -42,7 +42,7 @@ A Discord bot for EVE Online groups that run sites in Pochven. It schedules site
 
 | Home | Live |
 |---|---|
-| ![Home page with one tile per tab](docs/images/web-panel-home.png) | ![Live tab: the shared site, chat and top pilots](docs/images/web-panel-live.png) |
+| ![Home page with the numbers of the week and one tile per tab](docs/images/web-panel-home.png) | ![Live tab: the shared site, chat and top pilots](docs/images/web-panel-live.png) |
 
 ![Short walk through Home, Live, Map and Ranking](docs/images/web-panel-demo.gif)
 <sub>All panel screenshots use made-up pilots, accounts and chat.</sub>
