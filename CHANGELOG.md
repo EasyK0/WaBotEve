@@ -4,6 +4,7 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+- Tests: the Discord rate-limit tests no longer fail now and then on Windows, where the clock's float rounding could put the wait a hair over the limit.
 - README: web panel screenshots of Home, Live and the current Map, plus a short GIF, all on made-up demo data.
 
 ## [1.19.0] - 2026-12-11
