@@ -13,6 +13,8 @@ Fixes after the second layout review:
 - Phones and tablets: the 7.62 table turns into cards up to 860 px, tables in Account stay on one line and scroll sideways with a shadow at the cut edge, market status pills and prices no longer break in two, long names without spaces wrap.
 - Light theme: loss and final blow frames and the damage bar are red, not indigo; the "@" counters are readable. The counter at the logo sits on its corner, counters in the icons-only sidebar show their number, and the icons have tooltips.
 - The login page no longer scrolls, an unknown address opens Home, the active sidebar entry is scrolled into view in a low window, Top pilots no longer stretches to the height of its neighbour.
+- Tests: the Discord rate-limit tests no longer fail now and then on Windows, where the clock's float rounding could put the wait a hair over the limit.
+- README: web panel screenshots of Home, Live, Map and Ranking and the short GIF show the new look, all on made-up demo data.
 
 ## [1.24.1] - 2026-12-15
 
@@ -74,7 +76,6 @@ Fixes after a layout review of the new look:
 - Security updates: aiohttp 3.14.3 → 3.14.4 (17 advisories), multidict 6.8.0 → 6.9.1 (1 advisory) and filelock 3.32.7 → 4.3.0 (40 advisories). `pip-audit` finds nothing left in `requirements.txt`. Updating the server reinstalls them.
 - Messages sent straight to Discord carry the User-Agent Discord asks bots for (`DiscordBot (https://github.com/EasyK0/WaBotEve, 1.19.3)`) instead of `Wabot/1.0`.
 - Tests: on a Python without Tk (a Linux server, say) the desktop tests are skipped instead of the whole run stopping at `import tkinter`.
-- README: web panel screenshots of Home, Live and the current Map, plus a short GIF, all on made-up demo data.
 
 ## [1.19.2] - 2026-12-12
 
