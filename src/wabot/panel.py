@@ -1265,6 +1265,7 @@ class Panel:
                 "preview": request.get(PANEL_PREVIEW),
                 "lang": self.user_lang(name),
                 "languages": LANGUAGES,
+                "version": __version__,
                 **self.avatar_info(name),
             }
         )
