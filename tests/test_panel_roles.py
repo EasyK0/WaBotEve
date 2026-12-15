@@ -1,5 +1,6 @@
 from aiohttp.test_utils import TestClient, TestServer
 
+from wabot import __version__
 from wabot.desktop_support import json_bytes
 from wabot.panel import DEFAULT_TABS, ROLE_TABS, Panel, create_app, load_users, save_users, set_user
 
@@ -89,6 +90,7 @@ async def test_roles_limit_tabs_and_admins_preview_them(tmp_path):
             "preview": "scout",
             "lang": "en",
             "languages": {"en": "English", "zh": "中文", "ru": "Русский"},
+            "version": __version__,
             "avatar": "/avatars/0.png",
             "avatar_mode": "",
             "discord_avatar": False,

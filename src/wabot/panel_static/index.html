@@ -596,6 +596,13 @@ body.widemain #notice:not(:empty){top:calc(var(--head-h,110px) + 60px)}
   .card table:not(.kb):not(.ptab):not(#listTable){background:linear-gradient(to right,var(--card) 30%,transparent) left/40px 100% no-repeat local,linear-gradient(to left,var(--card) 30%,transparent) right/40px 100% no-repeat local,linear-gradient(to right,rgba(0,0,0,.3),transparent) left/12px 100% no-repeat scroll,linear-gradient(to left,rgba(0,0,0,.3),transparent) right/12px 100% no-repeat scroll}
   [data-panel=account] table:not(.roles) td,[data-panel=account] table:not(.roles) th{white-space:nowrap}}
 @media (max-width:480px){.witem dl{grid-template-columns:max-content 1fr}#login{margin:24px 12px}}
+/* The running version next to the theme button (1.25.1) */
+#appVersion{position:fixed;z-index:16;left:80px;bottom:40px;font-size:11px;color:#8f91a8;pointer-events:none}
+#login:not(.hidden)~#appVersion,#login:not(.hidden)~#themeBtn{display:none}
+@media (min-width:861px) and (max-width:1150px){#appVersion{left:16px;bottom:22px;width:64px;text-align:center;font-size:10px}#themeBtn{bottom:40px}#topnav{border-bottom-width:92px}}
+@media (min-width:1151px){body.widemain #appVersion{left:16px;bottom:22px;width:64px;text-align:center;font-size:10px}body.widemain #themeBtn{bottom:40px}body.widemain #topnav{border-bottom-width:92px}}
+@media (max-width:860px){#appVersion{display:none;left:auto;right:62px;bottom:calc(96px + env(safe-area-inset-bottom));color:var(--muted)}
+  body:has(#app:not(.hidden) [data-panel=home]:not(.hidden)) #appVersion{display:block}}
 </style>
 </head>
 <body>
@@ -648,6 +655,7 @@ body.widemain #notice:not(:empty){top:calc(var(--head-h,110px) + 60px)}
   </div>
 </header>
 <button type="button" id="themeBtn" title="Light / dark" aria-label="Light / dark"></button>
+<span id="appVersion" title="Version" translate="no"></span>
 <nav id="dock" aria-label="Pages">
   <button type="button" data-tab="live"><i>📡</i>Live</button>
   <button type="button" data-tab="map"><i>🗺️</i>Map</button>

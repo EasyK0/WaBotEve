@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.25.1] - 2026-12-15
+
+- The running version is written next to the light / dark button (on phones: on Home).
+
 ## [1.25.0] - 2026-12-15
 
 Fixes after the second layout review:

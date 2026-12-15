@@ -473,6 +473,7 @@ function applyAccess() {
   // The name stays as written; only " · admin" and " · viewing as" are page words (audit 5, 5C-4).
   $('#me').append(avatarImg(me.avatar), el('span', {text: me.username, translate: 'no'}),
     document.createTextNode(me.preview ? ' · viewing as ' + me.preview : me.admin ? ' · admin' : me.role !== 'trusted' ? ' · ' + me.role : ''));
+  $('#appVersion').textContent = me.version ? 'v' + me.version : '';
   $('#homeHello').replaceChildren('Welcome back, ', el('em', {text: me.username, translate: 'no'}));
   $$('.admin-only').forEach(node => node.classList.toggle('hidden', !(me.admin || (me.moderator && node.classList.contains('mod-ok')))));
   $$('button[data-tab]').forEach(b => { if (ROLE_TABS.includes(b.dataset.tab)) b.classList.toggle('hidden', !canSee(b.dataset.tab)); });
