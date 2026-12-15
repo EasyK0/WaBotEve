@@ -604,6 +604,9 @@ body.widemain #notice:not(:empty){top:calc(var(--head-h,110px) + 60px)}
 @media (max-width:860px){#appVersion{display:none;left:auto;right:62px;bottom:calc(96px + env(safe-area-inset-bottom));color:var(--muted)}
   body:has(#app:not(.hidden) [data-panel=home]:not(.hidden)) #appVersion{display:block}}
 
+/* Statistics: month by month (1.26.1) */
+.monthnav{display:inline-flex;align-items:center;gap:8px;margin-left:6px}.monthnav b{min-width:120px;text-align:center}
+.chatgifs .empty{color:var(--text)}
 /* GIF picker (1.26.0) */
 #chatGifOpen{font:700 11px/1 "Segoe UI",system-ui,sans-serif;letter-spacing:.5px}
 .chatgifs{background:var(--c-0d0809);border:1px solid var(--line2);border-radius:12px;padding:10px;margin-bottom:8px;max-width:460px}
@@ -931,8 +934,9 @@ body.widemain #notice:not(:empty){top:calc(var(--head-h,110px) + 60px)}
   <section data-panel="intel" class="hidden">
     <div class="chips" id="intelPeriods">
       <button data-intel="7d">7-day average</button>
-      <button data-intel="30d" class="active">Month</button>
+      <button data-intel="month" class="active">Month</button>
       <button data-intel="all">All time</button>
+      <span id="intelMonthNav" class="monthnav"><button type="button" id="intelPrev" title="Previous month" aria-label="Previous month">‹</button><b id="intelMonthName" translate="no"></b><button type="button" id="intelNext" title="Next month" aria-label="Next month">›</button></span>
     </div>
     <div class="kpis" id="kpis"></div>
     <div class="card"><p class="label">Per system</p><div id="intelSystems" style="overflow-x:auto"></div></div>

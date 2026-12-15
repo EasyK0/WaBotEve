@@ -571,6 +571,8 @@ def read_market(path: Path) -> dict | None:
 # Intel ---------------------------------------------------------------------
 
 INTEL_PERIODS = {"7d": 7, "30d": 30, "all": None}
+# Or one calendar month in EVE time, "2026-11" (1.26.1).
+INTEL_MONTH = re.compile(r"(20\d\d)-(0[1-9]|1[0-2])")
 # A run longer than this is a forgotten Done click, not a real run time.
 MAX_RUN_SECONDS = 3 * 60 * 60
 
@@ -596,21 +598,30 @@ def intel(
     lp_per_site: dict | None = None,
 ) -> dict:
     """Run times, reports per day, ISK, busy hours and per-pilot numbers."""
-    if period not in INTEL_PERIODS:
+    month = INTEL_MONTH.fullmatch(period)
+    if month:  # the whole month, or up to now while it is still running
+        first_day = datetime(int(month[1]), int(month[2]), 1, tzinfo=UTC)
+        start = int(first_day.timestamp())
+        end = min(now, (first_day + timedelta(days=32)).replace(day=1).timestamp())
+        days = max(1.0, (end - start) / 86400)
+    elif period not in INTEL_PERIODS:
         raise ValueError("Unknown period.")
-    days = INTEL_PERIODS[period]
-    start = int(now - days * 86400) if days else 0
+    else:
+        days = INTEL_PERIODS[period]
+        start = int(now - days * 86400) if days else 0
+        end = now
+    before = end if month else 2**62  # only a month has an end
     timers = db.execute(
         "SELECT id, system, author_id, author_name, payout_at, due_at FROM timers "
-        "WHERE guild_id = ? AND payout_at >= ? ORDER BY payout_at",
-        (guild_id, start),
+        "WHERE guild_id = ? AND payout_at >= ? AND payout_at < ? ORDER BY payout_at",
+        (guild_id, start, before),
     ).fetchall()
     sites = db.execute(
         "SELECT s.system, s.status, s.finder_id, s.finder_name, s.found_at, s.claimed_at, "
         "s.claimer_id, s.claimer_name, t.payout_at "
         "FROM board_sites s LEFT JOIN timers t ON t.id = s.timer_id "
-        "WHERE s.guild_id = ? AND s.found_at >= ? ORDER BY s.found_at",
-        (guild_id, start),
+        "WHERE s.guild_id = ? AND s.found_at >= ? AND s.found_at < ? ORDER BY s.found_at",
+        (guild_id, start, before),
     ).fetchall()
     first = min(
         [row["payout_at"] for row in timers] + [row["found_at"] for row in sites], default=None
@@ -623,7 +634,7 @@ def intel(
         (guild_id, guild_id),
     ).fetchone()[0]
     first = ever if ever is not None else first
-    since_first = max(1.0, (now - first) / 86400) if first else 1.0
+    since_first = max(1.0, (end - first) / 86400) if first else 1.0
     span_days = min(days, since_first) if days else since_first
 
     def isk(system: str) -> float:
@@ -698,7 +709,11 @@ def intel(
 
     daily: dict[str, int] = {}
     # 7d and 30d reach into one more calendar day: that first part day shows too (audit 2).
-    last_days = 30 if days is None or days > 30 else days + 1
+    day_start = first_day if month else None
+    while day_start and day_start.timestamp() < end:  # every day of the month so far
+        daily[day_start.strftime("%Y-%m-%d")] = 0
+        day_start += timedelta(days=1)
+    last_days = 0 if month else 30 if days is None or days > 30 else days + 1
     for offset in range(last_days - 1, -1, -1):
         day = datetime.fromtimestamp(now - offset * 86400, UTC).strftime("%Y-%m-%d")
         daily[day] = 0

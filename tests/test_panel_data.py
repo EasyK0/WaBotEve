@@ -162,6 +162,27 @@ def test_intel_run_times_per_day_and_isk(database):
         panel_data.intel(db, GUILD, "1y", NOW, {})
 
 
+def test_intel_goes_back_month_by_month(database):
+    from datetime import UTC, datetime, timedelta
+
+    db = panel_data.connect(database)
+    today = datetime.fromtimestamp(NOW, UTC)
+    this_month = panel_data.intel(db, GUILD, today.strftime("%Y-%m"), NOW, {})
+    everything = panel_data.intel(db, GUILD, "all", NOW, {})["systems"]["all"]["done"]
+    last = (today.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
+    before = panel_data.intel(db, GUILD, last, NOW, {})
+    # Every finished site is in exactly one of the two months the test data spans.
+    done = [m["systems"]["all"]["done"] for m in (this_month, before)]
+    assert sum(done) == everything and this_month["period"] == today.strftime("%Y-%m")
+    assert len(this_month["daily"]) == today.day  # the days of the month so far
+    assert all(d["day"].startswith(last) for d in before["daily"]) and len(before["daily"]) >= 28
+    assert sum(d["done"] for d in before["daily"]) == done[1]
+    ahead = panel_data.intel(db, GUILD, "2099-01", NOW, {})
+    assert ahead["systems"]["all"]["done"] == 0 and ahead["daily"] == []
+    with pytest.raises(ValueError):
+        panel_data.intel(db, GUILD, "2026-13", NOW, {})
+
+
 @pytest.fixture
 async def viewer(database, tmp_path):
     config = {
