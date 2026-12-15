@@ -37,6 +37,7 @@ from filelock import Timeout
 from wabot import __version__, panel_chat, panel_data, panel_link, panel_map
 from wabot.desktop_support import atomic_write, json_bytes, read_config, validate_config
 from wabot.panel_names import NameCache
+from wabot.panel_ops import Ops
 from wabot.panel_push import PUSH_PINGS, PushCenter, endpoint_ok, keys_ok
 from wabot.roster_watch import (
     AUTO_ADD_KILLS,
@@ -208,6 +209,7 @@ ADMIN_PATHS = (
     "/api/admin",
     "/api/isk",
     "/api/chat-mute",
+    "/api/ops",
 )
 # The admin paths a role with the "users" right (a moderator) may use, by method.
 MODERATOR_PATHS = (
@@ -225,6 +227,15 @@ def moderator_path(method: str, path: str) -> bool:
     return any(method == m and pattern.fullmatch(path) for m, pattern in MODERATOR_PATHS)
 
 
+# Files of the Ops dashboard build (panel_static/ops): no folders but assets/, no dot files.
+OPS_FILE = re.compile(r"(?:assets/)?[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}")
+OPS_TYPES = {
+    ".html": "text/html",
+    ".js": "text/javascript",
+    ".css": "text/css",
+    ".svg": "image/svg+xml",
+    ".png": "image/png",
+}
 MAX_ISK_PER_SITE = 10_000_000_000
 # Page languages (2026-12-01). English is the page as written; the others come from
 # panel_static/i18n/<code>.json. Names are shown in their own language.
@@ -697,6 +708,7 @@ class Panel:
     answer_pushes: dict = field(default_factory=dict)  # (message id, login) -> last push
     image_bytes: dict = field(default_factory=dict)  # login -> [(time, bytes)]
     page_seen: dict = field(default_factory=dict)  # login -> last chat check from a visible page
+    ops: Ops | None = field(default=None, repr=False)  # admin Ops dashboard, made by create_app
 
     # Sessions and login. Only a hash of each token is kept, in memory and in
     # `sessions.json`, so logins survive a panel restart or update.
@@ -3033,6 +3045,8 @@ class Panel:
         name = request[PANEL_USER]
         if not request.get(PANEL_PREVIEW):  # any tab of the page checks the chat
             self.chat_seen.setdefault("page", {})[name] = (self.clock(), self.board_name(name))
+            if self.ops is not None:
+                self.ops.count_person(name)
         if request.query.get("seen") == "1":  # the page is on screen and rings by itself
             self.page_seen[name] = self.clock()
         since = request.query.get("since", "")
@@ -4911,6 +4925,30 @@ class Panel:
         self.audit(request, "saved alert admin ID")
         return web.json_response({"ok": True, "settings": settings_view(config)})
 
+    async def ops_status(self, request: web.Request) -> web.Response:
+        """Numbers for the admin Ops dashboard (admin only, see ADMIN_PATHS); create_app
+        makes self.ops together with this route."""
+        return web.json_response(await self.ops.snapshot(self.board_name(request[PANEL_USER])))
+
+    async def ops_page(self, request: web.Request) -> web.Response:
+        """The Ops dashboard page (panel_static/ops, the OpsBoard build): admins only."""
+        name = self.user(request)
+        if name is None or self.access(request, name)[0] is not None:
+            raise web.HTTPFound("/")
+        if "path" not in request.match_info:
+            raise web.HTTPFound("/ops/")
+        wanted = request.match_info["path"] or "index.html"
+        kind = OPS_TYPES.get(Path(wanted).suffix)
+        if kind is None or not OPS_FILE.fullmatch(wanted):
+            raise web.HTTPNotFound()
+        file = Path(__file__).with_name("panel_static") / "ops" / wanted
+        if not file.is_file():
+            raise web.HTTPNotFound()
+        response = web.Response(body=file.read_bytes(), content_type=kind)
+        if wanted.startswith("assets/"):  # Vite puts a hash in these names
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        return response
+
     async def favicon(self, request: web.Request) -> web.Response:
         """The red triangle of the page header, as the browser tab icon."""
         icon = Path(__file__).with_name("panel_static") / "favicon.svg"
@@ -4919,6 +4957,8 @@ class Panel:
         return response
 
     async def index(self, request: web.Request) -> web.Response:
+        if self.ops is not None:
+            self.ops.count_visit()
         page = Path(__file__).with_name("panel_static") / "index.html"
         # The script is a file of its own (no inline script, so the page's CSP can forbid
         # them, audit 2); its address carries the build, so a browser keeps it until the
@@ -5251,6 +5291,8 @@ def create_app(panel: Panel) -> web.Application:
         except Exception:
             # Never a stack trace for the visitor; the log has it (audit 2, package 6).
             LOG.exception("panel request %s %s failed", request.method, path)
+            if panel.ops is not None:
+                panel.ops.count_error()
             return error("Server error. Try again in a moment.", 500)
         if PANEL_USER in request and path != "/api/logout":
             panel.renew(request, response)
@@ -5304,9 +5346,14 @@ def create_app(panel: Panel) -> web.Application:
         await task
 
     app.cleanup_ctx.append(discord_chat)
+    panel.ops = Ops(panel)
+    app.cleanup_ctx.append(panel.ops.run)
     app.add_routes(
         [
             web.get("/", panel.index),
+            web.get("/ops", panel.ops_page),
+            web.get("/ops/{path:.*}", panel.ops_page),
+            web.get("/api/ops", panel.ops_status),
             web.get("/favicon.svg", panel.favicon),
             web.get("/favicon.ico", panel.favicon),
             web.get("/sw.js", panel.service_worker),

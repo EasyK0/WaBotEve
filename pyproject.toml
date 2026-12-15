@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "wabot"
-version = "1.19.3"
+version = "1.20.0"
 description = "Discord bot for EVE Online: site respawn timers, market reports and killmail feeds"
 license = "MIT"
 requires-python = ">=3.11"
@@ -20,7 +20,7 @@ wabot-launcher = "wabot.desktop_entry:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-wabot = ["migrations/*.sql", "assets/*.json.gz", "panel_static/*.html", "panel_static/*.svg", "panel_static/i18n/*.json", "panel_static/avatars/*.png", "panel_static/sw.js", "panel_static/app.js"]
+wabot = ["migrations/*.sql", "assets/*.json.gz", "panel_static/*.html", "panel_static/*.svg", "panel_static/i18n/*.json", "panel_static/avatars/*.png", "panel_static/sw.js", "panel_static/app.js", "panel_static/ops/*.html", "panel_static/ops/assets/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

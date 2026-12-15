@@ -1,0 +1,70 @@
+"""The admin Ops dashboard: /ops/ page and /api/ops numbers (1.20.0)."""
+
+import time
+
+from test_panel import client, files, login  # noqa: F401  (fixtures)
+
+from wabot.panel import set_user
+from wabot.panel_ops import Ops
+
+
+async def show(service):
+    return {"ActiveState": "active", "NRestarts": "2", "ActiveEnterTimestamp": "x"}
+
+
+async def test_ops_numbers_are_for_admins_only(client, files):  # noqa: F811
+    client.clock[0] = time.time()  # the audit log lines get today's date
+    assert (await client.get("/api/ops")).status == 401
+    set_user(files / "panel-auth.json", "kolega", "kolega password 1")
+    await login(client, "kolega password 1", "kolega")
+    assert (await client.get("/api/ops")).status == 403
+    await client.post("/api/logout", headers={"X-Wabot-Panel": "1"})
+    await login(client)
+    client.panel.show_status = show
+    data = await (await client.get("/api/ops")).json()
+    assert data["live"] is True and data["user"] == "admin"
+    assert [s["name"] for s in data["services"]][:4] == [
+        "Discord bot",
+        "Web panel",
+        "Caddy / HTTPS",
+        "JobScout",
+    ]
+    assert data["services"][0]["label"] == "OK" and data["services"][0]["b"] == "2 restarts"
+    assert len(data["week"]["days"]) == 7 and len(data["errorTrend"]) == 12
+    # The login above is in the audit log, so it shows as today's login and as an event.
+    assert data["week"]["logins"][-1] >= 1
+    assert any("admin: login" in e["text"] for e in data["events"])
+
+
+async def test_ops_page_opens_only_for_a_logged_in_admin(client, files):  # noqa: F811
+    page = await client.get("/ops/", allow_redirects=False)
+    assert page.status == 302 and page.headers["Location"] == "/"
+    set_user(files / "panel-auth.json", "kolega", "kolega password 1")
+    await login(client, "kolega password 1", "kolega")
+    assert (await client.get("/ops/", allow_redirects=False)).status == 302
+    await client.post("/api/logout", headers={"X-Wabot-Panel": "1"})
+    await login(client)
+    short = await client.get("/ops", allow_redirects=False)
+    assert short.status == 302 and short.headers["Location"] == "/ops/"
+    page = await client.get("/ops/")
+    assert page.status == 200 and page.content_type == "text/html"
+    for bad in ("/ops/../index.html", "/ops/.env", "/ops/assets/x.py", "/ops/a/b/c.js"):
+        assert (await client.get(bad, allow_redirects=False)).status in (302, 404), bad
+
+
+async def test_visits_and_people_are_counted_per_day(client, files):  # noqa: F811
+    await client.get("/")
+    await client.get("/")
+    await login(client)
+    await client.get("/api/chat")
+    ops = client.panel.ops
+    today = ops._today()
+    assert today["visits"] == 2 and today["people"] == ["admin"]
+    # The day counters live in the panel folder and survive a restart.
+    (files / "panel").mkdir(exist_ok=True)
+    client.panel.link_folder = files / "panel"
+    kept = Ops(client.panel)
+    kept.count_visit()
+    kept.count_person("admin")
+    kept.save()
+    assert Ops(client.panel).days == kept.days
