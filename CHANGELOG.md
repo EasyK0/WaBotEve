@@ -4,6 +4,16 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.25.0] - 2026-12-15
+
+Fixes after the second layout review:
+
+- Map: the Send button of the map chat in the side panel is whole again (the message field has its own row there). On a phone, full screen gives the whole screen to the map. On windows up to 1300 px wide the map windows start docked in the side panel instead of floating over the systems (your own choice in Windows is kept); the legend hides in a low window.
+- Home: after switching the server or the previewed role, the week's numbers are read again at once instead of showing the other server's for a minute.
+- Phones and tablets: the 7.62 table turns into cards up to 860 px, tables in Account stay on one line and scroll sideways with a shadow at the cut edge, market status pills and prices no longer break in two, long names without spaces wrap.
+- Light theme: loss and final blow frames and the damage bar are red, not indigo; the "@" counters are readable. The counter at the logo sits on its corner, counters in the icons-only sidebar show their number, and the icons have tooltips.
+- The login page no longer scrolls, an unknown address opens Home, the active sidebar entry is scrolled into view in a low window, Top pilots no longer stretches to the height of its neighbour.
+
 ## [1.24.1] - 2026-12-15
 
 - The crab badge shows only in the Live chat, not in the map chat.

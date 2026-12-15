@@ -233,7 +233,7 @@ pre.audit{max-height:40vh;height:auto}
 #listTable .c-corp .sub{display:flex;gap:4px;align-items:baseline;white-space:nowrap}#listTable .c-corp .sub>span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}#listTable .own{text-decoration:none;color:var(--text)}#listTable .c-own:hover .own{text-decoration:underline}
 #listTable .pk{font-size:11px}#listTable .pk:before{content:"// ";color:var(--red)}
 /* Phones: every pilot is a card (pilot | status, owner | last seen, ship | TZ, corporation), headers stay as sort buttons. */
-@media (max-width:700px){
+@media (max-width:860px){
 #listTable{display:block;overflow:visible}#listTable th:nth-child(n){width:auto}
 #listTable tr:first-child{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px}
 #listTable th{padding:5px 8px;border:1px solid var(--line);font-size:10px}#listTable th.on{border-color:var(--red)}
@@ -581,6 +581,21 @@ body.widemain #notice:not(:empty){top:calc(var(--head-h,110px) + 60px)}
 .chatmsg .crab svg{width:14px;height:14px}
 .chatmsg .crab.p2{--m:#aab1c2}.chatmsg .crab.p3{--m:#c8742e}
 .light .chatmsg .crab{--m:#b07c00}.light .chatmsg .crab.p2{--m:#6b7385}.light .chatmsg .crab.p3{--m:#a85a1c}
+/* After the second layout review (1.25.0) */
+@media (min-width:861px){.mapside .chatform,#mapChatSlot .chatform{flex-wrap:wrap}.mapside .chatform input[type=text],#mapChatSlot .chatform input[type=text]{order:-1;flex:1 1 100%}.mapside .chatform #chatSend,#mapChatSlot .chatform #chatSend{margin-left:auto}}
+@media (max-height:700px){.maplegend{display:none}}
+.grid2{align-items:start}.grid2>*,.chg>*{min-width:0}#liveHistory td,#liveKills td,.chg>:not(.t){overflow-wrap:anywhere}
+.status,td.n,th.n,.witem dd{white-space:nowrap}#users td{vertical-align:middle}
+.chatmsg .head{min-width:0}.chatmsg b{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.side.s-loss,.fb{border-color:var(--danger)}.dmg{background:color-mix(in srgb,var(--danger) 30%,transparent)}:root.light button.btn.danger{border-color:var(--danger)}
+#topnav .badge.at,#dock .badge.at,.homelink .badge.at{background:#f2a93b;color:#111}.light .tile .badge.at{color:#fff}.badge{white-space:nowrap}body:has(#login:not(.hidden)){min-height:0}
+.light .rk.p3{background:#a4562a;color:#fff}.light .chatmsg .crab{--m:#8a6100}
+@media (min-width:861px){.homelink .badge{position:absolute;left:34px;top:-4px;margin:0;min-width:16px;text-align:center}#topnav button,#topnav a{position:relative}#topnav .badge{left:auto}}
+@media (max-width:860px){.home{padding-bottom:56px}
+  .mapwrap:fullscreen{grid-template-rows:minmax(0,1fr)}.mapwrap:fullscreen .mapstage{height:100%}.mapwrap:fullscreen .mapside{display:none}
+  .card table:not(.kb):not(.ptab):not(#listTable){background:linear-gradient(to right,var(--card) 30%,transparent) left/40px 100% no-repeat local,linear-gradient(to left,var(--card) 30%,transparent) right/40px 100% no-repeat local,linear-gradient(to right,rgba(0,0,0,.3),transparent) left/12px 100% no-repeat scroll,linear-gradient(to left,rgba(0,0,0,.3),transparent) right/12px 100% no-repeat scroll}
+  [data-panel=account] table:not(.roles) td,[data-panel=account] table:not(.roles) th{white-space:nowrap}}
+@media (max-width:480px){.witem dl{grid-template-columns:max-content 1fr}#login{margin:24px 12px}}
 </style>
 </head>
 <body>

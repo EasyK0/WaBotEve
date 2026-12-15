@@ -11,6 +11,8 @@ function applyTheme() {
   if (button) button.textContent = light ? '☾' : '☀';
 }
 applyTheme();
+// The sidebar shows only icons on narrow windows and on the map: the name is the tooltip.
+for (const b of document.querySelectorAll('#topnav button, #topnav a')) b.title = b.lastChild.data.trim();
 const LANGS = {en: 'English', zh: '中文', ru: 'Русский'};
 const I18N = {lang: 'en', exact: new Map(), patterns: [], observer: null, loading: false};
 const I18N_ATTRS = ['placeholder', 'title', 'aria-label', 'label', 'alt'];
@@ -549,7 +551,7 @@ const chatPlaces = {};
 function openTab(name) {
   if (tab === roomTab(chatRoom) && $('#chatList').clientHeight)
     chatPlaces[chatRoom] = {top: $('#chatList').scrollTop, follow: chatFollow};
-  if (!me.admin && (name === 'bot' || name === 'settings')) name = 'home';
+  if (!$('[data-panel="' + name + '"]') || (!me.admin && (name === 'bot' || name === 'settings'))) name = 'home';
   const seenBefore = {live: storeGet(CHAT_SEEN_KEY), map: storeGet(roomKey(CHAT_SEEN_KEY, 'map'))};
   if (!canSee(name)) name = ROLE_TABS.find(t => me.tabs.includes(t)) || 'account';
   tab = name; clearNotice();
@@ -557,6 +559,7 @@ function openTab(name) {
   if (!/invite=/.test(location.hash) && location.hash !== '#' + name) history.replaceState(null, '', name === 'home' ? location.pathname : '#' + name);
   $$('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== name));
   $$('#topnav button, #dock button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
+  const current = $('#topnav button.on'); if (current) current.scrollIntoView({block: 'nearest'});
   if (name === 'bot') { logGen++; logBusy = false; logOffset = null; logFile = null; $('#log').textContent = ''; }
   if (name === 'settings') loadSettings();
   if (name === 'account' && canSee('live')) loadDiscord().catch(e => notice(e.message, 'error'));
@@ -617,7 +620,7 @@ function tabOk(which = tab) {
   if (which === tab) $('#tabError').classList.add('hidden');
 }
 // Home: the numbers above the tiles. The week's statistics are read once a minute.
-const homeWeek = {at: 0, data: null};
+const homeWeek = {at: 0, data: null, of: ''};
 function kpiSpark(values) {
   const max = Math.max(1, ...values), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   const line = document.createElementNS(svg.namespaceURI, 'path');
@@ -635,7 +638,8 @@ function homeKpi(icon, label, value, hint, chart) {
 async function homeKpis(overview) {
   const cards = [homeKpi('📡', 'Sites done today', String(overview.site.today), SYSTEMS.map(s => NAMES[s] + ' ' + overview.systems[s].today).join(' · '))];
   if (canSee('intel')) {
-    if (Date.now() - homeWeek.at > 60000) { homeWeek.data = (await viewApi('/api/intel' + qp('period=7d'))).data; homeWeek.at = Date.now(); }
+    const of = guild + '|' + (previewRole || '');  // another server or role: its own numbers
+    if (Date.now() - homeWeek.at > 60000 || homeWeek.of !== of) { homeWeek.data = (await viewApi('/api/intel' + qp('period=7d'))).data; homeWeek.at = Date.now(); homeWeek.of = of; }
     const week = homeWeek.data, all = week.systems.all, busiest = week.hours.indexOf(Math.max(...week.hours));
     const hours = el('span', {class: 'kbars'}, ...week.hours.map(v => el('i', {style: 'height:' + Math.max(8, v / Math.max(1, ...week.hours) * 100) + '%'})));
     cards.push(
@@ -3693,7 +3697,8 @@ $('#mapSplit').addEventListener('dblclick', () => { delete UI.side; $('#mapWrap'
 const MW_NAMES = {sys: 'System', chat: 'Map chat', notes: "What's happening"};
 const MW_DEFAULT = {sys: {x: 10, w: 360, h: 330}, notes: {x: 10, below: 'sys', w: 360, h: 260}, chat: {r: 10, w: 390, h: 560}};
 const mwOf = w => $(`#mapWrap .mw[data-w="${w}"]`);
-const mwFloat = () => UI.float !== false && window.innerWidth > 860;
+// Floating windows cover the map on a narrow screen: there they are the person's own choice.
+const mwFloat = () => window.innerWidth > 860 && (UI.float === true || (UI.float !== false && window.innerWidth > 1300));
 function mwState(w) { UI.widgets = UI.widgets || {}; return (UI.widgets[w] = UI.widgets[w] || {}); }
 function mwAvailable(w) { return w === 'chat' ? roomAllowed('map') : w === 'notes' ? !map.hidden : true; }
 const mwTop0 = () => { const t = $('#mapStage .maptools'); return t.offsetTop + t.offsetHeight + 8; };
@@ -3784,10 +3789,10 @@ function renderWidgetsMenu() {
     menu.append(el('label', {'data-ic': {sys: '🛰️', chat: '💬', notes: '📌'}[w]}, box, el('span', {text: MW_NAMES[w]})));
   }
   const fl = el('input', {type: 'checkbox'});
-  fl.checked = UI.float !== false; fl.disabled = window.innerWidth <= 860;
+  fl.checked = mwFloat(); fl.disabled = window.innerWidth <= 860;
   fl.onchange = () => { UI.float = fl.checked; saveUi(); applyWidgets(); renderWidgetsMenu(); };
   const reset = el('button', {type: 'button', 'data-ic': '↺', text: 'Reset layout'});
-  reset.onclick = () => { delete UI.widgets; UI.float = true; saveUi(); applyWidgets(); renderWidgetsMenu(); };
+  reset.onclick = () => { delete UI.widgets; UI.float = undefined; saveUi(); applyWidgets(); renderWidgetsMenu(); };
   menu.append(el('hr'), el('label', {}, fl, el('span', {text: 'Floating windows over the map'})), reset);
 }
 $('#mapWidgetsBtn').onclick = e => {
