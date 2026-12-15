@@ -807,7 +807,7 @@ function renderSystems() {
   const view = siteView(live.site);
   const card = $('#site'); card.textContent = '';
   card.append(
-    el('h2', {text: 'Pochven site'}),
+    el('h2', {text: 'World Ark Sites'}),
     el('div', {class: 'state', text: view.state}),
     el('div', {class: 'big ' + view.cls, text: view.big, 'data-big': 'site'}),
     el('div', {class: 'sub', text: view.sub}),
