@@ -2033,7 +2033,7 @@ async function renderGifs() {
   if (gifs.tab !== 'favs') {
     try {
       const data = await api(roomApi(chatRoom) + '/gifs' + (gifs.q ? '?q=' + encodeURIComponent(gifs.q) : ''));
-      items = data.items; empty = data.on ? 'No GIFs found.' : 'The GIF search is not set up yet. Your favourites still work.';
+      items = data.items; empty = data.on ? 'No GIFs found.' : 'GIF search is off: an admin has to add the KLIPY key under Settings first. Favourites still work.';
     } catch (e) { items = []; empty = e.message; }
   }
   if (turn !== gifs.turn) return;  // a newer search is already on its way
@@ -2155,7 +2155,7 @@ $('#discordUnlink').onclick = async () => {
 
 // Intel -----------------------------------------------------------------------
 
-let intelPeriod = '30d';
+let intelPeriod = 'month', intelMonth = new Date().toISOString().slice(0, 7);  // months follow EVE time
 function duration(seconds) {
   if (seconds === null || seconds === undefined) return '–';
   seconds = Math.round(seconds);
@@ -2788,7 +2788,10 @@ $$('#listStatus button').forEach(b => b.onclick = () => {
 });
 
 async function refreshIntel() {
-  const {data} = await viewApi('/api/intel' + qp('period=' + intelPeriod));
+  const {data} = await viewApi('/api/intel' + qp('period=' + (intelPeriod === 'month' ? intelMonth : intelPeriod)));
+  $('#intelMonthNav').classList.toggle('hidden', intelPeriod !== 'month');
+  $('#intelMonthName').textContent = new Date(intelMonth + '-01T00:00:00Z').toLocaleDateString(document.documentElement.lang || undefined, {month: 'long', year: 'numeric', timeZone: 'UTC'});
+  $('#intelNext').disabled = intelMonth >= new Date().toISOString().slice(0, 7);
   const all = data.systems.all;
   const k = $('#kpis'); k.textContent = '';
   k.append(
@@ -2837,6 +2840,13 @@ $$('#intelPeriods button').forEach(b => b.onclick = () => {
   $$('#intelPeriods button').forEach(x => x.classList.toggle('active', x === b));
   refreshIntel().then(() => tabOk('intel'), e => tabFailed(e, 'intel'));
 });
+
+for (const [id, step] of [['#intelPrev', -1], ['#intelNext', 1]]) $(id).onclick = () => {
+  const d = new Date(intelMonth + '-01T00:00:00Z');
+  d.setUTCMonth(d.getUTCMonth() + step);
+  intelMonth = d.toISOString().slice(0, 7);
+  refreshIntel().then(() => tabOk('intel'), e => tabFailed(e, 'intel'));
+};
 
 // Watchlist -------------------------------------------------------------------
 

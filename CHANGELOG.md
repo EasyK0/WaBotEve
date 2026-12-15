@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.26.1] - 2026-12-15
+
+Statistics: Month is a calendar month (EVE time) with buttons to go back month by month. The GIF window says clearly when the search has no key yet.
+
 ## [1.26.0] - 2026-12-15
 
 GIF picker in the Live and Map chat: search KLIPY (key under Settings, kept on the server), send a GIF to the chat and to Discord, star GIFs as favourites in the picker and in the chat.
