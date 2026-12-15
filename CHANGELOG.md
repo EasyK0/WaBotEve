@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.20.2] - 2026-12-15
+
+- Ops dashboard: the icons in its sidebar did nothing. They now open the panel's pages: Home, Live, Map, Killboard, 7.62 list and Settings.
+
 ## [1.20.1] - 2026-12-15
 
 - Ops dashboard: events from an earlier day show their date under the time (the list is newest first, so "09:53" under "20:18" was from today and "19:53" after it from yesterday, which looked mixed up).
