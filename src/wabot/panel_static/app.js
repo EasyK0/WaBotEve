@@ -1,6 +1,16 @@
 // Page languages (2026-12-01). The page is written in English; for 中文 and Русский the
 // words are swapped in from /i18n/<lang>.json while the page draws them. What people write
 // (chat, names, notes, forum posts) carries translate="no" and is never changed.
+// Light or dark look, kept in this browser; dark until someone picks light.
+const THEME_KEY = 'wabot.theme';
+function applyTheme() {
+  let light = false;
+  try { light = localStorage.getItem(THEME_KEY) === 'light'; } catch (e) { /* private window */ }
+  document.documentElement.classList.toggle('light', light);
+  const button = document.getElementById('themeBtn');
+  if (button) button.textContent = light ? '☾' : '☀';
+}
+applyTheme();
 const LANGS = {en: 'English', zh: '中文', ru: 'Русский'};
 const I18N = {lang: 'en', exact: new Map(), patterns: [], observer: null, loading: false};
 const I18N_ATTRS = ['placeholder', 'title', 'aria-label', 'label', 'alt'];
@@ -461,6 +471,7 @@ function applyAccess() {
   // The name stays as written; only " · admin" and " · viewing as" are page words (audit 5, 5C-4).
   $('#me').append(avatarImg(me.avatar), el('span', {text: me.username, translate: 'no'}),
     document.createTextNode(me.preview ? ' · viewing as ' + me.preview : me.admin ? ' · admin' : me.role !== 'trusted' ? ' · ' + me.role : ''));
+  $('#homeHello').replaceChildren('Welcome back, ', el('em', {text: me.username, translate: 'no'}));
   $$('.admin-only').forEach(node => node.classList.toggle('hidden', !(me.admin || (me.moderator && node.classList.contains('mod-ok')))));
   $$('button[data-tab]').forEach(b => { if (ROLE_TABS.includes(b.dataset.tab)) b.classList.toggle('hidden', !canSee(b.dataset.tab)); });
   $$('[data-needs]').forEach(node => node.classList.toggle('hidden', !canSee(node.dataset.needs)));
@@ -564,6 +575,7 @@ function openTab(name) {
 }
 $$('button[data-tab]').forEach(b => b.onclick = () => openTab(b.dataset.tab));
 $('#me').onclick = () => openTab('account');
+$('#themeBtn').onclick = () => { try { localStorage.setItem(THEME_KEY, document.documentElement.classList.contains('light') ? 'dark' : 'light'); } catch (e) { /* private mode */ } applyTheme(); };
 $('#homeLogo').onclick = ev => { ev.preventDefault(); openTab('home'); };
 
 // Skill plans: the EVE Remap Planner page, loaded only when this tab is first opened.
@@ -604,6 +616,36 @@ function tabOk(which = tab) {
   tabLoaded[which] = new Date();
   if (which === tab) $('#tabError').classList.add('hidden');
 }
+// Home: the numbers above the tiles. The week's statistics are read once a minute.
+const homeWeek = {at: 0, data: null};
+function kpiSpark(values) {
+  const max = Math.max(1, ...values), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  const line = document.createElementNS(svg.namespaceURI, 'path');
+  line.setAttribute('d', values.map((v, i) => (i ? 'L' : 'M') + (i / Math.max(1, values.length - 1) * 100) + ' ' + (30 - v / max * 27)).join(' '));
+  svg.setAttribute('viewBox', '0 0 100 30'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'kspark');
+  svg.append(line);
+  return svg;
+}
+function homeKpi(icon, label, value, hint, chart) {
+  const card = kpi(label, value, hint);
+  card.querySelector('.k').prepend(el('i', {text: icon}));
+  if (chart) card.querySelector('.v').append(chart);
+  return card;
+}
+async function homeKpis(overview) {
+  const cards = [homeKpi('📡', 'Sites done today', String(overview.site.today), SYSTEMS.map(s => NAMES[s] + ' ' + overview.systems[s].today).join(' · '))];
+  if (canSee('intel')) {
+    if (Date.now() - homeWeek.at > 60000) { homeWeek.data = (await viewApi('/api/intel' + qp('period=7d'))).data; homeWeek.at = Date.now(); }
+    const week = homeWeek.data, all = week.systems.all, busiest = week.hours.indexOf(Math.max(...week.hours));
+    const hours = el('span', {class: 'kbars'}, ...week.hours.map(v => el('i', {style: 'height:' + Math.max(8, v / Math.max(1, ...week.hours) * 100) + '%'})));
+    cards.push(
+      homeKpi('📈', 'Sites this week', String(all.done), perDay(all.done_per_day) + ' per day', kpiSpark(week.daily.map(d => d.done))),
+      homeKpi('💰', 'ISK this week', isk(all.isk_total), isk(all.isk_per_day) + ' per day'),
+      homeKpi('🕐', 'Busiest hour (EVE)', all.done ? String(busiest).padStart(2, '0') + ':00' : '–', 'sites done by hour, last 7 days', hours));
+  }
+  $('#homeKpis').replaceChildren(...cards);
+}
+
 async function refreshTab() {
   const which = tab;
   if (tabLoaded[which] === undefined) $('#tabError').classList.add('hidden');
@@ -613,6 +655,7 @@ async function refreshTab() {
       clockSkew = Date.now() / 1000 - overview.now;
       const view = siteView(overview.site);
       $('#homeLive').replaceChildren(view.state, view.cls ? '' : ' · ' + view.big);
+      await homeKpis(overview);
     }
     else if (tab === 'live') await refreshLive();
     else if (tab === 'map') await refreshMap();
