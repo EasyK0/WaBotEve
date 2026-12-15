@@ -299,6 +299,7 @@ function showLogin(expired) {
   const shared = $('#signupCode'); if (shared) shared.value = '';
   $('#chatList').textContent = ''; $('#chatOnline').classList.add('hidden'); $('#chatText').value = '';
   const below = $('#chatNewBelow'); if (below) below.classList.add('hidden');
+  $('#homeKpis').replaceChildren(); $('#homeLive').textContent = '';
   const failed = $('#tabError'); if (failed) failed.classList.add('hidden');
   dropPhoto();
   const code = $('#discordCode'); code.textContent = ''; code.classList.add('hidden');
@@ -657,6 +658,8 @@ async function refreshTab() {
       $('#homeLive').replaceChildren(view.state, view.cls ? '' : ' · ' + view.big);
       await homeKpis(overview);
     }
+    // No Live tab (or a preview of such a role): nothing of it stays on Home (1.26.5).
+    else if (tab === 'home') { $('#homeKpis').replaceChildren(); $('#homeLive').textContent = ''; }
     else if (tab === 'live') await refreshLive();
     else if (tab === 'map') await refreshMap();
     else if (tab === 'ranking') await refreshRanking();
