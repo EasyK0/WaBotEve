@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.24.1] - 2026-12-15
+
+- The crab badge shows only in the Live chat, not in the map chat.
+
 ## [1.24.0] - 2026-12-15
 
 - Chats on Discord: reactions go both ways. A reaction given on Discord shows on the same message in the web chat with the person's name (a linked account counts once), also emoji the panel does not offer itself; those can be joined on the web. A reaction given on the web shows on Discord as one reaction from the bot, which stands for everyone on the web. `o7` on the web is the salute emoji on Discord. Server (custom) emoji are skipped.

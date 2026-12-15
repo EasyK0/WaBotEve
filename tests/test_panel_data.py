@@ -388,3 +388,6 @@ async def test_the_weeks_top_pilots_wear_a_crab_in_the_chat(viewer, database):
     assert (await viewer.post("/api/chat", json={"text": "o7"}, headers=HEADERS)).status == 200
     messages = (await (await viewer.get("/api/chat")).json())["messages"]
     assert [m["crab"] for m in messages] == [1, None]
+    viewer.panel._add_chat("discord:id-Mira", "hi", room="map", shown="Mira")
+    messages = (await (await viewer.get("/api/map-chat")).json())["messages"]
+    assert [m["crab"] for m in messages] == [None]  # only the Live chat shows it
