@@ -45,6 +45,67 @@ MAP_KEEP = 600
 TEXT_MAX = 500  # the panel's own limit for a chat message
 IMAGE_MAX_BYTES = 2 * 1024 * 1024
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp")
+# GIFs (2026-12-15): a GIF file, or a GIF link from these sites, is downloaded by the bot and
+# kept by the panel like a photo, so the page never loads anything from another site.
+GIF_MAX_BYTES = 6 * 1024 * 1024
+GIF_HOSTS = re.compile(
+    r"(cdn\.discordapp\.com|media\.discordapp\.net|tenor\.com|[a-z0-9-]+\.tenor\.com"
+    r"|giphy\.com|[a-z0-9-]+\.giphy\.com)"
+)
+GIF_LINK = re.compile(r"https://[^\s<>]+")
+
+
+def gif_address(link: str) -> str | None:
+    """Where the GIF file behind a link is; None when the link is not a GIF we fetch."""
+    from urllib.parse import urlsplit
+
+    parts = urlsplit(link)
+    host = parts.hostname or ""
+    if parts.scheme != "https" or parts.port or not GIF_HOSTS.fullmatch(host):
+        return None
+    if parts.path.lower().endswith(".gif"):
+        return link
+    if host == "tenor.com" and re.fullmatch(r"(/[a-z-]+)?/view/[\w%-]+-[0-9]+", parts.path):
+        return f"https://tenor.com{parts.path}.gif"
+    found = re.fullmatch(r"/gifs/(?:[\w%-]+-)?([A-Za-z0-9]+)", parts.path)
+    if host == "giphy.com" and found:
+        return f"https://media.giphy.com/media/{found[1]}/giphy-downsized.gif"  # at most 2 MB
+    return None
+
+
+async def fetch_gif(link: str) -> bytes | None:
+    """The GIF behind a link: only from GIF_HOSTS (also after a redirect), only a real GIF,
+    at most GIF_MAX_BYTES, within 15 seconds."""
+    import aiohttp
+
+    address = gif_address(link)
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
+            for _ in range(4):
+                if address is None:
+                    return None
+                async with session.get(address, allow_redirects=False) as answer:
+                    if answer.status in (301, 302, 303, 307, 308):
+                        from urllib.parse import urljoin, urlsplit
+
+                        address = urljoin(address, answer.headers.get("Location", ""))
+                        parts = urlsplit(address)
+                        if parts.scheme != "https" or not GIF_HOSTS.fullmatch(parts.hostname or ""):
+                            return None
+                        continue
+                    if answer.status != 200 or (answer.content_length or 0) > GIF_MAX_BYTES:
+                        return None
+                    data = await answer.content.read(GIF_MAX_BYTES + 1)
+                    while len(data) <= GIF_MAX_BYTES and (more := await answer.content.read(65536)):
+                        data += more
+                    if len(data) > GIF_MAX_BYTES or data[:6] not in (b"GIF87a", b"GIF89a"):
+                        return None
+                    return data
+    except (aiohttp.ClientError, TimeoutError, ValueError):
+        return None
+    return None
+
+
 WEBHOOK_NAME = "WaBot chat"
 QUOTE_MAX = 90
 EVENT_NAME = re.compile(r"[0-9]{15}-[0-9a-f]{8}\.json")
@@ -166,10 +227,9 @@ class DiscordChat:
         text, names = self.text_of(message)
         image = None
         for attachment in message.attachments:
-            if (
-                image is None
-                and attachment.content_type in IMAGE_TYPES
-                and attachment.size <= IMAGE_MAX_BYTES
+            if image is None and (
+                (attachment.content_type in IMAGE_TYPES and attachment.size <= IMAGE_MAX_BYTES)
+                or (attachment.content_type == "image/gif" and attachment.size <= GIF_MAX_BYTES)
             ):
                 try:
                     image = await attachment.read()
@@ -177,6 +237,11 @@ class DiscordChat:
                 except discord.HTTPException:
                     pass
             text = f"{text}\n{attachment.url}".strip()  # files the panel does not keep
+        if image is None:  # a GIF sent as a link (Tenor, Giphy, a .gif file on Discord)
+            for link in GIF_LINK.findall(text)[:2]:
+                if gif_address(link) and (image := await fetch_gif(link)):
+                    text = text.replace(link, "", 1).strip()
+                    break
         if not text and image is None:
             return
         if len(text) > TEXT_MAX:

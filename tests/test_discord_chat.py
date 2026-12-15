@@ -428,3 +428,76 @@ async def test_bot_asks_discord_for_a_linked_avatar_it_has_not_seen(tmp_path):
     assert [c.kwargs["avatar_url"] for c in sent] == ["https://cdn/99.png"] * 4
     assert sent[0].kwargs["username"] == "Wheezy"
     assert chat.client.fetch_user.await_count == 1  # once a day, not per message
+
+
+# A 1x1 GIF with a loop count, a comment and bytes hidden after its end mark.
+GIF = (
+    b"GIF89a\x01\x00\x01\x00\x80\x00\x00\x00\x00\x00\xff\xff\xff"
+    b"!\xff\x0bNETSCAPE2.0\x03\x01\x00\x00\x00"
+    b"!\xfe\x06secret\x00"
+    b"!\xf9\x04\x00\x05\x00\x00\x00"
+    b",\x00\x00\x00\x00\x01\x00\x01\x00\x00\x02\x02D\x01\x00"
+    b";hidden"
+)
+
+
+def test_gif_links_are_only_fetched_from_known_sites():
+    address = panel_chat.gif_address
+    assert address("https://tenor.com/view/cat-jump-12345") == (
+        "https://tenor.com/view/cat-jump-12345.gif"
+    )
+    assert address("https://giphy.com/gifs/cat-jump-AbC123") == (
+        "https://media.giphy.com/media/AbC123/giphy-downsized.gif"
+    )
+    assert address("https://cdn.discordapp.com/attachments/1/2/a.GIF") is not None
+    assert address("https://media.tenor.com/abc/cat.gif") is not None
+    for other in (
+        "http://tenor.com/view/cat-1",
+        "https://example.com/a.gif",
+        "https://tenor.com.evil.example/a.gif",
+        "https://127.0.0.1/a.gif",
+        "https://tenor.com:8443/view/cat-1",
+        "https://cdn.discordapp.com/attachments/1/2/a.png",
+    ):
+        assert address(other) is None
+
+
+async def test_a_gif_from_discord_stays_a_gif_on_the_panel(tmp_path, monkeypatch):
+    # The bot: a GIF file, and a GIF sent as a link, both travel as the picture.
+    chat, _, _ = make_chat(tmp_path)
+    file = SimpleNamespace(
+        content_type="image/gif", size=len(GIF), read=AsyncMock(return_value=GIF), url="u"
+    )
+    await chat.on_message(discord_message(content="", attachments=[file], reference=None))
+    monkeypatch.setattr(panel_chat, "fetch_gif", AsyncMock(return_value=GIF))
+    link = "https://tenor.com/view/cat-jump-12345"
+    await chat.on_message(discord_message(id=951, content=f"lol {link}", reference=None))
+    monkeypatch.setattr(panel_chat, "fetch_gif", AsyncMock(return_value=None))  # too big, gone
+    await chat.on_message(discord_message(id=952, content=link, reference=None))
+    inbox = tmp_path / panel_chat.IN_DIR
+    events = [json.loads(p.read_text()) for p in sorted(inbox.glob("*.json"))]
+    assert [e.get("text") for e in events] == ["", "lol", link]
+    assert [bool(e.get("image_file")) for e in events] == [True, True, False]
+    assert (inbox / events[0]["image_file"]).read_bytes() == GIF
+
+    # The panel: checked by its first bytes, cleaned, kept and served as image/gif.
+    (tmp_path / "panel").mkdir()
+    client, panel, folder = await chat_client(tmp_path / "panel")
+    try:
+        await login(client, "kowal")
+        event = {"op": "send", "channel": CHAT, "message": "960", "discord_id": "5", "name": "R"}
+        panel_chat.write_event(folder / panel_chat.IN_DIR, event, image=GIF)
+        panel_chat.write_event(
+            folder / panel_chat.IN_DIR, {**event, "message": "961"}, image=GIF[:40]
+        )
+        panel.take_discord()
+        (message,) = panel.chat("live")["messages"]  # the cut-off file is not shown
+        kept = (folder / "chat-images" / message["image"]).read_bytes()
+        assert message["image"].endswith(".gif") and kept.startswith(b"GIF89a")
+        assert b"NETSCAPE2.0" in kept and b"secret" not in kept and kept.endswith(b";")
+        view = await (await client.get("/api/chat")).json()
+        answer = await client.get(view["messages"][-1]["image"])
+        assert answer.status == 200 and answer.content_type == "image/gif"
+        assert await answer.read() == kept
+    finally:
+        await client.close()
