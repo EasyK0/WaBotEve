@@ -1684,6 +1684,18 @@ $('#chatNewBelow').onclick = () => {
   const list = $('#chatList');
   list.scrollTop = list.scrollHeight; chatFollow = true; updateUnread();
 };
+// The week's top three site runners wear a crab badge with their place.
+function crabBadge(place) {
+  const line = (d, width) => svgEl('path', {d, fill: 'none', stroke: 'currentColor', 'stroke-width': width, 'stroke-linecap': 'round'});
+  const crab = svgEl('svg', {viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': 'true'},
+    svgEl('ellipse', {cx: 12, cy: 15, rx: 6.5, ry: 4.6}),
+    line('M6.5 12.5 4 9M17.5 12.5 20 9', 1.8),
+    svgEl('path', {d: 'M4.2 3.2a3.3 3.3 0 1 0 3 4.6L4.6 6.6 6.6 4.2a3.3 3.3 0 0 0-2.4-1zM19.8 3.2a3.3 3.3 0 1 1-3 4.6l2.6-1.2-2-2.4a3.3 3.3 0 0 1 2.4-1z'}),
+    line('M5.8 16 2.5 15M6.2 18 3 19.3M7.6 19.6 5.6 22M18.2 16l3.3-1M17.8 18l3.2 1.3M16.4 19.6l2 2.4', 1.5),
+    line('M10 10.8V9M14 10.8V9', 1.4));
+  return el('span', {class: 'crab p' + place, title: 'Top crab this week: place ' + place}, crab, document.createTextNode('#' + place));
+}
+
 function renderChat(data) {
   const room = chatRoom;  // the buttons below act on this room, even after a switch
   chatRooms[chatRoom].version = data.version; chatRooms[chatRoom].data = data; chatData = data;
@@ -1702,7 +1714,7 @@ function renderChat(data) {
   for (const m of data.messages) {
     const row = el('div', {class: 'chatmsg' + (m.mine ? ' mine' : '') + (m.mentions_me ? ' mention' : '') + (String(m.id) === openId ? ' open' : ''), 'data-id': String(m.id)});
     const head = el('div', {class: 'head'},
-      el('b', {text: m.name, translate: 'no'}), m.discord ? el('span', {class: 'src', text: 'Discord'}) : null,
+      el('b', {text: m.name, translate: 'no'}), m.crab ? crabBadge(m.crab) : null, m.discord ? el('span', {class: 'src', text: 'Discord'}) : null,
       el('time', {text: when(m.at), title: new Date(m.at * 1000).toLocaleString()}),
       m.edited ? el('span', {class: 'edited', text: '(edited)'}) : null);
     row.append(avatarImg(m.avatar), head);

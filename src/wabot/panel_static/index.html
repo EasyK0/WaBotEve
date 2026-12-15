@@ -576,6 +576,11 @@ body.widemain #notice:not(:empty){top:calc(var(--head-h,110px) + 60px)}
 @media (max-width:860px){.card table:not(.kb):not(.ptab):not(#listTable){display:block;overflow-x:auto}#listTable th{border-radius:99px}#blocks .kb{display:block;overflow-x:auto;table-layout:auto}#blocks .kb td:first-child{width:auto}}
 @media (max-width:480px){.kspark,.kbars{display:none}.chatform{gap:4px}.chaticon{width:32px;height:32px;font-size:15px}.chatform #chatSend{padding-left:12px;padding-right:12px}}
 @media (min-width:861px) and (max-width:1400px){.lgrid{grid-template-columns:minmax(0,1fr)}.lside{position:static;max-height:280px}}
+/* Crab badge for the week's top three (1.23.0) */
+.chatmsg .crab{--m:#f5b301;display:inline-flex;align-items:center;align-self:center;gap:3px;margin-left:-4px;padding:0 7px 0 3px;border-radius:99px;font-size:11px;font-weight:700;line-height:16px;color:var(--m);border:1px solid var(--m);background:color-mix(in srgb,var(--m) 14%,transparent)}
+.chatmsg .crab svg{width:14px;height:14px}
+.chatmsg .crab.p2{--m:#aab1c2}.chatmsg .crab.p3{--m:#c8742e}
+.light .chatmsg .crab{--m:#b07c00}.light .chatmsg .crab.p2{--m:#6b7385}.light .chatmsg .crab.p3{--m:#a85a1c}
 </style>
 </head>
 <body>
