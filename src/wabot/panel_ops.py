@@ -330,13 +330,15 @@ class Ops:
         online = self.panel._online()
         seen = self.panel.chat_seen.get("page", {})
         now = self.panel.clock()
+        avatars = self.panel.avatar_urls(seen)  # the profile pictures, as in the chat
         pilots = [
             {
                 "name": shown,
                 "where": "on the site",
                 "state": "Active" if now - at < 30 else f"Idle {int(now - at)} s",
+                "avatar": avatars.get(login),
             }
-            for _, (at, shown) in sorted(seen.items(), key=lambda kv: -kv[1][0])
+            for login, (at, shown) in sorted(seen.items(), key=lambda kv: -kv[1][0])
         ][:8]
         week = self._week(audit)
         today = self.days.get(time.strftime("%Y-%m-%d", time.gmtime()), {})
