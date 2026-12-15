@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.20.1] - 2026-12-15
+
+- Ops dashboard: events from an earlier day show their date under the time (the list is newest first, so "09:53" under "20:18" was from today and "19:53" after it from yesterday, which looked mixed up).
+
 ## [1.20.0] - 2026-12-15
 
 - New admin tile **Ops** on Home (next to Jobs): a dashboard of the server, the site and its services at `/ops/`, for panel admins only. It is the [OpsBoard](https://github.com/EasyK0/OpsBoard) page built into the panel, and the cards can be moved, resized, added, removed and renamed (the layout is kept in the browser). Light and dark theme.
