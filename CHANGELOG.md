@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.26.2] - 2026-12-15
+
+Chats: a button to jump to the newest message shows whenever the chat is scrolled up.
+
 ## [1.26.1] - 2026-12-15
 
 Statistics: Month is a calendar month (EVE time) with buttons to go back month by month. The GIF window says clearly when the search has no key yet.

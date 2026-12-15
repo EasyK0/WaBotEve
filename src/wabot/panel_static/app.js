@@ -1204,8 +1204,9 @@ function markSeen() {
   if (!chatFollow) {
     // Reading older messages: what came in below is not read yet (audit 3, M4).
     const fresh = chatData.messages.filter(m => m.id > seen && !m.mine).length;
-    below.classList.toggle('hidden', !fresh);
-    if (fresh) below.textContent = tr(fresh + ' new below ↓');
+    // Always there while scrolled up (1.26.2): one click goes back to the newest message.
+    below.classList.remove('hidden');
+    below.textContent = tr(fresh ? fresh + ' new below ↓' : 'Jump to the newest ↓');
     return;
   }
   below.classList.add('hidden');
