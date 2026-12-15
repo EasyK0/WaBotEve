@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.25.2] - 2026-12-15
+
+- Chats on Discord: GIFs from Discord's GIF search show as GIFs on the web again. Discord moved its search from Tenor to Klipy and Giphy; a Klipy link has no file address in it, so the bot now reads the file from Discord's own preview of the link (two seconds after the message) and downloads it under the same limits as before. A GIF link that stays a link is noted in the bot log.
+
 ## [1.25.1] - 2026-12-15
 
 - The running version is written next to the light / dark button (on phones: on Home).

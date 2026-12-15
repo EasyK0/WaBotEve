@@ -451,6 +451,8 @@ def test_gif_links_are_only_fetched_from_known_sites():
     )
     assert address("https://cdn.discordapp.com/attachments/1/2/a.GIF") is not None
     assert address("https://media.tenor.com/abc/cat.gif") is not None
+    assert address("https://static2.klipy.com/ii/ab/cd/x.gif") is not None
+    assert address("https://klipy.com/gifs/cat-kiss-93") is None  # read from Discord's preview
     for other in (
         "http://tenor.com/view/cat-1",
         "https://example.com/a.gif",
@@ -473,11 +475,30 @@ async def test_a_gif_from_discord_stays_a_gif_on_the_panel(tmp_path, monkeypatch
     link = "https://tenor.com/view/cat-jump-12345"
     await chat.on_message(discord_message(id=951, content=f"lol {link}", reference=None))
     monkeypatch.setattr(panel_chat, "fetch_gif", AsyncMock(return_value=None))  # too big, gone
-    await chat.on_message(discord_message(id=952, content=link, reference=None))
+    monkeypatch.setattr(panel_chat.asyncio, "sleep", AsyncMock())
+
+    def previewed(*embeds):  # the message as Discord has it a moment later
+        fetch = AsyncMock(return_value=SimpleNamespace(embeds=list(embeds)))
+        return SimpleNamespace(id=int(CHAT), fetch_message=fetch)
+
+    await chat.on_message(
+        discord_message(id=952, content=link, reference=None, channel=previewed())
+    )
+    # Klipy (Discord's GIF search since 2026): the file is named by Discord's preview.
+    klipy = "https://klipy.com/gifs/cat-kiss-93"
+    file = "https://static2.klipy.com/ii/925f/d5/bf/3wVb6J2Z.gif"
+    fetched = AsyncMock(side_effect=lambda address: GIF if address == file else None)
+    monkeypatch.setattr(panel_chat, "fetch_gif", fetched)
+    embed = SimpleNamespace(
+        url=klipy, thumbnail=SimpleNamespace(url=file), image=SimpleNamespace(url=None)
+    )
+    await chat.on_message(
+        discord_message(id=953, content=klipy, reference=None, channel=previewed(embed))
+    )
     inbox = tmp_path / panel_chat.IN_DIR
     events = [json.loads(p.read_text()) for p in sorted(inbox.glob("*.json"))]
-    assert [e.get("text") for e in events] == ["", "lol", link]
-    assert [bool(e.get("image_file")) for e in events] == [True, True, False]
+    assert [e.get("text") for e in events] == ["", "lol", link, ""]
+    assert [bool(e.get("image_file")) for e in events] == [True, True, False, True]
     assert (inbox / events[0]["image_file"]).read_bytes() == GIF
 
     # The panel: checked by its first bytes, cleaned, kept and served as image/gif.
