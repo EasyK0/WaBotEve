@@ -220,6 +220,29 @@ pre.audit{max-height:40vh;height:auto}
 .plist .left{color:var(--red);font-size:11px;margin-left:4px}
 .chg{display:flex;gap:8px;font-size:13px;padding:3px 0;border-bottom:1px solid var(--line)}.chg .t{color:var(--muted);white-space:nowrap}
 .st-active{color:var(--ok)}.st-inactive{color:var(--muted)}.st-banned{color:var(--red)}
+/* 7.62 all-pilots table: compact rows, no underlined links, owner and pack on one line. */
+#listTable{table-layout:fixed}#listTable td{vertical-align:middle;padding:7px 8px;line-height:1.3}
+#listTable th:nth-child(1){width:19%}#listTable th:nth-child(2){width:8%}#listTable th:nth-child(3){width:8%}#listTable th:nth-child(4){width:11%}#listTable th:nth-child(5){width:23%}#listTable th:nth-child(6){width:17%}#listTable th:nth-child(7){width:14%}
+#listTable td{overflow-wrap:normal;overflow:hidden}#listTable th{padding:0 8px 8px}
+#listTable tr:not(:first-child):hover td{background:var(--row)}
+#listTable a{text-decoration:none}#listTable a:hover{text-decoration:underline;color:var(--text)}
+#listTable .who2{min-width:0;line-height:1.3}#listTable .who2>a,#listTable .who2>span{min-width:0}
+#listTable .sub{margin-top:2px;min-height:0}#listTable .c-ship .sub{margin:0}
+#listTable .opk{display:flex;flex-wrap:wrap;gap:0 6px;align-items:baseline;line-height:1.3;min-width:0}#listTable .opk>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}#listTable .opk>span{max-width:100%}
+#listTable .c-corp .who2>a,#listTable .c-corp .who2>span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#listTable .c-corp img{flex:none}
+#listTable .c-corp .sub{display:flex;gap:4px;align-items:baseline;white-space:nowrap}#listTable .c-corp .sub>span:first-child{overflow:hidden;text-overflow:ellipsis;min-width:0}#listTable .own{text-decoration:none;color:var(--text)}#listTable .c-own:hover .own{text-decoration:underline}
+#listTable .pk{font-size:11px}#listTable .pk:before{content:"// ";color:var(--red)}
+/* Phones: every pilot is a card (pilot | status, owner | last seen, ship | TZ, corporation), headers stay as sort buttons. */
+@media (max-width:700px){
+#listTable{display:block;overflow:visible}#listTable th:nth-child(n){width:auto}
+#listTable tr:first-child{display:flex;flex-wrap:wrap;gap:6px;padding-bottom:10px}
+#listTable th{padding:5px 8px;border:1px solid var(--line);font-size:10px}#listTable th.on{border-color:var(--red)}
+#listTable tr:not(:first-child){display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"p s" "o l" "h t" "c c";gap:4px 12px;padding:10px 4px;border-top:1px solid var(--row)}
+#listTable td{border:0;padding:0;min-width:0}#listTable tr:not(:first-child):hover td{background:none}
+#listTable .c-pilot{grid-area:p}#listTable .c-st{grid-area:s;text-align:right}#listTable .c-own{grid-area:o}#listTable .c-seen{grid-area:l;text-align:right}
+#listTable .c-corp{grid-area:c}#listTable .c-ship{grid-area:h}#listTable .c-tz{grid-area:t;text-align:right;color:var(--muted)}
+#listTable .c-ship{white-space:nowrap}
+}
 .rgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:10px}
 .rgrid div{display:flex;align-items:center;gap:8px;font-size:13px;border:1px solid var(--row);padding:4px}
 .rgrid img{display:block;border:1px solid var(--line)}
