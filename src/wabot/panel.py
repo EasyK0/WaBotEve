@@ -31,6 +31,7 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import aiohttp
 from aiohttp import web
 from filelock import Timeout
 
@@ -113,7 +114,14 @@ CHAT_IMAGE_TYPES = {
     "webp": "image/webp",
     "gif": "image/gif",
 }
-CHAT_GIF_MAX_BYTES = 6 * 1024 * 1024  # GIFs come from Discord only (panel_chat.GIF_MAX_BYTES)
+CHAT_GIF_MAX_BYTES = 6 * 1024 * 1024  # GIFs from Discord and the picker (panel_chat.GIF_MAX_BYTES)
+# GIF picker (1.26.0): the search goes through the panel, the key never reaches a browser.
+KLIPY_API = "https://api.klipy.com/api/v1"
+KLIPY_KEY = re.compile(r"[A-Za-z0-9_-]{8,200}")
+KLIPY_FILE = re.compile(r"https://static\d*\.klipy\.com/[\w./-]{1,200}\.(?:gif|webp)")
+GIF_CACHE_SECONDS = 600
+GIF_FAVOURITES_MAX = 100
+GIF_FAVOURITES_FILE = "gif-favourites.json"
 # Avatars (2026-12-01): an uploaded picture, else the Discord avatar the bot saved, else
 # one of the AUTO_AVATARS pictures in panel_static/avatars, always the same per account.
 AVATAR_MAX_BYTES = 512 * 1024
@@ -716,6 +724,7 @@ class Panel:
     page_seen: dict = field(default_factory=dict)  # login -> last chat check from a visible page
     crabs: dict = field(default_factory=dict)  # chat user -> place among the week's top three
     crabs_at: float = 0.0
+    gif_cache: dict = field(default_factory=dict)  # (words, page) -> (time, answer)
     ops: Ops | None = field(default=None, repr=False)  # admin Ops dashboard, made by create_app
 
     # Sessions and login. Only a hash of each token is kept, in memory and in
@@ -3053,6 +3062,7 @@ class Panel:
                 "crab": self.crabs.get(m.get("user")) if room == "live" else None,
                 "ping": m.get("ping"),
                 "image": images + m["image"] if m.get("image") else None,
+                "gif": m.get("gif") if m.get("image") else None,
                 "image_gone": bool(m.get("image_gone")),
                 "mine": mine,
                 "edited": bool(m.get("edited_at")),
@@ -3542,12 +3552,16 @@ class Panel:
         reply_to = event.get("reply_to")
         if type(reply_to) is not int or not any(m["id"] == reply_to for m in chat["messages"]):
             reply_to = None
-        origin = {"channel": str(event.get("channel")), "message": str(event.get("message"))}
+        extra = {
+            "origin": {"channel": str(event.get("channel")), "message": str(event.get("message"))}
+        }
+        if image and isinstance(event.get("gif"), str) and KLIPY_FILE.fullmatch(event["gif"]):
+            extra["gif"] = event["gif"]  # where it came from, so it can be a favourite
         if login is not None:
-            self._add_chat(login, text, image, reply_to, room, extra={"origin": origin})
+            self._add_chat(login, text, image, reply_to, room, extra=extra)
         else:
             name = clean_chat_text(event.get("name"))[:40] or "Discord pilot"
-            extra = {"origin": origin, "discord": True}
+            extra["discord"] = True
             user = f"discord:{discord_id}"
             self._add_chat(user, text, image, reply_to, room, shown=name, extra=extra)
 
@@ -3577,15 +3591,10 @@ class Panel:
             del reactions[emoji]
         self._save_chat(room)
 
-    def _discord_image(self, path: Path, event: dict, room: str) -> str | None:
-        """A photo from Discord, checked and cleaned like one sent on the panel."""
-        name = event.get("image_file")
+    def _store_picture(self, data: bytes, room: str) -> str | None:
+        """A GIF or photo from outside, checked and cleaned; the stored file name."""
         folder = self._images(room)
-        if not isinstance(name, str) or folder is None:
-            return None
-        try:
-            data = (path.parent / Path(name).name).read_bytes()
-        except OSError:
+        if folder is None:
             return None
         if data[:6] in (b"GIF87a", b"GIF89a") and len(data) <= CHAT_GIF_MAX_BYTES:
             kind, data = "gif", clean_gif(data)
@@ -3603,6 +3612,18 @@ class Panel:
         folder.mkdir(parents=True, exist_ok=True)
         atomic_write(folder / file_name, data)
         return file_name
+
+    def _discord_image(self, path: Path, event: dict, room: str) -> str | None:
+        """A photo from Discord, checked and cleaned like one sent on the panel."""
+        name = event.get("image_file")
+        folder = self._images(room)
+        if not isinstance(name, str) or folder is None:
+            return None
+        try:
+            data = (path.parent / Path(name).name).read_bytes()
+        except OSError:
+            return None
+        return self._store_picture(data, room)
 
     # Web push (2026-12-01): @name and Fight / Need help pings reach people whose
     # page is minimized or closed.
@@ -3812,6 +3833,114 @@ class Panel:
             return error("The server could not save the photo.", 500)
         self._add_chat(name, text, file_name, reply_to=reply_to, room=room)
         return web.json_response(self._chat_view(request))
+
+    # GIF picker (1.26.0) ------------------------------------------------------
+
+    def gif_key(self) -> str:
+        key = self.options().get("klipy_key")
+        return key if isinstance(key, str) and KLIPY_KEY.fullmatch(key) else ""
+
+    async def gifs(self, request: web.Request) -> web.Response:
+        """GIFs for the picker: trending, or a search with `?q=`. Answers are kept for ten
+        minutes, so the same words cost one call to Klipy."""
+        key = self.gif_key()
+        if not key:
+            return web.json_response({"on": False, "items": [], "more": False})
+        words = clean_chat_text(request.query.get("q"))[:50]
+        page = request.query.get("page", "1")
+        page = int(page) if plain_number(page) and 1 <= int(page) <= 20 else 1
+        now = self.clock()
+        cached = self.gif_cache.get((words.lower(), page))
+        if cached and now - cached[0] < GIF_CACHE_SECONDS:
+            return web.json_response(cached[1])
+        if not self._spend("gifs", request[PANEL_USER], 30, 60):
+            return error("Slow down a little.", 429)
+        try:
+            payload = await klipy_search(key, words, page, request[PANEL_USER])
+        except (aiohttp.ClientError, TimeoutError, ValueError):
+            return error("The GIF search does not answer right now.", 502)
+        inner = payload.get("data") if isinstance(payload, dict) else None
+        more = bool(inner.get("has_next")) if isinstance(inner, dict) else False
+        answer = {"on": True, "items": klipy_items(payload), "more": more}
+        if len(self.gif_cache) >= 200:
+            self.gif_cache.clear()
+        self.gif_cache[(words.lower(), page)] = (now, answer)
+        return web.json_response(answer)
+
+    async def chat_gif_post(self, request: web.Request) -> web.Response:
+        """A GIF picked in the picker: the server loads it and keeps it like a chat photo,
+        so Discord gets it as a file too."""
+        room = self._room(request)
+        name = request[PANEL_USER]
+        refused = self._chat_guard(request)
+        if refused:
+            return refused
+        body = await json_body(request)
+        url = body.get("url")
+        if not isinstance(url, str) or not KLIPY_FILE.fullmatch(url):
+            return error("Unknown GIF.", 400)
+        reply_to = self._reply_to(body.get("reply_to"), room)
+        if isinstance(reply_to, web.Response):
+            return reply_to
+        if not self._spend("gif-send", name, 60, 86400):
+            return error("You sent many GIFs today. Try again tomorrow.", 429)
+        if not self._chat_slot(name):
+            return error("Slow down a little: at most 20 messages a minute.", 429)
+        data = await panel_chat.fetch_gif(url)
+        file_name = self._store_picture(data, room) if data else None
+        if file_name is None:
+            return error("This GIF could not be loaded.", 502)
+        self._add_chat(name, "", file_name, reply_to=reply_to, room=room, extra={"gif": url})
+        return web.json_response(self._chat_view(request))
+
+    def _gif_favourites(self, name: str) -> list:
+        if self.link_folder is None:
+            return []
+        mine = panel_link.read_json(self.link_folder / GIF_FAVOURITES_FILE).get(name)
+        return mine if isinstance(mine, list) else []
+
+    async def gif_favourites(self, request: web.Request) -> web.Response:
+        return web.json_response({"items": self._gif_favourites(request[PANEL_USER])})
+
+    async def gif_favourite_put(self, request: web.Request) -> web.Response:
+        """{"gif", "preview", "w", "h", "on"}: the star on a GIF, per account."""
+        if request.get(PANEL_PREVIEW):
+            return error("Preview: this role cannot do this.", 403)
+        if self.link_folder is None:
+            return error("Favourites cannot be saved here.", 500)
+        body = await json_body(request)
+        gif, preview = body.get("gif"), body.get("preview") or body.get("gif")
+        if not all(isinstance(u, str) and KLIPY_FILE.fullmatch(u) for u in (gif, preview)):
+            return error("Unknown GIF.", 400)
+        name = request[PANEL_USER]
+        mine = [e for e in self._gif_favourites(name) if e.get("gif") != gif]
+        if body.get("on") is not False:
+            side = [
+                v if type(v) is int and 0 < v <= 4000 else 0 for v in (body.get("w"), body.get("h"))
+            ]
+            mine.insert(0, {"gif": gif, "preview": preview, "w": side[0], "h": side[1]})
+        path = self.link_folder / GIF_FAVOURITES_FILE
+        everyone = panel_link.read_json(path)
+        everyone[name] = mine[:GIF_FAVOURITES_MAX]
+        atomic_write(path, json_bytes(everyone))
+        return web.json_response({"items": everyone[name]})
+
+    async def gif_key_get(self, request: web.Request) -> web.Response:
+        return web.json_response({"set": bool(self.gif_key())})
+
+    async def gif_key_put(self, request: web.Request) -> web.Response:
+        """The Klipy API key for the GIF picker; empty turns the picker off."""
+        key = (await json_body(request)).get("key")
+        if not isinstance(key, str) or (key.strip() and not KLIPY_KEY.fullmatch(key.strip())):
+            return error("This does not look like a Klipy API key.", 400)
+        if self.options_path is None:
+            return error("Panel settings cannot be saved here.", 500)
+        options = self.options()
+        options["klipy_key"] = key.strip()
+        atomic_write(self.options_path, json_bytes(options))
+        self.gif_cache.clear()
+        self.audit(request, "saved the GIF search key")
+        return await self.gif_key_get(request)
 
     @staticmethod
     async def _read_photo(request: web.Request) -> bytes | web.Response:
@@ -5187,6 +5316,63 @@ def image_size(data: bytes, kind: str) -> tuple[int, int] | None:
     return None
 
 
+async def klipy_search(key: str, words: str, page: int, user: str) -> dict:
+    """Klipy's answer for a search, or what is trending when there are no words."""
+    params = {
+        "per_page": "24",
+        "page": str(page),
+        "rating": "pg-13",
+        # Klipy wants an id per person; a hash, so no login name leaves the server.
+        "customer_id": hashlib.sha256(user.encode()).hexdigest()[:16],
+    }
+    if words:
+        params["q"] = words
+    address = f"{KLIPY_API}/{key}/gifs/{'search' if words else 'trending'}"
+    async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+        async with session.get(address, params=params, allow_redirects=False) as answer:
+            answer.raise_for_status()
+            return await answer.json(content_type=None)
+
+
+def klipy_items(payload) -> list[dict]:
+    """What the picker shows of a Klipy answer: a small moving preview and the GIF to
+    send. Rows without both (adverts, other shapes) are left out."""
+
+    def pick(files, sizes, kinds) -> dict | None:
+        for size in sizes:
+            for kind in kinds:
+                entry = files.get(size) if isinstance(files, dict) else None
+                entry = entry.get(kind) if isinstance(entry, dict) else None
+                if isinstance(entry, dict) and isinstance(entry.get("url"), str):
+                    if KLIPY_FILE.fullmatch(entry["url"]):
+                        return entry
+        return None
+
+    rows = payload.get("data") if isinstance(payload, dict) else None
+    rows = rows.get("data") if isinstance(rows, dict) else None
+    items = []
+    for row in rows if isinstance(rows, list) else []:
+        files = row.get("file") if isinstance(row, dict) else None
+        small = pick(files, ("sm", "xs", "md"), ("webp", "gif"))
+        full = pick(files, ("md", "sm", "hd"), ("gif",))
+        if small is None or full is None:
+            continue
+        side = [
+            v if type(v) is int and 0 < v <= 4000 else 0
+            for v in (small.get("width"), small.get("height"))
+        ]
+        items.append(
+            {
+                "gif": full["url"],
+                "preview": small["url"],
+                "w": side[0],
+                "h": side[1],
+                "title": clean_chat_text(row.get("title"))[:80],
+            }
+        )
+    return items
+
+
 def image_kind(data: bytes) -> str | None:
     """The photo's type from its first bytes, never from what the browser says."""
     if data.startswith(b"\xff\xd8\xff"):
@@ -5435,7 +5621,9 @@ def create_app(panel: Panel) -> web.Application:
             response.headers["Content-Security-Policy"] = AVATAR_CSP
         else:
             response.headers["Content-Security-Policy"] = (
-                "default-src 'self'; img-src 'self' blob: https://images.evetech.net; "
+                "default-src 'self'; "
+                # *.klipy.com: the small previews in the GIF picker (1.26.0).
+                "img-src 'self' blob: https://images.evetech.net https://*.klipy.com; "
                 "script-src 'self'; object-src 'none'; base-uri 'none'; "
                 "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; "
                 # Skill plans tab: the EVE Remap Planner page inside a frame.
@@ -5553,6 +5741,10 @@ def create_app(panel: Panel) -> web.Application:
             web.post("/api/map-chat/{message_id}/react", panel.chat_react),
             web.post("/api/map-chat/{message_id}/answer", panel.chat_answer),
             web.post("/api/map-chat/image", panel.chat_image_post),
+            web.get("/api/map-chat/gifs", panel.gifs),
+            web.post("/api/map-chat/gif", panel.chat_gif_post),
+            web.get("/api/map-chat/gif-favourites", panel.gif_favourites),
+            web.put("/api/map-chat/gif-favourites", panel.gif_favourite_put),
             web.post("/api/map-chat/clear", panel.map_chat_clear),
             web.get("/api/map-chat/image/{name}", panel.chat_image_get),
             web.get("/i18n/{lang}.json", panel.i18n),
@@ -5560,11 +5752,17 @@ def create_app(panel: Panel) -> web.Application:
             web.put("/api/users/{username}/lang", panel.set_user_lang),
             web.get("/api/chat", panel.chat_get),
             web.post("/api/chat", panel.chat_post),
+            web.get("/api/admin-gifs", panel.gif_key_get),
+            web.put("/api/admin-gifs", panel.gif_key_put),
             web.delete("/api/chat/{message_id}", panel.chat_delete),
             web.put("/api/chat/{message_id}", panel.chat_edit),
             web.post("/api/chat/{message_id}/react", panel.chat_react),
             web.put("/api/chat-mute/{username}", panel.chat_mute),
             web.post("/api/chat/image", panel.chat_image_post),
+            web.get("/api/chat/gifs", panel.gifs),
+            web.post("/api/chat/gif", panel.chat_gif_post),
+            web.get("/api/chat/gif-favourites", panel.gif_favourites),
+            web.put("/api/chat/gif-favourites", panel.gif_favourite_put),
             web.get("/api/chat/image/{name}", panel.chat_image_get),
             web.get("/api/map", panel.map_get),
             web.post("/api/map/notes", panel.map_note_post),

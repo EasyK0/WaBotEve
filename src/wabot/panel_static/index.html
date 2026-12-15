@@ -603,6 +603,18 @@ body.widemain #notice:not(:empty){top:calc(var(--head-h,110px) + 60px)}
 @media (min-width:1151px){body.widemain #appVersion{left:16px;bottom:22px;width:64px;text-align:center;font-size:10px}body.widemain #themeBtn{bottom:40px}body.widemain #topnav{border-bottom-width:92px}}
 @media (max-width:860px){#appVersion{display:none;left:auto;right:62px;bottom:calc(96px + env(safe-area-inset-bottom));color:var(--muted)}
   body:has(#app:not(.hidden) [data-panel=home]:not(.hidden)) #appVersion{display:block}}
+
+/* GIF picker (1.26.0) */
+#chatGifOpen{font:700 11px/1 "Segoe UI",system-ui,sans-serif;letter-spacing:.5px}
+.chatgifs{background:var(--c-0d0809);border:1px solid var(--line2);border-radius:12px;padding:10px;margin-bottom:8px;max-width:460px}
+.chatgifs input[type=text]{width:100%;margin-bottom:8px}.chatgifs .chips{margin-bottom:8px}.chatgifs .by{margin:6px 0 0;text-align:right}
+#gifGrid{max-height:300px;overflow-y:auto}.gifcols{columns:2;column-gap:8px}
+.giftile{position:relative;break-inside:avoid;margin-bottom:8px;cursor:pointer;border-radius:10px;overflow:hidden;background:var(--line2)}
+.giftile img{display:block;width:100%}
+.chatmsg .pic.fav{position:relative;width:fit-content;max-width:100%}
+.gifstar{position:absolute;top:6px;right:6px;width:28px;height:28px;padding:0;border-radius:50%;border:0;background:rgba(0,0,0,.62);color:#fff;font-size:15px;line-height:1;cursor:pointer;opacity:0}
+.giftile:hover .gifstar,.chatmsg .pic:hover .gifstar,.gifstar.on,.gifstar:focus-visible{opacity:1}.gifstar.on{color:#f5c542}
+@media (hover:none){.gifstar{opacity:1}}
 </style>
 </head>
 <body>
@@ -707,6 +719,12 @@ body.widemain #notice:not(:empty){top:calc(var(--head-h,110px) + 60px)}
       <p id="chatMuted" class="chatmuted hidden">An admin has muted you in the chat. You can still read it.</p>
       <div id="chatSuggest" translate="no" class="chatsuggest hidden" role="listbox" aria-label="Emoji suggestions"></div>
       <div id="chatEmoji" translate="no" class="chatemoji hidden" role="dialog" aria-label="Emoji"></div>
+      <div id="chatGifs" class="chatgifs hidden" role="dialog" aria-label="GIFs">
+        <input id="gifSearch" type="text" maxlength="50" autocomplete="off" placeholder="Search GIFs" aria-label="Search GIFs">
+        <div class="chips" id="gifTabs"><button type="button" data-gifs="trending" class="active">Trending</button><button type="button" data-gifs="favs">★ Favourites</button></div>
+        <div id="gifGrid"></div>
+        <p class="muted small by" translate="no">Powered by KLIPY</p>
+      </div>
       <div id="chatSound" class="chatpings chatsound hidden" role="dialog" aria-label="Sounds and notifications">
         <p class="pinghead" data-ic="🔊">Sounds on this browser</p>
         <label><input type="checkbox" id="sndAt"> @your name (chime)</label>
@@ -739,6 +757,7 @@ body.widemain #notice:not(:empty){top:calc(var(--head-h,110px) + 60px)}
       <form id="chatForm" class="chatform">
         <button type="button" class="chaticon" id="chatEmojiOpen" title="Emoji" aria-label="Emoji">😀</button>
         <button type="button" class="chaticon" id="chatPhoto" title="Send a photo (or paste one with Ctrl+V)" aria-label="Send a photo">📎</button>
+        <button type="button" class="chaticon" id="chatGifOpen" title="GIFs" aria-label="GIFs" translate="no">GIF</button>
         <button type="button" class="chaticon hidden" id="chatPingOpen" title="Intel pings" aria-label="Intel pings">📡</button>
         <button type="button" class="chaticon" id="chatSoundOpen" title="Sounds and notifications" aria-label="Sounds and notifications">🔔</button>
         <input id="chatFile" type="file" accept="image/*" class="hidden">
@@ -986,6 +1005,11 @@ body.widemain #notice:not(:empty){top:calc(var(--head-h,110px) + 60px)}
       <label for="rosterText" style="margin-top:14px">Extra names, one per line (added to the forum list)</label>
       <textarea id="rosterText" rows="6" spellcheck="false" style="width:100%"></textarea>
       <div class="row" style="margin-top:12px"><button class="btn" id="saveRoster">Save list</button><span class="muted small" id="rosterCount"></span></div>
+    </div>
+    <div class="card">
+      <p class="label">GIFs in the chats</p>
+      <p class="muted small">The GIF button in the chats searches KLIPY. It needs a free API key from partner.klipy.com. The key stays on the server. Empty = the button only shows favourites.</p>
+      <div class="row"><input id="gifKey" type="text" autocomplete="off" spellcheck="false" aria-label="KLIPY API key" style="flex:1;min-width:200px"><button class="btn" id="saveGifKey">Save</button></div>
     </div>
     <div class="card">
       <p class="label">Payout per site · for Intel</p>

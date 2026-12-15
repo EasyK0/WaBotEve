@@ -1739,7 +1739,9 @@ function renderChat(data) {
       const img = el('img', {src: m.image, alt: 'Photo from ' + m.name, loading: 'lazy'});
       img.onload = () => { if (stick) list.scrollTop = list.scrollHeight; };
       img.onclick = () => openPhoto(m.image);
-      row.append(el('div', {class: 'pic'}, img));
+      const pic = el('div', {class: 'pic'}, img);
+      if (m.gif) { pic.classList.add('fav'); pic.append(gifStar({gif: m.gif, preview: m.gif})); loadFavs(); }
+      row.append(pic);
     } else if (m.image_gone && m.text) row.append(el('div', {class: 'pic gone', text: 'Photo removed after 30 days'}));
     if (m.reactions.length) {
       row.append(el('div', {class: 'reacts'}, ...m.reactions.map(r => {
@@ -1802,7 +1804,7 @@ function renderChat(data) {
   if (stick) { list.scrollTop = list.scrollHeight; chatFollow = true; }
   else if (shown) list.scrollTop = before;  // rebuilding the list must not move what is being read
   $('#chatMuted').classList.toggle('hidden', !data.muted);
-  for (const id of ['#chatText', '#chatSend', '#chatPhoto', '#chatEmojiOpen', '#chatPingOpen']) $(id).disabled = !!data.muted;
+  for (const id of ['#chatText', '#chatSend', '#chatPhoto', '#chatGifOpen', '#chatEmojiOpen', '#chatPingOpen']) $(id).disabled = !!data.muted;
   if (data.online) renderOnline(data.online, data.online_avatars);
   pingMentions(); updateUnread(); renderBell();
   if (chatRoom === 'map') { drawPings(); noticeAnswers(data); }
@@ -1968,7 +1970,7 @@ $('#chatText').addEventListener('keydown', ev => {
   else if (ev.key === 'Escape') { suggest.list = []; renderSuggest(); }
 });
 $('#chatText').addEventListener('blur', () => setTimeout(() => { suggest.list = []; renderSuggest(); }, 150));
-$('#chatEmojiOpen').onclick = () => { const box = $('#chatEmoji'); box.classList.toggle('hidden'); $('#chatEmojiOpen').classList.toggle('on', !box.classList.contains('hidden')); $('#chatPings').classList.add('hidden'); $('#chatPingOpen').classList.remove('on'); };
+$('#chatEmojiOpen').onclick = () => { closeGifs(); const box = $('#chatEmoji'); box.classList.toggle('hidden'); $('#chatEmojiOpen').classList.toggle('on', !box.classList.contains('hidden')); $('#chatPings').classList.add('hidden'); $('#chatPingOpen').classList.remove('on'); };
 $('#chatForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const input = $('#chatText'), text = input.value.trim();
@@ -1998,6 +2000,95 @@ $('#chatForm').addEventListener('submit', async (event) => {
   } catch (e) { notice(e.message, 'error'); }
   chatSending = false; $('#chatSend').disabled = false; input.focus();
 });
+
+// GIF picker (1.26.0): search and favourites; the server loads the chosen GIF itself.
+const gifs = {tab: 'trending', q: '', favs: [], loaded: false, timer: null, turn: 0};
+const isFav = gif => gifs.favs.some(f => f.gif === gif);
+function paintStars() {
+  for (const b of $$('.gifstar')) { const on = isFav(b.dataset.gif); b.classList.toggle('on', on); b.title = tr(on ? 'Remove from favourites' : 'Add to favourites'); }
+}
+function loadFavs() {
+  if (gifs.loaded) return Promise.resolve();
+  gifs.loaded = true;
+  return api(roomApi(chatRoom) + '/gif-favourites').then(d => { gifs.favs = d.items; paintStars(); }, () => { gifs.loaded = false; });
+}
+function gifStar(item) {
+  const b = el('button', {type: 'button', class: 'gifstar', text: '★'});
+  b.dataset.gif = item.gif;
+  if (isFav(item.gif)) b.classList.add('on');
+  b.title = tr(isFav(item.gif) ? 'Remove from favourites' : 'Add to favourites');
+  b.onclick = async ev => {
+    ev.stopPropagation();
+    try {
+      gifs.favs = (await api(roomApi(chatRoom) + '/gif-favourites', {method: 'PUT', body: {gif: item.gif, preview: item.preview, w: item.w, h: item.h, on: !isFav(item.gif)}})).items;
+      paintStars();
+      if (gifs.tab === 'favs' && !$('#chatGifs').classList.contains('hidden')) renderGifs();
+    } catch (e) { notice(e.message, 'error'); }
+  };
+  return b;
+}
+async function renderGifs() {
+  const turn = ++gifs.turn, grid = $('#gifGrid');
+  let items = gifs.favs, empty = 'No favourites yet. Point at a GIF and press the star.';
+  if (gifs.tab !== 'favs') {
+    try {
+      const data = await api(roomApi(chatRoom) + '/gifs' + (gifs.q ? '?q=' + encodeURIComponent(gifs.q) : ''));
+      items = data.items; empty = data.on ? 'No GIFs found.' : 'The GIF search is not set up yet. Your favourites still work.';
+    } catch (e) { items = []; empty = e.message; }
+  }
+  if (turn !== gifs.turn) return;  // a newer search is already on its way
+  grid.textContent = '';
+  if (!items.length) { grid.append(el('p', {class: 'empty', text: empty})); return; }
+  const cols = el('div', {class: 'gifcols'});  // the columns sit inside the scrolling box
+  grid.append(cols);
+  for (const item of items) {
+    const tile = el('div', {class: 'giftile'}, el('img', {src: item.preview, alt: item.title || 'GIF', loading: 'lazy', style: item.w && item.h ? 'aspect-ratio:' + item.w + '/' + item.h : ''}), gifStar(item));
+    tile.onclick = () => sendGif(item.gif);
+    cols.append(tile);
+  }
+  paintStars();
+}
+function closeGifs() { $('#chatGifs').classList.add('hidden'); $('#chatGifOpen').classList.remove('on'); }
+async function sendGif(url) {
+  if (chatSending) return;
+  chatSending = true;
+  const room = chatRoom, body = {url};
+  if (chatMode && chatMode.kind === 'reply') body.reply_to = chatMode.message.id;
+  try {
+    if (chatAnswer(room, await api(roomApi(room) + '/gif', {method: 'POST', body}))) setChatMode(null);
+    closeGifs();
+  } catch (e) { notice(e.message, 'error'); }
+  chatSending = false;
+}
+$('#chatGifOpen').onclick = async () => {
+  const box = $('#chatGifs'), open = box.classList.contains('hidden');
+  box.classList.toggle('hidden', !open); $('#chatGifOpen').classList.toggle('on', open);
+  $('#chatEmoji').classList.add('hidden'); $('#chatEmojiOpen').classList.remove('on');
+  if (!open) return;
+  await loadFavs();
+  renderGifs(); $('#gifSearch').focus();
+};
+$('#gifSearch').addEventListener('input', () => {
+  clearTimeout(gifs.timer);
+  gifs.timer = setTimeout(() => {
+    gifs.q = $('#gifSearch').value.trim(); gifs.tab = 'trending';
+    $$('#gifTabs button').forEach(x => x.classList.toggle('active', x.dataset.gifs === 'trending'));
+    renderGifs();
+  }, 400);
+});
+$('#gifSearch').addEventListener('keydown', ev => { if (ev.key === 'Escape') closeGifs(); });
+$$('#gifTabs button').forEach(b => b.onclick = () => {
+  gifs.tab = b.dataset.gifs;
+  $$('#gifTabs button').forEach(x => x.classList.toggle('active', x === b));
+  renderGifs();
+});
+$('#saveGifKey').onclick = async () => {
+  try {
+    const saved = await api('/api/admin-gifs', {method: 'PUT', body: {key: $('#gifKey').value}});
+    $('#gifKey').value = ''; $('#gifKey').placeholder = tr(saved.set ? 'A key is saved' : 'No key yet');
+    notice(saved.set ? 'GIF search key saved.' : 'GIF search is off.');
+  } catch (e) { notice(e.message, 'error'); }
+};
 
 // Discord link ------------------------------------------------------------------
 
@@ -2955,6 +3046,7 @@ async function loadSettings() {
     state.textContent = ' ' + (f.error ? f.error : f.fetched_at ? 'Last read ' + when(f.fetched_at) + ': ' + f.posts.length + ' posts.' : f.channel_id ? 'Waiting for the bot…' : 'No forum set.');
   }).catch(() => {});
   try {
+    api('/api/admin-gifs').then(g => { $('#gifKey').placeholder = tr(g.set ? 'A key is saved' : 'No key yet'); }, () => {});
     const payout = await api('/api/isk');
     for (const n of SYSTEMS) {
       $('#isk' + NAMES[n]).value = payout.isk_per_site[n] !== undefined ? payout.isk_per_site[n].toLocaleString('en-US') : '';
