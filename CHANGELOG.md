@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.26.5] - 2026-12-15
+
+Home: the numbers of a role with Live no longer stay on the page when the view changes to a role without it (View as, or another account in the same window).
+
 ## [1.26.4] - 2026-12-15
 
 Chats: coming back to the tab always lands on the newest message (it used to stop at the first unread one or at the old reading place) and stays there while pictures load.
