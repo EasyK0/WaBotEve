@@ -63,7 +63,7 @@ def gif_address(link: str) -> str | None:
     host = parts.hostname or ""
     if parts.scheme != "https" or parts.port or not GIF_HOSTS.fullmatch(host):
         return None
-    if parts.path.lower().endswith(".gif"):
+    if parts.path.lower().endswith((".gif", ".webp")):  # WebP: Klipy's moving picture
         return link
     if host == "tenor.com" and re.fullmatch(r"(/[a-z-]+)?/view/[\w%-]+-[0-9]+", parts.path):
         return f"https://tenor.com{parts.path}.gif"
@@ -96,7 +96,10 @@ async def fetch_gif(link: str) -> bytes | None:
                     data = await answer.content.read(GIF_MAX_BYTES + 1)
                     while len(data) <= GIF_MAX_BYTES and (more := await answer.content.read(65536)):
                         data += more
-                    if len(data) > GIF_MAX_BYTES or data[:6] not in (b"GIF87a", b"GIF89a"):
+                    webp = data[:4] == b"RIFF" and data[8:12] == b"WEBP"
+                    if len(data) > (IMAGE_MAX_BYTES if webp else GIF_MAX_BYTES):
+                        return None
+                    if not webp and data[:6] not in (b"GIF87a", b"GIF89a"):
                         return None
                     return data
     except (aiohttp.ClientError, TimeoutError, ValueError):
@@ -203,19 +206,29 @@ class DiscordChat:
         return text, names
 
     async def preview_gif(self, message) -> tuple[bytes | None, str]:
-        """The GIF of Discord's preview of a link (it comes a moment after the message):
-        its picture when that is a .gif on one of GIF_HOSTS."""
-        await asyncio.sleep(2)
-        try:
-            message = await message.channel.fetch_message(message.id)
-        except discord.HTTPException:
-            return None, ""
-        for embed in message.embeds:
-            for part in (embed.thumbnail, embed.image):
+        """The moving picture of Discord's preview of a link (it comes a moment after the
+        message): a .gif or .webp on one of GIF_HOSTS. What was found is noted in the log."""
+        fresh = message
+        for wait in (2, 3):
+            await asyncio.sleep(wait)
+            try:
+                fresh = await message.channel.fetch_message(message.id)
+            except discord.HTTPException as exc:
+                log.info("GIF preview could not be read (%s)", type(exc).__name__)
+                return None, ""
+            if fresh.embeds:
+                break
+        seen = []
+        for embed in fresh.embeds:
+            for part in (embed.thumbnail, embed.image, embed.video):
                 address = getattr(part, "url", None)
-                if address and gif_address(address) == address:
-                    if image := await fetch_gif(address):
-                        return image, embed.url or ""
+                if not address:
+                    continue
+                parts = urlsplit(address)
+                seen.append(f"{embed.type} {parts.hostname}{Path(parts.path).suffix}")
+                if gif_address(address) == address and (image := await fetch_gif(address)):
+                    return image, embed.url or ""
+        log.info("GIF preview without a picture to keep: %s", ", ".join(seen) or "no preview")
         return None, ""
 
     async def save_avatar(self, author) -> None:
@@ -266,8 +279,6 @@ class DiscordChat:
                 image, page = await self.preview_gif(message)
                 if image is not None:
                     text = text.replace(page if page in text else links[0], "", 1).strip()
-                else:
-                    log.info("A GIF link stays a link: %s", urlsplit(links[0]).hostname)
         if not text and image is None:
             return
         if len(text) > TEXT_MAX:
