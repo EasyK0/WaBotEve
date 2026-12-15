@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.25.4] - 2026-12-15
+
+Statistics periods are named 7-day average, Month and All time.
+
 ## [1.25.3] - 2026-12-15
 
 - Chats on Discord, GIFs from Discord's search (Klipy): the bot waits for Discord's preview a second time when it is not there yet, also takes Klipy's moving WebP picture, and writes to the bot log what the preview held when no picture could be kept.
