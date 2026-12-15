@@ -10,9 +10,13 @@ from dataclasses import dataclass
 import aiohttp
 import discord
 
+from . import __version__
 from .formatting import timer_values
 from .messages import MessageSettings
 from .models import GRACE_SECONDS, Timer
+
+# The form Discord asks bots to send: DiscordBot ($url, $versionNumber).
+USER_AGENT = f"DiscordBot (https://github.com/EasyK0/WaBotEve, {__version__})"
 
 MISSING_MENTION_WARNING = "Mention Everyone permission was lost; reminder sent without a mention."
 
@@ -190,7 +194,7 @@ class DiscordReminderSender:
         if self._session is None:
             self._session = aiohttp.ClientSession(
                 timeout=aiohttp.ClientTimeout(total=20, connect=5),
-                headers={"Authorization": f"Bot {self._token}", "User-Agent": "Wabot/1.0"},
+                headers={"Authorization": f"Bot {self._token}", "User-Agent": USER_AGENT},
             )
 
         # aiohttp does not automatically retry POST. Do not use channel.send():
