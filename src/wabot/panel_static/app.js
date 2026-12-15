@@ -546,12 +546,7 @@ $('#saveRoles').onclick = async () => {
   } catch (e) { notice(e.message, 'error'); }
 };
 
-// Where the chat was being read when its tab was left (audit 2): back to the same place
-// when nothing new came in the meantime.
-const chatPlaces = {};
 function openTab(name) {
-  if (tab === roomTab(chatRoom) && $('#chatList').clientHeight)
-    chatPlaces[chatRoom] = {top: $('#chatList').scrollTop, follow: chatFollow};
   if (!$('[data-panel="' + name + '"]') || (!me.admin && (name === 'bot' || name === 'settings'))) name = 'home';
   const seenBefore = {live: storeGet(CHAT_SEEN_KEY), map: storeGet(roomKey(CHAT_SEEN_KEY, 'map'))};
   if (!canSee(name)) name = ROLE_TABS.find(t => me.tabs.includes(t)) || 'account';
@@ -1666,24 +1661,17 @@ function placeChat(seen) {
   const firstNew = data && data.messages.find(m => m.id > seen && !m.mine);
   chatNewFrom = firstNew ? firstNew.id : 0;
   if (data) renderChat(data);
-  let placed = -1;
-  const back = !firstNew && chatPlaces[chatRoom] && !chatPlaces[chatRoom].follow ? chatPlaces[chatRoom] : null;
-  delete chatPlaces[chatRoom];
-  const put = () => {
-    const mark = list.querySelector('.newline');
-    if (back) { list.scrollTop = back.top; chatFollow = false; }
-    else if (mark) {
-      list.scrollTop = mark.getBoundingClientRect().top - list.getBoundingClientRect().top + list.scrollTop - 4;
-      chatFollow = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
-    } else { list.scrollTop = list.scrollHeight; chatFollow = true; }
-    placed = list.scrollTop;
-  };
-  // Again a moment later: avatars and photos change the height while they load.
-  requestAnimationFrame(put);
-  for (const ms of [300, 900]) setTimeout(() => { if (list.scrollTop === placed) put(); }, ms);
+  // Always the newest message (1.26.4); unread ones keep their "New messages" line above.
+  // For a few seconds the list holds on to the bottom while avatars and photos load.
+  chatFollow = true; chatPin = Date.now() + 4000;
+  const put = () => { list.scrollTop = list.scrollHeight; };
+  requestAnimationFrame(put); setTimeout(() => { if (Date.now() < chatPin) put(); }, 300);
 }
+let chatPin = 0;  // until when the chat holds on to the bottom; any scrolling by hand ends it
+for (const ev of ['wheel', 'touchstart', 'mousedown', 'keydown']) $('#chatList').addEventListener(ev, () => { chatPin = 0; }, {passive: true});
 $('#chatList').addEventListener('scroll', () => {
   const list = $('#chatList'), was = chatFollow;
+  if (Date.now() < chatPin && list.clientHeight) { list.scrollTop = list.scrollHeight; return; }
   if (list.clientHeight) chatFollow = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
   if (chatFollow !== was) updateUnread();  // reached the bottom: now it is read
 }, {passive: true});
@@ -1738,7 +1726,7 @@ function renderChat(data) {
     else if (m.image_gone) row.append(el('div', {class: 'body gone', text: 'Photo removed after 30 days'}));
     if (m.image) {
       const img = el('img', {src: m.image, alt: 'Photo from ' + m.name, loading: 'lazy'});
-      img.onload = () => { if (stick) list.scrollTop = list.scrollHeight; };
+      img.onload = () => { if (stick || chatFollow) list.scrollTop = list.scrollHeight; };
       img.onclick = () => openPhoto(m.image);
       const pic = el('div', {class: 'pic'}, img);
       if (m.gif) { pic.classList.add('fav'); pic.append(gifStar({gif: m.gif, preview: m.gif})); loadFavs(); }
