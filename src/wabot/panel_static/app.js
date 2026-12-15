@@ -1359,7 +1359,7 @@ async function disablePush() {
 if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', event => { if (event.data && event.data.open === 'map' && me) openTab('map'); });
 
 // Intel pings: a fixed list, so each reader gets the words in their page language.
-const SEV_COLOURS = {red: 'var(--red)', amber: 'var(--amber)', ok: 'var(--ok)', info: 'var(--kino)'};
+const SEV_COLOURS = {red: 'var(--danger)', amber: 'var(--amber)', ok: 'var(--ok)', info: 'var(--kino)'};
 const PINGS = {
   fight: {e: '⚔️', label: 'Fight', sev: 'red'},
   hostiles: {e: '🔴', label: 'Hostiles', sev: 'red'},
@@ -2732,7 +2732,7 @@ $$('#intelPeriods button').forEach(b => b.onclick = () => {
 // Watchlist -------------------------------------------------------------------
 
 let watch = null, searchTimer = null, searchGen = 0;
-const VERDICT_COLOURS = {good: 'var(--ok)', neutral: 'var(--amber)', weak: 'var(--red)'};
+const VERDICT_COLOURS = {good: 'var(--ok)', neutral: 'var(--amber)', weak: 'var(--danger)'};
 
 async function loadWatch() {
   watch = await api('/api/watchlist');
@@ -2933,7 +2933,7 @@ async function loadSettings() {
     $('#rosterCount').textContent = ' ' + data.pilots.length + ' pilots in total';
     $('#rosterForum').value = data.forum.channel_id || '';
     const f = data.forum, state = $('#rosterForumState');
-    state.style.color = f.error ? 'var(--red)' : 'var(--muted)';
+    state.style.color = f.error ? 'var(--danger)' : 'var(--muted)';
     state.textContent = ' ' + (f.error ? f.error : f.fetched_at ? 'Last read ' + when(f.fetched_at) + ': ' + f.posts.length + ' posts.' : f.channel_id ? 'Waiting for the bot…' : 'No forum set.');
   }).catch(() => {});
   try {
@@ -3213,7 +3213,7 @@ api('/api/me').then(showApp).catch(() => showLogin());
 // 27 systems with their gates; people pin notes on systems ("what's happening where").
 // The layout comes from the server once; notes refresh with the tab like the chat.
 
-const MAP_KINDS = {hostile: ['Hostiles', 'var(--red)', '☠️'], caution: ['Caution', 'var(--amber)', '⚠️'],
+const MAP_KINDS = {hostile: ['Hostiles', 'var(--danger)', '☠️'], caution: ['Caution', 'var(--amber)', '⚠️'],
   friendly: ['Friendly', 'var(--ok)', '🛡️'], info: ['Info', 'var(--c-b9a6a3)', 'ℹ️']};
 const MAP_KIND_ORDER = ['hostile', 'caution', 'friendly', 'info'];
 // A note kind this page does not know yet is drawn as Info (audit 6, 6B-4).
