@@ -7,6 +7,7 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 ## [1.23.0] - 2026-12-15
 
 - Live chat: the three pilots with the most sites this week (the Ranking tab, This week) wear a crab badge with their place next to their name, in gold, silver and bronze. It follows the linked Discord account or the Trusted+ account, also for messages that come from Discord, and is read again every 5 minutes.
+- Live: the Top pilots card shows two lists, this week and today.
 
 ## [1.22.0] - 2026-12-15
 

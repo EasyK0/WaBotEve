@@ -779,6 +779,7 @@ async function refreshLive() {
   renderSystems();
   const side = [];
   if (canSee('ranking')) side.push(viewApi('/api/ranking' + qp('period=week')).then(rank => renderRanking($('#liveRanking'), rank.data.slice(0, 5))));
+  if (canSee('ranking')) side.push(viewApi('/api/ranking' + qp('period=day')).then(rank => renderRanking($('#liveRankingDay'), rank.data.slice(0, 5))));
   if (canSee('history')) side.push(refreshHistory('#liveHistory', 5));
   if (canSee('kills')) side.push(refreshKills('#liveKills', 5));
   await Promise.all(side);
