@@ -1021,5 +1021,6 @@
  "The panel chat and this Discord channel share messages both ways. Each chat needs its own channel. The bot needs Message Content Intent (Discord Developer Portal) and Manage Webhooks in the channel.": "Чат панели и этот канал Discord обмениваются сообщениями в обе стороны. Каждому чату нужен свой канал. Боту нужны Message Content Intent (Discord Developer Portal) и право Manage Webhooks в канале.",
  "The bot uses the changes after a restart (Bot page).": "Бот применит изменения после перезапуска (страница Бот).",
  "Jobs": "Работа",
- "JobScout job finder": "JobScout: поиск работы"
+ "JobScout job finder": "JobScout: поиск работы",
+ "Server, site and services": "Сервер, сайт и сервисы"
 }
