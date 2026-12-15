@@ -490,7 +490,11 @@ async def test_a_gif_from_discord_stays_a_gif_on_the_panel(tmp_path, monkeypatch
     fetched = AsyncMock(side_effect=lambda address: GIF if address == file else None)
     monkeypatch.setattr(panel_chat, "fetch_gif", fetched)
     embed = SimpleNamespace(
-        url=klipy, thumbnail=SimpleNamespace(url=file), image=SimpleNamespace(url=None)
+        url=klipy,
+        type="gifv",
+        thumbnail=SimpleNamespace(url=file),
+        image=SimpleNamespace(url=None),
+        video=SimpleNamespace(url="https://static2.klipy.com/ii/925f/d5/bf/VLSB6mhy.mp4"),
     )
     await chat.on_message(
         discord_message(id=953, content=klipy, reference=None, channel=previewed(embed))
