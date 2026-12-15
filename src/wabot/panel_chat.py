@@ -20,6 +20,7 @@ and bots are never read, so nothing goes round in a loop.
 
 from __future__ import annotations
 
+import asyncio
 import itertools
 import json
 import logging
@@ -27,6 +28,7 @@ import re
 import secrets
 import time
 from pathlib import Path
+from urllib.parse import urljoin, urlsplit
 
 import discord
 
@@ -50,15 +52,13 @@ IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp")
 GIF_MAX_BYTES = 6 * 1024 * 1024
 GIF_HOSTS = re.compile(
     r"(cdn\.discordapp\.com|media\.discordapp\.net|tenor\.com|[a-z0-9-]+\.tenor\.com"
-    r"|giphy\.com|[a-z0-9-]+\.giphy\.com)"
+    r"|giphy\.com|[a-z0-9-]+\.giphy\.com|klipy\.com?|[a-z0-9-]+\.klipy\.com)"
 )
 GIF_LINK = re.compile(r"https://[^\s<>]+")
 
 
 def gif_address(link: str) -> str | None:
     """Where the GIF file behind a link is; None when the link is not a GIF we fetch."""
-    from urllib.parse import urlsplit
-
     parts = urlsplit(link)
     host = parts.hostname or ""
     if parts.scheme != "https" or parts.port or not GIF_HOSTS.fullmatch(host):
@@ -86,8 +86,6 @@ async def fetch_gif(link: str) -> bytes | None:
                     return None
                 async with session.get(address, allow_redirects=False) as answer:
                     if answer.status in (301, 302, 303, 307, 308):
-                        from urllib.parse import urljoin, urlsplit
-
                         address = urljoin(address, answer.headers.get("Location", ""))
                         parts = urlsplit(address)
                         if parts.scheme != "https" or not GIF_HOSTS.fullmatch(parts.hostname or ""):
@@ -204,6 +202,22 @@ class DiscordChat:
         text = re.sub(r"<a?:(\w+):[0-9]+>", r":\1:", text)  # server emoji
         return text, names
 
+    async def preview_gif(self, message) -> tuple[bytes | None, str]:
+        """The GIF of Discord's preview of a link (it comes a moment after the message):
+        its picture when that is a .gif on one of GIF_HOSTS."""
+        await asyncio.sleep(2)
+        try:
+            message = await message.channel.fetch_message(message.id)
+        except discord.HTTPException:
+            return None, ""
+        for embed in message.embeds:
+            for part in (embed.thumbnail, embed.image):
+                address = getattr(part, "url", None)
+                if address and gif_address(address) == address:
+                    if image := await fetch_gif(address):
+                        return image, embed.url or ""
+        return None, ""
+
     async def save_avatar(self, author) -> None:
         """The writer's Discord picture for the panel, refreshed at most once a day."""
         folder = self.folder / CHAT_AVATARS_DIR
@@ -239,10 +253,21 @@ class DiscordChat:
                     pass
             text = f"{text}\n{attachment.url}".strip()  # files the panel does not keep
         if image is None:  # a GIF sent as a link (Tenor, Giphy, a .gif file on Discord)
-            for link in GIF_LINK.findall(text)[:2]:
+            links = [
+                link
+                for link in GIF_LINK.findall(text)[:2]
+                if GIF_HOSTS.fullmatch(urlsplit(link).hostname or "")
+            ]
+            for link in links:
                 if gif_address(link) and (image := await fetch_gif(link)):
                     text = text.replace(link, "", 1).strip()
                     break
+            if image is None and links:  # Klipy and others: Discord's own preview knows the file
+                image, page = await self.preview_gif(message)
+                if image is not None:
+                    text = text.replace(page if page in text else links[0], "", 1).strip()
+                else:
+                    log.info("A GIF link stays a link: %s", urlsplit(links[0]).hostname)
         if not text and image is None:
             return
         if len(text) > TEXT_MAX:
