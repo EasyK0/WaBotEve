@@ -4,6 +4,22 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.27.0] - 2026-12-16
+
+Fixes and hardening from the December security and bug review.
+
+- Cancelled timers (spam or mistakes) no longer count in Live, History, Ranking, crab badges or Intel, so the panel and /rank agree.
+- Faster pages: accounts, settings and options are read once per change, Ranking and History are shared for 5 seconds, new database indexes (upgrade to version 6, the old database is kept as a copy), online pictures are reused, hidden browser tabs stop reloading tables.
+- Chat with Discord: a deleted webhook is made again, one failing channel does not stop the others, photos from Discord no longer go missing, web messages carry "(web)" and show where links go.
+- GIF favourites follow a renamed account and are removed with a deleted one.
+- A payout time typed up to 3 minutes ahead counts as today.
+- An error in the 7.62 list check no longer stops the bot.
+- Intel counts and dates follow the page language. The Jobs link is gone.
+- Passwords use stronger scrypt settings; older hashes are replaced at the next login.
+- The site address comes from the server settings, not from request headers. Moderators cannot change the 7.62 list or no-Discord rights.
+- install.sh: firewall on, panel never on every address, daily security updates, Caddy from its own repository, SSH with keys only (when root has a key), the export package is deleted after the install, and a full backup every night in /var/backups/wabot.
+- CI: Python 3.13, dependency audit, Dependabot.
+
 ## [1.26.5] - 2026-12-15
 
 Home: the numbers of a role with Live no longer stay on the page when the view changes to a role without it (View as, or another account in the same window).

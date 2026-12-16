@@ -83,7 +83,7 @@ Saved settings take effect after a restart; the panel offers one right after sav
    ```
 
    Add `--public` for the public panel. The script asks for the password of the panel account `admin` (at least 10 characters) and whether the Windows bot is stopped.
-5. Delete the package from the server and the PC: it contains the token in plain form.
+5. The script deletes the package from the server once the install went through (it contains the token in plain form). Delete it from the PC too, or keep it somewhere private.
 6. Open `https://<server name>` (public) or `http://wabot-vps:8787` (Tailscale) and log in as `admin`. Add other people under Accounts.
 
 ## Update
@@ -106,8 +106,12 @@ Copy a new `WaBotEve-src.zip` and `install.sh` to `/root/` and run `bash /root/i
 | `/etc/wabot/panel-domain` | public panel address (absent = Tailscale only) |
 | `/var/lib/wabot/panel/audit.log` | panel activity log |
 | `/var/lib/wabot/bot.sqlite3` | database; `logs/` and `backups/` next to it |
+| `/var/backups/wabot/` | full copy every night (database, panel files, settings, token), root only, newest 14 |
 
 - `systemctl status wabot` / `wabot-panel`: the services.
 - `wabot-cli check | sync | backup | restore FILE`: bot commands as the `wabot` user.
+- `wabot-fullbackup`: a full copy now; it prints the archive's path. To bring one back, stop both services and unpack it with `tar -xzf FILE -C /` (the database is `bot.sqlite3` at the top of the archive: restore it with `wabot-cli restore`).
+
+The installer also switches on the firewall (SSH, 80/443 in public mode, the panel port only on Tailscale), daily Debian security updates, Caddy from its own repository, and SSH with keys only once root has a key.
 - `systemctl stop wabot && wabot-cli reset-stats && systemctl start wabot`: back up the database and start statistics from zero.
 - `wabot-cli panel-user NAME [--admin]`: add an account or set its password; `wabot-cli panel-users` lists them; `wabot-cli panel-password` sets the `admin` password (for a forgotten password).
