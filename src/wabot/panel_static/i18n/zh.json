@@ -1059,5 +1059,6 @@
  "No key yet": "尚无密钥",
  "GIF search key saved.": "GIF 搜索密钥已保存。",
  "GIF search is off.": "GIF 搜索已关闭。",
- "{0} reported": "已报告 {0} 个"
+ "{0} reported": "已报告 {0} 个",
+ "Only a panel admin can change the 7.62 list and no-Discord rights.": "只有面板管理员可以更改 7.62 名单和无 Discord 权限。"
 }

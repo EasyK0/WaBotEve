@@ -35,3 +35,14 @@ def tk_window(tk_application):
     for callback in tk_application.tk.call("after", "info"):
         tk_application.after_cancel(callback)
     gc.collect()
+
+
+@pytest.fixture(autouse=True)
+def quick_scrypt(request, monkeypatch):
+    """The real password settings take a quarter of a second per hash; tests use cheap
+    ones unless they are about the settings themselves (marked real_scrypt)."""
+    if request.node.get_closest_marker("real_scrypt"):
+        return
+    from wabot import panel
+
+    monkeypatch.setattr(panel, "SCRYPT", {"n": 2**10, "r": 8, "p": 1})
