@@ -24,6 +24,9 @@ SYSTEMS = ("kino", "niarja", "archee")
 PERIODS = ("day", "week", "month", "all")
 RANKING_LIMIT = 50
 HISTORY_LIMIT = 30
+# A cancelled timer was spam or a mistake (migration 005): it is not a site anywhere on the
+# panel, the same as in completion_events and /rank.
+REAL = "AND status <> 'cancelled'"
 RECENT_KILLS = 150
 KILL_PARTY = 20
 UNKNOWN_PILOT = "unknown pilot"  # a Discord user with no name on record (audit 3)
@@ -62,11 +65,11 @@ def overview(db: sqlite3.Connection, guild_id: str, now: float) -> dict:
         ).fetchone()
         timer = db.execute(
             "SELECT author_name, payout_at, due_at FROM timers WHERE guild_id = ? AND system = ? "
-            "ORDER BY payout_at DESC, id DESC LIMIT 1",
+            f"{REAL} ORDER BY payout_at DESC, id DESC LIMIT 1",
             (guild_id, system),
         ).fetchone()
         done_today = db.execute(
-            "SELECT COUNT(*) FROM timers WHERE guild_id = ? AND system = ? AND payout_at >= ?",
+            f"SELECT COUNT(*) FROM timers WHERE guild_id = ? AND system = ? AND payout_at >= ? {REAL}",
             (guild_id, system, today),
         ).fetchone()[0]
         systems[system] = {
@@ -114,8 +117,8 @@ def shared_site(systems: dict) -> dict:
 def top_crabs(db: sqlite3.Connection, guild_id: str, now: float) -> dict[str, int]:
     """The three pilots with the most sites this week: board ID -> place, as in Ranking."""
     rows = db.execute(
-        """SELECT author_id, COUNT(*) AS count FROM timers
-           WHERE guild_id = ? AND payout_at >= ? GROUP BY author_id
+        f"""SELECT author_id, COUNT(*) AS count FROM timers
+           WHERE guild_id = ? AND payout_at >= ? {REAL} GROUP BY author_id
            ORDER BY count DESC, author_id LIMIT 3""",
         (guild_id, period_start("week", now)),
     ).fetchall()
@@ -142,8 +145,8 @@ def ranking(db: sqlite3.Connection, guild_id: str, period: str, now: float) -> l
         # (audit 2): a late Done click does not move a site to another day, and a
         # correction (dated when it was made) only changes the all-time total.
         rows = db.execute(
-            """SELECT author_id, system, COUNT(*) AS count FROM timers
-               WHERE guild_id = ? AND payout_at >= ? GROUP BY author_id, system""",
+            f"""SELECT author_id, system, COUNT(*) AS count FROM timers
+               WHERE guild_id = ? AND payout_at >= ? {REAL} GROUP BY author_id, system""",
             (guild_id, start),
         ).fetchall()
     pilots: dict[str, dict] = {}
@@ -171,18 +174,26 @@ def ranking(db: sqlite3.Connection, guild_id: str, period: str, now: float) -> l
 
 def latest_names(db: sqlite3.Connection, guild_id: str) -> dict[str, str]:
     """Each pilot's newest name, so Ranking and Intel show the same one (audit 2)."""
-    rows = db.execute(
-        "SELECT author_id, author_name FROM completion_events WHERE guild_id = ? "
-        "ORDER BY created_at, source, id",
-        (guild_id,),
-    ).fetchall()
-    return {row["author_id"]: row["author_name"] for row in rows if row["author_name"]}
+    # The newest named record per pilot (by time, then corrections after sites, then id),
+    # picked by SQLite per table instead of sending the whole history to Python and
+    # sorting it there (277 ms on 150,000 timers, load test 2026-12-16).
+    newest: dict[str, tuple] = {}
+    for source, table, status in ((0, "timers", REAL), (1, "statistics_adjustments", "")):
+        for row in db.execute(
+            f"SELECT author_id, author_name, created_at, id, MAX(created_at * 1000000000 + id) "
+            f"FROM {table} WHERE guild_id = ? AND author_name <> '' {status} GROUP BY author_id",
+            (guild_id,),
+        ):
+            key = (row["created_at"], source, row["id"])
+            if row["author_id"] not in newest or key > newest[row["author_id"]][0]:
+                newest[row["author_id"]] = (key, row["author_name"])
+    return {author_id: name for author_id, (_, name) in newest.items()}
 
 
 def history(db: sqlite3.Connection, guild_id: str, limit: int = HISTORY_LIMIT) -> list[dict]:
     rows = db.execute(
         "SELECT system, author_name, payout_at, due_at FROM timers WHERE guild_id = ? "
-        "ORDER BY payout_at DESC, id DESC LIMIT ?",
+        f"{REAL} ORDER BY payout_at DESC, id DESC LIMIT ?",
         (guild_id, limit),
     ).fetchall()
     return [
@@ -613,7 +624,7 @@ def intel(
     before = end if month else 2**62  # only a month has an end
     timers = db.execute(
         "SELECT id, system, author_id, author_name, payout_at, due_at FROM timers "
-        "WHERE guild_id = ? AND payout_at >= ? AND payout_at < ? ORDER BY payout_at",
+        f"WHERE guild_id = ? AND payout_at >= ? AND payout_at < ? {REAL} ORDER BY payout_at",
         (guild_id, start, before),
     ).fetchall()
     sites = db.execute(
@@ -630,7 +641,7 @@ def intel(
     # (audit 2: a bot that has run for three days does not divide by seven).
     ever = db.execute(
         "SELECT MIN(t) FROM (SELECT MIN(payout_at) AS t FROM timers WHERE guild_id = ? "
-        "UNION ALL SELECT MIN(found_at) FROM board_sites WHERE guild_id = ?)",
+        f"{REAL} UNION ALL SELECT MIN(found_at) FROM board_sites WHERE guild_id = ?)",
         (guild_id, guild_id),
     ).fetchone()[0]
     first = ever if ever is not None else first
@@ -690,7 +701,8 @@ def intel(
     respawns = [
         row[0]
         for row in db.execute(
-            "SELECT due_at FROM timers WHERE guild_id = ? AND due_at IS NOT NULL ORDER BY due_at",
+            f"SELECT due_at FROM timers WHERE guild_id = ? AND due_at IS NOT NULL {REAL} "
+            "ORDER BY due_at",
             (guild_id,),
         )
     ]

@@ -263,10 +263,13 @@ $('#notice').addEventListener('click', () => { if ($('#notice').classList.contai
 
 const pad = n => String(n).padStart(2, '0');
 function hm(ts) { if (!ts) return '–'; const d = new Date(ts * 1000); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+// Dates in the page language, not the browser's (audit 2026-12-16: a Chinese page in an
+// English browser showed "Dec 15").
+const dateLang = () => ({zh: 'zh-CN', ru: 'ru-RU'})[I18N.lang];
 function when(ts) {
   if (!ts) return '–';
   const d = new Date(ts * 1000), today = new Date();
-  return d.toDateString() === today.toDateString() ? hm(ts) : d.toLocaleDateString(undefined, {day: 'numeric', month: 'short'}) + ' ' + hm(ts);
+  return d.toDateString() === today.toDateString() ? hm(ts) : d.toLocaleDateString(dateLang(), {day: 'numeric', month: 'short'}) + ' ' + hm(ts);
 }
 function countdown(seconds) { seconds = Math.max(0, Math.round(seconds)); return pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60); }
 function isk(value) {
@@ -345,7 +348,8 @@ async function showApp() {
   resetChats(); setChatMode(null);
   realAdmin = me.admin || !!me.preview;
   renderAvatar({});
-  timers = [setInterval(refreshStatus, 10000), setInterval(refreshTab, 5000), setInterval(tick, 1000)];
+  timers = [setInterval(() => { if (!document.hidden) refreshStatus(); }, 10000),
+            setInterval(refreshTab, 5000), setInterval(tick, 1000)];
   // Only for this login (audit 4, C-3): after a logout or a 401 (showLogin clears me) it stops.
   const who = me;
   const retry = step => step().catch(() => { if (me === who) setTimeout(() => { if (me === who) retry(step); }, 5000); });
@@ -650,6 +654,12 @@ async function homeKpis(overview) {
 async function refreshTab() {
   const which = tab;
   if (tabLoaded[which] === undefined) $('#tabError').classList.add('hidden');
+  // A browser tab in the background only keeps the chat (its pings ring) and does not
+  // reload the page's tables every 5 s; it catches up the moment it is shown again.
+  if (document.hidden && tabLoaded[which] !== undefined) {
+    try { if (me) await refreshChat(); } catch (e) { /* next time */ }
+    return;
+  }
   try {
     if (tab === 'home' && canSee('live')) {  // the Live tile says where the site is
       const overview = (await viewApi('/api/overview' + q())).data;
@@ -1713,7 +1723,7 @@ function renderChat(data) {
     const row = el('div', {class: 'chatmsg' + (m.mine ? ' mine' : '') + (m.mentions_me ? ' mention' : '') + (String(m.id) === openId ? ' open' : ''), 'data-id': String(m.id)});
     const head = el('div', {class: 'head'},
       el('b', {text: m.name, translate: 'no'}), m.crab ? crabBadge(m.crab) : null, m.discord ? el('span', {class: 'src', text: 'Discord'}) : null,
-      el('time', {text: when(m.at), title: new Date(m.at * 1000).toLocaleString()}),
+      el('time', {text: when(m.at), title: new Date(m.at * 1000).toLocaleString(dateLang())}),
       m.edited ? el('span', {class: 'edited', text: '(edited)'}) : null);
     row.append(avatarImg(m.avatar), head);
     if (m.reply) {
@@ -2210,8 +2220,8 @@ async function refreshList() {
   select.textContent = '';
   select.append(el('option', {value: '', text: 'Every owner'}), ...owners.map(o => el('option', {value: o, text: o})));
   select.value = owners.includes(keep) ? keep : '';
-  $('#listSource').textContent = (data.fetched_at ? 'From the Discord forum, read ' + new Date(data.fetched_at * 1000).toLocaleString() + '. The bot reads it again every 15 minutes.' : 'The bot has not read the forum yet. An admin sets it under Settings.')
-    + (data.checked_at ? ' Killmails checked ' + new Date(data.checked_at * 1000).toLocaleString() + ' (every day).' : '');
+  $('#listSource').textContent = (data.fetched_at ? 'From the Discord forum, read ' + new Date(data.fetched_at * 1000).toLocaleString(dateLang()) + '. The bot reads it again every 15 minutes.' : 'The bot has not read the forum yet. An admin sets it under Settings.')
+    + (data.checked_at ? ' Killmails checked ' + new Date(data.checked_at * 1000).toLocaleString(dateLang()) + ' (every day).' : '');
   renderChanges(data.changes || []);
   renderList();
   showListView(list.view || 'list');
@@ -2312,7 +2322,7 @@ async function refreshRosterNew(data) {
   data = rosterData = data || await api('/api/roster-new');
   const state = data.running_since ? 'Checking now, started ' + new Date(data.running_since * 1000).toLocaleTimeString() + ' (a full check can take 10-20 minutes)'
     : data.error ? 'Last check failed: ' + data.error
-    : data.checked_at ? 'Last check ' + new Date(data.checked_at * 1000).toLocaleString() : 'Not checked yet. The first check runs after 12:00 UTC.';
+    : data.checked_at ? 'Last check ' + new Date(data.checked_at * 1000).toLocaleString(dateLang()) : 'Not checked yet. The first check runs after 12:00 UTC.';
   const asked = !data.running_since && data.requested_at && data.requested_at > (data.checked_at || 0);
   const run = data.last_run || {};
   const analysed = run.profiles || run.profiles_waiting ? ' · ' + (run.profiles || 0) + ' characters analysed' + (run.profiles_waiting ? ', ' + run.profiles_waiting + ' wait for the next check' : '') : '';
@@ -3207,7 +3217,7 @@ function renderBlocks(blocks) {
     // (audit 6, 6B-5); a function, so a "$" in the name is not read as a replace pattern.
     const what = tr(b.key.startsWith('ip:') ? 'address {0}' : b.key.startsWith('pw:') ? 'account {0} (changing its password)' : 'account {0}')
       .replace('{0}', () => who);
-    const when = b.at ? new Date(b.at * 1000).toLocaleString() : '';
+    const when = b.at ? new Date(b.at * 1000).toLocaleString(dateLang()) : '';
     const lift = el('button', {class: 'btn', text: b.until ? 'End the wait' : 'Unblock'});
     lift.onclick = async () => {
       try { renderBlocks((await api('/api/users-blocks/' + encodeURIComponent(b.key), {method: 'DELETE'})).blocks); loadAudit(); notice('Unblocked.'); }
@@ -3262,7 +3272,7 @@ function renderInvites(invites) {
       catch (e) { notice(e.message, 'error'); }
     };
     table.append(el('tr', {}, codeCell, el('td', {text: inv.role}), el('td', {text: LANGS[inv.lang] || 'English', translate: 'no'}), el('td', {class: 'mono', text: inv.used + ' / ' + (inv.uses ? inv.uses : '∞')}),
-      el('td', {text: inv.note || '–'}), el('td', {text: new Date(inv.expires * 1000).toLocaleString()}), el('td', {}, del)));
+      el('td', {text: inv.note || '–'}), el('td', {text: new Date(inv.expires * 1000).toLocaleString(dateLang())}), el('td', {}, del)));
   }
   root.append(table);
 }
@@ -3957,4 +3967,9 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Escape') { if ($('#mapWrap').classList.contains('full')) { $('#mapWrap').classList.remove('full'); updateFullButton(); } else selectSystem(null); }
   else return;
   e.preventDefault();
+});
+
+// Back from the background: the tables are fresh at once, not after the next 5 s step.
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && me) { refreshStatus(); refreshTab(); }
 });

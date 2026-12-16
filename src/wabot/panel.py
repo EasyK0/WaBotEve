@@ -36,7 +36,13 @@ from aiohttp import web
 from filelock import Timeout
 
 from wabot import __version__, panel_chat, panel_data, panel_link, panel_map
-from wabot.desktop_support import atomic_write, json_bytes, read_config, validate_config
+from wabot.desktop_support import (
+    atomic_write,
+    cached_file,
+    json_bytes,
+    read_config,
+    validate_config,
+)
 from wabot.panel_names import NameCache
 from wabot.panel_ops import Ops
 from wabot.panel_push import PUSH_PINGS, PushCenter, endpoint_ok, keys_ok
@@ -67,6 +73,7 @@ BOARD_NAME = panel_link.BOARD_NAME
 LOG = logging.getLogger(__name__)
 WEB_ID_PREFIX = panel_link.WEB_ID_PREFIX
 # Chat on Live (2026-11-30): kept on the server, so a refresh or another device shows it.
+SHARED_DATA_SECONDS = 5  # Ranking and History answers are shared this long
 CHAT_KEEP = 500
 CHAT_SHOWN = 150
 CHAT_MAX_TEXT = 500
@@ -367,6 +374,10 @@ def _write_private(path: Path, data: bytes) -> None:
 def load_users(path: Path) -> dict:
     """Panel accounts: {name: {"scrypt": ..., "admin": bool}}. A single-password file
     from the first 1.13.0 beta becomes the admin account `admin`."""
+    return cached_file(path, _parse_users, "users")
+
+
+def _parse_users(path: Path) -> dict:
     data = json.loads(path.read_text(encoding="utf-8"))
     if isinstance(data, dict) and "scrypt" in data:
         return {LEGACY_USER: {"scrypt": data["scrypt"], "admin": True}}
@@ -1455,6 +1466,7 @@ class Panel:
         self._save_sessions()
         self._rename_in_links(old, new)
         self._rename_in_chat(old, new)
+        self._move_gif_favourites(old, new)
         self.push_center().rename(old, new)
         for store in (self.action_times, self.page_seen, *self.chat_seen.values()):
             if old in store:
@@ -2104,6 +2116,7 @@ class Panel:
         self._drop_avatar_file(gone)
         self.push_center().unsubscribe(name)
         self._forget_links(name)
+        self._move_gif_favourites(name, None)
         # Old chat messages and map notes stay, but belong to nobody who can log in.
         self._rename_in_chat(name, DELETED_PREFIX + name, keep_name=True)
         self.audit(request, f"removed account {name}")
@@ -2951,8 +2964,16 @@ class Panel:
     def _online_avatars(self, room: str = "live") -> dict:
         """Shown name -> avatar for the people in the online list."""
         seen = self.chat_seen.get("page", {})
+        # Every chat poll asked for every online person's picture (n polls x n people,
+        # load test 2026-12-16): the same list is answered from memory for 10 s.
+        key = tuple(sorted((login, shown) for login, (_, shown) in seen.items()))
+        hit = self.__dict__.get("_online_cache")
+        if hit is not None and hit[1] == key and 0 <= self.clock() - hit[0] < 10:
+            return dict(hit[2])
         urls = self.avatar_urls(seen)
-        return {shown: urls[login] for login, (_, shown) in seen.items()}
+        result = {shown: urls[login] for login, (_, shown) in seen.items()}
+        self._online_cache = (self.clock(), key, result)
+        return dict(result)
 
     def _mentioned(self, text: str, author: str) -> list[str]:
         """The accounts an @name in `text` points at, by login or board name."""
@@ -3899,6 +3920,20 @@ class Panel:
         mine = panel_link.read_json(self.link_folder / GIF_FAVOURITES_FILE).get(name)
         return mine if isinstance(mine, list) else []
 
+    def _move_gif_favourites(self, old: str, new: str | None) -> None:
+        """Favourites follow a rename and go with a removed account, so a later account
+        with the old login does not get someone else's (audit 2026-12-16)."""
+        if self.link_folder is None:
+            return
+        path = self.link_folder / GIF_FAVOURITES_FILE
+        everyone = panel_link.read_json(path)
+        if old not in everyone:
+            return
+        mine = everyone.pop(old)
+        if new is not None:
+            everyone[new] = mine
+        atomic_write(path, json_bytes(everyone))
+
     async def gif_favourites(self, request: web.Request) -> web.Response:
         return web.json_response({"items": self._gif_favourites(request[PANEL_USER])})
 
@@ -4199,17 +4234,38 @@ class Panel:
         period = request.query.get("period", "week")
         if period not in panel_data.PERIODS:
             return error("Unknown period.", 400)
-        return await self._guild_data(request, panel_data.ranking, period, self.clock())
+        return await self._shared_data(
+            request, ("ranking", period), panel_data.ranking, period, self.clock()
+        )
 
     async def history(self, request: web.Request) -> web.Response:
-        return await self._guild_data(request, panel_data.history)
+        return await self._shared_data(request, ("history",), panel_data.history)
+
+    async def _shared_data(self, request: web.Request, key: tuple, function, *args):
+        """Ranking and History are the same for everyone: one answer per guild every few
+        seconds, not one database scan per viewer every 5 s (load test 2026-12-16)."""
+        guild = self._guild(request)
+        cache = self.__dict__.setdefault("_shared_cache", {})
+        hit = cache.get((guild, *key))
+        if hit is not None and 0 <= self.clock() - hit[0] < SHARED_DATA_SECONDS:
+            return web.json_response(hit[1])
+        response = await self._guild_data(request, function, *args)
+        if response.status == 200:
+            if len(cache) > 50:
+                cache.clear()
+            cache[(guild, *key)] = (self.clock(), json.loads(response.body))
+        return response
 
     def options(self) -> dict:
         """Panel-only settings the bot does not use, such as ISK per site."""
         if self.options_path is None:
             return {}
         try:
-            data = json.loads(self.options_path.read_text(encoding="utf-8"))
+            data = cached_file(
+                self.options_path,
+                lambda path: json.loads(path.read_text(encoding="utf-8")),
+                "options",
+            )
         except (OSError, ValueError):
             return {}
         return data if isinstance(data, dict) else {}

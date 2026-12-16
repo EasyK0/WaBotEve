@@ -1058,5 +1058,6 @@
  "A key is saved": "已保存密钥",
  "No key yet": "尚无密钥",
  "GIF search key saved.": "GIF 搜索密钥已保存。",
- "GIF search is off.": "GIF 搜索已关闭。"
+ "GIF search is off.": "GIF 搜索已关闭。",
+ "{0} reported": "已报告 {0} 个"
 }

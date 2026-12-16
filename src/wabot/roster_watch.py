@@ -350,6 +350,8 @@ class RosterWatch:
         if state.get("error") and isinstance(retry, (int, float)) and self.clock() >= retry:
             return True
         last = state.get("checked_at") or 0
+        if not isinstance(last, (int, float)):
+            last = 0
         asked = read_json(self.folder / REVIEW_FILE).get("check_at") or 0
         if isinstance(asked, (int, float)) and asked > last:
             return True
@@ -359,31 +361,39 @@ class RosterWatch:
 
     async def run(self) -> None:
         while not self._stop.is_set():
-            if (self.folder / ROSTER_FORUM_FILE).exists() and self.due():
-                try:
-                    await self._check_until_stopped()
-                except Exception as exc:
-                    log.warning("7.62 list check failed (%s: %s)", type(exc).__name__, exc)
-                    # Try again at the next poll, not in a tight loop.
-                    state = read_json(self.folder / WATCH_FILE)
-                    day = int(self.clock()) // 86400
-                    if int(state.get("checked_at") or 0) // 86400 != day:
-                        state["retries"] = 0  # a new day: its own retries
-                    state["checked_at"] = int(self.clock())
-                    state["error"] = f"{type(exc).__name__}: {exc}"[:200]
-                    state["running_since"] = None
-                    # The same day again after 30 min, 1 h and 2 h (fix plan, package 5).
-                    tries = int(state.get("retries") or 0) + 1
-                    state["retries"] = tries
-                    if tries <= len(RETRY_AFTER):
-                        state["retry_at"] = int(self.clock()) + RETRY_AFTER[tries - 1]
-                    else:
-                        state["retry_at"] = None
-                    write_json(self.folder / WATCH_FILE, state)
+            try:
+                await self._round()
+            except Exception as exc:  # a bad state file or a full disk must not stop the bot
+                log.warning("7.62 list check could not run (%s: %s)", type(exc).__name__, exc)
             try:
                 await asyncio.wait_for(self._stop.wait(), timeout=POLL_SECONDS)
             except TimeoutError:
                 pass
+
+    async def _round(self) -> None:
+        """One poll. Its errors are kept away from the bot (audit 2026-12-16): before,
+        a damaged checked_at or a failed save here ended the worker and with it the bot."""
+        if (self.folder / ROSTER_FORUM_FILE).exists() and self.due():
+            try:
+                await self._check_until_stopped()
+            except Exception as exc:
+                log.warning("7.62 list check failed (%s: %s)", type(exc).__name__, exc)
+                # Try again at the next poll, not in a tight loop.
+                state = read_json(self.folder / WATCH_FILE)
+                day = int(self.clock()) // 86400
+                if int(state.get("checked_at") or 0) // 86400 != day:
+                    state["retries"] = 0  # a new day: its own retries
+                state["checked_at"] = int(self.clock())
+                state["error"] = f"{type(exc).__name__}: {exc}"[:200]
+                state["running_since"] = None
+                # The same day again after 30 min, 1 h and 2 h (fix plan, package 5).
+                tries = int(state.get("retries") or 0) + 1
+                state["retries"] = tries
+                if tries <= len(RETRY_AFTER):
+                    state["retry_at"] = int(self.clock()) + RETRY_AFTER[tries - 1]
+                else:
+                    state["retry_at"] = None
+                write_json(self.folder / WATCH_FILE, state)
 
     async def _check_until_stopped(self) -> None:
         """One check; stop() cancels it so closing the bot never waits for a whole check."""

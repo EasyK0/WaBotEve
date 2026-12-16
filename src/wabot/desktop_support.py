@@ -8,6 +8,7 @@ import ctypes
 import json
 import logging
 import os
+import pickle
 import re
 import shutil
 import sqlite3
@@ -87,10 +88,36 @@ def validate_config(config: object) -> dict:
     return result
 
 
-def read_config(path: Path) -> dict:
+_FILE_CACHE: dict[tuple, tuple[tuple, bytes]] = {}
+
+
+def cached_file(path: Path, parse, kind: str = ""):
+    """Parse a small file once and hand out fresh copies until it changes on disk.
+
+    The panel read the accounts file up to 9 times per request (load test 2026-12-16).
+    The key is the file's inode, size and change time, so a write by the bot, the CLI
+    or an atomic replace is seen at once. Each caller gets its own copy (pickle is much
+    faster than parsing JSON again), so changing the result never touches the cache.
+    """
+    info = path.stat()
+    stamp = (info.st_ino, info.st_size, info.st_mtime_ns)
+    key = (kind, str(path))
+    hit = _FILE_CACHE.get(key)
+    if hit is not None and hit[0] == stamp:
+        return pickle.loads(hit[1])
+    value = parse(path)
+    _FILE_CACHE[key] = (stamp, pickle.dumps(value, pickle.HIGHEST_PROTOCOL))
+    return value
+
+
+def _read_config(path: Path) -> dict:
     if path.stat().st_size > 1024 * 1024:
         raise ValueError("The configuration file is too large.")
     return validate_config(json.loads(path.read_text(encoding="utf-8-sig")))
+
+
+def read_config(path: Path) -> dict:
+    return cached_file(path, _read_config, "config")
 
 
 def atomic_write(path: Path, data: bytes) -> None:
