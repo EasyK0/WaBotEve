@@ -5,6 +5,7 @@ from wabot.models import TIMER_SECONDS
 
 INVALID_TIME = "Invalid payout time. Use HH:MM in EVE Time (UTC)."
 EXPIRED_TIME = "The respawn time has already passed. No completion was recorded."
+CLOCK_SLACK = timedelta(minutes=3)  # a typed time this far ahead is still today
 
 
 def resolve_payout(value: str, now: datetime) -> tuple[int, int]:
@@ -28,8 +29,12 @@ def resolve_payout_allow_late(value: str, now: datetime) -> tuple[int, int, bool
     now = now.astimezone(UTC)
     hour, minute = map(int, value.split(":"))
     payout = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    if payout > now:
+    # A minute or two ahead is the PC clock running ahead of Discord's, not yesterday
+    # (audit 2026-12-16): only a time more than CLOCK_SLACK ahead means the day before.
+    if payout > now + CLOCK_SLACK:
         payout -= timedelta(days=1)
+    elif payout + timedelta(days=1) <= now + CLOCK_SLACK:  # 00:01 typed at 23:59
+        payout += timedelta(days=1)
     due = payout + timedelta(seconds=TIMER_SECONDS)
     return int(payout.timestamp()), int(due.timestamp()), due <= now
 

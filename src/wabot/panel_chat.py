@@ -42,6 +42,7 @@ IN_DIR = "discord-chat-in"
 MAP_FILE = "discord-chat-map.json"
 # Waiting files older than this are dropped: the bot (or the panel) was off.
 EVENT_SECONDS = 2 * 60
+ORPHAN_SECONDS = 60  # a photo with no message this long is removed
 EVENTS_PER_ROUND = 20
 MAP_KEEP = 600
 TEXT_MAX = 500  # the panel's own limit for a chat message
@@ -144,7 +145,13 @@ def waiting_events(folder: Path, clock=time.time, read=True) -> list[tuple[Path,
         if len(found) >= EVENTS_PER_ROUND:
             break
     for path in folder.glob("*.img"):  # a photo whose message is gone
-        if not path.with_suffix(".json").exists():
+        # The writer saves the photo a moment before its message: only a photo that has
+        # waited a minute alone is an orphan (audit 2026-12-16, photos went missing).
+        try:
+            orphan = clock() - int(path.name[:15]) / 1000 > ORPHAN_SECONDS
+        except ValueError:
+            orphan = True
+        if orphan and not path.with_suffix(".json").exists():
             path.unlink(missing_ok=True)
     return found
 
@@ -155,9 +162,19 @@ def drop_event(path: Path) -> None:
 
 
 def webhook_name(name: str) -> str:
-    """Discord refuses webhook names with "discord" or "clyde" in them. No "(web)" tag
-    since 1.17.6: Dawid wants the plain name for everyone."""
-    return (re.sub(r"(?i)discord|clyde", "", name).strip() or "pilot")[:80]
+    """Discord refuses webhook names with "discord" or "clyde" in them. The "(web)" tag
+    is back (audit 2026-12-16): without it a panel account could post on Discord under
+    the name of an FC or admin who has no panel account."""
+    return (re.sub(r"(?i)discord|clyde", "", name).strip() or "pilot")[:74] + " (web)"
+
+
+MASKED_LINK = re.compile(r"\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?\s*\)")
+
+
+def plain_links(text: str) -> str:
+    """[text](address) shows only "text" on Discord, so a web message could hide where a
+    link goes: it is sent as "text address" instead (audit 2026-12-16)."""
+    return MASKED_LINK.sub(lambda m: f"{m.group(1)} {m.group(2)}".strip(), text)
 
 
 class DiscordChat:
@@ -419,11 +436,11 @@ class DiscordChat:
         return url
 
     def content(self, event: dict) -> str:
-        text = event.get("text") or ""
+        text = plain_links(event.get("text") or "")
         reply = event.get("reply")
         if isinstance(reply, dict):
             quote = (reply.get("text") or "📷").replace("\n", " ")[:QUOTE_MAX]
-            text = f"> **{reply.get('name', '?')}**: {quote}\n{text}"
+            text = f"> **{plain_links(reply.get('name', '?'))}**: {plain_links(quote)}\n{text}"
         return text[:2000]
 
     async def send_out(self) -> None:
@@ -485,41 +502,67 @@ class DiscordChat:
                         except discord.HTTPException:
                             pass
                 continue
-            hook = await self.hook(channel_id)
-            if hook is None:
-                continue
-            if event.get("op") == "send":
-                avatar = await self._avatar(event, links)
-                own = event.get("avatar_url")  # the picture from the web panel (1.17.3)
-                if isinstance(own, str) and own.startswith("https://"):
-                    avatar = own
-                kwargs = {}
-                if event.get("image"):
-                    images = "chat-images" if room == "live" else "map-chat-images"
-                    image = self.folder / images / Path(str(event["image"])).name
-                    if image.is_file():
-                        kwargs["file"] = discord.File(image)
-                text = self.content(event)
-                if not text and "file" not in kwargs:
-                    continue
-                message = await hook.send(
-                    text,
-                    username=webhook_name(str(event.get("name") or "?")),
-                    avatar_url=avatar,
-                    allowed_mentions=allowed,
-                    wait=True,
-                    **kwargs,
-                )
-                sent[key] = message.id
-            elif key in sent and event.get("op") == "edit":
-                await hook.edit_message(
-                    sent[key], content=self.content(event), allowed_mentions=allowed
-                )
-            elif key in sent and event.get("op") == "delete":
-                try:
-                    await hook.delete_message(sent[key])
-                except discord.NotFound:
-                    pass
+            try:
+                await self._to_channel(channel_id, key, event, sent, links, allowed)
+            except (discord.HTTPException, OSError) as exc:
+                # One channel failing does not stop the copy to the others.
+                log.warning("Chat message not copied to channel %s (%s)", key, type(exc).__name__)
+
+    async def _to_channel(self, channel_id, key, event, sent, links, allowed) -> None:
+        """Sends one event to one channel. A webhook someone deleted in Discord stayed
+        cached until the bot restarted, so every web message failed (audit 2026-12-16):
+        now the bot makes a new one and tries again, and a Discord server error gets
+        one more try."""
+        for attempt in range(3):
+            try:
+                await self._through_hook(channel_id, key, event, sent, links, allowed)
+                return
+            except discord.NotFound:
+                if attempt or event.get("op") == "delete":
+                    raise
+                self.hooks.pop(channel_id, None)
+            except discord.DiscordServerError:
+                if attempt == 2:
+                    raise
+                await asyncio.sleep(2)
+
+    async def _through_hook(self, channel_id, key, event, sent, links, allowed) -> None:
+        room = event.get("room", "live")
+        hook = await self.hook(channel_id)
+        if hook is None:
+            return
+        if event.get("op") == "send":
+            avatar = await self._avatar(event, links)
+            own = event.get("avatar_url")  # the picture from the web panel (1.17.3)
+            if isinstance(own, str) and own.startswith("https://"):
+                avatar = own
+            kwargs = {}
+            if event.get("image"):
+                images = "chat-images" if room == "live" else "map-chat-images"
+                image = self.folder / images / Path(str(event["image"])).name
+                if image.is_file():
+                    kwargs["file"] = discord.File(image)
+            text = self.content(event)
+            if not text and "file" not in kwargs:
+                return
+            message = await hook.send(
+                text,
+                username=webhook_name(str(event.get("name") or "?")),
+                avatar_url=avatar,
+                allowed_mentions=allowed,
+                wait=True,
+                **kwargs,
+            )
+            sent[key] = message.id
+        elif key in sent and event.get("op") == "edit":
+            await hook.edit_message(
+                sent[key], content=self.content(event), allowed_mentions=allowed
+            )
+        elif key in sent and event.get("op") == "delete":
+            try:
+                await hook.delete_message(sent[key])
+            except discord.NotFound:
+                pass
 
     def _save_map(self) -> None:
         if len(self.map) > MAP_KEEP:  # the newest stay (they were added last)

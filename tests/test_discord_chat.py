@@ -235,11 +235,11 @@ async def test_bot_posts_web_messages_with_names_and_follows_edits(tmp_path):
     )
     await chat.send_out()
     first, _, second, _ = hook.send.await_args_list
-    assert first.args == ("hi <@88>",) and first.kwargs["username"] == "Mira"
+    assert first.args == ("hi <@88>",) and first.kwargs["username"] == "Mira (web)"
     assert first.kwargs["avatar_url"] == "https://cdn/77.png"
     assert [u.id for u in first.kwargs["allowed_mentions"].users] == [88]
     assert first.kwargs["allowed_mentions"].everyone is False
-    assert second.kwargs["username"] == "Ivan" and second.kwargs["avatar_url"] is None
+    assert second.kwargs["username"] == "Ivan (web)" and second.kwargs["avatar_url"] is None
     assert second.args == ("> **Mira**: hi\n",) and isinstance(second.kwargs["file"], discord.File)
     saved = json.loads((tmp_path / panel_chat.MAP_FILE).read_text())
     assert saved["3"] == {CHAT: 1001, str(OTHER): 1002}
@@ -328,9 +328,41 @@ async def test_bot_reads_people_in_chat_channels_only(tmp_path):
     ]
 
 
+async def test_a_deleted_webhook_is_made_again(tmp_path):
+    chat, hook, channel = make_chat(tmp_path)
+    gone = discord.NotFound(Mock(status=404), "Unknown Webhook")
+    hook.send = AsyncMock(side_effect=[gone, SimpleNamespace(id=1001)])
+    chat.rooms = {int(CHAT): "live"}
+    panel_chat.write_event(
+        tmp_path / panel_chat.OUT_DIR,
+        {"op": "send", "id": 3, "user": "x", "name": "X", "text": "hi"},
+    )
+    await chat.send_out()
+    assert hook.send.await_count == 2 and channel.webhooks.await_count == 2
+    assert chat.map["3"] == {CHAT: 1001}
+
+
+def test_a_photo_waits_for_its_message(tmp_path):
+    folder = tmp_path / "out"
+    folder.mkdir()
+    (folder / "000000001200000-00000001.img").write_bytes(PNG)
+    panel_chat.waiting_events(folder, lambda: 1200.5)
+    assert (folder / "000000001200000-00000001.img").exists()
+    panel_chat.waiting_events(folder, lambda: 1200 + panel_chat.ORPHAN_SECONDS + 1)
+    assert not (folder / "000000001200000-00000001.img").exists()
+
+
 def test_webhook_names_follow_discord_rules():
-    assert panel_chat.webhook_name("Discord King") == "King"
-    assert panel_chat.webhook_name("clyde") == "pilot"
+    assert panel_chat.webhook_name("Discord King") == "King (web)"
+    assert panel_chat.webhook_name("clyde") == "pilot (web)"
+    assert len(panel_chat.webhook_name("x" * 200)) == 80
+
+
+def test_masked_links_show_their_address():
+    assert panel_chat.plain_links("see [here](https://evil.example/x) now") == (
+        "see here https://evil.example/x now"
+    )
+    assert panel_chat.plain_links("[a] (b) and [c]") == "[a] (b) and [c]"
 
 
 def test_a_chat_channel_works_on_a_server_without_a_board(tmp_path, monkeypatch):
@@ -426,7 +458,7 @@ async def test_bot_asks_discord_for_a_linked_avatar_it_has_not_seen(tmp_path):
     await chat.send_out()
     sent = hook.send.await_args_list
     assert [c.kwargs["avatar_url"] for c in sent] == ["https://cdn/99.png"] * 4
-    assert sent[0].kwargs["username"] == "Wheezy"
+    assert sent[0].kwargs["username"] == "Wheezy (web)"
     assert chat.client.fetch_user.await_count == 1  # once a day, not per message
 
 

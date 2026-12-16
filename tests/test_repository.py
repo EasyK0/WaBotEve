@@ -37,7 +37,7 @@ async def record(repo, interaction="100", **overrides):
 @pytest.mark.asyncio
 async def test_first_start_versions_schema_and_creates_required_indexes(repository):
     with sqlite3.connect(repository.path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (5,)
+        assert db.execute("PRAGMA user_version").fetchone() == (6,)
         assert db.execute("PRAGMA journal_mode").fetchone() == ("wal",)
         indexes = {row[1] for row in db.execute("PRAGMA index_list(timers)")}
     assert {"idx_timers_guild_system", "idx_timers_guild_author", "idx_timers_delivery"} <= indexes

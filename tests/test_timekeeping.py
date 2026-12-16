@@ -34,7 +34,7 @@ def test_invalid_input(value):
         resolve_payout(value, datetime(2026, 9, 18, 20, 25, tzinfo=UTC))
 
 
-@pytest.mark.parametrize("value", ["20:10", "20:34", "00:00"])
+@pytest.mark.parametrize("value", ["20:10", "20:37", "00:00"])
 def test_expired_or_future_clock_time_is_rejected(value):
     with pytest.raises(ValueError, match=EXPIRED_TIME):
         resolve_payout(value, datetime(2026, 9, 18, 20, 33, tzinfo=UTC))
@@ -46,3 +46,16 @@ def test_utc_ignores_host_timezone():
     )
     assert eve_time(payout) == "2026-09-18 20:20 EVE Time (UTC)"
     assert eve_time(due) == "2026-09-18 20:43 EVE Time (UTC)"
+
+
+@pytest.mark.parametrize(
+    "value,now,payout",
+    [
+        ("20:34", "2026-09-18T20:33:30", "2026-09-18T20:34:00"),
+        ("00:01", "2026-09-18T23:59:30", "2026-09-19T00:01:00"),
+    ],
+)
+def test_a_time_just_ahead_is_today_not_yesterday(value, now, payout):
+    stamp = datetime.fromisoformat(now).replace(tzinfo=UTC)
+    expected = datetime.fromisoformat(payout).replace(tzinfo=UTC)
+    assert resolve_payout(value, stamp)[0] == int(expected.timestamp())
