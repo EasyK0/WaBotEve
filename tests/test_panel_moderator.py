@@ -117,3 +117,20 @@ async def test_a_saved_editor_role_gets_the_moderator_right_once(tmp_path):
         assert "users" not in roles["editor"]["tabs"]
     finally:
         await client.close()
+
+
+async def test_a_moderator_cannot_hand_out_the_admin_only_rights(tmp_path):
+    client = await start(tmp_path)
+    try:
+        await login(client, "mod")
+        roles = (await (await client.get("/api/roles")).json())["roles"]
+        for right in ("nolink", "roster"):
+            changed = {**roles, "user": {"tabs": roles["user"]["tabs"] + [right]}}
+            response = await client.put("/api/roles", json={"roles": changed}, headers=HEADERS)
+            assert response.status == 403
+        await login(client, "boss")
+        changed = {**roles, "user": {"tabs": roles["user"]["tabs"] + ["nolink"]}}
+        response = await client.put("/api/roles", json={"roles": changed}, headers=HEADERS)
+        assert response.status == 200
+    finally:
+        await client.close()

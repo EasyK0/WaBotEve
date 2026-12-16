@@ -164,7 +164,7 @@ AUDIT_FILES = 5
 PROFILE_CHANGES_PER_HOUR = 20
 # Map notes one account may add (audit 5, 5A-2).
 NOTES_PER_MINUTE = 10
-PASSWORD_CHECKS = 4  # at once; scrypt runs off the event loop
+PASSWORD_CHECKS = 2  # at once; scrypt runs off the event loop (64 MiB each)
 PASSWORD_QUEUE = 16  # more checks than this waiting: "busy, try again" (audit 2, M1)
 LOGIN_FORGET_SECONDS = 24 * 60 * 60  # a day without a wrong password starts over
 # An account's wrong passwords are forgotten sooner, so a stranger cannot keep it waiting
@@ -207,7 +207,10 @@ LEGACY_USER = "admin"
 LOG_TAIL_BYTES = 64 * 1024
 LOG_CHUNK_BYTES = 256 * 1024
 CONTROL_ACTIONS = ("start", "stop", "restart")
-SCRYPT = {"n": 2**14, "r": 8, "p": 1}
+# OWASP's minimum for scrypt (audit 2026-12-16; it was 2**14 with p=1). 64 MiB and about
+# a quarter of a second per check; an older hash is replaced at the next good login.
+SCRYPT = {"n": 2**16, "r": 8, "p": 2}
+SCRYPT_MAXMEM = 256 * 1024 * 1024
 MIN_PASSWORD_LENGTH = 10
 # Tailscale addresses and the server itself; every other address is refused.
 ALLOWED_NETWORKS = tuple(
@@ -273,6 +276,7 @@ ROLE_TABS = ("live", "map", "ranking", "history", "kills", "list762", "intel", "
 # change what each role can do. Never admin accounts, never the bot, sign-up or invite codes.
 ROLE_RIGHTS = ("roster", "nolink", "mapnotes", "users")
 ROLE_CHOICES = ROLE_TABS + ROLE_RIGHTS
+ADMIN_ONLY_RIGHTS = ("nolink", "roster")  # a moderator cannot give or take these
 DEFAULT_ROLE = "trusted"
 # Built-in roles an admin can change but not delete (2026-11-12: "user" sees the killboards).
 # "editor" (2026-11-14): everything trusted sees, plus editing the 7.62 list.
@@ -331,7 +335,9 @@ def hash_password(password: str, *, salt: bytes | None = None) -> dict:
     if len(password) < MIN_PASSWORD_LENGTH:
         raise ValueError(f"The password needs at least {MIN_PASSWORD_LENGTH} characters.")
     salt = salt or secrets.token_bytes(16)
-    digest = hashlib.scrypt(password.encode("utf-8"), salt=salt, dklen=32, **SCRYPT)
+    digest = hashlib.scrypt(
+        password.encode("utf-8"), salt=salt, dklen=32, maxmem=SCRYPT_MAXMEM, **SCRYPT
+    )
     return {"scrypt": {**SCRYPT, "salt": salt.hex(), "hash": digest.hex()}}
 
 
@@ -357,10 +363,19 @@ def check_password(stored: dict, password: str) -> bool:
             n=int(params["n"]),
             r=int(params["r"]),
             p=int(params["p"]),
+            maxmem=SCRYPT_MAXMEM,
         )
         return hmac.compare_digest(digest.hex(), params["hash"])
     except (KeyError, TypeError, ValueError):
         return False
+
+
+def needs_rehash(stored: dict) -> bool:
+    """A hash made with weaker settings than SCRYPT, to be replaced at the next login."""
+    params = stored.get("scrypt") if isinstance(stored, dict) else None
+    if not isinstance(params, dict):
+        return False
+    return any(params.get(key) != value for key, value in SCRYPT.items())
 
 
 def _write_private(path: Path, data: bytes) -> None:
@@ -1236,6 +1251,13 @@ class Panel:
             return error("Wrong login or password.", 401)
         if current.get("pending"):
             return error("Your account is waiting for an admin to approve it.", 403)
+        if needs_rehash(current):
+            # The password is known right now: its hash moves to the current settings.
+            # Nothing else in the account changes; a failure leaves the old hash working.
+            try:
+                await set_user_async(self.auth_path, name, password, create=False)
+            except (OSError, ValueError):
+                pass
         request[PANEL_USER] = name
         self.audit(
             request, "login" + (" (remember me)" if body.get("remember", True) is not False else "")
@@ -1366,6 +1388,16 @@ class Panel:
                 has = "users" in after.get(role, {}).get("tabs", ())
                 if role != DEFAULT_ROLE and had != has:
                     return error("Only a panel admin can give or take the Moderator right.", 403)
+                # The site-board and 7.62 rights stay with the admins too (audit 2026-12-16):
+                # a moderator could give them to any role, their own included.
+                for right in ADMIN_ONLY_RIGHTS:
+                    had = right in before.get(role, {}).get("tabs", ())
+                    has = right in after.get(role, {}).get("tabs", ())
+                    if had != has:
+                        return error(
+                            "Only a panel admin can change the 7.62 list and no-Discord rights.",
+                            403,
+                        )
         kept = set(roles) | {DEFAULT_ROLE}
         users = load_users(self.auth_path)
         holders = sorted(n for n, e in users.items() if e.get("role") and e["role"] not in kept)
@@ -5620,8 +5652,13 @@ def create_app(panel: Panel) -> web.Application:
         # Public mode: the HTTPS proxy on this server connects from loopback.
         if not panel.public and not allowed_address(request.remote):
             return web.Response(status=403, text="Forbidden")
-        if panel.public and re.fullmatch(r"[A-Za-z0-9.-]{1,253}", request.host or ""):
-            panel.public_base = "https://" + request.host
+        # The site's own address comes from install.sh (PANEL_ORIGIN). Only without it is
+        # the Host header used, and then only after a login: before, any request could set
+        # the address used for Discord pictures and the Ops checks (audit 2026-12-16).
+        if panel.public and not panel.public_base:
+            fixed = os.environ.get("PANEL_ORIGIN", "")
+            if re.fullmatch(r"https://[A-Za-z0-9.-]{1,253}", fixed):
+                panel.public_base = fixed
         path = request.path
         if path.startswith("/api/"):
             # Same-origin fetch only: a form or link on another site cannot add this header.
@@ -5633,6 +5670,12 @@ def create_app(panel: Panel) -> web.Application:
                 if name is None:
                     return error("Please log in.", 401)
                 request[PANEL_USER] = name
+                if (
+                    panel.public
+                    and not panel.public_base
+                    and re.fullmatch(r"[A-Za-z0-9.-]{1,253}", request.host or "")
+                ):
+                    panel.public_base = "https://" + request.host  # no PANEL_ORIGIN set
                 role, tabs = request[PANEL_ACCESS] = panel.access(request, name)
                 if path.startswith(ADMIN_PATHS) and role is not None:
                     if request.get(PANEL_PREVIEW):

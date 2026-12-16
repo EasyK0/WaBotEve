@@ -1059,5 +1059,6 @@
  "No key yet": "Ключа пока нет",
  "GIF search key saved.": "Ключ поиска GIF сохранён.",
  "GIF search is off.": "Поиск GIF выключен.",
- "{0} reported": "сообщено: {0}"
+ "{0} reported": "сообщено: {0}",
+ "Only a panel admin can change the 7.62 list and no-Discord rights.": "Только админ панели может менять права на список 7.62 и вход без Discord."
 }

@@ -434,3 +434,56 @@ async def test_public_mode_accepts_any_address_with_a_secure_cookie(client):
     assert response.status == 200
     assert "Secure" in response.headers["Set-Cookie"]
     assert "Strict-Transport-Security" in response.headers
+
+
+@pytest.mark.real_scrypt
+def test_passwords_use_the_owasp_scrypt_settings():
+    from wabot.panel import SCRYPT, check_password, hash_password, needs_rehash
+
+    stored = hash_password("long enough password")
+    assert stored["scrypt"]["n"] * stored["scrypt"]["p"] >= 2**17 and SCRYPT["r"] == 8
+    assert check_password(stored, "long enough password")
+    assert not needs_rehash(stored)
+    old = {"scrypt": {**stored["scrypt"], "n": 2**14, "p": 1}}
+    assert needs_rehash(old)
+
+
+async def test_an_old_hash_is_replaced_at_the_next_good_login(tmp_path, monkeypatch):
+    auth = tmp_path / "auth.json"
+    monkeypatch.setattr(panel_module, "SCRYPT", {"n": 2**8, "r": 8, "p": 1})
+    set_user(auth, "boss", "long enough password", admin=True)
+    monkeypatch.setattr(panel_module, "SCRYPT", {"n": 2**10, "r": 8, "p": 1})
+    panel = Panel(
+        config_path=tmp_path / "config.json",
+        log_path=tmp_path / "wabot.log",
+        auth_path=auth,
+        control_path=tmp_path / "request",
+        show_status=lambda service: None,
+    )
+    async with TestClient(TestServer(create_app(panel))) as client:
+        response = await client.post(
+            "/api/login",
+            json={"username": "boss", "password": "long enough password"},
+            headers={"X-Wabot-Panel": "1"},
+        )
+        assert response.status == 200
+    assert load_users(auth)["boss"]["scrypt"]["n"] == 2**10
+
+
+async def test_a_stranger_cannot_set_the_site_address(tmp_path, monkeypatch):
+    monkeypatch.setenv("PANEL_ORIGIN", "")
+    panel = Panel(
+        config_path=tmp_path / "config.json",
+        log_path=tmp_path / "wabot.log",
+        auth_path=tmp_path / "auth.json",
+        control_path=tmp_path / "request",
+        show_status=lambda service: None,
+        public=True,
+    )
+    async with TestClient(TestServer(create_app(panel))) as client:
+        await client.get("/api/me", headers={"Host": "evil.example"})
+    assert panel.public_base is None
+    monkeypatch.setenv("PANEL_ORIGIN", "https://site.example")
+    async with TestClient(TestServer(create_app(panel))) as client:
+        await client.get("/api/me", headers={"Host": "evil.example"})
+    assert panel.public_base == "https://site.example"
