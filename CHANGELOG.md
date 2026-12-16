@@ -10,7 +10,7 @@ Fixes and hardening from the December security and bug review.
 
 - Cancelled timers (spam or mistakes) no longer count in Live, History, Ranking, crab badges or Intel, so the panel and /rank agree.
 - Faster pages: accounts, settings and options are read once per change, Ranking and History are shared for 5 seconds, new database indexes (upgrade to version 6, the old database is kept as a copy), online pictures are reused, hidden browser tabs stop reloading tables.
-- Chat with Discord: a deleted webhook is made again, one failing channel does not stop the others, photos from Discord no longer go missing, web messages carry "(web)" and show where links go.
+- Chat with Discord: a deleted webhook is made again, one failing channel does not stop the others, photos from Discord no longer go missing, web messages show where links go.
 - GIF favourites follow a renamed account and are removed with a deleted one.
 - A payout time typed up to 3 minutes ahead counts as today.
 - An error in the 7.62 list check no longer stops the bot.
