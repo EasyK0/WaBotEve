@@ -2,7 +2,7 @@
 discord.py==2.7.1
 aiosqlite==0.22.1
 filelock==4.3.0
-aiohttp==3.14.4
+aiohttp==3.14.5
 aiohappyeyeballs==2.7.1
 aiosignal==1.4.0
 attrs==26.1.0
