@@ -1,3 +1,3 @@
 """Persistent EVE payout reminders for Discord."""
 
-__version__ = "1.26.5"
+__version__ = "1.27.0"

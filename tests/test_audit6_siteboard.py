@@ -184,10 +184,13 @@ def test_bot_is_built_with_a_pinned_setuptools_without_build_isolation():
     build = TEXT.index('--no-deps "$APP/app.new" \\\n  --no-build-isolation\n')
     assert install < build < TEXT.index(SWAP_STOP)
     assert TEXT.count("-m pip install") == 3
-    # Nothing is downloaded and run: curl only makes the final HTTPS check.
+    # Nothing is downloaded and run: curl fetches Caddy's signing key and package list
+    # (apt checks the packages against that key) and makes the final HTTPS check.
     assert not re.search(r"\|\s*(ba)?sh\b", TEXT)
     assert [line.strip() for line in TEXT.splitlines() if "curl -" in line] == [
-        'if curl -fsS -o /dev/null --max-time 30 "https://$DOMAIN/"; then'
+        "if curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' \\",
+        "&& curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' \\",
+        'if curl -fsS -o /dev/null --max-time 30 "https://$DOMAIN/"; then',
     ]
 
 

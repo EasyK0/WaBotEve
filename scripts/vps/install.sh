@@ -50,7 +50,12 @@ fi
 echo "== System packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
-apt-get install -y -qq python3 python3-venv unzip curl >/dev/null
+apt-get install -y -qq python3 python3-venv unzip curl ufw unattended-upgrades >/dev/null
+# Security updates from Debian install themselves every day (audit 2026-12-16).
+cat > /etc/apt/apt.conf.d/20auto-upgrades <<'APT'
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "1";
+APT
 id wabot >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin wabot
 
 # Audit 4 (D-4): the new code and its own venv are prepared next to the old ones while the
@@ -343,10 +348,12 @@ else
   address="$(tailscale ip -4 2>/dev/null | head -1 || true)"
   case "$address" in
     "" | *[!0-9.]*)
-      echo "Warning: no Tailscale address found; the panel listens on every address."
+      # Never on every address (audit 2026-12-16): without Tailscale the panel is only
+      # reachable on this server itself until install.sh runs again.
+      echo "Warning: no Tailscale address found; the panel listens on this server only."
       echo "         Run install.sh again once Tailscale is up."
       address=""
-      PANEL_LISTEN="--port $PANEL_PORT"
+      PANEL_LISTEN="--host 127.0.0.1 --port $PANEL_PORT"
       ;;
     *) PANEL_LISTEN="--host $address --port $PANEL_PORT" ;;
   esac
@@ -457,18 +464,122 @@ PathExists=/var/lib/wabot/panel/request
 WantedBy=multi-user.target
 UNIT
 
+# A full copy every night (audit 2026-12-16): the bot's own backups hold only the database,
+# so panel accounts, chat, map notes, push keys, settings and the token were never copied.
+# Root only, in /var/backups/wabot, the newest 14 kept. KOPIA_SERWERA.bat on the PC makes
+# a fresh one and downloads it.
+cat > /usr/local/sbin/wabot-fullbackup <<'FULL'
+#!/usr/bin/env bash
+# Prints the path of the new archive as its last line.
+set -euo pipefail
+umask 077
+dest=/var/backups/wabot
+install -d -m 700 "$dest"
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' 0
+db=()
+if [ -f /var/lib/wabot/bot.sqlite3 ]; then
+  # A consistent copy of the live database (SQLite backup API), not the open file.
+  python3 -c 'import sqlite3, sys
+source = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+target = sqlite3.connect(sys.argv[2])
+source.backup(target)
+target.close()
+source.close()' /var/lib/wabot/bot.sqlite3 "$tmp/bot.sqlite3"
+  db=(-C "$tmp" bot.sqlite3)
+fi
+name="$dest/wabot-full-$(date -u +%Y%m%d-%H%M%S).tar.gz"
+# Chat photos are left out: up to 2 GB, and they are removed after 30 days anyway.
+tar -czf "$name.part" --exclude=var/lib/wabot/panel/chat-images \
+  --exclude=var/lib/wabot/panel/map-chat-images -C / etc/wabot var/lib/wabot/panel "${db[@]}"
+mv "$name.part" "$name"
+ls -1t "$dest"/wabot-full-*.tar.gz | tail -n +15 | xargs -r rm -f --
+echo "$name"
+FULL
+chmod 700 /usr/local/sbin/wabot-fullbackup
+cat > /etc/systemd/system/wabot-fullbackup.service <<'UNIT'
+[Unit]
+Description=Full WaBotEve backup (database, panel files, settings)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/wabot-fullbackup
+Nice=10
+UNIT
+cat > /etc/systemd/system/wabot-fullbackup.timer <<'UNIT'
+[Unit]
+Description=Full WaBotEve backup every night
+
+[Timer]
+OnCalendar=*-*-* 03:30:00
+RandomizedDelaySec=20min
+Persistent=true
+
+[Install]
+WantedBy=timers.target
+UNIT
+
 systemctl daemon-reload
 systemctl enable wabot wabot-panel wabot-control.path >/dev/null 2>&1
+systemctl enable --now wabot-fullbackup.timer >/dev/null 2>&1 || true
 systemctl restart wabot-control.path
 
-if command -v ufw >/dev/null; then
-  # The panel port itself is only open on the Tailscale network.
-  ufw allow in on tailscale0 to any port "$PANEL_PORT" proto tcp >/dev/null
+echo "== Firewall"
+# The firewall is switched on, not only given rules (audit 2026-12-16). SSH is allowed
+# first, so the connection running this script is never cut.
+ufw allow OpenSSH >/dev/null
+# The panel port itself is only open on the Tailscale network.
+ufw allow in on tailscale0 to any port "$PANEL_PORT" proto tcp >/dev/null
+ufw default deny incoming >/dev/null
+ufw default allow outgoing >/dev/null
+ufw --force enable >/dev/null
+
+# SSH with keys only, once root has a key (audit 2026-12-16): password guessing at root
+# stops. Without a key nothing changes, so nobody is locked out; netcup's own console
+# keeps working either way.
+if [ -s /root/.ssh/authorized_keys ] && [ -d /etc/ssh/sshd_config.d ]; then
+  cat > /etc/ssh/sshd_config.d/10-wabot-keys-only.conf <<'SSHD'
+# Written by the WaBotEve installer: log in with an SSH key, never a password.
+PermitRootLogin prohibit-password
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+SSHD
+  if sshd -t 2>/dev/null; then
+    systemctl reload ssh 2>/dev/null || systemctl reload sshd 2>/dev/null || true
+  else
+    rm -f /etc/ssh/sshd_config.d/10-wabot-keys-only.conf
+    echo "Warning: the SSH settings check failed, SSH was left as it was."
+  fi
 fi
+
+# An export package holds the bot token in plain text: none is left lying in /root.
+for old in /root/*.wabot.zip; do
+  if [ -f "$old" ] && [ "$(readlink -f "$old")" != "$PKG" ]; then
+    rm -f -- "$old"
+    echo "Removed the old export package $old (it held the bot token)."
+  fi
+done
 
 if [ -n "$DOMAIN" ]; then
   echo "== Public panel over HTTPS: $DOMAIN"
-  command -v caddy >/dev/null || apt-get install -y -qq caddy >/dev/null
+  # Caddy from its own repository (audit 2026-12-16): Debian's 2.6.2 has open security
+  # problems. Not fatal: without the repository the Caddy already installed keeps running.
+  if [ ! -f /etc/apt/sources.list.d/caddy-stable.list ]; then
+    apt-get install -y -qq debian-keyring debian-archive-keyring apt-transport-https gnupg >/dev/null
+    if curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' \
+      | gpg --batch --yes --dearmor -o /usr/share/keyrings/caddy-stable-archive-keyring.gpg \
+      && curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/debian.deb.txt' \
+        > /etc/apt/sources.list.d/caddy-stable.list; then
+      chmod o+r /usr/share/keyrings/caddy-stable-archive-keyring.gpg \
+        /etc/apt/sources.list.d/caddy-stable.list
+      apt-get update -qq || true
+    else
+      rm -f /etc/apt/sources.list.d/caddy-stable.list
+      echo "Warning: the Caddy repository could not be added; Caddy stays as it is."
+    fi
+  fi
+  apt-get install -y -qq -o Dpkg::Options::=--force-confold caddy >/dev/null \
+    || echo "Warning: Caddy could not be installed or updated."
   cat > /etc/caddy/Caddyfile <<CADDY
 # Written by the WaBotEve installer. HTTPS certificates are fetched automatically.
 $DOMAIN {
@@ -555,6 +666,11 @@ esac
 # The update went through (5D-2): only now is the previous code removed.
 COMMITTED=1
 rm -rf "$APP/app.old" "$APP/venv.old"
+# The export package held the bot token in plain text; the PC keeps its own copy.
+if [ -n "$PKG" ] && [ -f "$PKG" ]; then
+  shred -u -- "$PKG" 2>/dev/null || rm -f -- "$PKG"
+  echo "The export package was deleted from the server (it held the bot token)."
+fi
 address="$(tailscale ip -4 2>/dev/null | head -1 || true)"
 if [ -n "$DOMAIN" ]; then
   echo "Web panel: https://$DOMAIN  (log in as admin; add accounts under Accounts)"
