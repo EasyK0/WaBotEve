@@ -162,10 +162,9 @@ def drop_event(path: Path) -> None:
 
 
 def webhook_name(name: str) -> str:
-    """Discord refuses webhook names with "discord" or "clyde" in them. The "(web)" tag
-    is back (audit 2026-12-16): without it a panel account could post on Discord under
-    the name of an FC or admin who has no panel account."""
-    return (re.sub(r"(?i)discord|clyde", "", name).strip() or "pilot")[:74] + " (web)"
+    """Discord refuses webhook names with "discord" or "clyde" in them. No "(web)" tag:
+    Dawid wants the plain name for everyone (1.17.6, confirmed again 2026-12-16)."""
+    return (re.sub(r"(?i)discord|clyde", "", name).strip() or "pilot")[:80]
 
 
 MASKED_LINK = re.compile(r"\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?\s*\)")

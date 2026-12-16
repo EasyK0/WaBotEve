@@ -235,11 +235,11 @@ async def test_bot_posts_web_messages_with_names_and_follows_edits(tmp_path):
     )
     await chat.send_out()
     first, _, second, _ = hook.send.await_args_list
-    assert first.args == ("hi <@88>",) and first.kwargs["username"] == "Mira (web)"
+    assert first.args == ("hi <@88>",) and first.kwargs["username"] == "Mira"
     assert first.kwargs["avatar_url"] == "https://cdn/77.png"
     assert [u.id for u in first.kwargs["allowed_mentions"].users] == [88]
     assert first.kwargs["allowed_mentions"].everyone is False
-    assert second.kwargs["username"] == "Ivan (web)" and second.kwargs["avatar_url"] is None
+    assert second.kwargs["username"] == "Ivan" and second.kwargs["avatar_url"] is None
     assert second.args == ("> **Mira**: hi\n",) and isinstance(second.kwargs["file"], discord.File)
     saved = json.loads((tmp_path / panel_chat.MAP_FILE).read_text())
     assert saved["3"] == {CHAT: 1001, str(OTHER): 1002}
@@ -353,8 +353,8 @@ def test_a_photo_waits_for_its_message(tmp_path):
 
 
 def test_webhook_names_follow_discord_rules():
-    assert panel_chat.webhook_name("Discord King") == "King (web)"
-    assert panel_chat.webhook_name("clyde") == "pilot (web)"
+    assert panel_chat.webhook_name("Discord King") == "King"
+    assert panel_chat.webhook_name("clyde") == "pilot"
     assert len(panel_chat.webhook_name("x" * 200)) == 80
 
 
@@ -458,7 +458,7 @@ async def test_bot_asks_discord_for_a_linked_avatar_it_has_not_seen(tmp_path):
     await chat.send_out()
     sent = hook.send.await_args_list
     assert [c.kwargs["avatar_url"] for c in sent] == ["https://cdn/99.png"] * 4
-    assert sent[0].kwargs["username"] == "Wheezy (web)"
+    assert sent[0].kwargs["username"] == "Wheezy"
     assert chat.client.fetch_user.await_count == 1  # once a day, not per message
 
 
