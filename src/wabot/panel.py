@@ -325,7 +325,14 @@ TAB_PATHS = {
 VIEW_AS_HEADER = "X-Wabot-View-As"
 # One finished site, measured from a wallet before and after (2026-11-12).
 DEFAULT_PAYOUT = {"isk_per_site": 1_608_750_000, "lp_per_site": 128_704}
-STATUS_PROPERTIES = ("ActiveState", "SubState", "ActiveEnterTimestamp", "NRestarts", "MainPID")
+STATUS_PROPERTIES = (
+    "ActiveState",
+    "SubState",
+    "ActiveEnterTimestamp",
+    "NRestarts",
+    "MainPID",
+    "LoadState",
+)
 
 
 # Password ------------------------------------------------------------------
