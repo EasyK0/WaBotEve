@@ -15,6 +15,7 @@ Fixes and hardening from the December security and bug review.
 - A payout time typed up to 3 minutes ahead counts as today.
 - An error in the 7.62 list check no longer stops the bot.
 - Intel counts and dates follow the page language. The Jobs link is gone.
+- Ops (OpsBoard 0.4.0): a failed answer is shown in red and retried instead of made-up "all OK" numbers; a widget with odd data no longer blanks the page.
 - Passwords use stronger scrypt settings; older hashes are replaced at the next login.
 - The site address comes from the server settings, not from request headers. Moderators cannot change the 7.62 list or no-Discord rights.
 - install.sh: firewall on, panel never on every address, daily security updates, Caddy from its own repository, SSH with keys only (when root has a key), the export package is deleted after the install, and a full backup every night in /var/backups/wabot.
