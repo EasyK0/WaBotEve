@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.27.1] - 2026-12-18
+
+- Ships from a new EVE patch showed as a number (#95630) on the Killboard and the 7.62 list. A ship or item the item list does not know yet is now named by ESI once and kept.
+- The server downloads CCP's item list again every week, so new ships and items also show in the Market search.
+
 ## [1.27.0] - 2026-12-16
 
 Fixes and hardening from the December security and bug review.
