@@ -120,3 +120,20 @@ def test_panel_reads_the_bot_state(tmp_path):
     assert panel_data.isk_store(db) == {"days": {}}
     db.execute("UPDATE pvp_state SET payload = '{\"isk762\": 5}'")
     assert panel_data.isk_store(db) == {}
+
+
+async def test_history_goes_newest_month_first_and_shows_progress(monitor):  # noqa: F811
+    monitor.feed = HistoryFeed([], {})
+    monitor.state = await monitor.repository.load_pvp_state()
+    monitor.state["isk762"] = {
+        "live_from": int(NOW),
+        "backfill": {
+            "todo": [[OURS, "2025-09"], [OURS, "2026-08"], [OURS, "2026-09"]],
+            "page": 1,
+            "ids": [],
+        },
+    }
+    assert isk_summary(monitor.state["isk762"], NOW)["loading"] == ["2025-09", "2026-08", "2026-09"]
+    await monitor.run_once()
+    assert [m for _, m, _ in monitor.feed.asked] == ["2026-09", "2026-08"]
+    assert isk_summary(monitor.state["isk762"], NOW)["loading"] == ["2025-09"]

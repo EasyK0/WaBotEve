@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.1.1] - 2026-12-18
+
+- 7.62 ISK card: the history from zKillboard now loads newest month first, so today and this week show within a minute or two instead of at the end. A history load already running after 2.1.0 switches order by itself.
+- While it loads, the card says how many months are left.
+
 ## [2.1.0] - 2026-12-18
 
 - Killboard, 7.62 view: a new "ISK · 7.62" card with the ISK the 7.62 alliances killed and lost anywhere in EVE, for today, this week, last week or any month (arrows go back month by month). It shows ISK killed, ISK lost, the balance and the ISK efficiency, a table split into Pochven, the rest of EVE and the whole of EVE, and the days as bars. It replaces the "Kills / losses · 24 h" tile.

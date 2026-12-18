@@ -163,7 +163,10 @@ function renderIsk(data) {
       el('span', {text: name})));
   }
   const legend = el('div', {class: 'legend'}, el('span', {}, el('b', {class: 'k'}), document.createTextNode('killed')), el('span', {}, el('b', {class: 'l'}), document.createTextNode('lost')));
-  box.append(top, kpis,
+  const loading = data.loading || [];
+  const wait = loading.length ? el('p', {class: 'isknote iskwait', text: 'Loading the history from zKillboard: ' + loading.length +
+    (loading.length === 1 ? ' month' : ' months') + ' left (' + loading[0] + (loading.length > 1 ? ' – ' + loading[loading.length - 1] : '') + '). Numbers still grow until it is done.'}) : null;
+  box.append(top, ...(wait ? [wait] : []), kpis,
     el('div', {class: 'isksplit'}, table, el('div', {}, el('p', {class: 'label', text: month ? 'Day by day' : 'This week day by day'}), chart, legend)),
     el('p', {class: 'isknote', text: 'Kills and losses of the 7.62 alliances anywhere in EVE. Days and weeks in EVE time (UTC), week Monday–Sunday. Full killmail value as on zKillboard. Pods count only when worth over 10k ISK (implants).'}));
 }

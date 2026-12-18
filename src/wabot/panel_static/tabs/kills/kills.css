@@ -220,6 +220,11 @@
     margin: 10px 0 0;
   }
 
+  .iskwait {
+    color: var(--amber);
+    margin: 0 0 12px;
+  }
+
   @media (max-width: 860px) {
     .iskk {
       grid-template-columns: repeat(2, minmax(0, 1fr));

@@ -530,6 +530,10 @@ def isk_summary(store, now: float, month: str | None = None) -> dict:
             "days": _isk_bars(days, start, (end - start) // 86400),
         },
         "first": known[0][:7] if known else None,
+        # Months still to load from zKillboard after an update (one entry per alliance).
+        "loading": sorted({m for _, m in ((store.get("backfill") or {}).get("todo") or [])})
+        if isinstance(store, dict)
+        else [],
         "now": int(now),
     }
 
