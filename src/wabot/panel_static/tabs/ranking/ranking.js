@@ -1,3 +1,9 @@
+import '/tabs/live/live.js';  // runs before this file (load order, ADR 0004)
+import { $, $$, NAMES, SYSTEMS } from '/core/i18n.js';
+import { el, q, qp, viewApi, when } from '/core/dom.js';
+import { tabFailed, tabOk } from '/core/tab-errors.js';
+export { refreshHistory, refreshRanking, renderRanking };
+
 // Ranking, history, killfeed --------------------------------------------------
 
 function renderRanking(root, rows) {
@@ -15,6 +21,7 @@ function renderRanking(root, rows) {
   root.append(table);
 }
 
+let period = 'week';
 async function refreshRanking() {
   const data = await viewApi('/api/ranking' + qp('period=' + period));
   renderRanking($('#ranking'), data.data);

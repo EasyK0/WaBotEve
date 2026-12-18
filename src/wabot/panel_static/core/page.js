@@ -1,3 +1,12 @@
+import '/tabs/map/kills.js';  // runs before this file (load order, ADR 0004)
+import { $, $$, SYSNAMES, me, sysName, tab } from '/core/i18n.js';
+import { el } from '/core/dom.js';
+import { refreshTab } from '/core/refresh.js';
+import { refreshStatus } from '/core/status.js';
+import { fitMap, map, selectSystem, toggleMapFull, updateFullButton, zoomCentre } from '/tabs/map/map.js';
+import { applyWidgets } from '/tabs/map/map-windows.js';
+import { mkAllowed, mkToggle } from '/tabs/map/kills.js';
+
 // An eye on every password box shows what was typed (2026-12-01).
 for (const input of $$('input[type=password]')) {
   const eye = el('button', {type: 'button', class: 'pweye', title: 'Show password', 'aria-label': 'Show password', 'aria-pressed': 'false', text: '👁'});

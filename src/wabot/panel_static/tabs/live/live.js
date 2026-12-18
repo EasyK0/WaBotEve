@@ -1,9 +1,17 @@
+import '/tabs/bot/log.js';  // runs before this file (load order, ADR 0004)
+import { $, $$, NAMES, SYSTEMS, clockSkew, live, setClockSkew, setLive, tab, tr } from '/core/i18n.js';
+import { api, countdown, el, hm, notice, now, pad, q, qp, viewApi, when } from '/core/dom.js';
+import { canSee, openTab } from '/core/roles.js';
+import { refreshHistory, renderRanking } from '/tabs/ranking/ranking.js';
+import { refreshKills } from '/tabs/kills/kills.js';
+export { refreshLive, setActionKey, siteView, tick };
+
 // Live ----------------------------------------------------------------------
 
 async function refreshLive() {
   const overview = await viewApi('/api/overview' + q());
-  clockSkew = Date.now() / 1000 - overview.data.now;
-  live = overview.data;
+  setClockSkew(Date.now() / 1000 - overview.data.now);
+  setLive(overview.data);
   renderSystems();
   const side = [];
   if (canSee('ranking')) side.push(viewApi('/api/ranking' + qp('period=week')).then(rank => renderRanking($('#liveRanking'), rank.data.slice(0, 5))));
@@ -59,6 +67,7 @@ function renderSystems() {
 
 // Site buttons on the web page (after linking Discord under Account).
 let actionKey = null, payoutValue = '';
+function setActionKey(value) { actionKey = value; }
 function eveNow() { const d = new Date(Date.now() - clockSkew * 1000); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
 function renderSiteActions() {
   const root = $('#siteActions');

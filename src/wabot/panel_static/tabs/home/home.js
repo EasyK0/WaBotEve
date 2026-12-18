@@ -1,3 +1,10 @@
+import '/core/tab-errors.js';  // runs before this file (load order, ADR 0004)
+import { $, NAMES, SYSTEMS, guild, previewRole } from '/core/i18n.js';
+import { el, isk, qp, viewApi } from '/core/dom.js';
+import { canSee } from '/core/roles.js';
+import { kpi, perDay } from '/tabs/intel/intel.js';
+export { homeKpis };
+
 // Home: the numbers above the tiles. The week's statistics are read once a minute.
 const homeWeek = {at: 0, data: null, of: ''};
 function kpiSpark(values) {

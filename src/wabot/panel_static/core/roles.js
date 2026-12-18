@@ -1,6 +1,31 @@
+import '/tabs/account/avatar.js';  // runs before this file (load order, ADR 0004)
+import {
+  $, $$, ROLE_CHOICES, ROLE_TABS, TAB_NAMES, THEME_KEY, applyTheme, me, previewRole, realAdmin,
+  roles, setLive, setMe, setPreviewRole, setRoles, setTab, tab, tr
+} from '/core/i18n.js';
+import { api, clearNotice, el, notice, viewChanged } from '/core/dom.js';
+import { openPlanner } from '/tabs/skillplans/skillplans.js';
+import { refreshTab } from '/core/refresh.js';
+import { resetLog } from '/tabs/bot/log.js';
+import { setActionKey } from '/tabs/live/live.js';
+import {
+  CHAT_SEEN_KEY, avatarImg, chatRoom, resetChats, roomAllowed, roomKey, roomTab, setChatRoom,
+  storeGet, updateUnread
+} from '/tabs/chat/chat.js';
+import { disablePush } from '/tabs/chat/push.js';
+import { setPushChecked } from '/tabs/chat/pings.js';
+import { placeChat } from '/tabs/chat/chat-view.js';
+import { loadDiscord } from '/tabs/account/discord.js';
+import { loadWatch } from '/tabs/watchlist/watchlist.js';
+import { loadSettings } from '/tabs/settings/settings.js';
+import { loadAudit, loadUsers } from '/tabs/account/accounts.js';
+import { fitMap, map } from '/tabs/map/map.js';
+import { sizeMapToPage } from '/tabs/map/map-windows.js';
+export { applyAccess, canSee, loadRoles, openTab };
+
 // A fresh page keeps nothing of the account (audit 4, C-2), but only once the server ended the
 // session (audit 5, 5C-3): after a 502 the cookie still works, so the page says so and stays.
-$('#logout').onclick = async () => { await disablePush(); pushChecked = false; try { await api('/api/logout', {method: 'POST'}); } catch (e) { notice(tr('Could not log out: {0} Try again.').replace('{0}', tr(e.message)), 'error'); return; } location.reload(); };
+$('#logout').onclick = async () => { await disablePush(); setPushChecked(false); try { await api('/api/logout', {method: 'POST'}); } catch (e) { notice(tr('Could not log out: {0} Try again.').replace('{0}', tr(e.message)), 'error'); return; } location.reload(); };
 
 // Tabs and servers ----------------------------------------------------------
 
@@ -22,11 +47,11 @@ function applyAccess() {
   $('#viewAs').classList.toggle('hidden', !realAdmin);
 }
 async function setPreview(role) {
-  previewRole = role || null; viewGen++;
-  try { me = await api('/api/me'); } catch (e) { previewRole = null; viewGen++; me = await api('/api/me'); notice(e.message, 'error'); }
+  setPreviewRole(role || null); viewChanged();
+  try { setMe(await api('/api/me')); } catch (e) { setPreviewRole(null); viewChanged(); setMe(await api('/api/me')); notice(e.message, 'error'); }
   applyAccess();
   $('#viewAs').value = previewRole || '';
-  live = null; actionKey = null; resetChats();
+  setLive(null); setActionKey(null); resetChats();
   openTab(tab);
 }
 function renderViewAs() {
@@ -39,9 +64,9 @@ $('#viewAs').onchange = () => setPreview($('#viewAs').value);
 $('#previewExit').onclick = () => setPreview(null);
 
 async function loadRoles() {
-  const saved = previewRole; previewRole = null;
-  try { roles = (await api('/api/roles')).roles; } catch (e) { roles = roles || {trusted: {tabs: ROLE_TABS}}; }
-  previewRole = saved;
+  const saved = previewRole; setPreviewRole(null);
+  try { setRoles((await api('/api/roles')).roles); } catch { setRoles(roles || {trusted: {tabs: ROLE_TABS}}); }
+  setPreviewRole(saved);
   renderViewAs(); renderRoles();
 }
 function renderRoles() {
@@ -79,7 +104,7 @@ $('#addRole').onclick = () => {
 $('#saveRoles').onclick = async () => {
   try {
     const custom = Object.fromEntries(Object.entries(roles).filter(([n]) => n !== 'trusted'));
-    roles = (await api('/api/roles', {method: 'PUT', body: {roles: custom}})).roles;
+    setRoles((await api('/api/roles', {method: 'PUT', body: {roles: custom}})).roles);
     renderRoles(); renderViewAs(); loadUsers(); loadAudit();
     notice('Roles saved. They apply at once.');
   } catch (e) { notice(e.message, 'error'); }
@@ -89,13 +114,13 @@ function openTab(name) {
   if (!$('[data-panel="' + name + '"]') || (!me.admin && (name === 'bot' || name === 'settings'))) name = 'home';
   const seenBefore = {live: storeGet(CHAT_SEEN_KEY), map: storeGet(roomKey(CHAT_SEEN_KEY, 'map'))};
   if (!canSee(name)) name = ROLE_TABS.find(t => me.tabs.includes(t)) || 'account';
-  tab = name; clearNotice();
+  setTab(name); clearNotice();
   $('#tabError').classList.toggle('hidden', true);
   if (!/invite=/.test(location.hash) && location.hash !== '#' + name) history.replaceState(null, '', name === 'home' ? location.pathname : '#' + name);
   $$('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== name));
   $$('#topnav button, #dock button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   const current = $('#topnav button.on'); if (current) current.scrollIntoView({block: 'nearest'});
-  if (name === 'bot') { logGen++; logBusy = false; logOffset = null; logFile = null; $('#log').textContent = ''; }
+  if (name === 'bot') { resetLog(); $('#log').textContent = ''; }
   if (name === 'settings') loadSettings();
   if (name === 'account' && canSee('live')) loadDiscord().catch(e => notice(e.message, 'error'));
   if (name === 'account' && me.admin) { loadUsers(); loadAudit(); }
@@ -113,5 +138,5 @@ function openTab(name) {
 }
 $$('button[data-tab]').forEach(b => b.onclick = () => openTab(b.dataset.tab));
 $('#me').onclick = () => openTab('account');
-$('#themeBtn').onclick = () => { try { localStorage.setItem(THEME_KEY, document.documentElement.classList.contains('light') ? 'dark' : 'light'); } catch (e) { /* private mode */ } applyTheme(); };
+$('#themeBtn').onclick = () => { try { localStorage.setItem(THEME_KEY, document.documentElement.classList.contains('light') ? 'dark' : 'light'); } catch { /* private mode */ } applyTheme(); };
 $('#homeLogo').onclick = ev => { ev.preventDefault(); openTab('home'); };

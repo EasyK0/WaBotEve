@@ -35,12 +35,13 @@ Wabot is two processes on one Linux server (or one Windows PC), sharing a data f
 ## The web page
 
 No framework and no build step: the browser loads the files as they are in the repository
-([ADR 0001](adr/0001-no-build-step-for-the-page.md)).
+([ADR 0001](adr/0001-no-build-step-for-the-page.md)). The scripts are ES modules that import each other
+([ADR 0004](adr/0004-es-modules-and-import-map.md)).
 
 ```
 src/wabot/panel_static/
-  index.html            the page's HTML; loads the files below in a fixed order
-  main.js               runs last: asks who is logged in and draws the page
+  index.html            the page's HTML; links the styles and loads main.js
+  main.js               the module the page loads; runs last: asks who is logged in and draws the page
   core/                 shared by every tab
     base.css, dashboard.css, small-phones.css
     i18n.js             page languages (EN/ZH/RU) and dates
@@ -55,8 +56,14 @@ src/wabot/panel_static/
 ```
 
 The server adds `?v=<build>` to every script and style address, where the build is a hash of all page
-files, so browsers keep them until the next update and open pages reload themselves after one.
-`tests/page_source.py` reads the scripts and styles in the order the page loads them, for the tests.
+files, so browsers keep them until the next update and open pages reload themselves after one. The
+modules import each other by their plain address; an import map the server writes into the page adds the
+build to those too, and the CSP allows that one inline script by its hash.
+
+The files still do work when they load, in a fixed order: each module first imports the one that runs
+before it (`core/i18n.js` first, `main.js` last). `tests/page_source.py` reads the scripts in that order
+and the styles in the order the page loads them, for the tests. ESLint checks the scripts in CI
+(`eslint.config.js`, `package.json`); nothing of Node is needed to run the bot or the panel.
 
 ## Decisions
 

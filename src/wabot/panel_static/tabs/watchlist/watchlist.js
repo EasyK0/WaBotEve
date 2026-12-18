@@ -1,3 +1,8 @@
+import '/tabs/list762/list762.js';  // runs before this file (load order, ADR 0004)
+import { $ } from '/core/i18n.js';
+import { api, el, isk, notice, when } from '/core/dom.js';
+export { loadWatch };
+
 // Watchlist -------------------------------------------------------------------
 
 let watch = null, searchTimer = null, searchGen = 0;

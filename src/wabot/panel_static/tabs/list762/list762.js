@@ -1,3 +1,12 @@
+import '/tabs/intel/intel.js';  // runs before this file (load order, ADR 0004)
+import { $, $$, NAMES, SYSTEMS, me, tr } from '/core/i18n.js';
+import { api, dateLang, el, isStale, isk, notice, pad, qp, viewApi } from '/core/dom.js';
+import { canSee } from '/core/roles.js';
+import { tabFailed, tabOk } from '/core/tab-errors.js';
+import { img } from '/tabs/kills/kills.js';
+import { bars, duration, kpi, perDay } from '/tabs/intel/intel.js';
+export { refreshIntel, refreshList };
+
 // 7.62 list: every pilot of the multibox forum, searchable.
 const list = {pilots: [], at: 0, status: '', sort: 'owner', desc: false, shown: 200, posts: [], ids: {}, post: null};
 const LIST_COLUMNS = [['name', 'Pilot'], ['status', 'Status'], ['peak', 'TZ (EVE)'], ['last_seen', 'Last seen'], ['owner', 'Owner / pack'], ['corp', 'Corporation'], ['ship', 'Ship']];
@@ -606,6 +615,7 @@ $$('#listStatus button').forEach(b => b.onclick = () => {
   renderList();
 });
 
+let intelPeriod = 'month', intelMonth = new Date().toISOString().slice(0, 7);  // months follow EVE time
 async function refreshIntel() {
   const {data} = await viewApi('/api/intel' + qp('period=' + (intelPeriod === 'month' ? intelMonth : intelPeriod)));
   $('#intelMonthNav').classList.toggle('hidden', intelPeriod !== 'month');

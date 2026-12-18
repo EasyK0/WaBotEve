@@ -73,8 +73,9 @@ def test_login_screen_clears_the_admin_views_of_the_last_account():
         assert f"'{name}'" in show, name
         assert f'id="{name[1:]}"' in (STATIC / "index.html").read_text(encoding="utf-8"), name
     assert "$('#signupCode')" in show
-    for reset in ("roles = null", "logOffset = null", "logFile = null", "logGen++"):
-        assert reset in show, reset
+    assert "setRoles(null)" in show and "resetLog();" in show
+    for reset in ("logOffset = null", "logFile = null", "logGen++"):
+        assert reset in _function("resetLog"), reset
 
 
 def test_start_up_retries_stop_after_a_logout():
@@ -95,12 +96,13 @@ def test_a_log_answer_from_before_the_tab_was_reopened_is_dropped():
         "const log = {textContent: '', scrollTop: 0, scrollHeight: 0};"
         "const $ = s => s === '#follow' ? {checked: false} : log;"
         "const api = () => { calls++; return new Promise(r => answers.push(r)); };"
+        + _function("resetLog")
         + _function("refreshLog")
         + ";(async () => {"
         "  const first = refreshLog();"
         "  await refreshLog();"  # still running: skipped, no second request
         "  const skipped = calls;"
-        "  logGen++; logBusy = false; logOffset = null; log.textContent = '';"  # openTab('bot')
+        "  resetLog(); log.textContent = '';"  # openTab('bot')
         "  const second = refreshLog();"
         "  answers[0]({text: 'old\\n', offset: 999, file: 'a'});"
         "  answers[1]({text: 'new\\n', offset: 4, file: 'b'});"
@@ -112,7 +114,7 @@ def test_a_log_answer_from_before_the_tab_was_reopened_is_dropped():
 
 
 def test_opening_the_bot_tab_starts_a_new_log_generation():
-    assert "if (name === 'bot') { logGen++; logBusy = false;" in _function("openTab")
+    assert "if (name === 'bot') { resetLog();" in _function("openTab")
 
 
 # F-3: translations of glued texts ------------------------------------------------------------

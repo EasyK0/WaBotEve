@@ -1,3 +1,10 @@
+import '/core/login.js';  // runs before this file (load order, ADR 0004)
+import { $, I18N, me, useLang } from '/core/i18n.js';
+import { api, el, notice } from '/core/dom.js';
+import { showApp } from '/core/login.js';
+import { applyAccess } from '/core/roles.js';
+export { renderAvatar, renderSignupSwitch, setSigningUp, setSignupMode };
+
 // Avatar (Account tab) -----------------------------------------------------------
 function renderAvatar(info) {
   Object.assign(me, info);
@@ -15,7 +22,7 @@ async function squareAvatar(file) {
   if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Only pictures can be used (PNG, JPEG or WebP).');
   let bitmap;
   try { bitmap = await createImageBitmap(file); }
-  catch (e) { throw new Error('This picture cannot be read. Try a JPEG or PNG.'); }
+  catch (e) { throw new Error('This picture cannot be read. Try a JPEG or PNG.', {cause: e}); }
   const side = Math.min(bitmap.width, bitmap.height);
   const canvas = document.createElement('canvas'); canvas.width = canvas.height = 256;
   canvas.getContext('2d').drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 256, 256);
@@ -49,6 +56,8 @@ $('#myLang').onchange = async () => {
 };
 
 let signupMode = 'off', signingUp = false;
+function setSignupMode(value) { signupMode = value; }
+function setSigningUp(value) { signingUp = value; }
 function renderSignupSwitch() {
   const box = $('#signupSwitch'); box.textContent = '';
   $('#signupFields').classList.toggle('hidden', !signingUp);
