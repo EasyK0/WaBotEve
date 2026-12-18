@@ -554,7 +554,9 @@ def test_page_has_a_separate_confirmed_bug_button_and_translations():
             "Cancel",
             "Is the {0} site bugged? It is taken off the board, nothing is recorded, and "
             "Discord is told.",
-            "⚠️ Last site marked bugged · {0} · by {1} · {2}",
+            "Site bugged · {0}",
+            "Bugged",
+            "marked at {0} by {1} · report the next site when it spawns",
             "Marked the {0} site as bugged and took it off the board. Nothing was recorded; "
             "the channel was told.",
             "{0} is running this site. Only they or a moderator can mark it bugged.",

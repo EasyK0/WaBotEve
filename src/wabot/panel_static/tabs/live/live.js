@@ -48,6 +48,11 @@ function siteView(site) {
   }
   if (active) return {state: 'Site reported · ' + NAMES[active.system], big: 'Found: ' + active.finder, cls: 'hot', here: active.system,
     sub: 'reported at ' + hm(active.found_at) + ' · waiting for a runner'};
+  // A site marked bugged is the news until the next one is reported or finished (the
+  // server drops it then, or after 3 hours): not "Up somewhere" (2026-12-18).
+  const bug = site.bugged;
+  if (bug) return {state: 'Site bugged · ' + NAMES[bug.system], big: 'Bugged', cls: 'calm', here: null,
+    sub: 'marked at ' + hm(bug.at) + ' by ' + bug.by + ' · report the next site when it spawns'};
   if (last && last.respawn_at > t) {
     return {state: 'Respawn in', big: countdown(last.respawn_at - t), cls: '', here: null,
       sub: 'last site: ' + NAMES[last.system] + ' · payout ' + hm(last.payout_at) + ' · done by ' + last.pilot};
@@ -67,8 +72,6 @@ function renderSystems() {
     el('div', {class: 'big ' + view.cls, text: view.big, 'data-big': 'site'}),
     el('div', {class: 'sub', text: view.sub}),
     el('div', {class: 'sub', text: 'One site for Kino, Niarja and Archee together · ' + live.site.today + ' done today'}));
-  const bug = live.site.bugged;
-  if (bug) card.append(el('div', {class: 'sub bugnote', text: '⚠️ Last site marked bugged · ' + NAMES[bug.system] + ' · by ' + bug.by + ' · ' + hm(bug.at)}));
   renderSiteActions();
   const root = $('#systems'); root.textContent = '';
   for (const name of SYSTEMS) {
