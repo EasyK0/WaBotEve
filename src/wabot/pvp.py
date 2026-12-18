@@ -248,6 +248,8 @@ class PvpMonitor:
         self._lock = asyncio.Lock()
         self._next_gap_check = 0.0
         self.alerts = None
+        # 7.62 list pilots on Pochven killmails (list_sightings.py), when switched on.
+        self.sightings = None
         self.feed_failed = False
 
     def stop(self):
@@ -368,6 +370,17 @@ class PvpMonitor:
             return
         recent = [k for k in self.state.get("recent", []) if k.get("id") != kill["id"]]
         self.state["recent"] = [entry, *recent][:RECENT_KILLS]
+
+    def _watch_list(self, packet):
+        """Hand a live Pochven killmail to the 7.62 list sightings; never raises."""
+        if self.sightings is None or not self.systems:
+            return
+        try:
+            kill = parse_kill(packet, self.systems, self.clock())
+            if kill is not None:
+                self.sightings.check(kill, packet.get("esi", packet))
+        except (KeyError, TypeError, ValueError, OverflowError, AttributeError):
+            return
 
     def _isk_groups(self):
         """(state key, alliances) of every group with ISK stats: 7.62 and the fixed ones."""
@@ -557,6 +570,7 @@ class PvpMonitor:
                     kills[str(kill["id"])] = kill
                 self._remember(packet)
                 self._remember_isk(packet)
+                self._watch_list(packet)
                 alliance_keys = self._queue_alliance(packet)
                 self.state["sequence"] += 1
                 self.state["updated_at"] = self.clock()

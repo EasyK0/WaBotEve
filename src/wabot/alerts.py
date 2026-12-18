@@ -22,7 +22,7 @@ SEND_TIMEOUT_SECONDS = 15
 MAX_ALERT_LENGTH = 1900
 
 
-ALERT_KEYS = {"admin_user_id", "channel_id", "log_channel_id", "list_channel_id"}
+ALERT_KEYS = {"admin_user_id", "channel_id", "log_channel_id", "list_channel_id", "list_pochven"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +32,8 @@ class AlertSettings:
     log_channel_id: str | None = None
     # The 7.62 list alerts go to this channel instead of the log channel (2.3.0).
     list_channel_id: str | None = None
+    # A post in that channel when a listed pilot is on a Pochven killmail (2.4.0).
+    list_pochven: bool = False
 
     def to_json(self) -> dict:
         """The `alerts` object; channels only when set, so older files stay as they were."""
@@ -40,6 +42,8 @@ class AlertSettings:
             result["log_channel_id"] = self.log_channel_id
         if self.list_channel_id:
             result["list_channel_id"] = self.list_channel_id
+        if self.list_pochven:
+            result["list_pochven"] = True
         return result
 
 
@@ -62,7 +66,11 @@ def parse_alerts(value) -> AlertSettings:
     # `channel_id` is accepted and ignored: the first betas used an alerts channel.
     if not isinstance(value, dict) or set(value) - ALERT_KEYS:
         raise ValueError("alerts must be an object with admin_user_id.")
+    list_pochven = value.get("list_pochven", False)
+    if type(list_pochven) is not bool:
+        raise ValueError("alerts.list_pochven must be true or false.")
     return AlertSettings(
+        list_pochven=list_pochven,
         admin_user_id=_discord_id(value.get("admin_user_id"), "admin user ID for alerts"),
         log_channel_id=_discord_id(value.get("log_channel_id"), "channel ID for admin alerts"),
         list_channel_id=_discord_id(
@@ -87,12 +95,14 @@ class AdminAlerts:
         *,
         log_channel_id: str | None = None,
         list_channel_id: str | None = None,
+        list_pochven: bool = False,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.client = client
         self.admin_user_id = admin_user_id
         self.log_channel_id = log_channel_id
         self.list_channel_id = list_channel_id
+        self.list_pochven = list_pochven
         self._dm_channel_id: str | None = None
         self.sender = sender
         self.clock = clock
@@ -134,15 +144,18 @@ class AdminAlerts:
         *,
         prefix: str = "⚠️ **Wabot alert** —",
         channel_id: str | None = None,
+        direct: bool = True,
     ) -> bool:
         """Post one alert now: a direct message to the admin and a post in `channel_id`, or
-        else in the log channel. Returns whether any message was sent."""
+        else in the log channel. `direct=False` posts only in the channel. Returns whether
+        any message was sent."""
         channel = channel_id or self.log_channel_id
-        if not (self.admin_user_id or channel) or self._throttled(key):
+        admin = self.admin_user_id if direct else None
+        if not (admin or channel) or self._throttled(key):
             return False
         content = f"{prefix} {text}"[:MAX_ALERT_LENGTH]
         sent = False
-        if self.admin_user_id:
+        if admin:
             sent = await self._post(key, content, None)
         if channel:
             sent = await self._post(key, content, channel) or sent

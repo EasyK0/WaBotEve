@@ -90,6 +90,7 @@ async function loadSettings() {
     $('#admin').value = settings.admin_user_id;
     $('#alertLogChannel').value = settings.log_channel_id || '';
     $('#alertListChannel').value = settings.list_channel_id || '';
+    $('#alertListPochven').checked = !!settings.list_pochven;
   } catch (e) { notice(e.message, 'error'); }
 }
 
@@ -153,10 +154,12 @@ function initSettings() {
         admin_user_id: $('#admin').value,
         log_channel_id: $('#alertLogChannel').value,
         list_channel_id: $('#alertListChannel').value,
+        list_pochven: $('#alertListPochven').checked,
       }});
       $('#admin').value = data.settings.admin_user_id;
       $('#alertLogChannel').value = data.settings.log_channel_id || '';
       $('#alertListChannel').value = data.settings.list_channel_id || '';
+      $('#alertListPochven').checked = !!data.settings.list_pochven;
       notice('Saved. The bot uses the new alert settings after a restart.', 'info', true);
     } catch (e) { notice(e.message, 'error'); }
   };

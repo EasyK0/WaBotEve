@@ -618,10 +618,7 @@
  "Empty board channel = board off. Leave the reminder channel empty to keep everything in one channel.": "Пустой канал доски = доска выключена. Оставьте канал напоминалок пустым, чтобы всё было в одном канале.",
  "Keep the /timer command next to the board": "Оставить команду /timer рядом с доской",
  "Saved. The bot uses the new settings after a restart.": "Сохранено. Бот применит настройки после рестарта.",
- "Admin alerts · direct message": "Алерты админу · в личку",
  "Admin user ID": "ID пользователя-админа",
- "The bot sends problems to this Discord user in a private message. Empty = alerts off. In Discord: Settings → Advanced → Developer Mode, then right-click your name → Copy User ID.": "Бот шлёт проблемы этому пользователю Discord в личку. Пусто = алерты выключены. В Discord: Настройки → Расширенные → Режим разработчика, затем ПКМ по своему имени → Копировать ID.",
- "Saved. The bot uses the new admin after a restart.": "Сохранено. Бот подхватит нового админа после рестарта.",
  "The configuration cannot be read: {0}": "Не удаётся прочитать конфиг: {0}",
  "Add at least one Discord server.": "Добавьте хотя бы один Discord-сервер.",
  "Panel settings cannot be saved here.": "Здесь нельзя сохранить настройки панели.",
@@ -1099,5 +1096,12 @@
  "{0} kills": "{0} киллов",
  "{0} ISK lost": "{0} ISK потеряно",
  "{0} min ago": "{0} мин назад",
- "fight {0} min": "бой {0} мин"
+ "fight {0} min": "бой {0} мин",
+ "Admin alerts · direct message and channels": "Алерты админу · в личку и в каналы",
+ "The bot sends problems to this Discord user in a private message and, if set, to the log channel. The 7.62 list alerts go to their own channel if set, otherwise to the log channel. Empty = off. In Discord: Settings → Advanced → Developer Mode, then right-click a name or channel → Copy ID.": "Бот присылает проблемы этому пользователю Discord в личку и, если задан, в канал логов. Алерты по списку 7.62 идут в свой канал, если он задан, иначе в канал логов. Пусто = выключено. В Discord: Настройки → Расширенные → Режим разработчика, затем ПКМ по имени или каналу → Копировать ID.",
+ "Log channel ID (admin alerts)": "ID канала логов (алерты админу)",
+ "7.62 list alerts channel ID": "ID канала алертов списка 7.62",
+ "Also post there when a listed 7.62 pilot is on a Pochven killmail (at most once per pack and system per 30 minutes)": "Также писать туда, когда пилот из списка 7.62 есть на киллмейле в Pochven (не чаще раза в 30 минут на пак и систему)",
+ "Saved. The bot uses the new alert settings after a restart.": "Сохранено. Бот применит новые настройки алертов после рестарта.",
+ "The 7.62 in Pochven switch must be on or off.": "Переключатель «7.62 в Pochven» — только вкл. или выкл."
 }

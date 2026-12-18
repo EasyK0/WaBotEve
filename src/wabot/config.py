@@ -33,6 +33,7 @@ class Settings:
     alerts_admin_id: str | None = None
     alerts_log_channel_id: str | None = None
     alerts_list_channel_id: str | None = None
+    alerts_list_pochven: bool = False
 
     @property
     def server_settings(self) -> tuple[ServerSettings, ...]:
@@ -165,4 +166,5 @@ class Settings:
             alerts_admin_id=alerts.admin_user_id,
             alerts_log_channel_id=alerts.log_channel_id,
             alerts_list_channel_id=alerts.list_channel_id,
+            alerts_list_pochven=alerts.list_pochven,
         )
