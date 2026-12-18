@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from page_source import page_script
+from page_source import function_source, page_script
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
 SCRIPT = page_script()
@@ -21,10 +21,8 @@ needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 
 
 def _function(name: str) -> str:
-    """The source of one top-level function of the page script (it ends at the first "}" in column 0)."""
-    match = re.search(rf"^(?:async )?function {name}\(.*?^\}}$", SCRIPT, re.S | re.M)
-    assert match, name
-    return match.group(0)
+    """The source of one function or class method of the page script."""
+    return function_source(SCRIPT, name)
 
 
 def _node(code: str):
@@ -117,10 +115,10 @@ def test_a_second_dictionary_is_not_loaded_while_the_first_is_on_its_way():
 
 def test_system_names_that_arrive_late_draw_the_map_again():
     loaded = SCRIPT[SCRIPT.index("fetch('/i18n/systems.json'") :]
-    assert "SYSNAMES.re = " in loaded[: loaded.index("onSystemNames();")]
+    assert "SYSNAMES.re = " in loaded[: loaded.index("map.onSystemNames();")]
     hook = _function("onSystemNames")
-    assert "buildMap(); drawNotes();" in hook
-    assert "fillPingSystems()" in hook and "renderChat(chatData)" in hook
+    assert "this.build(); this.drawNotes();" in hook
+    assert "fillPingSystems()" in hook and "renderChat(chat.data)" in hook
 
 
 # 6B-4: kinds a newer server sends -------------------------------------------------------------
@@ -192,7 +190,7 @@ def test_the_left_over_words_are_translated(lang):
 
 def test_an_older_item_search_answer_does_not_replace_a_newer_one():
     start = SCRIPT.index("$('#itemSearch').addEventListener('input'")
-    search = SCRIPT[start : SCRIPT.index("\n});", start)]
+    search = SCRIPT[start : SCRIPT.index("\n  });", start)]
     assert "const asked = ++searchGen;" in search
     assert (
         search.index("await api('/api/items")

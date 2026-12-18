@@ -7,10 +7,9 @@ has fails only when that code runs.
 
 import re
 from collections import Counter
-from itertools import pairwise
 from pathlib import Path
 
-from page_source import imports, script_names
+from page_source import script_names
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
 TOP_LEVEL = re.compile(
@@ -57,13 +56,60 @@ def test_every_script_is_a_module_the_page_runs():
     assert len(names) == len(set(names)) and names[-1] == "main.js"
 
 
-def test_the_modules_run_in_the_order_of_the_load_chain():
-    # The files still do work when they load (wire buttons, read settings), in the order they
-    # had as classic scripts: each module first imports the one that runs before it.
-    names = script_names()
-    assert names[0] == "core/i18n.js"
-    for before, name in pairwise(names):
-        assert imports(name)[0] == before, name
-        first = re.search(r"^import\b.*", (STATIC / name).read_text(encoding="utf-8"), re.M)
-        # The first import is one of nothing but the order.
-        assert first[0].startswith(f"import '/{before}';"), name
+# What a top-level statement of a module may be: imports, exports and declarations.
+DECLARATION = re.compile(r"^(?:import|export|(?:async\s+)?function|const|let|class)\b")
+# A declaration that reads the page, the browser or its storage while the module loads.
+LOAD_TIME_WORK = re.compile(
+    r"\b(?:document|window|navigator|localStorage|sessionStorage)\.|\bfetch\(|\$\$?\("
+)
+DEFINES_A_FUNCTION = re.compile(r"=\s*(?:async\s*)?(?:\([^)]*\)|[\w$]+)\s*=>")
+# const x = (() => ...)(): a function run at once.
+RUN_AT_ONCE = re.compile(r"=\s*\((?:async\s*)?(?:\([^)]*\)\s*=>|function\b)")
+
+
+def test_no_module_does_work_when_it_loads():
+    # Start-up is main.js's (ADR 0005): the other modules only declare, so the order of the
+    # imports never matters and a module can be read without running the page.
+    for name in script_names():
+        if name == "main.js":
+            continue
+        for line in (STATIC / name).read_text(encoding="utf-8").splitlines():
+            if not line or line[0] in " \t})]" or line.startswith("//"):
+                continue  # inside a statement, or a comment
+            assert DECLARATION.match(line), f"{name}: {line}"
+            if re.match(r"(?:export\s+)?(?:const|let)\b", line):
+                assert not RUN_AT_ONCE.search(line), f"{name}: {line}"
+                if not DEFINES_A_FUNCTION.search(line):
+                    assert not LOAD_TIME_WORK.search(line), f"{name}: {line}"
+
+
+def _exports(name: str) -> set[str]:
+    found = re.search(r"^export \{([^}]*)\};", (STATIC / name).read_text(encoding="utf-8"), re.M)
+    return {n.strip() for n in found[1].split(",")} if found else set()
+
+
+def test_main_starts_every_module_once_in_order():
+    main = (STATIC / "main.js").read_text(encoding="utf-8")
+    started = re.findall(r"^([\w$]+(?:\.init)?)\(\);$", main, re.M)
+    inits = []  # every init the modules have: initX() functions and the classes' init()
+    for path in page_scripts():
+        text = path.read_text(encoding="utf-8")
+        inits += re.findall(r"^function (init[A-Z]\w*)\(\)", text, re.M)
+        for instance, cls in re.findall(r"^const (\w+) = new (\w+)\(\);$", text, re.M):
+            body = text[text.index(f"class {cls} {{") :]
+            if re.search(r"^  init\(\) \{", body[: body.index("\n}\n")], re.M):
+                inits.append(instance + ".init")
+    assert sorted(started) == sorted(inits) and len(started) == len(set(started))
+    # Each one comes from the module that exports it.
+    imported = {
+        n.strip(): module
+        for names, module in re.findall(r"^import \{([^}]*)\} from '/([^']+)';", main, re.M)
+        for n in names.split(",")
+    }
+    for name in started:
+        root = name.split(".")[0]
+        assert root in imported and root in _exports(imported[root]), name
+    # The look and the language before anything is drawn; the map before its windows.
+    assert started[0] == "initI18n"
+    assert started.index("map.init") < started.index("initUi") < started.index("initMapWindows")
+    assert main.rstrip().endswith("api('/api/me').then(showApp).catch(() => showLogin());")

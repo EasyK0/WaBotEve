@@ -1,4 +1,3 @@
-import '/tabs/account/discord.js';  // runs before this file (load order, ADR 0004)
 import { el, pad } from '/core/dom.js';
 export { bars, duration, kpi, perDay };
 

@@ -1,8 +1,7 @@
-import '/tabs/live/live.js';  // runs before this file (load order, ADR 0004)
 import { $, $$, NAMES, SYSTEMS } from '/core/i18n.js';
 import { el, q, qp, viewApi, when } from '/core/dom.js';
 import { tabFailed, tabOk } from '/core/tab-errors.js';
-export { refreshHistory, refreshRanking, renderRanking };
+export { initRanking, refreshHistory, refreshRanking, renderRanking };
 
 // Ranking, history, killfeed --------------------------------------------------
 
@@ -26,11 +25,6 @@ async function refreshRanking() {
   const data = await viewApi('/api/ranking' + qp('period=' + period));
   renderRanking($('#ranking'), data.data);
 }
-$$('#periods button').forEach(b => b.onclick = () => {
-  period = b.dataset.period;
-  $$('#periods button').forEach(x => x.classList.toggle('active', x === b));
-  refreshRanking().then(() => tabOk('ranking'), e => tabFailed(e, 'ranking'));
-});
 
 async function refreshHistory(selector, limit) {
   const data = await viewApi('/api/history' + q());
@@ -47,4 +41,12 @@ async function refreshHistory(selector, limit) {
       limit > 5 ? el('td', {class: 'n muted', text: when(row.respawn_at)}) : null));
   }
   root.append(table);
+}
+
+function initRanking() {
+  $$('#periods button').forEach(b => b.onclick = () => {
+    period = b.dataset.period;
+    $$('#periods button').forEach(x => x.classList.toggle('active', x === b));
+    refreshRanking().then(() => tabOk('ranking'), e => tabFailed(e, 'ranking'));
+  });
 }

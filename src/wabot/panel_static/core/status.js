@@ -1,8 +1,7 @@
-import '/core/refresh.js';  // runs before this file (load order, ADR 0004)
 import { $, $$, me, tr } from '/core/i18n.js';
 import { api, notice } from '/core/dom.js';
-import { chatRoom } from '/tabs/chat/chat.js';
-export { control, refreshStatus, restoreDraft };
+import { chat } from '/tabs/chat/chat.js';
+export { control, initStatus, refreshStatus, restoreDraft };
 
 // Bot status ----------------------------------------------------------------
 
@@ -14,19 +13,17 @@ const STATES = {active: ['ok', 'Bot online'], activating: ['warn', 'Bot starting
 // saved before the reload and put back afterwards, also when the page reloads while hidden.
 // The build this page came with is written into it by the server.
 let pageBuild = '__PAGE_BUILD__', pageOutdated = false, reloadNoticed = false;
-if (pageBuild.startsWith('__')) pageBuild = null;
 const DRAFT_KEY = 'wabot-draft';
 function saveDraft() {
   const text = $('#chatText').value;
   try {
-    if (text.trim() && chatRoom) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({room: chatRoom, text, user: me && me.username}));
+    if (text.trim() && chat.room) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({room: chat.room, text, user: me && me.username}));
     else sessionStorage.removeItem(DRAFT_KEY);
   } catch { /* private mode: nothing kept */ }
 }
 let pendingDraft = null;
-try { pendingDraft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); sessionStorage.removeItem(DRAFT_KEY); } catch { pendingDraft = null; }
 function restoreDraft() {
-  if (!pendingDraft || !me || pendingDraft.user !== me.username || pendingDraft.room !== chatRoom) return;
+  if (!pendingDraft || !me || pendingDraft.user !== me.username || pendingDraft.room !== chat.room) return;
   if (!$('#chatText').value) $('#chatText').value = String(pendingDraft.text).slice(0, 500);
   pendingDraft = null;
 }
@@ -48,7 +45,6 @@ function reloadWhenFree() {
   saveDraft();
   location.reload();
 }
-document.addEventListener('visibilitychange', () => { if (document.hidden) reloadWhenFree(); });
 async function refreshStatus() {
   try {
     const s = await api('/api/status');
@@ -79,4 +75,10 @@ async function control(action) {
     setTimeout(refreshStatus, 1500);
   } catch (e) { notice(e.message, 'error'); }
 }
-$$('[data-action]').forEach(b => b.onclick = () => control(b.dataset.action));
+
+function initStatus() {
+  if (pageBuild.startsWith('__')) pageBuild = null;
+  try { pendingDraft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); sessionStorage.removeItem(DRAFT_KEY); } catch { pendingDraft = null; }
+  document.addEventListener('visibilitychange', () => { if (document.hidden) reloadWhenFree(); });
+  $$('[data-action]').forEach(b => b.onclick = () => control(b.dataset.action));
+}

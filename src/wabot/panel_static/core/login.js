@@ -1,4 +1,3 @@
-import '/core/dom.js';  // runs before this file (load order, ADR 0004)
 import {
   $, I18N, LANGS, i18nReady, me, realAdmin, setMe, setPreviewRole, setRealAdmin, setRoles, setTab,
   tab, useLang
@@ -11,11 +10,10 @@ import { refreshTab } from '/core/refresh.js';
 import { refreshStatus, restoreDraft } from '/core/status.js';
 import { resetLog } from '/tabs/bot/log.js';
 import { tick } from '/tabs/live/live.js';
-import { resetChats } from '/tabs/chat/chat.js';
-import { setPushChecked, setPushOn } from '/tabs/chat/pings.js';
+import { chat } from '/tabs/chat/chat.js';
 import { dropPhoto, setChatMode } from '/tabs/chat/chat-view.js';
 import { discordTimer, setDiscordTimer } from '/tabs/account/discord.js';
-export { langOptions, showApp, showLogin };
+export { initLogin, langOptions, showApp, showLogin };
 
 // Login ---------------------------------------------------------------------
 
@@ -25,11 +23,11 @@ let timers = [];
 // the photo waiting in the chat, the /link code, typed passwords, the roster text...
 function showLogin(expired) {
   const wasIn = me !== null;
-  timers.forEach(clearInterval); timers = []; setPreviewRole(null); setPushChecked(false); setPushOn(false);
+  timers.forEach(clearInterval); timers = []; setPreviewRole(null); chat.pushChecked = false; chat.pushOn = false;
   clearInterval(discordTimer); setDiscordTimer(null);  // audit 5, 5C-2
   viewChanged();
   // Nothing of the last account stays in the page for the next one (audit 3).
-  setMe(null); resetChats(); setRoles(null); setRealAdmin(false);
+  setMe(null); chat.reset(); setRoles(null); setRealAdmin(false);
   // ... and none of its admin views either (audit 4, C-2): logs, audit, users, invites.
   resetLog();
   for (const id of ['#log', '#audit', '#users', '#inviteList', '#blocks']) { const box = $(id); if (box) box.textContent = ''; }
@@ -79,7 +77,7 @@ async function showApp() {
   if (!me) return;
   if (me.lang && me.lang !== I18N.lang) useLang(me.lang);
   langOptions($('#myLang'), me.lang || 'en');
-  resetChats(); setChatMode(null);
+  chat.reset(); setChatMode(null);
   setRealAdmin(me.admin || !!me.preview);
   renderAvatar({});
   timers = [setInterval(() => { if (!document.hidden) refreshStatus(); }, 10000),
@@ -103,4 +101,7 @@ function langOptions(select, value) {
   for (const [code, name] of Object.entries(LANGS)) select.append(el('option', {value: code, text: name}));
   select.value = LANGS[value] ? value : 'en';
 }
-$('#loginLang').onchange = () => useLang($('#loginLang').value);
+
+function initLogin() {
+  $('#loginLang').onchange = () => useLang($('#loginLang').value);
+}

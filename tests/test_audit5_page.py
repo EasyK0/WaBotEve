@@ -9,7 +9,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from page_source import page_script
+from page_source import function_source, page_script
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
 SCRIPT = page_script()
@@ -19,10 +19,8 @@ needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 
 
 def _function(name: str) -> str:
-    """The source of one top-level function of the page script (it ends at the first "}" in column 0)."""
-    match = re.search(rf"^(?:async )?function {name}\(.*?^\}}$", SCRIPT, re.S | re.M)
-    assert match, name
-    return match.group(0)
+    """The source of one function or class method of the page script."""
+    return function_source(SCRIPT, name)
 
 
 def _node(code: str):
@@ -80,7 +78,7 @@ def test_the_reload_after_an_expired_session_happens_at_most_once_a_minute():
 def test_the_link_check_stops_on_the_login_screen():
     assert "clearInterval(discordTimer); setDiscordTimer(null);" in _function("showLogin")
     get = SCRIPT[SCRIPT.index("$('#discordGet').onclick") :]
-    get = get[: get.index("\n};")]
+    get = get[: get.index("\n  };")]
     assert "if (!me || tab !== 'account'" in get
 
 
@@ -88,7 +86,7 @@ def test_the_link_check_stops_on_the_login_screen():
 
 
 def test_logout_reloads_only_after_the_server_ended_the_session():
-    line = next(x for x in SCRIPT.splitlines() if x.startswith("$('#logout').onclick"))
+    line = next(x for x in SCRIPT.splitlines() if x.lstrip().startswith("$('#logout').onclick"))
     assert ".catch(() => {})" not in line
     caught = line[line.index("catch (e)") : line.index("location.reload()")]
     assert "notice(tr('Could not log out: {0} Try again.')" in caught and "return;" in caught

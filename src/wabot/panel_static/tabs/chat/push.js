@@ -1,9 +1,8 @@
-import '/tabs/chat/sounds.js';  // runs before this file (load order, ADR 0004)
 import { me, tr } from '/core/i18n.js';
 import { api, notice } from '/core/dom.js';
 import { openTab } from '/core/roles.js';
-import { setPushOn } from '/tabs/chat/pings.js';
-export { disablePush, enablePush };
+import { chat } from '/tabs/chat/chat.js';
+export { disablePush, enablePush, initPush };
 
 // Push: the browser wakes the page's worker even when the page is minimized or closed.
 function pushKey(text) {
@@ -31,7 +30,7 @@ async function enablePush(loud) {
     }
     const json = sub.toJSON();
     await api('/api/push', {method: 'POST', body: {endpoint: sub.endpoint, keys: json.keys || null}});
-    setPushOn(true);
+    chat.pushOn = true;
     return true;
   } catch (e) {
     if (loud) notice(tr('Notifications while the page is closed could not be turned on: {0}').replace('{0}', e.message), 'error');
@@ -47,4 +46,7 @@ async function disablePush() {
     await sub.unsubscribe();
   } catch { /* nothing to remove */ }
 }
-if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', event => { if (event.data && event.data.open === 'map' && me) openTab('map'); });
+
+function initPush() {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', event => { if (event.data && event.data.open === 'map' && me) openTab('map'); });
+}

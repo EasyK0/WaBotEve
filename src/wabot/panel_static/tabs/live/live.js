@@ -1,4 +1,3 @@
-import '/tabs/bot/log.js';  // runs before this file (load order, ADR 0004)
 import { $, $$, NAMES, SYSTEMS, clockSkew, live, setClockSkew, setLive, tab, tr } from '/core/i18n.js';
 import { api, countdown, el, hm, notice, now, pad, q, qp, viewApi, when } from '/core/dom.js';
 import { canSee, openTab } from '/core/roles.js';
