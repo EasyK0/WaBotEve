@@ -34,6 +34,10 @@
     filter: none;
   }
 
+  .pweye:active {
+    filter: brightness(0.9);
+  }
+
   #login {
     max-width: 380px;
     margin: 12vh auto;
