@@ -1,4 +1,5 @@
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot import __version__
 from wabot.desktop_support import json_bytes
@@ -10,8 +11,8 @@ PASSWORD = "long enough password"
 
 async def start(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", PASSWORD, admin=True)
-    set_user(tmp_path / "auth.json", "pilot", PASSWORD, admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "boss", PASSWORD, admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "pilot", PASSWORD, admin=False)
     panel = Panel(
         config_path=tmp_path / "config.json",
         log_path=tmp_path / "wabot.log",
@@ -121,9 +122,9 @@ async def test_roles_limit_tabs_and_admins_preview_them(tmp_path):
         refused = await client.put("/api/roles", json={"roles": {}}, headers=HEADERS)
         assert refused.status == 400 and "pilot" in (await refused.json())["error"]
         # ... and a role that is gone anyway (file edited by hand) opens nothing, never Trusted.
-        users = load_users(tmp_path / "auth.json")
+        users = load_users(store_at(tmp_path / "auth.json"))
         users["pilot"]["role"] = "vanished"
-        save_users(tmp_path / "auth.json", users)
+        save_users(store_at(tmp_path / "auth.json"), users)
         await login(client, "pilot")
         me = await (await client.get("/api/me")).json()
         assert me["role"] == "vanished" and me["tabs"] == []

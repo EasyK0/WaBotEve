@@ -1,6 +1,7 @@
 """The editor role as a moderator (2026-12-01): accounts and roles, never admins."""
 
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app, load_users, save_users, set_user
@@ -12,15 +13,15 @@ PASSWORD = "long enough password"
 async def start(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
     auth = tmp_path / "auth.json"
-    set_user(auth, "boss", PASSWORD, admin=True)
-    set_user(auth, "boss2", PASSWORD, admin=True)
+    set_user(store_at(auth), "boss", PASSWORD, admin=True)
+    set_user(store_at(auth), "boss2", PASSWORD, admin=True)
     for name in ("mod", "pilot", "newbie"):
-        set_user(auth, name, PASSWORD, admin=False)
-    users = load_users(auth)
+        set_user(store_at(auth), name, PASSWORD, admin=False)
+    users = load_users(store_at(auth))
     users["mod"]["role"] = "editor"
     users["pilot"]["role"] = "user"
     users["newbie"]["pending"] = True
-    save_users(auth, users)
+    save_users(store_at(auth), users)
     (tmp_path / "panel").mkdir()
     panel = Panel(
         config_path=tmp_path / "config.json",
@@ -52,14 +53,14 @@ async def test_an_editor_manages_accounts_and_roles_but_not_admins(tmp_path):
 
         ok = lambda r: r.status == 200  # noqa: E731
         assert ok(await client.post("/api/users/newbie/approve", headers=HEADERS))
-        assert "pending" not in load_users(tmp_path / "auth.json")["newbie"]
+        assert "pending" not in load_users(store_at(tmp_path / "auth.json"))["newbie"]
         assert ok(
             await client.put("/api/users/pilot/role", json={"role": "user+"}, headers=HEADERS)
         )
         assert ok(await client.put("/api/users/pilot/lang", json={"lang": "ru"}, headers=HEADERS))
         body = {"username": "Pilot2"}
         assert ok(await client.put("/api/users/pilot/name", json=body, headers=HEADERS))
-        assert load_users(tmp_path / "auth.json")["Pilot2"]["role"] == "user+"
+        assert load_users(store_at(tmp_path / "auth.json"))["Pilot2"]["role"] == "user+"
         assert ok(await client.delete("/api/users/newbie", headers=HEADERS))
 
         roles = (await (await client.get("/api/roles")).json())["roles"]
@@ -88,7 +89,7 @@ async def test_an_editor_manages_accounts_and_roles_but_not_admins(tmp_path):
             client.get("/api/settings"),
         ):
             assert (await call).status == 403
-        assert load_users(tmp_path / "auth.json")["boss"]["admin"] is True
+        assert load_users(store_at(tmp_path / "auth.json"))["boss"]["admin"] is True
 
         # Without the right, a role gets none of it.
         await login(client, "Pilot2")

@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, Mock
 import discord
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 from test_panel_chat import GPS, PNG
 from test_panel_link import GUILD, HEADERS, login
 
@@ -47,9 +48,9 @@ async def chat_client(tmp_path, chat_channel=CHAT, map_channel=None):
         ],
     }
     (tmp_path / "config.json").write_bytes(json_bytes(config))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
     for name in ("kowal", "mira"):
-        set_user(tmp_path / "auth.json", name, "long enough password", admin=False)
+        set_user(store_at(tmp_path / "auth.json"), name, "long enough password", admin=False)
     folder = tmp_path / "panel"
     folder.mkdir()
     panel_link.write_json(
@@ -400,9 +401,9 @@ async def test_avatars_go_both_ways(tmp_path):
         (folder / "avatars").mkdir()
         name = "ab" * 16 + ".png"
         (folder / "avatars" / name).write_bytes(PNG)
-        users = load_users(tmp_path / "auth.json")
+        users = load_users(store_at(tmp_path / "auth.json"))
         users["kowal"].update(avatar="upload", avatar_file=name)
-        save_users(tmp_path / "auth.json", users)
+        save_users(store_at(tmp_path / "auth.json"), users)
         await client.post("/api/chat", json={"text": "b"}, headers=HEADERS)
         assert out_events(folder)[-1]["avatar_url"] == f"https://panel.example/pub/avatars/{name}"
         await login(client, "mira")  # mira chose nothing and is linked: her Discord avatar

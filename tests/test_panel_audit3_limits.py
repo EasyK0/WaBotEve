@@ -5,6 +5,7 @@ import asyncio
 import json
 
 import pytest
+from panel_accounts import store_at
 from test_panel_audit3_accounts import PASSWORD, login, start
 from test_panel_link import login as link_login
 from test_panel_link import panel_client
@@ -51,7 +52,7 @@ async def test_a_one_time_invite_works_while_wrong_codes_pause_the_shared_one(
         body = {"username": "invited1", "password": PASSWORD, "code": invite}
         response = await client.post("/api/register", json=body, headers=HEADERS)
         assert response.status == 200, await response.text()
-        assert "invited1" in load_users(client.auth)
+        assert "invited1" in load_users(store_at(client.auth))
     finally:
         await client.close()
 

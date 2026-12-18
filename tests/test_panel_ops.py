@@ -2,6 +2,7 @@
 
 import time
 
+from panel_accounts import store_at
 from test_panel import client, files, login  # noqa: F401  (fixtures)
 
 from wabot.panel import set_user
@@ -15,7 +16,7 @@ async def show(service):
 async def test_ops_numbers_are_for_admins_only(client, files):  # noqa: F811
     client.clock[0] = time.time()  # the audit log lines get today's date
     assert (await client.get("/api/ops")).status == 401
-    set_user(files / "panel-auth.json", "kolega", "kolega password 1")
+    set_user(store_at(files / "panel-auth.json"), "kolega", "kolega password 1")
     await login(client, "kolega password 1", "kolega")
     assert (await client.get("/api/ops")).status == 403
     await client.post("/api/logout", headers={"X-Wabot-Panel": "1"})
@@ -39,7 +40,7 @@ async def test_ops_numbers_are_for_admins_only(client, files):  # noqa: F811
 async def test_ops_page_opens_only_for_a_logged_in_admin(client, files):  # noqa: F811
     page = await client.get("/ops/", allow_redirects=False)
     assert page.status == 302 and page.headers["Location"] == "/"
-    set_user(files / "panel-auth.json", "kolega", "kolega password 1")
+    set_user(store_at(files / "panel-auth.json"), "kolega", "kolega password 1")
     await login(client, "kolega password 1", "kolega")
     assert (await client.get("/ops/", allow_redirects=False)).status == 302
     await client.post("/api/logout", headers={"X-Wabot-Panel": "1"})
@@ -60,7 +61,7 @@ async def test_visits_and_people_are_counted_per_day(client, files):  # noqa: F8
     ops = client.panel.ops
     today = ops._today()
     assert today["visits"] == 2 and today["people"] == ["admin"]
-    # The day counters live in the panel folder and survive a restart.
+    # The day counters live in the panel database and survive a restart.
     (files / "panel").mkdir(exist_ok=True)
     client.panel.link_folder = files / "panel"
     kept = Ops(client.panel)

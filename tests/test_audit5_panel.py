@@ -6,6 +6,7 @@ login is not overwritten by the old remembered session."""
 import json
 
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot import panel as panel_module
 from wabot import panel_map
@@ -23,12 +24,12 @@ async def start(tmp_path, monkeypatch, signup="open", options=None):
     monkeypatch.setattr(panel_module.asyncio, "sleep", no_wait)
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
     auth = tmp_path / "auth.json"
-    set_user(auth, "boss", PASSWORD, admin=True)
+    set_user(store_at(auth), "boss", PASSWORD, admin=True)
     for name in ("bob", "mod"):
-        set_user(auth, name, PASSWORD, admin=False)
-    users = load_users(auth)
+        set_user(store_at(auth), name, PASSWORD, admin=False)
+    users = load_users(store_at(auth))
     users["mod"]["role"] = "editor"
-    save_users(auth, users)
+    save_users(store_at(auth), users)
     (tmp_path / "panel").mkdir()
     (tmp_path / "panel" / "options.json").write_text(
         json.dumps({"signup": signup, **(options or {})})
@@ -75,9 +76,9 @@ async def test_moderator_cannot_rearm_editor_by_leaving_it_out(tmp_path, monkeyp
         roles["mods"] = {"tabs": ["live", "users"]}
         r = await client.put("/api/roles", json={"roles": roles}, headers=HEADERS)
         assert r.status == 200
-        users = load_users(client.auth)
+        users = load_users(store_at(client.auth))
         users["mod"]["role"] = "mods"
-        save_users(client.auth, users)
+        save_users(store_at(client.auth), users)
         assert "users" not in client.panel.roles()["editor"]["tabs"]
 
         await login(client, "mod")
@@ -100,12 +101,12 @@ async def test_moderator_cannot_rearm_editor_by_leaving_it_out(tmp_path, monkeyp
 async def test_chat_view_reads_accounts_once(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     try:
-        users = load_users(client.auth)
+        users = load_users(store_at(client.auth))
         h = hash_password(PASSWORD)
         for i in range(30):
             users[f"pilot{i}"] = {**h, "admin": False}
         users["bob"]["board_name"] = "Bobby Tables"
-        save_users(client.auth, users)
+        save_users(store_at(client.auth), users)
         await login(client, "boss")
         for i in range(40):
             r = await client.post("/api/chat", json={"text": f"m{i}"}, headers=HEADERS)
@@ -214,9 +215,9 @@ async def test_board_name_and_lang_spam_limited(tmp_path, monkeypatch):
         assert statuses[-1] == 429
         assert audit.read_text().count("board name") == panel_module.PROFILE_CHANGES_PER_HOUR
         # The same name again is not a change, even while the limit is spent.
-        current = load_users(client.auth)["bob"]["board_name"]
+        current = load_users(store_at(client.auth))["bob"]["board_name"]
         assert (await put_board_name(client, current)).status == 200
-        lang = load_users(client.auth)["bob"].get("lang", panel_module.DEFAULT_LANG)
+        lang = load_users(store_at(client.auth))["bob"].get("lang", panel_module.DEFAULT_LANG)
         r = await client.put("/api/me/lang", json={"lang": lang}, headers=HEADERS)
         assert r.status == 200
         assert "page language" not in audit.read_text()

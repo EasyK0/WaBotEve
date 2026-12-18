@@ -8,6 +8,7 @@ from pathlib import Path
 
 from aiohttp.test_utils import TestClient, TestServer
 from page_source import page_script
+from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app, page_build, set_user
@@ -20,7 +21,7 @@ NOT_FOR_PEOPLE = {"not an object", "Missing panel header.", "Invalid panel accou
 
 async def start(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
     panel = Panel(
         config_path=tmp_path / "config.json",
         log_path=tmp_path / "wabot.log",

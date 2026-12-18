@@ -239,6 +239,15 @@ def test_caddy_failure_is_a_warning_not_a_rollback():
 
 def test_runs_without_a_terminal_neither_roll_back_nor_loop():
     assert '[y/N] " answer || answer=n\n' in TEXT
-    block = piece('if [ ! -f "$SETTINGS/panel-auth.json" ]; then\n', "\nfi\nsystemctl restart")
+    block = piece('elif [ -z "$panel_users" ]; then\n', "\nfi\nsystemctl restart")
     assert block.index("if [ -t 0 ]; then") < block.index("until wabot-cli panel-password")
     assert "later: wabot-cli panel-password" in block
+
+
+def test_the_first_admin_is_asked_for_only_when_the_panel_has_no_account():
+    # 1.30.0: the accounts are in the panel database. Listing them moves an older
+    # panel-auth.json in first, so an update that still has the file is not asked again.
+    check = piece("if ! panel_users=", "\nfi\nsystemctl restart")
+    assert '"$(wabot-cli panel-users </dev/null)"' in check
+    assert check.index("could not be read") < check.index('elif [ -z "$panel_users" ]')
+    assert '-f "$SETTINGS/panel-auth.json"' not in TEXT

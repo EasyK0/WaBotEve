@@ -1,11 +1,10 @@
 """Audit 3, package 15: map notes of others, photos, mentions after edits and renames,
 push limits and the push file."""
 
-import json
 import struct
 import zlib
-from pathlib import Path
 
+from panel_accounts import store_at
 from test_panel_audit3_accounts import login, start
 
 from wabot.panel import (
@@ -16,7 +15,7 @@ from wabot.panel import (
     load_users,
     save_users,
 )
-from wabot.panel_push import PUSH_FILE, REFUSALS_BEFORE_GONE, PushCenter
+from wabot.panel_push import REFUSALS_BEFORE_GONE, PushCenter
 from wabot.panel_store import STORE_NAME, PanelStore
 
 HEADERS = {"X-Wabot-Panel": "1"}
@@ -38,9 +37,9 @@ def png(width: int, height: int) -> bytes:
 async def test_someone_elses_map_note_needs_an_unmuted_account_and_a_budget(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     try:
-        users = load_users(client.auth)
+        users = load_users(store_at(client.auth))
         users["bob"]["role"] = users["mod"]["role"] = "editor"  # map notes for both
-        save_users(client.auth, users)
+        save_users(store_at(client.auth), users)
         await login(client, "bob")
         ids = []
         for n in range(CLEARS_PER_MINUTE + 2):
@@ -49,14 +48,14 @@ async def test_someone_elses_map_note_needs_an_unmuted_account_and_a_budget(tmp_
             assert response.status == 200, await response.text()
             ids.append(max(n["id"] for n in (await response.json())["notes"]))
             client.clock[0] += 7  # under the note limit of audit 5 (5A-2)
-        users = load_users(client.auth)
+        users = load_users(store_at(client.auth))
         users["mod"]["chat_muted"] = True
-        save_users(client.auth, users)
+        save_users(store_at(client.auth), users)
         await login(client, "mod")
         refused = await client.delete(f"/api/map/notes/{ids[0]}", headers=HEADERS)
         assert refused.status == 403
         users["mod"].pop("chat_muted")
-        save_users(client.auth, users)
+        save_users(store_at(client.auth), users)
         codes = [
             (await client.delete(f"/api/map/notes/{i}", headers=HEADERS)).status
             for i in ids[: CLEARS_PER_MINUTE + 1]
@@ -102,16 +101,16 @@ async def test_an_edit_changes_who_is_mentioned_and_a_rename_moves_it(tmp_path, 
         sent = await (await client.post("/api/chat", json={"text": "hi"}, headers=HEADERS)).json()
         message_id = sent["messages"][-1]["id"]
         await client.put(f"/api/chat/{message_id}", json={"text": "hi @bob"}, headers=HEADERS)
-        stored = PanelStore(tmp_path / "panel" / STORE_NAME).chat("live")["messages"][-1]
+        stored = store_at(tmp_path / "auth.json").chat("live")["messages"][-1]
         assert stored["mentions"] == ["bob"]
         rename = await client.put(
             "/api/users/bob/name", json={"username": "bobby"}, headers=HEADERS
         )
         assert rename.status == 200
-        stored = PanelStore(tmp_path / "panel" / STORE_NAME).chat("live")["messages"][-1]
+        stored = store_at(tmp_path / "auth.json").chat("live")["messages"][-1]
         assert stored["mentions"] == ["bobby"]
         await client.put(f"/api/chat/{message_id}", json={"text": "hi all"}, headers=HEADERS)
-        stored = PanelStore(tmp_path / "panel" / STORE_NAME).chat("live")["messages"][-1]
+        stored = store_at(tmp_path / "auth.json").chat("live")["messages"][-1]
         assert "mentions" not in stored
     finally:
         await client.close()
@@ -183,25 +182,22 @@ async def test_one_403_does_not_drop_a_browser(tmp_path):
         answers.append(403)
         await center.send(["bob"])
     assert "bob" not in center.subscribed()
-    assert "bob" not in json.loads((tmp_path / PUSH_FILE).read_text())["users"]
+    assert "bob" not in PanelStore(tmp_path / STORE_NAME).document("push")["users"]
 
 
-def test_the_push_file_is_read_once_until_it_changes(tmp_path, monkeypatch):
+def test_the_push_subscriptions_are_read_once_until_they_change(tmp_path):
     center = PushCenter(tmp_path, lambda: 1000.0)
     center.subscribe("bob", PHONE, None)
     reads = []
-    real = Path.read_text
-
-    def counting(self, *args, **kwargs):
-        if self.name == PUSH_FILE:
-            reads.append(1)
-        return real(self, *args, **kwargs)
-
-    monkeypatch.setattr(Path, "read_text", counting)
+    center.store.db.set_trace_callback(
+        lambda sql: reads.append(sql) if "FROM documents" in sql else None
+    )
     first = center._read()
     center._read()["users"].clear()  # a caller changing its copy changes nothing kept
     assert center._read() == first
-    assert len(reads) == 1
     center.subscribe("ann", PHONE + "x", None)
     assert center.subscribed() == {"bob", "ann"}
-    assert len(reads) == 2
+    assert reads == []  # kept since it was saved, its own writes included
+    PanelStore(tmp_path / STORE_NAME).save_document("push", {"users": {}})  # another process
+    assert center.subscribed() == set()
+    assert len(reads) == 1

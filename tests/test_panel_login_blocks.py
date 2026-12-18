@@ -4,6 +4,7 @@ import json
 from types import SimpleNamespace
 
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot import panel as panel_module
 from wabot.desktop_support import json_bytes
@@ -21,8 +22,8 @@ async def start(tmp_path, monkeypatch):
 
     monkeypatch.setattr(panel_module.asyncio, "sleep", no_wait)
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", PASSWORD, admin=True)
-    set_user(tmp_path / "auth.json", "pilot", PASSWORD, admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "boss", PASSWORD, admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "pilot", PASSWORD, admin=False)
     (tmp_path / "panel").mkdir()
     clock = [1000.0]
     panel = Panel(
@@ -69,7 +70,7 @@ async def test_waits_grow_then_the_address_is_blocked_and_the_admin_told(tmp_pat
         client.clock[0] += 23 * 3600
         blocked = await login(client)
         assert blocked.status == 403 and "blocked" in (await blocked.json())["error"]
-        saved = json.loads((tmp_path / "panel" / "login-blocks.json").read_text())
+        saved = store_at(tmp_path / "auth.json").document("login-blocks")
         assert list(saved) == ["ip:127.0.0.1"]
         alerts = list((tmp_path / "panel" / ALERTS_DIR).glob("*.json"))
         assert len(alerts) == 1 and "127.0.0.1" in json.loads(alerts[0].read_text())["text"]
@@ -225,7 +226,8 @@ async def test_sign_ups_count_per_ipv6_block(tmp_path, monkeypatch):
     """Audit 2, M3/M4."""
     client = await start(tmp_path, monkeypatch)
     client.panel.public = True
-    (tmp_path / "panel" / "options.json").write_text('{"signup": "open"}')
+    options = store_at(tmp_path / "auth.json")
+    options.save_document("options", {"signup": "open"})
     try:
         statuses = []
         for number in range(6):
@@ -235,9 +237,7 @@ async def test_sign_ups_count_per_ipv6_block(tmp_path, monkeypatch):
             statuses.append((await client.post("/api/register", json=body, headers=headers)).status)
         assert statuses[:3] == [200, 200, 200] and set(statuses[3:]) == {429}
         # Wrong codes from many addresses: after 50 an hour codes stop working.
-        (tmp_path / "panel" / "options.json").write_text(
-            '{"signup": "code", "signup_code": "right-code-123"}'
-        )
+        options.save_document("options", {"signup": "code", "signup_code": "right-code-123"})
         for number in range(panel_module.WRONG_CODES_PER_HOUR):
             headers = {**HEADERS, "X-Forwarded-For": f"2001:db8:{number + 10:x}::1"}
             body = {"username": "guess", "password": PASSWORD, "code": f"guess{number}"}
@@ -276,10 +276,10 @@ async def test_one_browser_stays_known_for_two_accounts(tmp_path, monkeypatch):
         await client.post("/api/logout", headers=HEADERS)
         body = {"username": "boss", "password": PASSWORD}
         assert (await client.post("/api/login", json=body, headers=HEADERS)).status == 200
-        users = panel_module.load_users(tmp_path / "auth.json")
+        users = panel_module.load_users(store_at(tmp_path / "auth.json"))
         assert users["pilot"]["devices"] == users["boss"]["devices"]
         change = {"old_password": PASSWORD, "new_password": "another long password"}
         assert (await client.put("/api/me/password", json=change, headers=HEADERS)).status == 200
-        assert "devices" not in panel_module.load_users(tmp_path / "auth.json")["boss"]
+        assert "devices" not in panel_module.load_users(store_at(tmp_path / "auth.json"))["boss"]
     finally:
         await client.close()

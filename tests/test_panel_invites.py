@@ -1,6 +1,5 @@
-import json
-
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import INVITE_SECONDS, LOCKOUT_SECONDS, Panel, create_app, load_users, set_user
@@ -11,7 +10,7 @@ PASSWORD = "long enough password"
 
 async def start(tmp_path, clock):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", PASSWORD, admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "boss", PASSWORD, admin=True)
     panel = Panel(
         config_path=tmp_path / "config.json",
         log_path=tmp_path / "wabot.log",
@@ -65,7 +64,7 @@ async def test_invite_codes_make_one_account_each_with_their_role(tmp_path):
         assert response.status == 200
         me = await (await client.get("/api/me")).json()
         assert me["username"] == "kowal" and me["role"] == "scout"
-        assert load_users(tmp_path / "auth.json")["kowal"]["role"] == "scout"
+        assert load_users(store_at(tmp_path / "auth.json"))["kowal"]["role"] == "scout"
         # The code works once.
         assert (await register(client, "mira", code)).status == 403
         # Without a code the account waits for approval.
@@ -92,7 +91,7 @@ async def test_invite_codes_make_one_account_each_with_their_role(tmp_path):
         third = await (await client.post("/api/users-invites", json={}, headers=HEADERS)).json()
         clock[0] += INVITE_SECONDS - LOCKOUT_SECONDS + 1
         assert (await register(client, "veles", third["code"])).status == 403
-        options = json.loads((tmp_path / "panel" / "options.json").read_text())
+        options = store_at(tmp_path / "auth.json").document("options")
         assert len(options["invites"]) == 1  # expired, left out from now on
 
         # A shared code works many times and gives its role, also when approval is on.
@@ -103,8 +102,8 @@ async def test_invite_codes_make_one_account_each_with_their_role(tmp_path):
         assert (await client.put("/api/users-signup", json=bad, headers=HEADERS)).status == 400
         for name in ("perun", "dazh"):
             assert (await register(client, name, "cartel762")).status == 200
-            assert load_users(tmp_path / "auth.json")[name]["role"] == "user"
-            assert "pending" not in load_users(tmp_path / "auth.json")[name]
+            assert load_users(store_at(tmp_path / "auth.json"))[name]["role"] == "user"
+            assert "pending" not in load_users(store_at(tmp_path / "auth.json"))[name]
 
         # Closed sign-up still takes a one-time code, nothing else.
         await login(client, "boss")
@@ -130,7 +129,7 @@ async def test_invite_codes_make_one_account_each_with_their_role(tmp_path):
         assert multi["invites"][0]["expires"] - multi["invites"][0]["created"] == 30 * 86400
         for name in ("mokosh", "stribog"):
             assert (await register(client, name, multi["code"])).status == 200
-            assert load_users(tmp_path / "auth.json")[name]["role"] == "user"
+            assert load_users(store_at(tmp_path / "auth.json"))[name]["role"] == "user"
         assert (await register(client, "jarilo", multi["code"])).status == 403
         # No limit: works until it expires or an admin deletes it.
         await login(client, "boss")

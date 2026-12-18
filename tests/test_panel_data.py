@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot import panel_data
 from wabot.desktop_support import json_bytes
@@ -190,8 +191,8 @@ async def viewer(database, tmp_path):
         "servers": [{"id": GUILD, "name": "Main", "features": {"timers": True}}],
     }
     (tmp_path / "config.json").write_bytes(json_bytes(config))
-    set_user(tmp_path / "auth.json", "admin", "admin password 1", admin=True)
-    set_user(tmp_path / "auth.json", "pilot", "pilot password 1")
+    set_user(store_at(tmp_path / "auth.json"), "admin", "admin password 1", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "pilot", "pilot password 1")
     panel = Panel(
         config_path=tmp_path / "config.json",
         log_path=tmp_path / "wabot.log",

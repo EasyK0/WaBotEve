@@ -8,6 +8,7 @@ import subprocess
 
 import pytest
 from page_source import page_script
+from panel_accounts import store_at
 from test_panel_audit3_accounts import login, start
 
 from wabot import panel_bridge
@@ -74,12 +75,12 @@ async def test_an_isk_form_without_isk_or_lp_changes_nothing(tmp_path, monkeypat
         for body in ({}, {"anything": 1}, {"kino": 5, "x": 1}):
             response = await client.put("/api/isk", json=body, headers=HEADERS)
             assert response.status == 400, body
-        options = json.loads((tmp_path / "panel" / "options.json").read_text())
+        options = store_at(tmp_path / "auth.json").document("options")
         assert options["isk_per_site"] == {"kino": 100000000}
         # The older form {system: isk} still works.
         old = await client.put("/api/isk", json={"kino": "2.500"}, headers=HEADERS)
         assert old.status == 200
-        options = json.loads((tmp_path / "panel" / "options.json").read_text())
+        options = store_at(tmp_path / "auth.json").document("options")
         assert options["isk_per_site"] == {"kino": 2500}
     finally:
         await client.close()

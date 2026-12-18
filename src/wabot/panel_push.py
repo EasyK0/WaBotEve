@@ -20,15 +20,17 @@ import json
 import logging
 import os
 import secrets
+import sqlite3
 import time
 from pathlib import Path
 from urllib.parse import urlsplit
 
 from wabot.desktop_support import atomic_write
+from wabot.panel_store import STORE_NAME, PanelStore
 
 log = logging.getLogger(__name__)
 
-PUSH_FILE = "push.json"
+PUSH_FILE = "push.json"  # the subscriptions before 1.30.0, now in the panel database
 VAPID_FILE = "push-vapid.pem"
 # Chrome/Edge/Brave, Firefox, Edge's old service and Safari.
 PUSH_HOSTS = (
@@ -142,8 +144,11 @@ async def http_post(endpoint: str, headers: dict, body: bytes = b"", session=Non
 
 
 class PushCenter:
-    def __init__(self, folder: Path | None, clock=time.time, post=http_post):
+    def __init__(
+        self, folder: Path | None, clock=time.time, post=http_post, store: PanelStore | None = None
+    ):
         self.folder = folder
+        self.store = store  # the panel's; made in `folder` on first use when not given
         self.clock = clock
         self.post = post
         # Set by the panel: is the login a browser subscribed with still alive?
@@ -223,29 +228,26 @@ class PushCenter:
 
     # Subscriptions -----------------------------------------------------------
 
+    def _store(self) -> PanelStore:
+        if self.store is None:
+            self.store = PanelStore(self.folder / STORE_NAME)
+        return self.store
+
     def _read(self) -> dict:
-        """The subscriptions; the file is parsed again only when it changed (audit 3: one
-        chat message read it once per subscribed account)."""
+        """The subscriptions: the store keeps them parsed (audit 3: one chat message read
+        them once per subscribed account), each caller gets its own copy."""
+        if self.folder is None:
+            return {"users": {}}
         try:
-            path = self.folder / PUSH_FILE
-            info = path.stat()
-            stamp = (info.st_mtime_ns, info.st_size, info.st_ino)
-            cached = getattr(self, "_read_cache", None)
-            if cached is not None and cached[0] == stamp:
-                return json.loads(cached[1])
-            text = path.read_text(encoding="utf-8")
-            data = json.loads(text)
-        except (OSError, ValueError, TypeError, AttributeError):
+            data = self._store().document("push", self.folder / PUSH_FILE)
+        except sqlite3.Error:
             return {"users": {}}
         if not isinstance(data, dict) or not isinstance(data.get("users"), dict):
             return {"users": {}}
-        self._read_cache = (stamp, text)
         return data
 
     def _write(self, data: dict) -> None:
-        self._read_cache = None
-        self.folder.mkdir(parents=True, exist_ok=True)
-        atomic_write(self.folder / PUSH_FILE, json.dumps(data, indent=1).encode())
+        self._store().save_document("push", data)
 
     def subscribed(self) -> set[str]:
         if self.folder is None:

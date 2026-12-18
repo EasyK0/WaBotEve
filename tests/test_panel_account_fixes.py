@@ -3,6 +3,7 @@
 import json
 
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot import panel as panel_module
 from wabot.desktop_support import json_bytes
@@ -19,8 +20,8 @@ async def start(tmp_path, monkeypatch):
 
     monkeypatch.setattr(panel_module.asyncio, "sleep", no_wait)
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", PASSWORD, admin=True)
-    set_user(tmp_path / "auth.json", "bob", PASSWORD, admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "boss", PASSWORD, admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "bob", PASSWORD, admin=False)
     (tmp_path / "panel").mkdir()
     (tmp_path / "panel" / "options.json").write_text('{"signup": "open"}')
     clock = [1000.0]
@@ -72,7 +73,7 @@ async def test_a_removed_account_leaves_nothing_to_a_new_one(tmp_path, monkeypat
         await login(client, "boss")
         add = {"username": "bob", "password": PASSWORD, "admin": False}
         assert (await client.post("/api/users", json=add, headers=HEADERS)).status == 200
-        assert load_users(tmp_path / "auth.json")["bob"]["web_id"] == "bob.2"
+        assert load_users(store_at(tmp_path / "auth.json"))["bob"]["web_id"] == "bob.2"
         await login(client, "bob")
         chat = await (await client.get("/api/chat")).json()
         old = [m for m in chat["messages"] if m["text"] == "hi from bob"]
@@ -99,7 +100,7 @@ async def test_a_broken_sign_up_makes_no_account(tmp_path, monkeypatch):
             response = await client.post("/api/register", json=body, headers=HEADERS)
             assert response.status in (200, 400, 409), bad  # never 500
             client.session.cookie_jar.clear()
-        users = load_users(tmp_path / "auth.json")
+        users = load_users(store_at(tmp_path / "auth.json"))
         assert list(users) == ["boss", "bob", "newbie"]  # the bad lang was just ignored
         # Each try counts, so one address cannot fill the panel with accounts.
         statuses = []
@@ -158,9 +159,9 @@ async def test_quick_answers_under_a_ping(tmp_path, monkeypatch):
     """2026-12-02: "On my way" and the like under a ping, one per person."""
     client = await start(tmp_path, monkeypatch)
     try:
-        users = load_users(tmp_path / "auth.json")
+        users = load_users(store_at(tmp_path / "auth.json"))
         users["bob"]["role"] = "trusted"
-        panel_module.save_users(tmp_path / "auth.json", users)
+        panel_module.save_users(store_at(tmp_path / "auth.json"), users)
         await login(client, "boss")
         ping = {"ping": {"kind": "hostiles", "system": "Kino", "count": 3}}
         data = await (await client.post("/api/map-chat", json=ping, headers=HEADERS)).json()
@@ -223,9 +224,9 @@ async def test_chat_limits_and_mute_cover_every_action(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     sent = []
     try:
-        users = load_users(tmp_path / "auth.json")
+        users = load_users(store_at(tmp_path / "auth.json"))
         users["bob"]["role"] = "trusted"
-        panel_module.save_users(tmp_path / "auth.json", users)
+        panel_module.save_users(store_at(tmp_path / "auth.json"), users)
         center = client.panel.push_center()
         monkeypatch.setattr(type(center), "enabled", property(lambda self: True))
         monkeypatch.setattr(type(center), "subscribed", lambda self: {"boss", "bob"})
