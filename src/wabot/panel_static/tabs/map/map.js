@@ -21,7 +21,7 @@ export {
 // The layout comes from the server once; notes refresh with the tab like the chat.
 
 const MAP_KINDS = {hostile: ['Hostiles', 'var(--danger)', '☠️'], caution: ['Caution', 'var(--amber)', '⚠️'],
-  friendly: ['Friendly', 'var(--ok)', '🛡️'], info: ['Info', 'var(--c-b9a6a3)', 'ℹ️']};
+  friendly: ['Friendly', 'var(--ok)', '🛡️'], info: ['Info', 'var(--silver)', 'ℹ️']};
 const MAP_KIND_ORDER = ['hostile', 'caution', 'friendly', 'info'];
 // A note kind this page does not know yet is drawn as Info (audit 6, 6B-4).
 const mapKind = kind => MAP_KINDS[kind] || MAP_KINDS.info;

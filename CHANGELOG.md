@@ -15,6 +15,9 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 - The panel's server code is split by feature: `panel.py` keeps the panel's state, the access checks, the route table and the command line; the handlers of each feature (login, accounts, chat, map, 7.62 list, market, ...) are in their own `panel_routes_*.py` module, shared helpers in `panel_core.py`. Nothing changes for the page or for `python -m wabot.panel` and `wabot-cli panel-user`: the same addresses, answers and headers (checked route by route, on the 48 screenshots and with a load test).
 - The app keeps the panel under a typed aiohttp key (`web.AppKey`); the middleware and the background work read it from there.
 - New decision record: `docs/adr/0005-panel-modules.md`.
+- The page's styles are rewritten in four cascade layers (base, layout, components, tabs) with one file per place: `core/tokens.css` (the colours of both themes), `core/base.css`, `core/layout.css`, `core/components.css` and one file per tab. The 1.21.0 dashboard overrides, `small-phones.css` and the letter-spacing reset are merged into the rules they changed; `!important` is left only for hiding. The page looks the same (checked on the 48 screenshots and element by element in 133 page states).
+- A disabled button no longer lights up when the mouse is over it.
+- New decision record: `docs/adr/0006-css-layers-tokens-and-one-file-per-place.md`, which replaces 0003.
 
 ## [1.29.0] - 2026-12-18
 

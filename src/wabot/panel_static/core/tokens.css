@@ -1,0 +1,153 @@
+/* Colours and shadows of the dark and the light theme. Everything else uses these names. */
+
+/* The order of the cascade layers: a later layer wins over an earlier one whatever the selectors. */
+@layer base, layout, components, tabs;
+
+@layer base {
+  /* Dark is the default. The map, the bot log and the site banner stay dark in the light theme too. */
+  :root,
+  .light .mapstage,
+  .light pre.log,
+  .light .sys.site {
+    color-scheme: dark;
+
+    /* Surfaces */
+    --bg: #0d0a0c;
+    --card: #1a1215;
+    --card2: #21171b;
+    --raised: #2a1a1f;
+    --raised-hover: #38242a;
+    --field: rgba(255, 255, 255, 0.04);
+    --glass: rgba(20, 13, 16, 0.88);
+    --sidebar: #120a0c;
+    --deep: #070506;
+    --deep2: #1d0c11;
+    --void: #050304;
+    --glow: #2a1016;
+    --overlay: rgba(0, 0, 0, 0.6);
+    --shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+
+    /* Text */
+    --text: #f2e9ea;
+    --muted: #9a8a8d;
+    --dim: #7a6b6e;
+    --on-accent: #fff4f2;
+    --on-amber: #1a0d00;
+    --ink: #111;
+
+    /* Lines */
+    --line: rgba(255, 255, 255, 0.08);
+    --line2: rgba(255, 255, 255, 0.15);
+    --row: rgba(255, 255, 255, 0.07);
+
+    /* Accent (red in dark, indigo in light) */
+    --accent: #c8323c;
+    --accent-strong: #8f2230;
+    --accent-hover: rgba(224, 38, 46, 0.1);
+    --accent-soft: rgba(224, 38, 46, 0.12);
+    --accent-subtle: rgba(224, 38, 46, 0.06);
+    --accent-faint: rgba(224, 38, 46, 0.035);
+    --accent-glow: rgba(224, 38, 46, 0.5);
+
+    /* Amber: ISK, names, warnings */
+    --amber: #f2a93b;
+    --amber-soft: rgba(242, 169, 59, 0.08);
+    --amber-faint: rgba(255, 180, 60, 0.06);
+    --amber-glow: rgba(242, 169, 59, 0.35);
+    --amber-line: #6b4513;
+
+    /* States */
+    --ok: #22c55e;
+    --ok-line: #1f5a3d;
+    --danger: #ef4444;
+    --danger-line: #6e1d20;
+    --danger-bg: #5c0b10;
+    --info-bg: #2a1a0b;
+    --error-bg: #3a1012;
+    --error-line: #8e1218;
+
+    /* Pochven systems */
+    --kino: #4d9fff;
+    --kino-line: #1d3f6e;
+    --niarja: #ff4d55;
+    --archee: #4cd17a;
+    --archee-line: #1f5a35;
+
+    /* Ranking medals */
+    --silver: #b9a6a3;
+    --bronze: #a4562a;
+
+    /* Messages from Discord */
+    --discord: #9fb2ff;
+    --discord-soft: rgba(88, 101, 242, 0.15);
+  }
+
+  :root.light {
+    color-scheme: light;
+
+    /* Surfaces */
+    --bg: #eef0f8;
+    --card: #fff;
+    --card2: #f6f7fc;
+    --raised: #e9eaf5;
+    --raised-hover: #dcdef0;
+    --field: #fff;
+    --glass: rgba(255, 255, 255, 0.9);
+    --sidebar: #1b1d3d;
+    --deep: #141630;
+    --deep2: #1d2047;
+    --glow: #e4e2f6;
+    --overlay: rgba(15, 15, 40, 0.4);
+    --shadow: 0 10px 30px rgba(20, 20, 60, 0.07);
+
+    /* Text */
+    --text: #141428;
+    --muted: #6b6d88;
+    --dim: #9092aa;
+    --on-accent: #fff;
+    --on-amber: #fff;
+
+    /* Lines */
+    --line: rgba(30, 30, 80, 0.1);
+    --line2: rgba(30, 30, 80, 0.2);
+    --row: rgba(30, 30, 80, 0.08);
+
+    /* Accent (red in dark, indigo in light) */
+    --accent: #4f46e5;
+    --accent-strong: #4338ca;
+    --accent-hover: rgba(79, 70, 229, 0.1);
+    --accent-soft: rgba(79, 70, 229, 0.1);
+    --accent-subtle: rgba(79, 70, 229, 0.06);
+    --accent-faint: rgba(79, 70, 229, 0.04);
+    --accent-glow: rgba(79, 70, 229, 0.35);
+
+    /* Amber: ISK, names, warnings */
+    --amber: #b45309;
+    --amber-soft: rgba(217, 119, 6, 0.1);
+    --amber-glow: rgba(217, 119, 6, 0.3);
+    --amber-line: #ecd2a4;
+
+    /* States */
+    --ok: #16a34a;
+    --ok-line: #b5e3c4;
+    --danger: #dc2626;
+    --danger-line: #f3b8b8;
+    --danger-bg: #dc2626;
+    --info-bg: #fdf3dc;
+    --error-bg: #fde2e4;
+    --error-line: #f1a5ab;
+
+    /* Pochven systems */
+    --kino: #2563eb;
+    --kino-line: #bfd3fb;
+    --niarja: #dc2626;
+    --archee: #16a34a;
+    --archee-line: #b5e3c4;
+
+    /* Ranking medals */
+    --silver: #9aa0b5;
+
+    /* Messages from Discord */
+    --discord: #4f5bd5;
+  }
+}
