@@ -362,7 +362,8 @@ class PvpMonitor:
 
     async def _backfill_isk(self):
         """The 7.62 alliances' last ISK_HISTORY_MONTHS months from zKillboard, a few pages
-        per scan, oldest month first, so the live feed is never held up for long."""
+        per scan, newest month first (today and this week show soonest), so the live feed is
+        never held up for long."""
         if not self.isk_alliances:
             return
         store = self.state.setdefault("isk762", {})
@@ -375,11 +376,14 @@ class PvpMonitor:
                 months.append(first.strftime("%Y-%m"))
                 first = (first - timedelta(days=1)).replace(day=1)
             store["backfill"] = {
-                "todo": [[a, m] for m in reversed(months) for a in sorted(self.isk_alliances)],
+                "todo": [[a, m] for m in months for a in sorted(self.isk_alliances)],
                 "page": 1,
                 "ids": [],
             }
         plan = store["backfill"]
+        if plan["page"] == 1:
+            # Plans made by 2.1.0's first build went oldest month first.
+            plan["todo"].sort(key=lambda item: item[1], reverse=True)
         for _ in range(ISK_BACKFILL_PAGES):
             if not plan["todo"]:
                 return
