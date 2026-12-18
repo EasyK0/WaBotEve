@@ -2,6 +2,7 @@ import json
 from datetime import UTC, datetime
 
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot import panel_data
 from wabot.desktop_support import json_bytes
@@ -127,8 +128,8 @@ async def test_killboard_endpoint_names_and_alliance_view(tmp_path):
         ]
     }
     (tmp_path / "config.json").write_bytes(json_bytes(config))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
-    set_user(tmp_path / "auth.json", "viewer", "long enough password", admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "viewer", "long enough password", admin=False)
 
     async def fetch(ids):
         return {i: f"N{i}" for i in ids}
@@ -225,8 +226,8 @@ async def test_name_cache_finds_character_ids_once(tmp_path):
 
 async def test_roster_endpoints(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
-    set_user(tmp_path / "auth.json", "viewer", "long enough password", admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "viewer", "long enough password", admin=False)
 
     async def fetch_ids(names):
         return {"Kowal": 7}
@@ -309,8 +310,8 @@ def test_pack_rows_give_owner_pack_corporation_and_status():
 
 async def test_list762_endpoint(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
-    set_user(tmp_path / "auth.json", "viewer", "long enough password", admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "viewer", "long enough password", admin=False)
     folder = tmp_path / "panel"
     folder.mkdir()
     (folder / "roster-forum.json").write_text(

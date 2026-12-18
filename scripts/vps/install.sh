@@ -489,7 +489,8 @@ source.close()' /var/lib/wabot/bot.sqlite3 "$tmp/bot.sqlite3"
   db=(-C "$tmp" bot.sqlite3)
 fi
 if [ -f /var/lib/wabot/panel/panel.sqlite3 ]; then
-  # The panel's own database (1.30.0): logins and chats, copied the same way.
+  # The panel's own database (1.30.0): accounts, logins, chats and the panel's small
+  # settings and lists, copied the same way.
   python3 -c 'import sqlite3, sys
 source = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
 target = sqlite3.connect(sys.argv[2])
@@ -628,7 +629,11 @@ elif systemctl is-active --quiet caddy 2>/dev/null \
   fi
 fi
 
-if [ ! -f "$SETTINGS/panel-auth.json" ]; then
+# Panel accounts are in the panel database since 1.30.0. Listing them also moves an older
+# panel-auth.json in first, so an update never asks for the admin password again.
+if ! panel_users="$(wabot-cli panel-users </dev/null)"; then
+  echo "Warning: the panel accounts could not be read. Check: wabot-cli panel-users"
+elif [ -z "$panel_users" ]; then
   echo
   if [ -t 0 ]; then
     echo "== Web panel: your admin account. Login: admin"

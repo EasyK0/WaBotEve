@@ -2,6 +2,7 @@ import json
 from datetime import UTC, datetime
 
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app, set_user
@@ -183,9 +184,9 @@ def test_summary_lists_at_most_fifteen_lines():
 
 async def test_panel_shows_check_and_takes_decisions(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
-    set_user(tmp_path / "auth.json", "viewer", "long enough password", admin=False)
-    set_user(tmp_path / "auth.json", "helper", "long enough password", admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "viewer", "long enough password", admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "helper", "long enough password", admin=False)
     folder, world, clock, alerts, watch = setup(tmp_path)
     await watch.check()
     clock[0] = NOW + DAY
@@ -441,7 +442,7 @@ async def test_old_results_are_scored_again_once(tmp_path):
 
 async def test_panel_sorts_candidates_and_decides_many_at_once(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
     folder, world, clock, alerts, watch = setup(tmp_path)
     # 999: twice with the pack in its ship (likely), 998: with it in another ship,
     # 997: only in the corporation, 996: sure enough to be added by the bot.
@@ -526,8 +527,8 @@ async def test_panel_sorts_candidates_and_decides_many_at_once(tmp_path):
 
 async def test_pilots_are_moved_between_packs_of_one_owner(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
-    set_user(tmp_path / "auth.json", "viewer", "long enough password", admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "viewer", "long enough password", admin=False)
     folder, world, clock, alerts, watch = setup(tmp_path)
     panel = Panel(
         config_path=tmp_path / "config.json",
@@ -631,7 +632,7 @@ async def test_character_history_decides_and_describes(tmp_path):
     assert state["profiles"]["999"]["kills"] == 12 and state["last_run"]["profiles"] == 0
 
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
     panel = Panel(
         config_path=tmp_path / "config.json",
         log_path=tmp_path / "wabot.log",
@@ -694,7 +695,7 @@ async def test_pack_gets_its_usual_part_of_pochven_and_system(tmp_path):
 
     # The panel puts it on every pilot of the pack.
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
     panel = Panel(
         config_path=tmp_path / "config.json",
         log_path=tmp_path / "wabot.log",

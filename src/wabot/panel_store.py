@@ -1,18 +1,25 @@
 """The web panel's own SQLite database, data/panel/panel.sqlite3 (ADR 0002).
 
-The panel keeps what only it uses here: logins and the chat rooms (1.30.0). The bot's
-database stays the bot's; the files the panel and the bot exchange stay files.
+The panel keeps what only it uses here (1.30.0): accounts, logins, the chat rooms and
+its small settings files. The bot's database stays the bot's; the files the panel and the
+bot exchange stay files.
 
-One connection, used from the event loop: every query is small (one login, one chat
-message). WAL lets readers go on while a write runs, and every write starts with
-BEGIN IMMEDIATE so it never fails half way with "database is locked".
+One connection, used from the event loop and a few worker threads: every query is small
+(one login, one chat message), and a lock keeps one thread's query out of another's
+transaction. WAL lets readers go on while a write runs, and every write starts with
+BEGIN IMMEDIATE so it never fails half way with "database is locked". The command line
+(`wabot.panel user`) writes from another process.
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import os
+import pickle
 import sqlite3
+import threading
+import time
 from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
@@ -38,13 +45,23 @@ def _migrations() -> list:
 
 class PanelStore:
     def __init__(self, path: Path | None) -> None:
-        """`path` None: a database in memory (tests, a panel without a data folder)."""
+        """`path` None: a database in memory (tests)."""
         self.path = path
         if path is not None:
             path.parent.mkdir(parents=True, exist_ok=True)
+            # Password hashes live here: the file is the panel user's alone, also when the
+            # command line makes it (its umask is not the service's 077).
+            os.close(os.open(path, os.O_RDWR | os.O_CREAT, 0o600))
+        self.lock = threading.RLock()
         self.db = sqlite3.connect(
-            ":memory:" if path is None else str(path), timeout=10, isolation_level=None
+            ":memory:" if path is None else str(path),
+            timeout=10,
+            isolation_level=None,
+            check_same_thread=False,
         )
+        # What was read, as pickled copies, until another connection commits (_fresh).
+        self._cache: dict = {}
+        self._version = None
         self.db.execute("PRAGMA busy_timeout = 10000")
         if path is not None:
             self.db.execute("PRAGMA journal_mode = WAL")
@@ -58,13 +75,23 @@ class PanelStore:
     @contextmanager
     def write(self):
         """One write transaction; rolled back when the block raises."""
-        self.db.execute("BEGIN IMMEDIATE")
-        try:
-            yield self.db
-        except BaseException:
-            self.db.execute("ROLLBACK")
-            raise
-        self.db.execute("COMMIT")
+        with self.lock:
+            self.db.execute("BEGIN IMMEDIATE")
+            try:
+                yield self.db
+            except BaseException:
+                self.db.execute("ROLLBACK")
+                raise
+            self.db.execute("COMMIT")
+
+    def _fresh(self) -> None:
+        """Forget what was read once another connection (the command line) has written:
+        PRAGMA data_version changes only for commits of other connections, so this
+        connection's own writes update the cache themselves."""
+        version = self.db.execute("PRAGMA data_version").fetchone()[0]
+        if version != self._version:
+            self._version = version
+            self._cache.clear()
 
     def _migrate(self) -> None:
         migrations = _migrations()
@@ -91,12 +118,13 @@ class PanelStore:
 
     def sessions(self) -> dict:
         """{token hash: (account, expires at, remember)}."""
-        return {
-            key: (name, expires, bool(remember))
-            for key, name, expires, remember in self.db.execute(
-                "SELECT token_hash, account, expires_at, remember FROM sessions"
-            )
-        }
+        with self.lock:
+            return {
+                key: (name, expires, bool(remember))
+                for key, name, expires, remember in self.db.execute(
+                    "SELECT token_hash, account, expires_at, remember FROM sessions"
+                )
+            }
 
     def save_sessions(self, sessions: dict, now: float) -> None:
         """Make the table hold exactly `sessions` (without the expired ones)."""
@@ -121,17 +149,18 @@ class PanelStore:
     def chat(self, room: str) -> dict | None:
         """{"version", "next_id", "messages"} of a room, oldest message first; None when the
         room was never saved."""
-        row = self.db.execute(
-            "SELECT version, next_id FROM chat_rooms WHERE room = ?", (room,)
-        ).fetchone()
-        if row is None:
-            return None
-        messages = [
-            json.loads(data)
-            for (data,) in self.db.execute(
-                "SELECT data FROM chat_messages WHERE room = ? ORDER BY id", (room,)
-            )
-        ]
+        with self.lock:
+            row = self.db.execute(
+                "SELECT version, next_id FROM chat_rooms WHERE room = ?", (room,)
+            ).fetchone()
+            if row is None:
+                return None
+            messages = [
+                json.loads(data)
+                for (data,) in self.db.execute(
+                    "SELECT data FROM chat_messages WHERE room = ? ORDER BY id", (room,)
+                )
+            ]
         return {"version": row[0], "next_id": row[1], "messages": messages}
 
     def save_chat(self, room: str, chat: dict, saved: dict) -> None:
@@ -159,6 +188,68 @@ class PanelStore:
             )
         saved.clear()
         saved.update(rows)
+
+    # Accounts ----------------------------------------------------------------------
+
+    def accounts(self) -> dict:
+        """{login: account}. Asked for up to 9 times per request (load test 2026-12-16),
+        so it is kept in memory; every caller gets its own copy to change."""
+        with self.lock:
+            self._fresh()
+            if "accounts" not in self._cache:
+                rows = self.db.execute("SELECT name, data FROM accounts")
+                users = {name: json.loads(data) for name, data in rows}
+                self._cache["accounts"] = pickle.dumps(users, pickle.HIGHEST_PROTOCOL)
+            return pickle.loads(self._cache["accounts"])
+
+    def save_accounts(self, users: dict) -> None:
+        """Make the table hold exactly `users`; only the accounts that changed are written."""
+        rows = {name: json.dumps(entry, ensure_ascii=False) for name, entry in users.items()}
+        with self.write() as db:
+            stored = dict(db.execute("SELECT name, data FROM accounts"))
+            for gone in stored.keys() - rows.keys():
+                db.execute("DELETE FROM accounts WHERE name = ?", (gone,))
+            db.executemany(
+                "INSERT INTO accounts (name, data) VALUES (?, ?)"
+                " ON CONFLICT (name) DO UPDATE SET data = excluded.data",
+                [(name, data) for name, data in rows.items() if stored.get(name) != data],
+            )
+            saved = {name: json.loads(data) for name, data in rows.items()}
+            self._cache["accounts"] = pickle.dumps(saved, pickle.HIGHEST_PROTOCOL)
+
+    # Small files, one JSON value each --------------------------------------------------
+
+    def document(self, name: str, old: Path | None = None):
+        """The value saved under `name`, None when there is none. `old` is the file it was
+        kept in before 1.30.0: moved in the first time it is asked for."""
+        key = ("document", name)
+        with self.lock:
+            self._fresh()
+            if key not in self._cache:
+                row = self.db.execute(
+                    "SELECT data FROM documents WHERE name = ?", (name,)
+                ).fetchone()
+                if row is None:
+                    data, imported = import_json(old)
+                    if data is not None:
+                        self.save_document(name, data)
+                        imported()
+                        return pickle.loads(self._cache[key])
+                value = json.loads(row[0]) if row is not None else None
+                self._cache[key] = pickle.dumps(value, pickle.HIGHEST_PROTOCOL)
+            return pickle.loads(self._cache[key])
+
+    def save_document(self, name: str, value) -> None:
+        data = json.dumps(value, ensure_ascii=False)
+        with self.write() as db:
+            db.execute(
+                "INSERT INTO documents (name, data, updated_at) VALUES (?, ?, ?)"
+                " ON CONFLICT (name) DO UPDATE SET data = excluded.data,"
+                " updated_at = excluded.updated_at",
+                (name, data, time.time()),
+            )
+            value = json.loads(data)
+            self._cache[("document", name)] = pickle.dumps(value, pickle.HIGHEST_PROTOCOL)
 
 
 def import_json(path: Path | None):

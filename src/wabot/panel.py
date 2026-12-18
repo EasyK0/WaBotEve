@@ -38,7 +38,6 @@ from filelock import Timeout
 from wabot import __version__, panel_chat, panel_data, panel_link, panel_map
 from wabot.desktop_support import (
     atomic_write,
-    cached_file,
     json_bytes,
     read_config,
     validate_config,
@@ -393,32 +392,34 @@ def needs_rehash(stored: dict) -> bool:
     return any(params.get(key) != value for key, value in SCRYPT.items())
 
 
-def _write_private(path: Path, data: bytes) -> None:
-    previous = os.umask(0o077)
-    try:
-        atomic_write(path, data)
-    finally:
-        os.umask(previous)
+def load_users(store: PanelStore) -> dict:
+    """Panel accounts: {name: {"scrypt": ..., "admin": bool}}, in the panel database since
+    1.30.0. The result is the caller's own copy."""
+    return store.accounts()
 
 
-def load_users(path: Path) -> dict:
-    """Panel accounts: {name: {"scrypt": ..., "admin": bool}}. A single-password file
-    from the first 1.13.0 beta becomes the admin account `admin`."""
-    return cached_file(path, _parse_users, "users")
+def save_users(store: PanelStore, users: dict) -> None:
+    store.save_accounts(users)
 
 
-def _parse_users(path: Path) -> dict:
-    data = json.loads(path.read_text(encoding="utf-8"))
+def import_users(store: PanelStore, path: Path) -> None:
+    """panel-auth.json (before 1.30.0) moves into the database once and is set aside. A
+    single-password file from the first 1.13.0 beta becomes the admin account `admin`.
+    Never into a database that has accounts: an old file would bring removed ones back."""
+    data, imported = import_json(path)
+    if data is None:
+        return
     if isinstance(data, dict) and "scrypt" in data:
-        return {LEGACY_USER: {"scrypt": data["scrypt"], "admin": True}}
-    users = data.get("users") if isinstance(data, dict) else None
+        users = {LEGACY_USER: {"scrypt": data["scrypt"], "admin": True}}
+    else:
+        users = data.get("users") if isinstance(data, dict) else None
     if not isinstance(users, dict):
-        raise ValueError("Invalid panel accounts file.")
-    return users
-
-
-def save_users(path: Path, users: dict) -> None:
-    _write_private(path, json_bytes({"users": users}))
+        LOG.warning("%s not imported: not a panel accounts file", path)
+    elif load_users(store):
+        LOG.warning("%s not imported: the panel database has accounts already", path)
+    else:
+        save_users(store, users)
+        imported()
 
 
 def valid_username(name) -> bool:
@@ -490,7 +491,7 @@ def account_key(users: dict, name: str) -> str | None:
 
 
 def set_user(
-    path: Path,
+    store: PanelStore,
     name: str,
     password: str,
     *,
@@ -509,10 +510,7 @@ def set_user(
         raise ValueError(
             "A login name has 2-32 characters: letters, digits, dot, dash or underscore."
         )
-    try:
-        users = load_users(path)
-    except FileNotFoundError:
-        users = {}
+    users = load_users(store)
     if create is False and name not in users:
         raise ValueError("No such account.")
     if create and (name in users or name_in_use(users, name)):
@@ -535,15 +533,15 @@ def set_user(
     users[name] = entry
     if not any(user.get("admin") for user in users.values()):
         raise ValueError("At least one account must be an admin.")
-    save_users(path, users)
+    save_users(store, users)
 
 
-async def set_user_async(path: Path, name: str, password: str, **options) -> None:
-    """set_user with scrypt (~40 ms) in a thread; the file is still written here."""
+async def set_user_async(store: PanelStore, name: str, password: str, **options) -> None:
+    """set_user with scrypt (~40 ms) in a thread; the account is still saved here."""
     if not valid_username(name):
-        set_user(path, name, password, **options)  # raises the usual message
+        set_user(store, name, password, **options)  # raises the usual message
     hashed = await asyncio.to_thread(hash_password, password)
-    set_user(path, name, password, hashed=hashed, **options)
+    set_user(store, name, password, hashed=hashed, **options)
 
 
 def forget_seconds(key: str) -> int:
@@ -557,9 +555,9 @@ def place_tag(address: str) -> str:
     return hashlib.sha256(address_group(address).encode()).hexdigest()[:16]
 
 
-def save_password(path: Path, password: str) -> None:
+def save_password(store: PanelStore, password: str) -> None:
     """Older single-password form: sets the password of the `admin` account."""
-    set_user(path, LEGACY_USER, password, admin=True)
+    set_user(store, LEGACY_USER, password, admin=True)
 
 
 # Settings view -------------------------------------------------------------
@@ -723,6 +721,8 @@ class Panel:
     auth_path: Path
     control_path: Path
     audit_path: Path | None = None
+    # The panel's own database (ADR 0002); None: panel.sqlite3 next to the accounts file.
+    store_path: Path | None = None
     database_path: Path | None = None
     market_path: Path | None = None
     options_path: Path | None = None
@@ -770,17 +770,14 @@ class Panel:
     gif_cache: dict = field(default_factory=dict)  # (words, page) -> (time, answer)
     ops: Ops | None = field(default=None, repr=False)  # admin Ops dashboard, made by create_app
 
-    # The panel's own database (1.30.0, ADR 0002): data/panel/panel.sqlite3, next to the
-    # chat file the older versions wrote. Without a data folder it lives in memory.
+    # The panel's own database (1.30.0, ADR 0002): data/panel/panel.sqlite3 on a server.
+    # The accounts file older versions kept moves in when it is first opened.
 
     @property
     def store(self) -> PanelStore:
         if self._store is None:
-            folder = next(
-                (p.parent for p in (self.chat_path, self.map_chat_path, self.sessions_path) if p),
-                None,
-            )
-            self._store = PanelStore(folder / STORE_NAME if folder else None)
+            self._store = PanelStore(self.store_path or self.auth_path.parent / STORE_NAME)
+            import_users(self._store, self.auth_path)
         return self._store
 
     # Sessions and login. Only a hash of each token is kept, in memory and in the
@@ -841,11 +838,11 @@ class Panel:
             self._drop(key)
             return None
         try:
-            entry = load_users(self.auth_path).get(name)
+            entry = load_users(self.store).get(name)
             if entry is None or entry.get("pending"):
                 self._drop(key)
                 return None
-        except (OSError, ValueError):
+        except sqlite3.Error:
             return None
         return name
 
@@ -877,8 +874,8 @@ class Panel:
 
     def is_admin(self, name: str) -> bool:
         try:
-            return bool(load_users(self.auth_path).get(name, {}).get("admin"))
-        except (OSError, ValueError):
+            return bool(load_users(self.store).get(name, {}).get("admin"))
+        except sqlite3.Error:
             return False
 
     def end_sessions(self, name: str, keep: str | None = None) -> None:
@@ -985,20 +982,23 @@ class Panel:
         return self.link_folder / BLOCKS_FILE if self.link_folder is not None else None
 
     def login_blocks(self) -> dict:
-        """{"ip:…" or "user:…": {"at", "wrong"}}; kept in a file, so a restart keeps them."""
+        """{"ip:…" or "user:…": {"at", "wrong"}}; kept in the database, so a restart keeps
+        them (login-blocks.json before 1.30.0)."""
         if not hasattr(self, "_blocks"):
             path = self._blocks_path()
-            data = panel_link.read_json(path) if path is not None and path.exists() else {}
+            try:
+                data = self.store.document("login-blocks", path) if path is not None else None
+            except sqlite3.Error:
+                data = None
+            data = data if isinstance(data, dict) else {}
             self._blocks = {k: v for k, v in data.items() if isinstance(v, dict)}
         return self._blocks
 
     def _save_blocks(self) -> None:
-        path = self._blocks_path()
-        if path is not None:
+        if self._blocks_path() is not None:
             try:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                atomic_write(path, json.dumps(self._blocks).encode())
-            except OSError:
+                self.store.save_document("login-blocks", self._blocks)
+            except sqlite3.Error:
                 pass
 
     def login_wait(
@@ -1118,7 +1118,7 @@ class Panel:
     def _remember_device(
         self, request: web.Request, response: web.StreamResponse, name: str
     ) -> None:
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         if name not in users:
             return
         changed = False
@@ -1141,7 +1141,7 @@ class Panel:
                 users[name]["devices"] = (devices + [digest])[-MAX_DEVICES:]
                 changed = True
         if changed:
-            save_users(self.auth_path, users)
+            save_users(self.store, users)
         response.set_cookie(
             DEVICE_COOKIE,
             token,
@@ -1212,8 +1212,10 @@ class Panel:
         name = name.strip() if isinstance(name, str) else ""
         password = body.get("password")
         try:
-            users = load_users(self.auth_path)
-        except (OSError, ValueError):
+            users = load_users(self.store)
+        except sqlite3.Error:
+            users = {}
+        if not users:
             return error("No panel account exists. Run: wabot-cli panel-user NAME", 503)
         name = account_key(users, name) or name
         known = self.known_device(request, users, name)
@@ -1277,8 +1279,8 @@ class Panel:
         # scrypt ran in a thread: the account may have been removed or its password changed
         # meanwhile. Only the account as it is now counts (audit 3, M1).
         try:
-            current = load_users(self.auth_path).get(name)
-        except (OSError, ValueError):
+            current = load_users(self.store).get(name)
+        except sqlite3.Error:
             current = None
         if current is None or current.get("scrypt") != stored.get("scrypt"):
             return error("Wrong login or password.", 401)
@@ -1288,8 +1290,8 @@ class Panel:
             # The password is known right now: its hash moves to the current settings.
             # Nothing else in the account changes; a failure leaves the old hash working.
             try:
-                await set_user_async(self.auth_path, name, password, create=False)
-            except (OSError, ValueError):
+                await set_user_async(self.store, name, password, create=False)
+            except (ValueError, sqlite3.Error):
                 pass
         request[PANEL_USER] = name
         self.audit(
@@ -1377,8 +1379,8 @@ class Panel:
             request[PANEL_PREVIEW] = preview
             return preview, tuple(roles[preview]["tabs"])
         try:
-            role = load_users(self.auth_path).get(name, {}).get("role")
-        except (OSError, ValueError):
+            role = load_users(self.store).get(name, {}).get("role")
+        except sqlite3.Error:
             return DEFAULT_ROLE, ()
         if role is None:
             role = DEFAULT_ROLE
@@ -1432,7 +1434,7 @@ class Panel:
                             403,
                         )
         kept = set(roles) | {DEFAULT_ROLE}
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         holders = sorted(n for n, e in users.items() if e.get("role") and e["role"] not in kept)
         codes = [i for i in self.invite_list() if i["role"] not in kept]
         shared = self.options().get("signup_code_role")
@@ -1451,7 +1453,7 @@ class Panel:
         options = self.options()
         options["roles"] = roles
         options["roles_version"] = ROLES_VERSION
-        atomic_write(self.options_path, json_bytes(options))
+        self.store.save_document("options", options)
         self.audit(request, "saved roles: " + ", ".join(sorted(roles)) if roles else "saved roles")
         return await self.get_roles(request)
 
@@ -1483,7 +1485,7 @@ class Panel:
         role = choice((await json_body(request)).get("role"), self.roles())
         if role is None:
             return error("Unknown role.", 400)
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         if name not in users:
             return error("No such account.", 404)
         refused = self._admin_only_target(request, users, name, role)
@@ -1493,7 +1495,7 @@ class Panel:
             users[name].pop("role", None)
         else:
             users[name]["role"] = role
-        save_users(self.auth_path, users)
+        save_users(self.store, users)
         self.audit(request, f"gave {name} the role {role}")
         return await self.users(request)
 
@@ -1507,7 +1509,7 @@ class Panel:
                 "A login name has 2-32 characters: letters, digits, dot, dash or underscore.",
                 400,
             )
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         if old not in users:
             return error("No such account.", 404)
         refused = self._admin_only_target(request, users, old)
@@ -1523,7 +1525,7 @@ class Panel:
         # The site board knows a Trusted+ pilot as "web:<first login>"; keep it.
         entry.setdefault("web_id", old)
         users[new] = entry
-        save_users(self.auth_path, users)
+        save_users(self.store, users)
         self._forget_links(new)  # nothing left over under the new name
         for key, (owner, expires, remember) in list(self._sessions().items()):
             if owner == old:
@@ -1643,7 +1645,7 @@ class Panel:
         for key in ids:
             retired[key] = {"until": self.clock() + RETIRED_NAME_SECONDS}
         options["retired"] = retired
-        atomic_write(self.options_path, json_bytes(options))
+        self.store.save_document("options", options)
 
     def _fresh_board_id(self, users: dict, name: str) -> None:
         """A login that a removed account had gets a board ID of its own."""
@@ -1676,22 +1678,22 @@ class Panel:
 
     def user_lang(self, name: str) -> str:
         try:
-            lang = load_users(self.auth_path).get(name, {}).get("lang")
-        except (OSError, ValueError):
+            lang = load_users(self.store).get(name, {}).get("lang")
+        except sqlite3.Error:
             return DEFAULT_LANG
         return lang if lang in LANGUAGES else DEFAULT_LANG
 
     def _set_lang(self, name: str, lang) -> web.Response | None:
         if choice(lang, LANGUAGES) is None:
             return error("Unknown language.", 400)
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         if name not in users:
             return error("No such account.", 404)
         if lang == DEFAULT_LANG:
             users[name].pop("lang", None)
         else:
             users[name]["lang"] = lang
-        save_users(self.auth_path, users)
+        save_users(self.store, users)
         return None
 
     async def save_own_lang(self, request: web.Request) -> web.Response:
@@ -1714,7 +1716,7 @@ class Panel:
     async def set_user_lang(self, request: web.Request) -> web.Response:
         name = request.match_info["username"]
         lang = (await json_body(request)).get("lang")
-        refused = self._admin_only_target(request, load_users(self.auth_path), name)
+        refused = self._admin_only_target(request, load_users(self.store), name)
         if refused:
             return refused
         refused = self._set_lang(name, lang)
@@ -1745,7 +1747,7 @@ class Panel:
     async def change_own_password(self, request: web.Request) -> web.Response:
         name = request[PANEL_USER]
         body = await json_body(request)
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         old, new = body.get("old_password"), body.get("new_password")
         # Wrong current passwords count for this account, one check at a time (audit 2, M20).
         key = "pw:" + name.lower()
@@ -1766,7 +1768,7 @@ class Panel:
         if not isinstance(new, str):
             return error("Enter a new password.", 400)
         try:
-            await set_user_async(self.auth_path, name, new, forget_devices=True, create=False)
+            await set_user_async(self.store, name, new, forget_devices=True, create=False)
         except ValueError as exc:
             return error(str(exc), 400)
         self.end_sessions(name, keep=request.cookies.get(SESSION_COOKIE))
@@ -1776,7 +1778,7 @@ class Panel:
     # Accounts (admins only)
 
     async def users(self, request: web.Request) -> web.Response:
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         admin = request[PANEL_ACCESS][0] is None
         avatars = self.avatar_urls(users, users=users)
         return web.json_response(
@@ -1805,14 +1807,14 @@ class Panel:
 
     async def approve_user(self, request: web.Request) -> web.Response:
         name = request.match_info["username"]
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         if name not in users:
             return error("No such account.", 404)
         refused = self._admin_only_target(request, users, name)
         if refused:
             return refused
         users[name].pop("pending", None)
-        save_users(self.auth_path, users)
+        save_users(self.store, users)
         self.audit(request, f"approved account {name}")
         return await self.users(request)
 
@@ -1836,7 +1838,7 @@ class Panel:
         options["signup"], options["signup_code"] = mode, code
         options["signup_code_role"] = code_role
         options["signup_code_lang"] = code_lang
-        atomic_write(self.options_path, json_bytes(options))
+        self.store.save_document("options", options)
         self.audit(request, f"sign-up set to {mode}")
         return await self.users(request)
 
@@ -1877,7 +1879,7 @@ class Panel:
     def _save_invites(self, invites: dict) -> None:
         options = self.options()
         options["invites"] = invites
-        atomic_write(self.options_path, json_bytes(options))
+        self.store.save_document("options", options)
 
     async def create_invite(self, request: web.Request) -> web.Response:
         if self.options_path is None:
@@ -2015,10 +2017,7 @@ class Panel:
             and isinstance(given, str)
             and hmac.compare_digest(given.strip().encode(), shared.encode())
         )
-        try:
-            users = load_users(self.auth_path)
-        except FileNotFoundError:
-            users = {}
+        users = load_users(self.store)
         # Without a working code the answer is the same for any login: a taken one is
         # not told apart (audit 4, A-2). The code is only looked at here, not spent.
         found = self._find_invite(given) is not None
@@ -2077,9 +2076,9 @@ class Panel:
         try:
             # create=True: two sign-ups with one login at once make one account (audit 3).
             await set_user_async(
-                self.auth_path, name, password, admin=False, pending=pending, create=True
+                self.store, name, password, admin=False, pending=pending, create=True
             )
-        except (ValueError, OSError) as exc:
+        except (ValueError, sqlite3.Error) as exc:
             if invite:  # the account was not made: give the use back
                 invites = self.invites()
                 key = invite.pop("key")
@@ -2087,7 +2086,7 @@ class Panel:
                 entry["used"] = max(0, entry.get("used", 1) - 1)
                 invites[key] = entry
                 self._save_invites(invites)
-            if isinstance(exc, OSError):
+            if isinstance(exc, sqlite3.Error):
                 LOG.exception("sign-up could not save the account")
                 return error("Server error. Try again in a moment.", 500)
             if str(exc) == "That login name is taken.":
@@ -2102,13 +2101,13 @@ class Panel:
             lang = self.options().get("signup_code_lang")
         if choice(lang, LANGUAGES) is None:  # no code: the language the page was shown in
             lang = choice(body.get("lang"), LANGUAGES) or DEFAULT_LANG
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         if role and role != DEFAULT_ROLE and choice(role, self.roles()):
             users[name]["role"] = role
         if lang != DEFAULT_LANG:
             users[name]["lang"] = lang
         self._fresh_board_id(users, name)
-        save_users(self.auth_path, users)
+        save_users(self.store, users)
         request[PANEL_USER] = name
         how = f" with an invite code ({invite.get('hint', '')}-…)" if invite else ""
         how = " with the shared code" if shared_ok else how
@@ -2124,19 +2123,19 @@ class Panel:
         name = body.get("username")
         name = name.strip() if isinstance(name, str) else name
         if isinstance(name, str):  # a reset keeps the account's own spelling
-            name = account_key(load_users(self.auth_path), name) or name
+            name = account_key(load_users(self.store), name) or name
         admin = body.get("admin", False)
         password = body.get("password")
         if type(admin) is not bool or not isinstance(password, str):
             return error("Enter a login name and a password.", 400)
         if name == request[PANEL_USER] and not admin:
             return error("You cannot take admin rights from yourself.", 400)
-        existed = name in load_users(self.auth_path)
+        existed = name in load_users(self.store)
         try:
             # create: a reset never brings back an account removed meanwhile, and an add
             # never overwrites one made meanwhile (audit 3, M1).
             await set_user_async(
-                self.auth_path,
+                self.store,
                 name,
                 password,
                 admin=admin,
@@ -2147,10 +2146,10 @@ class Panel:
         except ValueError as exc:
             return error(str(exc), 400)
         if not existed:
-            users = load_users(self.auth_path)
+            users = load_users(self.store)
             if name in users and name.lower() in self.retired():
                 self._fresh_board_id(users, name)
-                save_users(self.auth_path, users)
+                save_users(self.store, users)
             self._forget_links(name)
             self.end_sessions(name)  # a session left from a removed account of this name
         if existed:  # your own reset keeps only this browser logged in
@@ -2164,7 +2163,7 @@ class Panel:
         name = request.match_info["username"]
         if name == request[PANEL_USER]:
             return error("You cannot remove your own account.", 400)
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         if name not in users:
             return error("No such account.", 404)
         refused = self._admin_only_target(request, users, name)
@@ -2173,7 +2172,7 @@ class Panel:
         gone = users.pop(name)
         if not any(user.get("admin") for user in users.values()):
             return error("At least one account must be an admin.", 400)
-        save_users(self.auth_path, users)
+        save_users(self.store, users)
         # The name is retired before anything waits: a sign-up cannot take it in between
         # (audit 3, M1).
         self._retire(name, gone)
@@ -2382,8 +2381,8 @@ class Panel:
     def bug_rights(self) -> list[str]:
         """The accounts that may press Site bugged on Discord."""
         try:
-            users = load_users(self.auth_path)
-        except (OSError, ValueError):
+            users = load_users(self.store)
+        except sqlite3.Error:
             return []
         roles = self.roles()
         allowed = []
@@ -2481,8 +2480,8 @@ class Panel:
         """Login -> picture address for each of `names` (one read of each file)."""
         if users is None:
             try:
-                users = load_users(self.auth_path)
-            except (OSError, ValueError):
+                users = load_users(self.store)
+            except sqlite3.Error:
                 users = {}
         links = {}
         if self.link_folder is not None:
@@ -2526,8 +2525,8 @@ class Panel:
 
     def avatar_info(self, name: str) -> dict:
         try:
-            users = load_users(self.auth_path)
-        except (OSError, ValueError):
+            users = load_users(self.store)
+        except sqlite3.Error:
             users = {}
         entry = users.get(name) if isinstance(users.get(name), dict) else {}
         link = self.discord_link(name)
@@ -2585,7 +2584,7 @@ class Panel:
             return error("This picture file is damaged.", 400)
         if not (16 <= side[0] <= AVATAR_MAX_SIDE and 16 <= side[1] <= AVATAR_MAX_SIDE):
             return error(f"A picture is 16 to {AVATAR_MAX_SIDE} pixels wide and high.", 400)
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         if name not in users:
             return error("No such account.", 404)
         refused = self._avatar_slow_down(name)
@@ -2600,7 +2599,7 @@ class Panel:
         old = dict(users[name])
         users[name]["avatar"] = "upload"
         users[name]["avatar_file"] = file_name
-        save_users(self.auth_path, users)
+        save_users(self.store, users)
         if old.get("avatar_file") != file_name:
             self._drop_avatar_file(old)
         self.audit(request, "uploaded an avatar")
@@ -2614,7 +2613,7 @@ class Panel:
         use = (await json_body(request)).get("use")
         if use not in ("discord", "auto"):
             return error("Unknown choice.", 400)
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         if name not in users:
             return error("No such account.", 404)
         refused = self._avatar_slow_down(name)
@@ -2631,13 +2630,13 @@ class Panel:
             users[name]["avatar"] = mode
         else:
             users[name].pop("avatar", None)
-        save_users(self.auth_path, users)
+        save_users(self.store, users)
         self._drop_avatar_file(old)
 
     async def reset_user_avatar(self, request: web.Request) -> web.Response:
         """A moderator or admin takes someone's uploaded picture away."""
         name = request.match_info["username"]
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         if name not in users:
             return error("No such account.", 404)
         refused = self._admin_only_target(request, users, name)
@@ -2696,8 +2695,8 @@ class Panel:
         if url.startswith("/api/avatars/u/"):
             return f"{self.public_base}/pub/avatars/{url.rsplit('/', 1)[1]}"
         try:
-            mode = (load_users(self.auth_path).get(user) or {}).get("avatar")
-        except (OSError, ValueError):
+            mode = (load_users(self.store).get(user) or {}).get("avatar")
+        except sqlite3.Error:
             mode = None
         if mode != "auto" and self.discord_link(user):  # their real Discord picture
             return None
@@ -2730,8 +2729,8 @@ class Panel:
     def board_name(self, user: str) -> str:
         """The account's own name for the site board and the chat; the login by default."""
         try:
-            users = load_users(self.auth_path)
-        except (OSError, ValueError):
+            users = load_users(self.store)
+        except sqlite3.Error:
             users = {}
         return shown_name(users, user)
 
@@ -2739,8 +2738,8 @@ class Panel:
         """The board ID of a Trusted+ account is "web:<this>": its first login, kept
         when an admin renames the account so its stats stay together."""
         try:
-            kept = load_users(self.auth_path).get(user, {}).get("web_id")
-        except (OSError, ValueError):
+            kept = load_users(self.store).get(user, {}).get("web_id")
+        except sqlite3.Error:
             kept = None
         return kept if valid_username(kept) else user
 
@@ -2764,7 +2763,7 @@ class Panel:
             return error("Preview: this role cannot do this.", 403)
         value = (await json_body(request)).get("board_name")
         value = " ".join(value.split()) if isinstance(value, str) else ""
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         if name not in users:
             return error("No such account.", 404)
         if (value or name) == shown_name(users, name):
@@ -2791,7 +2790,7 @@ class Panel:
             return error("Someone else already uses this name. Choose another one.", 409)
         else:
             users[name]["board_name"] = value
-        save_users(self.auth_path, users)
+        save_users(self.store, users)
         self.audit(request, f"set the board name {value or name}")
         return await self.discord_status(request)
 
@@ -3033,8 +3032,8 @@ class Panel:
 
     def chat_muted(self, name: str) -> bool:
         try:
-            return bool(load_users(self.auth_path).get(name, {}).get("chat_muted"))
-        except (OSError, ValueError):
+            return bool(load_users(self.store).get(name, {}).get("chat_muted"))
+        except sqlite3.Error:
             return False
 
     def _online(self, room: str = "live") -> list[str]:
@@ -3065,8 +3064,8 @@ class Panel:
         if "@" not in text:
             return []
         try:
-            users = load_users(self.auth_path)
-        except (OSError, ValueError):
+            users = load_users(self.store)
+        except sqlite3.Error:
             return []
         return sorted(
             u for u in users if u != author and self._mention_pattern(u, users).search(text)
@@ -3089,7 +3088,7 @@ class Panel:
         guilds = self._guilds()
         try:
             places = await self._query(panel_data.top_crabs, guilds[0]["id"], now) if guilds else {}
-            accounts = load_users(self.auth_path)
+            accounts = load_users(self.store)
             links = {}
             if self.link_folder is not None:
                 links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
@@ -3115,8 +3114,8 @@ class Panel:
         now = self.clock()
         # The accounts are read once for the whole view (audit 5, 5A-1).
         try:
-            accounts = load_users(self.auth_path)
-        except (OSError, ValueError):
+            accounts = load_users(self.store)
+        except sqlite3.Error:
             accounts = {}
         mention = self._mention_pattern(name, accounts)
         by_id = {m["id"]: m for m in chat["messages"]}
@@ -3350,8 +3349,8 @@ class Panel:
             return []
         if accounts is None:
             try:
-                accounts = load_users(self.auth_path)
-            except (OSError, ValueError):
+                accounts = load_users(self.store)
+            except sqlite3.Error:
                 accounts = {}
         out = []
         for key in panel_map.answers_for(message.get("ping")):
@@ -3465,14 +3464,14 @@ class Panel:
         muted = (await json_body(request)).get("muted")
         if type(muted) is not bool:
             return error("Say muted true or false.", 400)
-        users = load_users(self.auth_path)
+        users = load_users(self.store)
         if name not in users:
             return error("No such account.", 404)
         if muted:
             users[name]["chat_muted"] = True
         else:
             users[name].pop("chat_muted", None)
-        save_users(self.auth_path, users)
+        save_users(self.store, users)
         self.audit(request, f"{'muted' if muted else 'unmuted'} {name} in the chat")
         return web.json_response(self._chat_view(request))
 
@@ -3812,7 +3811,7 @@ class Panel:
 
     def push_center(self) -> PushCenter:
         if self.push is None:
-            self.push = PushCenter(self.link_folder, self.clock)
+            self.push = PushCenter(self.link_folder, self.clock, store=self.store)
         # A browser's subscription lives as long as the login it was made with.
         self.push.alive = lambda tag: any(
             key.startswith(tag) and value[1] > self.clock()
@@ -3826,8 +3825,8 @@ class Panel:
 
     def _sees_room(self, name: str, room: str) -> bool:
         try:
-            entry = load_users(self.auth_path).get(name)
-        except (OSError, ValueError):
+            entry = load_users(self.store).get(name)
+        except sqlite3.Error:
             return False
         if not entry or entry.get("pending"):
             return False
@@ -4075,10 +4074,15 @@ class Panel:
         self._add_chat(name, "", file_name, reply_to=reply_to, room=room, extra={"gif": url})
         return web.json_response(self._chat_view(request))
 
+    def _all_gif_favourites(self) -> dict:
+        """{login: [GIF]}, in the database since 1.30.0 (gif-favourites.json before)."""
+        found = self.store.document("gif-favourites", self.link_folder / GIF_FAVOURITES_FILE)
+        return found if isinstance(found, dict) else {}
+
     def _gif_favourites(self, name: str) -> list:
         if self.link_folder is None:
             return []
-        mine = panel_link.read_json(self.link_folder / GIF_FAVOURITES_FILE).get(name)
+        mine = self._all_gif_favourites().get(name)
         return mine if isinstance(mine, list) else []
 
     def _move_gif_favourites(self, old: str, new: str | None) -> None:
@@ -4086,14 +4090,13 @@ class Panel:
         with the old login does not get someone else's (audit 2026-12-16)."""
         if self.link_folder is None:
             return
-        path = self.link_folder / GIF_FAVOURITES_FILE
-        everyone = panel_link.read_json(path)
+        everyone = self._all_gif_favourites()
         if old not in everyone:
             return
         mine = everyone.pop(old)
         if new is not None:
             everyone[new] = mine
-        atomic_write(path, json_bytes(everyone))
+        self.store.save_document("gif-favourites", everyone)
 
     async def gif_favourites(self, request: web.Request) -> web.Response:
         return web.json_response({"items": self._gif_favourites(request[PANEL_USER])})
@@ -4115,10 +4118,9 @@ class Panel:
                 v if type(v) is int and 0 < v <= 4000 else 0 for v in (body.get("w"), body.get("h"))
             ]
             mine.insert(0, {"gif": gif, "preview": preview, "w": side[0], "h": side[1]})
-        path = self.link_folder / GIF_FAVOURITES_FILE
-        everyone = panel_link.read_json(path)
+        everyone = self._all_gif_favourites()
         everyone[name] = mine[:GIF_FAVOURITES_MAX]
-        atomic_write(path, json_bytes(everyone))
+        self.store.save_document("gif-favourites", everyone)
         return web.json_response({"items": everyone[name]})
 
     async def gif_key_get(self, request: web.Request) -> web.Response:
@@ -4133,7 +4135,7 @@ class Panel:
             return error("Panel settings cannot be saved here.", 500)
         options = self.options()
         options["klipy_key"] = key.strip()
-        atomic_write(self.options_path, json_bytes(options))
+        self.store.save_document("options", options)
         self.gif_cache.clear()
         self.audit(request, "saved the GIF search key")
         return await self.gif_key_get(request)
@@ -4242,9 +4244,15 @@ class Panel:
     # Pochven map ----------------------------------------------------------------
 
     def map_notes(self) -> dict:
-        """{"version", "next_id", "notes"}; read once from `map-notes.json`, then kept here."""
+        """{"version", "next_id", "notes"}; read once from the database (`map-notes.json`
+        before 1.30.0), then kept here."""
         if self._map is None:
-            data = panel_link.read_json(self.map_path) if self.map_path else {}
+            try:
+                data = self.store.document("map-notes", self.map_path) if self.map_path else None
+            except sqlite3.Error as exc:
+                LOG.warning("map notes not read: %s", exc)
+                data = None
+            data = data if isinstance(data, dict) else {}
             notes = panel_map.valid_notes(data)
             version, next_id = data.get("version"), data.get("next_id")
             last = max([0, *(n["id"] for n in notes)])
@@ -4266,9 +4274,8 @@ class Panel:
         state["notes"] = panel_map.trim_notes(state["notes"], panel_map.NOTE_KEEP)
         if self.map_path is not None:
             try:
-                self.map_path.parent.mkdir(parents=True, exist_ok=True)
-                panel_link.save_kept(self.map_path, json.dumps(state).encode())
-            except OSError as exc:
+                self.store.save_document("map-notes", state)
+            except sqlite3.Error as exc:
                 LOG.warning("map notes not saved: %s", exc)
 
     def _map_view(self, request: web.Request) -> dict:
@@ -4339,7 +4346,7 @@ class Panel:
             sum(n.get("user") == name for n in state["notes"]) >= panel_map.NOTES_PER_USER
         ):
             return error(
-                f"{shown_name(load_users(self.auth_path), name)} already has "
+                f"{shown_name(load_users(self.store), name)} already has "
                 f"{panel_map.NOTES_PER_USER} notes.",
                 400,
             )
@@ -4418,16 +4425,13 @@ class Panel:
         return response
 
     def options(self) -> dict:
-        """Panel-only settings the bot does not use, such as ISK per site."""
+        """Panel-only settings the bot does not use, such as ISK per site. In the panel
+        database since 1.30.0; `options_path` is the file they were kept in before."""
         if self.options_path is None:
             return {}
         try:
-            data = cached_file(
-                self.options_path,
-                lambda path: json.loads(path.read_text(encoding="utf-8")),
-                "options",
-            )
-        except (OSError, ValueError):
+            data = self.store.document("options", self.options_path)
+        except sqlite3.Error:
             return {}
         return data if isinstance(data, dict) else {}
 
@@ -4498,7 +4502,7 @@ class Panel:
         options = self.options()
         for kind in saved:
             options[f"{kind}_per_site"] = saved[kind]
-        atomic_write(self.options_path, json_bytes(options))
+        self.store.save_document("options", options)
         self.audit(request, "saved payout per site")
         return await self.get_isk(request)
 
@@ -6085,6 +6089,7 @@ def panel_from_env() -> Panel:
         config_path=config_path,
         log_path=database.parent / "logs" / "wabot.log",
         auth_path=Path(os.environ.get("PANEL_AUTH_PATH", "panel-auth.json")).expanduser(),
+        store_path=database.parent / "panel" / STORE_NAME,
         control_path=Path(
             os.environ.get("PANEL_CONTROL_PATH", str(database.parent / "panel" / "request"))
         ).expanduser(),
@@ -6120,10 +6125,7 @@ def main(argv=None) -> None:
     args = parser.parse_args(argv)
     panel = panel_from_env()
     if args.command == "users":
-        try:
-            users = load_users(panel.auth_path)
-        except FileNotFoundError:
-            users = {}
+        users = load_users(panel.store)
         for name, entry in sorted(users.items()):
             print(f"{name}{'  (admin)' if entry.get('admin') else ''}")
         return
@@ -6132,7 +6134,7 @@ def main(argv=None) -> None:
         if first != getpass.getpass("Repeat the password: "):
             sys.exit("The passwords are different. Nothing was changed.")
         try:
-            set_user(panel.auth_path, args.name, first, admin=True if args.admin else None)
+            set_user(panel.store, args.name, first, admin=True if args.admin else None)
         except ValueError as exc:
             sys.exit(str(exc))
         print(f"Panel account {args.name} saved.")

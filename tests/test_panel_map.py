@@ -1,14 +1,13 @@
 """The Pochven map tab and the notes people pin on its systems (2026-12-01)."""
 
-import json
-
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 from test_panel_chat import give_role
 from test_panel_link import GUILD, HEADERS, login
 
 from wabot import panel_map
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, set_user
+from wabot.panel import Panel, create_app, load_users, set_user
 
 
 def test_the_map_has_27_systems_joined_in_one_piece():
@@ -30,9 +29,9 @@ def test_the_map_has_27_systems_joined_in_one_piece():
 
 async def map_client(tmp_path, clock):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": [GUILD]}))
-    if not (tmp_path / "auth.json").exists():
+    if not load_users(store_at(tmp_path / "auth.json")):
         for name, admin in (("boss", True), ("kowal", False), ("mira", False), ("viewer", False)):
-            set_user(tmp_path / "auth.json", name, "long enough password", admin=admin)
+            set_user(store_at(tmp_path / "auth.json"), name, "long enough password", admin=admin)
         give_role(tmp_path, "viewer", "user")  # killboards, 7.62 list, map without notes
     panel = Panel(
         config_path=tmp_path / "config.json",
@@ -132,7 +131,7 @@ async def test_map_notes_are_shared_checked_and_expire(tmp_path):
         await client.close()
 
     # Kept on the server; a timed note is gone after its time, a kept one stays.
-    saved = json.loads((tmp_path / "panel" / "map-notes.json").read_text())
+    saved = store_at(tmp_path / "auth.json").document("map-notes")
     assert [n["system"] for n in saved["notes"]] == ["Niarja"] and saved["next_id"] == 3
     clock[0] += 10 * 86400
     client = await map_client(tmp_path, clock)

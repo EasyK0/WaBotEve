@@ -1,14 +1,14 @@
 """Audit 2, package 10: files that cannot be read do not wipe data; payouts merge."""
 
-import json
-
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot import panel as panel_module
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, parse_amount, set_user
+from wabot.panel import Panel, create_app, load_users, parse_amount, set_user
 from wabot.panel_link import read_json, write_json
+from wabot.panel_store import STORE_NAME, PanelStore
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"
@@ -37,8 +37,8 @@ async def start(tmp_path, monkeypatch):
 
     monkeypatch.setattr(panel_module.asyncio, "sleep", no_wait)
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    if not (tmp_path / "auth.json").exists():
-        set_user(tmp_path / "auth.json", "boss", PASSWORD, admin=True)
+    if not load_users(store_at(tmp_path / "auth.json")):
+        set_user(store_at(tmp_path / "auth.json"), "boss", PASSWORD, admin=True)
     (tmp_path / "panel").mkdir(exist_ok=True)
     panel = Panel(
         config_path=tmp_path / "config.json",
@@ -59,21 +59,24 @@ async def start(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("damage", ["{cut", '{"notes": [{"id": 1, "until": "x"}]}'])
-async def test_map_notes_survive_a_damaged_file(tmp_path, monkeypatch, damage):
-    client = await start(tmp_path, monkeypatch)
+async def test_map_notes_survive_a_damaged_old_file(tmp_path, monkeypatch, damage):
+    """1.30.0: the notes are in the panel database. A damaged map-notes.json left from
+    before gives no error, and one that cannot be read stays where it is."""
+    (tmp_path / "panel").mkdir()
     path = tmp_path / "panel" / "map-notes.json"
+    path.write_text(damage)
+    client = await start(tmp_path, monkeypatch)
     try:
+        response = await client.get("/api/map")
+        assert response.status == 200 and (await response.json())["notes"] == []
+        assert path.exists() == damage.startswith("{cut")
         for text in ("one", "two"):
             note = {"system": "Kino", "text": text, "kind": "info", "hours": 0}
             assert (await client.post("/api/map/notes", json=note, headers=HEADERS)).status == 200
         await client.close()
-        path.write_text(damage)
         client = await start(tmp_path, monkeypatch)
         response = await client.get("/api/map")
-        assert response.status == 200
-        texts = [n["text"] for n in (await response.json())["notes"]]
-        if damage.startswith("{cut"):
-            assert texts == ["one"]  # the copy from before the last write
+        assert sorted(n["text"] for n in (await response.json())["notes"]) == ["one", "two"]
     finally:
         await client.close()
 
@@ -85,7 +88,7 @@ async def test_saving_isk_keeps_lp(tmp_path, monkeypatch):
         assert (await client.put("/api/isk", json=both, headers=HEADERS)).status == 200
         only = {"isk": {"kino": "2,000"}}
         assert (await client.put("/api/isk", json=only, headers=HEADERS)).status == 200
-        options = json.loads((tmp_path / "panel" / "options.json").read_text())
+        options = store_at(tmp_path / "auth.json").document("options")
         assert options["isk_per_site"]["kino"] == 2000 and options["lp_per_site"]["kino"] == 500
     finally:
         await client.close()
@@ -110,6 +113,7 @@ def test_two_watchlists_saved_at_once_are_both_kept(tmp_path):
 
     watch = panel_market.MarketWatch.__new__(panel_market.MarketWatch)
     watch.store_path = tmp_path / "watch.json"
+    watch._store = None
     item = SimpleNamespace(marketable=True, name="Tritanium")
     watch._catalog = lambda: SimpleNamespace(by_id={34: item})
     watch.name = lambda type_id: "Tritanium"
@@ -119,7 +123,7 @@ def test_two_watchlists_saved_at_once_are_both_kept(tmp_path):
         thread.start()
     for thread in threads:
         thread.join()
-    assert len(json.loads(watch.store_path.read_text())) == 20
+    assert len(PanelStore(tmp_path / STORE_NAME).document("watchlists")) == 20
 
 
 async def test_every_answer_has_the_safety_headers(tmp_path, monkeypatch):

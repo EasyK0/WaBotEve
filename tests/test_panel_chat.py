@@ -6,6 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 from test_panel_link import GUILD, HEADERS, login, make_bridge, panel_client
 
 from wabot import panel_link
@@ -21,14 +22,13 @@ from wabot.panel import (
     strip_metadata,
 )
 from wabot.panel_bridge import WebMember
-from wabot.panel_store import STORE_NAME, PanelStore
 from wabot.repository import Repository
 
 
 def give_role(tmp_path, name, role):
-    users = load_users(tmp_path / "auth.json")
+    users = load_users(store_at(tmp_path / "auth.json"))
     users[name]["role"] = role
-    save_users(tmp_path / "auth.json", users)
+    save_users(store_at(tmp_path / "auth.json"), users)
 
 
 # Trusted+ on the panel ----------------------------------------------------------
@@ -153,9 +153,9 @@ async def test_web_pilots_count_in_the_ranking_without_a_discord_member():
 
 async def chat_client(tmp_path, clock=None):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": [GUILD]}))
-    if not (tmp_path / "auth.json").exists():
+    if not load_users(store_at(tmp_path / "auth.json")):
         for name, admin in (("boss", True), ("kowal", False), ("mira", False), ("viewer", False)):
-            set_user(tmp_path / "auth.json", name, "long enough password", admin=admin)
+            set_user(store_at(tmp_path / "auth.json"), name, "long enough password", admin=admin)
         give_role(tmp_path, "viewer", "user")  # killboard and 7.62 list only
     panel = Panel(
         config_path=tmp_path / "config.json",
@@ -211,7 +211,7 @@ async def test_chat_is_kept_on_the_server_and_only_for_live(tmp_path):
         await client.close()
 
     # A restarted panel (or a refreshed page) still has the history.
-    assert PanelStore(tmp_path / "panel" / STORE_NAME).chat("live")["next_id"] == 3
+    assert store_at(tmp_path / "auth.json").chat("live")["next_id"] == 3
     client = await chat_client(tmp_path)
     try:
         await login(client, "boss")

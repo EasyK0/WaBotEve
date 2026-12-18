@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, Mock
 import discord
 from aiohttp.test_utils import TestClient, TestServer
 from page_source import STATIC, page_script, page_styles
+from panel_accounts import store_at
 
 from wabot import panel_link
 from wabot.desktop_support import json_bytes
@@ -167,9 +168,9 @@ async def panel_client(tmp_path):
         ],
     }
     (tmp_path / "config.json").write_bytes(json_bytes(config))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
-    set_user(tmp_path / "auth.json", "kowal", "long enough password", admin=False)
-    set_user(tmp_path / "auth.json", "mira", "long enough password", admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "kowal", "long enough password", admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "mira", "long enough password", admin=False)
     folder = tmp_path / "panel"
     folder.mkdir()
     panel = Panel(
@@ -571,9 +572,9 @@ async def test_only_trusted_and_higher_mark_a_site_bugged(tmp_path, monkeypatch)
     )
     client, folder, site_id = await panel_client(tmp_path)
     try:
-        users = load_users(tmp_path / "auth.json")
+        users = load_users(store_at(tmp_path / "auth.json"))
         users["mira"]["role"] = "scout"
-        save_users(tmp_path / "auth.json", users)
+        save_users(store_at(tmp_path / "auth.json"), users)
         await login(client, "boss")
         live = (await (await client.get("/api/overview")).json())["data"]
         assert live["can_bug"] is True  # an admin
