@@ -232,3 +232,17 @@ async def test_alliance_send_cancel_is_not_duplicated(monitor):
 def test_old_alliance_kill_is_skipped():
     assert parse_alliance_kill(killmail(1, age=2 * 3600), {OURS}, NOW) is None
     assert parse_alliance_kill(killmail(2, age=30 * 60), {OURS}, NOW) is not None
+
+
+def test_empty_pods_send_no_discord_alert():
+    from tests.test_pvp import VALE as SYSTEM
+    from wabot.pvp import parse_kill
+
+    empty, implants = killmail(1, value=10_000), killmail(2, value=4e8)
+    for packet in (empty, implants):
+        packet["esi"]["victim"]["ship_type_id"] = 670
+    assert parse_alliance_kill(empty, {OURS}, NOW) is None
+    assert parse_alliance_kill(implants, {OURS}, NOW)["value"] == 4e8
+    empty["esi"]["solar_system_id"] = implants["esi"]["solar_system_id"] = SYSTEM
+    assert parse_kill(empty, {SYSTEM}, NOW) is None
+    assert parse_kill(implants, {SYSTEM}, NOW)["id"] == 2
