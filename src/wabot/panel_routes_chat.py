@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import json
 import re
 import sqlite3
@@ -16,6 +18,7 @@ from wabot.panel_core import (
     CLEARS_PER_MINUTE,
     KLIPY_FILE,
     LOG,
+    PANEL,
     PANEL_ACCESS,
     PANEL_PREVIEW,
     PANEL_USER,
@@ -53,6 +56,28 @@ LOUD_WINDOW_SECONDS = 30
 REACTIONS_PER_MINUTE = 30  # reactions one account gives or takes back (audit 3)
 EDITS_PER_MINUTE = 10  # edits of one's own messages (audit 3)
 CHAT_QUOTE = 90
+
+
+# Background work for the app (create_app in wabot.panel adds it).
+
+
+async def discord_chat(app):
+    panel = app[PANEL]
+    stop = asyncio.Event()
+
+    async def run():
+        while not stop.is_set():
+            try:
+                panel.take_discord()
+            except Exception as exc:  # the next round tries again
+                LOG.warning("Discord chat failed: %s", type(exc).__name__)
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(stop.wait(), 2)
+
+    task = asyncio.create_task(run())
+    yield
+    stop.set()
+    await task
 
 
 class ChatRoutes:
