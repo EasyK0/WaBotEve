@@ -16,7 +16,7 @@ Every person logs in with their own account.
 - **History** and **Market** (the last report the bot sent to Discord, written to `/var/lib/wabot/panel/market.json`).
 - **Intel**: average and median run time (I'm running it → payout), wait for a runner, respawn pickup (respawn → next report), sites reported and done per day, ISK and LP per site / day / pilot from the payout an admin enters (with a wallet before/after calculator), busiest hours and a daily trend.
 
-- **My watchlist** (Market): each account searches EVE items, follows up to 30 and chooses 7 to 365 days of history for the sell-timing verdict. The panel reads ESI itself; lists live in `/var/lib/wabot/panel/watchlists.json`.
+- **My watchlist** (Market): each account searches EVE items, follows up to 30 and chooses 7 to 365 days of history for the sell-timing verdict. The panel reads ESI itself; lists live in the panel database, `/var/lib/wabot/panel/panel.sqlite3`.
 
 - **Site board from the page**: after linking Discord (Account → Discord: press Get a code, type `/link CODE` on the Discord server with the site board), the Live tab shows the board's buttons: Kino / Niarja / Archee when the site is found, I'm running it, Gone, and Done with the payout time or Release for the pilot running it. The bot does exactly what the Discord buttons do, as the linked Discord user, and checks that this user is still on the server. Codes work once for 10 minutes and are stored as hashes; only the bot writes the links (`/var/lib/wabot/panel/discord-links.json`). Unlink at any time on the same card. A new `/link` command needs `wabot-cli sync`, which the update script runs.
 
@@ -66,7 +66,7 @@ Saved settings take effect after a restart; the panel offers one right after sav
 - The panel never reads or shows the Discord token. The token stays in `/etc/wabot/wabot.env`, readable only by root.
 - Tailscale mode: only Tailscale addresses (`100.64.0.0/10`, `fd7a:115c:a1e0::/48`) and the server itself may connect. The firewall opens the panel port only on the `tailscale0` interface.
 - Public mode: the panel listens on `127.0.0.1` only, Caddy serves it over HTTPS on ports 80/443, and the session cookie is `Secure` with HSTS.
-- Passwords are stored as scrypt hashes (at least 10 characters). Five wrong passwords lock the address out for 15 minutes, ten wrong passwords for one account lock that account for 15 minutes from every address. With **Remember me** (on by default) a login lasts 30 days and renews itself while the account is used; it survives browser restarts and panel updates. Without it the login ends when the browser closes, at the latest after 12 hours. Only SHA-256 hashes of the login cookies are stored (`/var/lib/wabot/panel/sessions.json`, mode 600); a removed or password-changed account is logged out everywhere.
+- Passwords are stored as scrypt hashes (at least 10 characters). Five wrong passwords lock the address out for 15 minutes, ten wrong passwords for one account lock that account for 15 minutes from every address. With **Remember me** (on by default) a login lasts 30 days and renews itself while the account is used; it survives browser restarts and panel updates. Without it the login ends when the browser closes, at the latest after 12 hours. Only SHA-256 hashes of the login cookies are stored (in `/var/lib/wabot/panel/panel.sqlite3`, mode 600, like the accounts); a removed or password-changed account is logged out everywhere.
 - Every viewer route is read-only; admin routes answer 403 to other accounts. All pages are built with text nodes (no HTML from data), with a strict Content-Security-Policy, no framing, no referrer and no server version in the headers.
 - The panel runs as the unprivileged `wabot` user. Start / stop / restart go through a request file that a small root service (`wabot-control`) turns into `systemctl` calls; it accepts only those three words. The helper never trusts the panel folder (it belongs to the `wabot` user): it reads the request in place only if it is a plain file, never following a link and never more than 64 bytes, then deletes it. A request not taken within a minute is shown to admins as stale and no longer blocks new ones. After updating the code, run the new `install.sh` once so the server gets the new helper.
 - Run the bot with a given token in one place only. Stop the Windows launcher's bot before the server bot starts.
@@ -82,13 +82,13 @@ Saved settings take effect after a restart; the panel offers one right after sav
    bash /root/install.sh /root/Wabot-data.wabot.zip
    ```
 
-   Add `--public` for the public panel. The script asks for the password of the panel account `admin` (at least 10 characters) and whether the Windows bot is stopped.
+   Add `--public` for the public panel. While the panel has no account yet, the script asks for the password of the panel account `admin` (at least 10 characters). It also asks whether the Windows bot is stopped.
 5. The script deletes the package from the server once the install went through (it contains the token in plain form). Delete it from the PC too, or keep it somewhere private.
 6. Open `https://<server name>` (public) or `http://wabot-vps:8787` (Tailscale) and log in as `admin`. Add other people under Accounts.
 
 ## Update
 
-Copy a new `WaBotEve-src.zip` and `install.sh` to `/root/` and run `bash /root/install.sh` without a package. Settings, token, database and the panel password stay as they are.
+Copy a new `WaBotEve-src.zip` and `install.sh` to `/root/` and run `bash /root/install.sh` without a package. Settings, token, database and the panel accounts stay as they are (the update to 1.30.0 moves the accounts from `panel-auth.json` into the panel database).
 
 - The new code is prepared while the bot still runs; the bot and the panel stop only for the swap. The previous code stays in `/opt/wabot/app.old` and `venv.old` until the bot has started on the new one. If anything fails before that (a failed check, Ctrl+C, a dropped SSH connection), the previous code is put back and whatever was running starts again. A swap cut off by a power loss is put back by the next run.
 - A bot you stopped yourself (`systemctl stop wabot`) stays stopped after an update; start it with `wabot-cli sync && systemctl start wabot`.
@@ -102,15 +102,15 @@ Copy a new `WaBotEve-src.zip` and `install.sh` to `/root/` and run `bash /root/i
 | `/opt/wabot/app`, `/opt/wabot/venv` | code and Python environment |
 | `/etc/wabot/wabot.env` | `DISCORD_TOKEN` (root only) |
 | `/etc/wabot/bot/config.json` | settings (edited by the panel) |
-| `/etc/wabot/bot/panel-auth.json` | panel accounts (password hashes) |
 | `/etc/wabot/panel-domain` | public panel address (absent = Tailscale only) |
 | `/var/lib/wabot/panel/audit.log` | panel activity log |
+| `/var/lib/wabot/panel/panel.sqlite3` | the panel's own database: accounts (password hashes), logins, chats, map notes, push subscriptions, watchlists, panel settings (mode 600). The JSON files older versions kept there and `/etc/wabot/bot/panel-auth.json` are moved in at the first start and kept as `*.migrated` |
 | `/var/lib/wabot/bot.sqlite3` | database; `logs/` and `backups/` next to it |
 | `/var/backups/wabot/` | full copy every night (database, panel files, settings, token), root only, newest 14 |
 
 - `systemctl status wabot` / `wabot-panel`: the services.
 - `wabot-cli check | sync | backup | restore FILE`: bot commands as the `wabot` user.
-- `wabot-fullbackup`: a full copy now; it prints the archive's path. To bring one back, stop both services and unpack it with `tar -xzf FILE -C /` (the database is `bot.sqlite3` at the top of the archive: restore it with `wabot-cli restore`).
+- `wabot-fullbackup`: a full copy now; it prints the archive's path. To bring one back, stop both services and unpack it with `tar -xzf FILE -C /`. The two databases are at the top of the archive: restore `/bot.sqlite3` with `wabot-cli restore`, and put the panel's back with `rm -f /var/lib/wabot/panel/panel.sqlite3-wal /var/lib/wabot/panel/panel.sqlite3-shm && install -m 600 -o wabot -g wabot /panel.sqlite3 /var/lib/wabot/panel/`.
 
 The installer also switches on the firewall (SSH, 80/443 in public mode, the panel port only on Tailscale), daily Debian security updates, Caddy from its own repository, and SSH with keys only once root has a key.
 - `systemctl stop wabot && wabot-cli reset-stats && systemctl start wabot`: back up the database and start statistics from zero.

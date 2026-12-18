@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+- The panel keeps its own data in one SQLite database, `/var/lib/wabot/panel/panel.sqlite3`: accounts, logins, both chats, map notes, push subscriptions, watchlists, GIF favourites, login blocks, the Ops day counters and the panel settings. A chat message or a changed account now writes one row instead of a whole file.
+- The first start after the update moves `panel-auth.json` and the panel's JSON files into the database and keeps each old file next to it as `*.migrated`. Nothing to do by hand; `wabot-cli panel-user` and `panel-users` work as before.
+- `install.sh` asks for the first admin password only while the panel has no account (it used to look for `panel-auth.json`).
+- The nightly full backup holds the panel database; how to put it back is in `docs/web-panel.md`.
+
 ## [1.29.0] - 2026-12-18
 
 Kills on the Pochven map.
