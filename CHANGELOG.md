@@ -2,7 +2,10 @@
 
 All notable changes to Wabot. Adding a new version at the top publishes a GitHub release for it.
 
-## [Unreleased]
+## [2.0.0] - 2026-12-18
+
+The rebuild of the web panel's code, done in steps since 1.28.0. The page looks and works the same (checked on 48 screenshots and a click-through against 1.29.0). Nothing to do by hand: install it as usual; going back to 1.29.0 is described in `docs/web-panel.md`.
+
 
 - The panel keeps its own data in one SQLite database, `/var/lib/wabot/panel/panel.sqlite3`: accounts, logins, both chats, map notes, push subscriptions, watchlists, GIF favourites, login blocks, the Ops day counters and the panel settings. A chat message or a changed account now writes one row instead of a whole file.
 - The first start after the update reads `panel-auth.json` and the panel's JSON files into the database, each file once. The files are left as they were and nothing writes them any more, so going back to 1.29.0 finds accounts, logins, chats and settings as they were at the update; editing them afterwards has no effect. When they can be deleted, how to go back to 1.29.0 and how to restore an older full backup is in `docs/web-panel.md`. Nothing to do by hand; `wabot-cli panel-user` and `panel-users` work as before.
