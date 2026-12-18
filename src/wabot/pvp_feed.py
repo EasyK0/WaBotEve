@@ -13,6 +13,11 @@ FEED_URL = "https://r2z2.zkillboard.com/ephemeral/"
 # zKillboard's list of the latest killmails in a region (IDs and hashes, newest first).
 HISTORY_URL = "https://zkillboard.com/api/kills/regionID/{region}/"
 POCHVEN_REGION_ID = 10000070
+# An alliance's kills and losses in one month, full killmails with zkb, 200 a page, at
+# most 100 pages (checked against zKillboard 2026-12-18).
+ALLIANCE_MONTH_URL = (
+    "https://zkillboard.com/api/allianceID/{alliance}/year/{year}/month/{month}/page/{page}/"
+)
 EMPTY_POLL_SECONDS = 6
 REQUEST_INTERVAL_SECONDS = 1 / 15
 
@@ -78,6 +83,24 @@ class ZkillFeed:
 
     async def history(self, region=POCHVEN_REGION_ID):
         """The latest killmails of a region as (id, zkb) pairs, newest first."""
+        found = []
+        for row in await self._rows(HISTORY_URL.format(region=int(region))):
+            if not isinstance(row.get("zkb"), dict):
+                continue
+            kill_id, hash_ = row.get("killmail_id"), row["zkb"].get("hash")
+            if type(kill_id) is int and kill_id > 0 and isinstance(hash_, str) and hash_.isalnum():
+                found.append((kill_id, row["zkb"]))
+        return found
+
+    async def alliance_month(self, alliance, year, month, page=1):
+        """One page (up to 200) of an alliance's killmails in a month, newest first."""
+        return await self._rows(
+            ALLIANCE_MONTH_URL.format(
+                alliance=int(alliance), year=int(year), month=int(month), page=int(page)
+            )
+        )
+
+    async def _rows(self, url):
         if self._session is None:
             self._session = aiohttp.ClientSession(
                 timeout=aiohttp.ClientTimeout(total=15),
@@ -86,20 +109,13 @@ class ZkillFeed:
                     "Accept": "application/json",
                 },
             )
-        async with self._session.get(HISTORY_URL.format(region=int(region))) as response:
+        async with self._session.get(url) as response:
             if response.status != 200:
                 raise FeedError(f"zKillboard history HTTP {response.status}")
             rows = await response.json(content_type=None)
         if not isinstance(rows, list):
             raise FeedError("Invalid zKillboard history")
-        found = []
-        for row in rows:
-            if not isinstance(row, dict) or not isinstance(row.get("zkb"), dict):
-                continue
-            kill_id, hash_ = row.get("killmail_id"), row["zkb"].get("hash")
-            if type(kill_id) is int and kill_id > 0 and isinstance(hash_, str) and hash_.isalnum():
-                found.append((kill_id, row["zkb"]))
-        return found
+        return [row for row in rows if isinstance(row, dict)]
 
     async def latest_sequence(self):
         payload = await self._get("sequence.json")

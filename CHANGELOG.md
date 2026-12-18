@@ -4,6 +4,12 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-18
+
+- Killboard, 7.62 view: a new "ISK · 7.62" card with the ISK the 7.62 alliances killed and lost anywhere in EVE, for today, this week, last week or any month (arrows go back month by month). It shows ISK killed, ISK lost, the balance and the ISK efficiency, a table split into Pochven, the rest of EVE and the whole of EVE, and the days as bars. It replaces the "Kills / losses · 24 h" tile.
+- Days and weeks are EVE time (UTC), weeks Monday to Sunday. The value is the whole killmail's zKillboard value (ship, fit and cargo at Jita prices). A pod counts only when it was worth more than 10k ISK (implants). A killmail with 7.62 on both sides counts once, as a loss.
+- The bot sums every 7.62 killmail from its live feed into its EVE day (about 60 bytes a day, kept in the bot's state). After the update it loads the last 12 months from zKillboard's API in the background, a couple of pages every 30 seconds, oldest month first; the card fills in while that runs.
+- The 7.62 alliances are the ones chosen for the Discord alliance feed. An alliance added later counts from then on.
 - Dependency updates: aiohttp 3.14.5, idna 3.22; for development pytest 9.2.0 and ruff 0.17.7.
 - CI: actions/checkout 7.0.1 and actions/setup-python 7.1.0 (pinned by commit).
 

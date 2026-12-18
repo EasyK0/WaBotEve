@@ -1,6 +1,264 @@
 /* Killboard: the list, the day stats and the kill details. */
 
 @layer tabs {
+
+  /* 7.62 ISK: killed, lost, balance and efficiency per day, week and month (2.1.0) */
+
+  .iskbox {
+    border: 1px solid var(--line);
+    border-radius: 20px;
+    background: var(--card);
+    box-shadow: var(--shadow);
+    padding: 16px;
+    margin-bottom: 18px;
+  }
+
+  .iskbox .top {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .iskbox .top .label,
+  .iskbox .chips {
+    margin: 0;
+  }
+
+  .iskmonth {
+    display: flex;
+    gap: 6px;
+  }
+
+  .iskmonth .btn {
+    padding: 4px 12px;
+  }
+
+  .iskk {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .iskk .kpi {
+    box-shadow: none;
+    background: var(--raised);
+  }
+
+  .iskk .v {
+    white-space: nowrap;
+  }
+
+  .iskbox .up {
+    color: var(--ok);
+  }
+
+  .iskbox .down {
+    color: var(--danger);
+  }
+
+  .effbar {
+    height: 6px;
+    border-radius: 3px;
+    background: var(--danger);
+    overflow: hidden;
+    margin-top: 8px;
+  }
+
+  .effbar.none {
+    background: var(--line);
+  }
+
+  .effbar i {
+    display: block;
+    height: 100%;
+    background: var(--ok);
+  }
+
+  .isksplit {
+    display: grid;
+    grid-template-columns: 1.1fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+
+  .isksplit table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+  }
+
+  .isksplit th {
+    color: var(--muted);
+    font-weight: 500;
+    text-align: right;
+    padding: 6px 8px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .isksplit td {
+    padding: 8px;
+    text-align: right;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--row);
+  }
+
+  .isksplit th:first-child,
+  .isksplit td:first-child {
+    text-align: left;
+  }
+
+  .isksplit td.up,
+  .isksplit td.down {
+    color: var(--text);
+  }
+
+  .isksplit tr.tot td {
+    font-weight: 700;
+    border-bottom: 0;
+  }
+
+  .isksplit .grp {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 400;
+  }
+
+  .isksplit .label {
+    margin: 0 0 4px;
+  }
+
+  .iskdays {
+    display: flex;
+    gap: 8px;
+    height: 120px;
+    align-items: flex-end;
+    padding-top: 6px;
+  }
+
+  .iskdays.month {
+    gap: 2px;
+  }
+
+  .iskdays .d {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    height: 100%;
+  }
+
+  .iskdays .pair {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    gap: 2px;
+    align-items: flex-end;
+    justify-content: center;
+  }
+
+  .iskdays .pair i {
+    width: 40%;
+    max-width: 14px;
+    min-height: 2px;
+    border-radius: 3px 3px 0 0;
+  }
+
+  .iskdays i.k,
+  .iskbox .legend b.k {
+    background: var(--ok);
+  }
+
+  .iskdays i.l,
+  .iskbox .legend b.l {
+    background: var(--danger);
+  }
+
+  .iskdays .d span {
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .iskdays.month .d span {
+    font-size: 9px;
+  }
+
+  .iskdays .d.today span {
+    color: var(--text);
+    font-weight: 700;
+  }
+
+  .iskdays .d.future .pair i {
+    opacity: 0.25;
+  }
+
+  .iskbox .legend {
+    display: flex;
+    gap: 12px;
+    font-size: 11px;
+    color: var(--muted);
+    margin-top: 6px;
+  }
+
+  .iskbox .legend b {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    margin-right: 4px;
+    vertical-align: -1px;
+  }
+
+  .isknote {
+    font-size: 11px;
+    color: var(--muted);
+    margin: 10px 0 0;
+  }
+
+  @media (max-width: 860px) {
+    .iskk {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .isksplit {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* The 4 short columns fit a phone: no sideways scrolling like wide tables. */
+    .card .isksplit table {
+      display: table;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .isksplit th:nth-child(4),
+    .isksplit td:nth-child(4) {
+      display: none;
+    }
+
+    .isksplit td,
+    .isksplit th {
+      padding: 8px 4px;
+    }
+
+    .iskk .v {
+      font-size: 22px;
+    }
+
+    .iskdays.month .d span {
+      visibility: hidden;
+    }
+
+    .iskdays.month .d:nth-child(5n + 1) span {
+      visibility: visible;
+    }
+  }
+
   /* Killboard */
 
   .kb {

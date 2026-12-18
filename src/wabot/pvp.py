@@ -5,11 +5,11 @@ import logging
 import math
 from collections import OrderedDict
 from dataclasses import replace
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import discord
 
-from wabot.panel_data import RECENT_KILLS, recent_kill
+from wabot.panel_data import RECENT_KILLS, isk_add, isk_prune, isk_record, recent_kill
 from wabot.pvp_feed import PvpESI, ZkillFeed
 from wabot.transport import DiscordReminderSender, PermanentDeliveryError, TransientDeliveryError
 
@@ -38,6 +38,12 @@ DELIVERY_KEEP_SECONDS = 2 * MAX_KILL_AGE_SECONDS
 FINISHED_DELIVERIES = ("sent", "delivery_unknown", "expired")
 # Cached EVE names (character, corporation, ...), least recently used dropped first.
 MAX_NAMES = 5000
+# 7.62 ISK stats history: months loaded from zKillboard after the first start (plus the
+# current one), pages asked per scan, and zKillboard's page size and page limit.
+ISK_HISTORY_MONTHS = 12
+ISK_BACKFILL_PAGES = 2
+ISK_PAGE_ROWS = 200
+ISK_MAX_PAGES = 100
 
 
 class DiscordUnavailableError(ValueError):
@@ -194,6 +200,10 @@ class PvpMonitor:
         self.alliance_servers = [
             (guild, config) for guild, config in self.servers if config.alliance_feed_active
         ]
+        # The 7.62 alliances (every server's alliance feed list) for the ISK stats.
+        self.isk_alliances = {
+            int(alliance) for _, config in self.servers for alliance in config.alliance_ids
+        }
         self._names = OrderedDict()
         self.repository = repository
         self.feed = feed or ZkillFeed()
@@ -331,6 +341,80 @@ class PvpMonitor:
         recent = [k for k in self.state.get("recent", []) if k.get("id") != kill["id"]]
         self.state["recent"] = [entry, *recent][:RECENT_KILLS]
 
+    def _isk_record(self, packet):
+        data = packet.get("esi", packet)
+        try:
+            return isk_record(data, packet.get("zkb"), self.isk_alliances, self.systems or set())
+        except (KeyError, TypeError, ValueError, OverflowError, AttributeError):
+            return None
+
+    def _remember_isk(self, packet):
+        """Count a killmail of a 7.62 alliance, anywhere in EVE, into its day's ISK sums."""
+        if not self.isk_alliances or not isinstance(packet, dict):
+            return
+        record = self._isk_record(packet)
+        store = self.state.setdefault("isk762", {})
+        now = self.clock()
+        live_from = store.get("live_from") or 0
+        # Older killmails are the history backfill's, so none is counted twice.
+        if record is not None and live_from <= record["time"] <= now + FUTURE_TOLERANCE_SECONDS:
+            isk_add(store, record, now)
+
+    async def _backfill_isk(self):
+        """The 7.62 alliances' last ISK_HISTORY_MONTHS months from zKillboard, a few pages
+        per scan, oldest month first, so the live feed is never held up for long."""
+        if not self.isk_alliances:
+            return
+        store = self.state.setdefault("isk762", {})
+        now = self.clock()
+        if "backfill" not in store:
+            store["live_from"] = int(now)
+            first = datetime.fromtimestamp(now, UTC).replace(day=1)
+            months = []
+            for _ in range(ISK_HISTORY_MONTHS + 1):
+                months.append(first.strftime("%Y-%m"))
+                first = (first - timedelta(days=1)).replace(day=1)
+            store["backfill"] = {
+                "todo": [[a, m] for m in reversed(months) for a in sorted(self.isk_alliances)],
+                "page": 1,
+                "ids": [],
+            }
+        plan = store["backfill"]
+        for _ in range(ISK_BACKFILL_PAGES):
+            if not plan["todo"]:
+                return
+            alliance, month = plan["todo"][0]
+            year, number = (int(x) for x in month.split("-"))
+            try:
+                rows = await self.feed.alliance_month(alliance, year, number, plan["page"])
+            except Exception as exc:
+                log.info("7.62 ISK history paused (%s)", type(exc).__name__)
+                return
+            ids = set(plan["ids"])
+            for row in rows:
+                record = self._isk_record(row)
+                if record is None or record["id"] in ids or record["time"] >= store["live_from"]:
+                    continue
+                # A killmail with two 7.62 alliances on it is counted once, in the list of
+                # the lower alliance ID.
+                data = row.get("esi", row)
+                on = {data.get("victim", {}).get("alliance_id")} | {
+                    a.get("alliance_id") for a in data.get("attackers") or [] if isinstance(a, dict)
+                }
+                if min(on & self.isk_alliances) != alliance:
+                    continue
+                ids.add(record["id"])
+                isk_add(store, record, now, old=True)
+            if len(rows) >= ISK_PAGE_ROWS and plan["page"] < ISK_MAX_PAGES:
+                plan["page"] += 1
+                plan["ids"] = sorted(ids)
+            else:
+                plan["todo"].pop(0)
+                plan["page"] = 1
+                plan["ids"] = []
+                if not plan["todo"]:
+                    log.info("7.62 ISK history loaded")
+
     async def _save(self):
         await self.repository.save_pvp_state(self.state)
 
@@ -374,6 +458,8 @@ class PvpMonitor:
                 raise ValueError("Could not resolve all configured killmail systems")
             self.routes = routes
         await self._backfill()
+        await self._backfill_isk()
+        isk_prune(self.state.setdefault("isk762", {}), self.clock())
         if not self.state.get("sequence"):
             self.state["sequence"] = await self.feed.latest_sequence()
         # Upgrade persisted state without replaying killmails from old fight alerts.
@@ -429,6 +515,7 @@ class PvpMonitor:
                 if kill is not None:
                     kills[str(kill["id"])] = kill
                 self._remember(packet)
+                self._remember_isk(packet)
                 alliance_keys = self._queue_alliance(packet)
                 self.state["sequence"] += 1
                 self.state["updated_at"] = self.clock()
