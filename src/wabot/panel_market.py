@@ -49,6 +49,7 @@ SEARCH_LIMIT = 25
 SEARCH_MAX_QUERY = 100
 ORDER_SECONDS = 5 * 60
 HISTORY_SECONDS = 60 * 60
+CATALOG_DAYS = 7  # how often the server gets CCP's item list again (new ships, items)
 CACHE_KEPT = 500  # items per cache (orders, history)
 
 
@@ -72,6 +73,18 @@ class MarketWatch:
         if self.catalog is None:
             self.catalog = ItemCatalog.load(self.store_path.with_name("eve-items.json.gz"))
         return self.catalog
+
+    def refresh_catalog(self, max_age: float = CATALOG_DAYS * 86400) -> bool:
+        """Download CCP's newest item list when the saved one is older than `max_age`,
+        so ships and items from a new EVE patch can be found. True when it changed."""
+        path = self.store_path.with_name("eve-items.json.gz")
+        try:
+            if self.clock() - path.stat().st_mtime < max_age:
+                return False
+        except OSError:
+            pass  # no download yet: the list bundled with the release is used until then
+        self.catalog = ItemCatalog.download(path)
+        return True
 
     def search(self, query: str) -> list[dict]:
         query = " ".join(dict.fromkeys(str(query)[: SEARCH_MAX_QUERY * 4].split()))
