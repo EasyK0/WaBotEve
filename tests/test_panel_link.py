@@ -1,10 +1,10 @@
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import discord
 from aiohttp.test_utils import TestClient, TestServer
+from page_source import STATIC, page_script, page_styles
 
 from wabot import panel_link
 from wabot.desktop_support import json_bytes
@@ -535,10 +535,8 @@ async def test_panel_accepts_bugged_and_live_shows_the_notice(tmp_path):
 
 
 def test_page_has_a_separate_confirmed_bug_button_and_translations():
-    static = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
-    script = (static / "app.js").read_text(encoding="utf-8")
-    page = (static / "index.html").read_text(encoding="utf-8")
-    assert "function bugZone(active)" in script and ".sitebug{" in page
+    script = page_script()
+    assert "function bugZone(active)" in script and ".sitebug{" in page_styles()
     assert "if (live.can_bug && active" in script  # only Trusted and higher see it
     # The first click only asks; the action goes out from the Yes button.
     zone = script.split("function bugZone(active)")[1].split("\n}\n")[0]
@@ -546,7 +544,7 @@ def test_page_has_a_separate_confirmed_bug_button_and_translations():
     assert "siteAction" not in before
     assert "siteAction({action: 'bugged'" in after and "setTimeout(closed, 15000)" in after
     for lang in ("ru", "zh"):
-        words = json.loads((static / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        words = json.loads((STATIC / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         for key in (
             "⚠️ Site bugged",
             "Yes, it is bugged",
