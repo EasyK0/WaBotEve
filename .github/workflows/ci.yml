@@ -47,3 +47,18 @@ jobs:
       - run: pip install pip-audit
       - name: Dependency audit
         run: pip-audit -r requirements.txt -r requirements-dev.txt
+
+  eslint:
+    # The page's scripts (ADR 0004). Node is used only here, never by the bot or the panel.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020  # v4
+        with:
+          node-version: "22"
+      # Exact versions from package-lock.json; no install scripts are run.
+      - run: npm ci --ignore-scripts
+      - name: ESLint
+        run: npx eslint src/wabot/panel_static

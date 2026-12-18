@@ -9,19 +9,18 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from page_source import function_source, page_script
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
-SCRIPT = (STATIC / "app.js").read_text(encoding="utf-8")
+SCRIPT = page_script()
 HTML = (STATIC / "index.html").read_text(encoding="utf-8")
 NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 
 
 def _function(name: str) -> str:
-    """The source of one top-level function of app.js (it ends at the first "}" in column 0)."""
-    match = re.search(rf"^(?:async )?function {name}\(.*?^\}}$", SCRIPT, re.S | re.M)
-    assert match, name
-    return match.group(0)
+    """The source of one function or class method of the page script."""
+    return function_source(SCRIPT, name)
 
 
 def _node(code: str):
@@ -37,7 +36,7 @@ def test_a_401_reloads_the_page_when_someone_was_logged_in():
     assert "showLogin(true); throw new Error('Please log in.')" in _function("api")
     show = _function("showLogin")
     assert "const wasIn = me !== null;" in show
-    assert show.index("const wasIn") < show.index("me = null")
+    assert show.index("const wasIn") < show.index("setMe(null)")
     assert "if (wasIn && expired === true && reloadAfterExpiry()) return;" in show
     # The first check at start-up (nobody logged in yet) and its catch never reload.
     assert "api('/api/me').then(showApp).catch(() => showLogin());" in SCRIPT
@@ -77,9 +76,9 @@ def test_the_reload_after_an_expired_session_happens_at_most_once_a_minute():
 
 
 def test_the_link_check_stops_on_the_login_screen():
-    assert "clearInterval(discordTimer); discordTimer = null;" in _function("showLogin")
+    assert "clearInterval(tabs.discord.discordTimer); tabs.discord.setDiscordTimer?.(null);" in _function("showLogin")
     get = SCRIPT[SCRIPT.index("$('#discordGet').onclick") :]
-    get = get[: get.index("\n};")]
+    get = get[: get.index("\n  };")]
     assert "if (!me || tab !== 'account'" in get
 
 
@@ -87,7 +86,7 @@ def test_the_link_check_stops_on_the_login_screen():
 
 
 def test_logout_reloads_only_after_the_server_ended_the_session():
-    line = next(x for x in SCRIPT.splitlines() if x.startswith("$('#logout').onclick"))
+    line = next(x for x in SCRIPT.splitlines() if x.lstrip().startswith("$('#logout').onclick"))
     assert ".catch(() => {})" not in line
     caught = line[line.index("catch (e)") : line.index("location.reload()")]
     assert "notice(tr('Could not log out: {0} Try again.')" in caught and "return;" in caught
@@ -154,11 +153,12 @@ def test_view_reads_go_through_the_view_generation():
                  "viewApi('/api/history'", "viewApi('/api/kills'", "viewApi('/api/list762')", "viewApi('/api/intel'",
                  "viewApi('/api/market')", "viewApi('/api/map?'", "viewApi(roomApi(room)"):
         assert read in SCRIPT, read
-    assert "$('#guild').onchange = () => { guild = $('#guild').value; viewGen++;" in SCRIPT
-    assert "killView = b.dataset.view; killOpen = null; viewGen++;" in SCRIPT
+    assert "$('#guild').onchange = () => { setGuild($('#guild').value); viewChanged();" in SCRIPT
+    assert "killView = b.dataset.view; killOpen = null; viewChanged();" in SCRIPT
+    assert "function viewChanged() { viewGen++; }" in SCRIPT
     preview = _function("setPreview")
-    assert preview.count("viewGen++") == 2  # the role asked for, and the fall-back to admin
-    assert "viewGen++;" in _function("showLogin")
+    assert preview.count("viewChanged()") == 2  # the role asked for, and the fall-back to admin
+    assert "viewChanged();" in _function("showLogin")
     assert "if (!isStale(e)) tabFailed(e, which);" in _function("refreshTab")
     assert "isStale(e)" in _function("tabFailed")
 
@@ -173,7 +173,7 @@ def test_an_answer_from_before_the_view_changed_is_dropped():
         + helpers
         + ";(async () => {"
         "const first = viewApi('/api/kills').then(() => 'drawn', e => isStale(e) ? 'stale' : 'error');"
-        "viewGen++; answer({}); const a = await first;"
+        "viewChanged(); answer({}); const a = await first;"
         "const second = viewApi('/api/kills').then(() => 'drawn', e => isStale(e) ? 'stale' : 'error');"
         "answer({}); const b = await second;"
         "console.log(JSON.stringify({a, b}));"

@@ -1,0 +1,982 @@
+/* Pochven map: the map, its tools and legend, the side panel and the floating windows. */
+
+@layer tabs {
+  /* Map */
+
+  .mapside .chat {
+    margin: 0;
+  }
+
+  .mapside .chatlist {
+    max-height: var(--chat-h, 40vh);
+  }
+
+  .mapsplit {
+    cursor: ew-resize;
+    position: relative;
+    touch-action: none;
+  }
+
+  .mapsplit::after {
+    content: "";
+    position: absolute;
+    top: calc(50% - 24px);
+    left: 2px;
+    width: 3px;
+    height: 48px;
+    border-radius: 2px;
+    background: var(--line2);
+  }
+
+  .mapsplit:hover::after,
+  .mapsplit.on::after {
+    background: var(--accent);
+  }
+
+  .mapsvg .pingmark {
+    font-size: 22px;
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+  }
+
+  .mapsvg .pingring {
+    fill: none;
+    transform-box: fill-box;
+    transform-origin: center;
+    stroke-width: 3;
+    animation: ring 1.2s ease-out infinite;
+    pointer-events: none;
+  }
+
+  body.widemain .mapwrap:not(.full) .mapstage {
+    border: 0;
+  }
+
+  body.widemain .mapwrap:not(.full):not(.float) {
+    gap: 0;
+  }
+
+  body.widemain .mapwrap:not(.full):not(.float) .mapside {
+    padding: 8px 8px 8px 0;
+  }
+
+  .mapwrap {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 7px var(--side, 340px);
+    gap: 4px;
+    height: calc(100vh - 150px);
+    min-height: 520px;
+  }
+
+  .mapwrap.noside {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .mapwrap.noside .mapside,
+  .mapwrap.noside .mapsplit {
+    display: none;
+  }
+
+  .mapwrap.full {
+    inset: 0;
+    z-index: 60;
+    height: auto;
+    padding: 10px;
+    background: var(--bg);
+    position: fixed;
+  }
+
+  .mapwrap:fullscreen {
+    height: 100vh;
+    padding: 10px;
+    background: var(--bg);
+  }
+
+  .mapstage {
+    position: relative;
+    min-width: 0;
+    background:
+      radial-gradient(900px 500px at 50% 40%, var(--glow) 0%, transparent 75%),
+      var(--void);
+    border: 1px solid var(--line);
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    cursor: grab;
+    border-radius: 20px;
+    color: var(--text);
+  }
+
+  .mapstage.drag {
+    cursor: grabbing;
+  }
+
+  .mapstage svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .maptools {
+    position: absolute;
+    top: 10px;
+    left: 10px;
+    right: 10px;
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+    align-items: center;
+    pointer-events: none;
+    z-index: 2;
+  }
+
+  .maptools > * {
+    pointer-events: auto;
+  }
+
+  .maptools input {
+    width: 170px;
+    padding: 6px 9px;
+    font-size: 13px;
+    background: var(--glass);
+  }
+
+  .mapbtn {
+    background: var(--glass);
+    border: 1px solid var(--line2);
+    color: var(--text);
+    font: inherit;
+    font-size: 12px;
+    min-width: 32px;
+    padding: 0 10px;
+    cursor: pointer;
+    border-radius: 12px;
+    height: 34px;
+  }
+
+  .mapbtn:hover {
+    border-color: var(--accent);
+    background: var(--raised);
+  }
+
+  .mapbtn.on {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  /* Zoom buttons (+ and −): larger and bold. */
+  .mapbtn.big {
+    font-size: 17px;
+    padding: 0;
+    font-weight: 700;
+    line-height: 1.15;
+  }
+
+  .maptools .gap {
+    flex: 1;
+  }
+
+  .maplegend {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    font-size: 11px;
+    color: var(--muted);
+    background: var(--glass);
+    border: 1px solid var(--line);
+    padding: 6px 10px;
+    pointer-events: none;
+    z-index: 2;
+    border-radius: 12px;
+  }
+
+  .maplegend span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .maplegend i {
+    width: 10px;
+    height: 10px;
+    display: inline-block;
+  }
+
+  .maplegend i.k {
+    height: 3px;
+    width: 14px;
+  }
+
+  .maplegend i.n {
+    border-radius: 50%;
+  }
+
+  .mapside {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .mapwrap.float {
+    display: block;
+    position: relative;
+  }
+
+  .mapwrap.float .mapstage {
+    position: absolute;
+    inset: 0;
+  }
+
+  .mapwrap.float .mapsplit {
+    display: none;
+  }
+
+  .mapwrap.float .mapside {
+    display: contents;
+  }
+
+  .mapwrap.float .mw {
+    display: flex;
+    flex-direction: column;
+    position: absolute;
+    z-index: 3;
+    min-width: 300px;
+    min-height: 34px;
+    background: var(--glass);
+    border: 1px solid var(--line2);
+    box-shadow: 0 10px 28px var(--overlay);
+    resize: both;
+    overflow: hidden;
+    backdrop-filter: blur(3px);
+    border-radius: 16px;
+  }
+
+  .mapwrap.float .mw.off {
+    display: none !important;
+  }
+
+  .mapwrap.float .maptools {
+    z-index: 900;
+  }
+
+  .mapwrap.float .mw.moving {
+    opacity: 0.85;
+    box-shadow: 0 14px 36px var(--overlay), 0 0 0 1px var(--accent);
+  }
+
+  .mapwrap.float #mapChatSlot .chatlist {
+    height: auto;
+    flex: 1;
+    max-height: none;
+    min-height: 60px;
+  }
+
+  .mapwrap.float .mwbar {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex: none;
+    height: 30px;
+    padding: 0 4px 0 10px;
+    font-size: 11px;
+    color: var(--muted);
+    border-bottom: 1px solid var(--line2);
+    cursor: move;
+    user-select: none;
+    touch-action: none;
+    background: var(--row);
+  }
+
+  .mapwrap.float .mwbar .t {
+    margin-right: auto;
+  }
+
+  .mapwrap.float .mwbody {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+  }
+
+  .mapwrap.float .mw .card {
+    margin: 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+
+  /* A minimised window drops the height the script set while resizing. */
+  .mapwrap.float .mw.min {
+    height: auto !important;
+    min-height: 0;
+    resize: none;
+  }
+
+  .mapwrap.float .mw.min .mwbody {
+    display: none;
+  }
+
+  .mapwrap.float .mw[data-w=chat] .mwbody {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .mapwrap.float .mw[data-w=chat].min .mwbody {
+    display: none;
+  }
+
+  .mapwrap.float #mapChatSlot,
+  .mapwrap.float #mapChatSlot .chat {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .mapwrap.float #mapChatSlot .chatgrip,
+  .mapwrap.float .mw[data-w=chat] #chatCard > .label,
+  .mapwrap.float #mapNotesCard > .label {
+    display: none;
+  }
+
+  .mapside .card {
+    margin: 0;
+  }
+
+  .mapsys h3 {
+    margin: 0;
+    font-size: 20px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .mapsys h3:before {
+    content: "";
+    width: 4px;
+    height: 20px;
+    background: var(--c);
+  }
+
+  .mapsys .sub {
+    font-size: 12px;
+    color: var(--muted);
+    margin: 4px 0 10px;
+  }
+
+  .mapsys .gates {
+    font-size: 13px;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  .mapsys .gates button {
+    background: none;
+    border: 0;
+    color: var(--text);
+    cursor: pointer;
+    font: inherit;
+    padding: 0;
+    border-bottom: 1px dotted var(--line2);
+  }
+
+  .mapsys .gates button:hover {
+    color: var(--amber);
+    border-color: var(--amber);
+  }
+
+  .kinds {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+  }
+
+  .kinds button {
+    flex: 1;
+    min-width: 70px;
+    background: var(--field);
+    border: 1px solid var(--line2);
+    color: var(--muted);
+    font: inherit;
+    font-size: 11px;
+    padding: 6px 4px;
+    cursor: pointer;
+    border-radius: 12px;
+  }
+
+  .kinds button.on {
+    color: var(--text);
+    border-color: var(--k);
+    background: var(--raised);
+    box-shadow: inset 0 -2px 0 var(--k);
+  }
+
+  .mapsvg .gate {
+    stroke: var(--line2);
+    stroke-width: 2.5;
+  }
+
+  .mapsvg .gate.cross {
+    stroke-dasharray: 7 6;
+    stroke: var(--danger-line);
+  }
+
+  .mapsvg .gate.lit {
+    stroke: var(--amber);
+    stroke-width: 3.5;
+  }
+
+  .mapsvg .gate.camp {
+    stroke: var(--accent);
+    stroke-width: 4;
+    stroke-dasharray: none;
+  }
+
+  .mapsvg .gatehit {
+    stroke: transparent;
+    stroke-width: 16;
+    cursor: context-menu;
+  }
+
+  .mapsvg .gatehit:hover {
+    stroke: var(--accent-hover);
+  }
+
+  .mapsvg .gateping {
+    cursor: pointer;
+  }
+
+  .mapsvg .gatepad {
+    fill: transparent;
+    stroke: none;
+  }
+
+  #mapStage {
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  .mapsvg .gatemark {
+    font-size: 18px;
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+  }
+
+  .mapsvg .gatering {
+    fill: none;
+    stroke-width: 2.5;
+    animation: ring 1.2s ease-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+    pointer-events: none;
+  }
+
+  .mapsvg .krai {
+    font: 700 27px "Segoe UI", system-ui, sans-serif;
+    letter-spacing: 0.4em;
+    text-anchor: middle;
+    opacity: 0.2;
+    text-transform: uppercase;
+  }
+
+  .mapsvg .sysg {
+    cursor: pointer;
+    outline: none;
+  }
+
+  .mapsvg .sysg:focus-visible .box {
+    stroke: var(--text);
+    stroke-width: 3;
+  }
+
+  .mapsvg .box {
+    fill: var(--card2);
+    stroke: var(--line2);
+    stroke-width: 1.5;
+  }
+
+  .mapsvg .sysg:hover .box {
+    fill: var(--raised);
+    stroke: var(--text);
+  }
+
+  .mapsvg .sysg.sel .box {
+    stroke: var(--amber);
+    stroke-width: 3;
+    fill: var(--info-bg);
+  }
+
+  .mapsvg .sysg.dim {
+    opacity: 0.35;
+  }
+
+  .mapsvg .stripe {
+    stroke: none;
+  }
+
+  .mapsvg .nm {
+    font: 600 15px "Segoe UI", system-ui, sans-serif;
+    fill: var(--text);
+    text-anchor: middle;
+    dominant-baseline: central;
+    pointer-events: none;
+  }
+
+  .mapsvg .home .nm {
+    font-size: 17px;
+    font-weight: 700;
+  }
+
+  .mapsvg .homemark {
+    fill: var(--accent);
+    filter: drop-shadow(0 0 4px var(--accent));
+  }
+
+  .mapsvg .badge circle {
+    stroke: var(--bg);
+    stroke-width: 2;
+  }
+
+  .mapsvg .badge text {
+    font: 700 12px "Segoe UI", system-ui, sans-serif;
+    fill: var(--void);
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  .mapsvg .lbl {
+    font: 600 12px "Segoe UI", system-ui, sans-serif;
+    fill: #fff;
+    text-anchor: middle;
+    pointer-events: none;
+    paint-order: stroke;
+    stroke: var(--void);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+  }
+
+  .mapsvg .ring {
+    fill: none;
+    transform-box: fill-box;
+    transform-origin: center;
+    stroke-width: 2.5;
+    animation: ring 2s ease-out infinite;
+    pointer-events: none;
+  }
+
+  .mapsvg .sysg.haskill .lbl {
+    transform: translateY(11px);
+  }
+
+  .mapsvg .kheat {
+    fill: none;
+    stroke: var(--danger);
+    stroke-width: 2;
+    opacity: 0.55;
+    pointer-events: none;
+  }
+
+  .mapsvg .kpill {
+    pointer-events: none;
+  }
+
+  .mapsvg .kpill rect {
+    fill: #2a0d10;
+    stroke: var(--danger);
+    stroke-width: 1.2;
+  }
+
+  .mapsvg .kpill text {
+    font: 600 11px "Segoe UI", system-ui, sans-serif;
+    fill: #ffd9db;
+    text-anchor: middle;
+    dominant-baseline: central;
+  }
+
+  .mapsvg .kpill.gang rect {
+    fill: #3a1a06;
+    stroke: var(--amber);
+  }
+
+  .mapsvg .kpill.gang text {
+    fill: #ffd9a3;
+  }
+
+  .mapsvg .kpill.old rect {
+    fill: #1a1215;
+    stroke: rgba(255, 255, 255, 0.18);
+  }
+
+  .mapsvg .kpill.old text {
+    fill: #9a8a8d;
+  }
+
+  .mapsvg .kring {
+    fill: none;
+    stroke: var(--amber);
+    stroke-width: 2.5;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: ring 1.6s ease-out 3 forwards;
+    pointer-events: none;
+  }
+
+  .maplegend i.kz {
+    width: 12px;
+    height: 10px;
+    border-radius: 3px;
+    border: 1px solid var(--danger);
+    background: #2a0d10;
+  }
+
+  .maplegend i.kg {
+    width: 12px;
+    height: 10px;
+    border-radius: 3px;
+    border: 1px solid var(--danger);
+    border-color: var(--amber);
+    background: #3a1a06;
+  }
+
+  .maplegend .mkl.hidden {
+    display: none;
+  }
+
+  @media (max-width: 1100px) {
+    .mapwrap {
+      grid-template-columns: minmax(0, 1fr) 300px;
+    }
+
+    .mapsplit {
+      display: none;
+    }
+  }
+
+  @media (min-width: 861px) {
+    body.widemain .mapwrap:not(.full) {
+      min-height: 360px;
+      height: calc(var(--map-h, 100vh - 120px) - 16px);
+    }
+
+    body.widemain .mapwrap:not(.full) .mapstage {
+      border: 1px solid var(--line);
+    }
+
+    .mapside .chatform {
+      flex-wrap: wrap;
+    }
+
+    .mapside .chatform input[type=text] {
+      order: -1;
+      flex: 1 1 100%;
+    }
+
+    .mapside .chatform #chatSend {
+      margin-left: auto;
+    }
+  }
+
+  @media (max-width: 860px) {
+    .mapsplit {
+      display: none;
+    }
+
+    .mapwrap,
+    .mapwrap.noside {
+      grid-template-columns: minmax(0, 1fr);
+      height: auto;
+    }
+
+    .mapstage {
+      height: 40vh;
+      min-height: 240px;
+    }
+
+    .mapwrap:not(.full) .mapside {
+      overflow: visible;
+    }
+
+    .mapside > .mw[data-w=chat] > .mwbody {
+      order: -1;
+    }
+
+    .mapside .chatlist {
+      max-height: var(--chat-h, 32vh);
+    }
+
+    .mapwrap.full .mapstage {
+      height: 100%;
+    }
+
+    .mapwrap.full {
+      grid-template-rows: 1fr;
+    }
+
+    .mapwrap.full .mapside {
+      display: none;
+    }
+
+    .maptools input {
+      width: 120px;
+    }
+
+    .maplegend,
+    .maptools .wide {
+      display: none;
+    }
+
+    .mapwrap:fullscreen {
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .mapwrap:fullscreen .mapstage {
+      height: 100%;
+    }
+
+    .mapwrap:fullscreen .mapside {
+      display: none;
+    }
+  }
+
+  @media (max-width: 860px) and (max-height: 600px) {
+    .mapstage {
+      height: 62vh;
+      min-height: 280px;
+    }
+  }
+
+  @media (max-height: 700px) {
+    .maplegend {
+      display: none;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .mapsvg .pingring,
+    .mapsvg .gatering {
+      animation: none;
+      opacity: 0.7;
+    }
+
+    .mapsvg .ring {
+      animation: none;
+      opacity: 0.6;
+    }
+
+    .mapsvg .kring {
+      animation: none;
+      opacity: 0;
+    }
+  }
+
+  /* Map windows */
+
+  .mw {
+    display: contents;
+  }
+
+  .mwbar,
+  .mw.off {
+    display: none;
+  }
+
+  /* A window that is switched off or not available stays hidden in every layout. */
+  .mw.na {
+    display: none !important;
+  }
+
+  .mwbar button {
+    background: none;
+    border: 0;
+    color: var(--muted);
+    font: inherit;
+    font-size: 14px;
+    width: 26px;
+    height: 26px;
+    cursor: pointer;
+  }
+
+  .mwbar button:hover {
+    color: var(--text);
+  }
+
+  .mwmenuwrap {
+    position: relative;
+  }
+
+  .mwmenu {
+    position: absolute;
+    top: 36px;
+    right: 0;
+    z-index: 9;
+    min-width: 230px;
+    background: var(--card);
+    border: 1px solid var(--line2);
+    box-shadow: 0 10px 28px var(--overlay);
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    border-radius: 12px;
+  }
+
+  .mwmenu label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: none;
+    border: 0;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    padding: 6px 8px;
+    cursor: pointer;
+    margin: 0;
+    justify-content: flex-start;
+  }
+
+  .mwmenu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: none;
+    border: 0;
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    text-align: left;
+    padding: 6px 8px;
+    cursor: pointer;
+  }
+
+  .mwmenu label:hover,
+  .mwmenu button:hover {
+    background: var(--raised);
+  }
+
+  .mwmenu label input {
+    width: auto;
+    flex: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  .mwmenu label span {
+    flex: 1;
+  }
+
+  .mwbar .n {
+    color: var(--amber);
+    margin-left: 6px;
+  }
+
+  .mwmenu hr {
+    border: 0;
+    border-top: 1px solid var(--line2);
+    margin: 4px 0;
+  }
+
+  /* Notes */
+
+  .noteform {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .noteform .row {
+    flex-wrap: nowrap;
+  }
+
+  .noteform .row select {
+    flex: 1;
+  }
+
+  .notes {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .note {
+    display: grid;
+    grid-template-columns: 20px 1fr auto;
+    gap: 4px 9px;
+    align-items: start;
+    padding: 7px 8px;
+    background: var(--accent-faint);
+    border-left: 2px solid var(--k);
+    border-radius: 0 12px 12px 0;
+  }
+
+  .note .kd {
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: color-mix(in srgb, var(--k) 22%, transparent);
+    border: 1px solid var(--k);
+    display: grid;
+    place-items: center;
+    font-size: 11px;
+    line-height: 1;
+    margin-top: 1px;
+  }
+
+  .note .tx {
+    overflow-wrap: anywhere;
+    font-size: 14px;
+  }
+
+  .note .tx b {
+    font-size: 12px;
+    cursor: pointer;
+    margin-right: 6px;
+  }
+
+  .note .tx b:hover {
+    color: var(--amber);
+  }
+
+  .note .by {
+    grid-column: 2/4;
+    font-size: 11px;
+    color: var(--dim);
+  }
+
+  .note .x {
+    background: none;
+    border: 0;
+    color: var(--dim);
+    cursor: pointer;
+    font-size: 14px;
+    padding: 0 2px;
+  }
+
+  .note .x:hover {
+    color: var(--accent);
+  }
+
+  @keyframes ring {
+    from {
+      opacity: 0.9;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(1.35);
+    }
+  }
+}

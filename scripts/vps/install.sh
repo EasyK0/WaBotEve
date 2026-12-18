@@ -488,10 +488,22 @@ target.close()
 source.close()' /var/lib/wabot/bot.sqlite3 "$tmp/bot.sqlite3"
   db=(-C "$tmp" bot.sqlite3)
 fi
+if [ -f /var/lib/wabot/panel/panel.sqlite3 ]; then
+  # The panel's own database (2.0.0): accounts, logins, chats and the panel's small
+  # settings and lists, copied the same way.
+  python3 -c 'import sqlite3, sys
+source = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+target = sqlite3.connect(sys.argv[2])
+source.backup(target)
+target.close()
+source.close()' /var/lib/wabot/panel/panel.sqlite3 "$tmp/panel.sqlite3"
+  db+=(-C "$tmp" panel.sqlite3)
+fi
 name="$dest/wabot-full-$(date -u +%Y%m%d-%H%M%S).tar.gz"
 # Chat photos are left out: up to 2 GB, and they are removed after 30 days anyway.
 tar -czf "$name.part" --exclude=var/lib/wabot/panel/chat-images \
-  --exclude=var/lib/wabot/panel/map-chat-images -C / etc/wabot var/lib/wabot/panel "${db[@]}"
+  --exclude=var/lib/wabot/panel/map-chat-images --exclude='var/lib/wabot/panel/panel.sqlite3*' \
+  -C / etc/wabot var/lib/wabot/panel "${db[@]}"
 mv "$name.part" "$name"
 ls -1t "$dest"/wabot-full-*.tar.gz | tail -n +15 | xargs -r rm -f --
 echo "$name"
@@ -617,7 +629,26 @@ elif systemctl is-active --quiet caddy 2>/dev/null \
   fi
 fi
 
-if [ ! -f "$SETTINGS/panel-auth.json" ]; then
+# Panel accounts are in the panel database since 2.0.0. Listing them also reads an older
+# panel-auth.json in first (once; the file stays), so an update never asks for the admin
+# password again. A panel database the new code cannot open, or an accounts file that could
+# not be read, stops the update before the new panel starts or a new admin is made (an
+# `admin` in the database would keep the file's accounts out for good). exit 1 puts the
+# previous version back (finish), which works with its files as before.
+if ! panel_users="$(wabot-cli panel-users </dev/null)"; then
+  echo
+  echo "== Stopped: the new panel cannot read its accounts (the reason is above)."
+  echo "   No data was changed; the previous version, if any, is put back."
+  exit 1
+elif [ -z "$panel_users" ] && [ -f "$SETTINGS/panel-auth.json" ]; then
+  echo
+  echo "== Stopped: $SETTINGS/panel-auth.json holds the panel accounts, but none could be read"
+  echo "   from it (the reason is above). No data was changed; the previous version is put back."
+  echo "   Repair the file, or put it back from a full backup (/var/backups/wabot), and run"
+  echo "   install.sh again. If those accounts are not needed any more, move the file away"
+  echo "   (mv $SETTINGS/panel-auth.json /root/) and run install.sh again for a new admin."
+  exit 1
+elif [ -z "$panel_users" ]; then
   echo
   if [ -t 0 ]; then
     echo "== Web panel: your admin account. Login: admin"

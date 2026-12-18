@@ -1,0 +1,267 @@
+/* Plain elements (text, forms, tables) and small helper classes. */
+
+@layer base {
+  /* Elements */
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html {
+    overflow-x: clip;
+    background:
+      radial-gradient(1200px 700px at 80% -10%, var(--glow), transparent) fixed,
+      radial-gradient(900px 600px at -10% 110%, var(--glow), transparent) fixed,
+      var(--bg);
+  }
+
+  body {
+    overflow-x: clip;
+    margin: 0;
+    color: var(--text);
+    font: 15px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+    min-height: 100vh;
+    font-size: 14px;
+    background: none;
+  }
+
+  a {
+    color: var(--amber);
+  }
+
+  h1 {
+    font-size: 14px;
+    margin: 0;
+    white-space: nowrap;
+    text-wrap: balance;
+  }
+
+  h1 span {
+    color: var(--accent);
+  }
+
+  select {
+    background: var(--field);
+    border: 1px solid var(--line2);
+    color: var(--text);
+    font: inherit;
+    padding: 6px 8px;
+    font-size: 13px;
+    border-radius: 12px;
+  }
+
+  textarea {
+    background: var(--field);
+    border: 1px solid var(--line2);
+    color: var(--text);
+    padding: 8px 10px;
+    font: inherit;
+    border-radius: 12px;
+  }
+
+  input[type=text],
+  input[type=password] {
+    background: var(--field);
+    border: 1px solid var(--line2);
+    color: var(--text);
+    padding: 8px 10px;
+    font: inherit;
+    width: 100%;
+    border-radius: 12px;
+  }
+
+  input:focus,
+  textarea:focus,
+  select:focus,
+  button:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  .big {
+    color: var(--amber);
+    overflow-wrap: anywhere;
+    font: 700 30px/1.15 "Segoe UI", system-ui, sans-serif;
+    text-shadow: none;
+  }
+
+  .sub {
+    color: var(--muted);
+    font-size: 13px;
+    margin-top: 6px;
+    min-height: 1.4em;
+  }
+
+  dl {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 3px 14px;
+    margin: 14px 0 0;
+    font-size: 13px;
+  }
+
+  dt {
+    color: var(--muted);
+  }
+
+  dd {
+    margin: 0;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+
+  th {
+    color: var(--muted);
+    text-align: left;
+    font-weight: 500;
+    padding: 0 6px 8px;
+    font-size: 11px;
+  }
+
+  td {
+    padding: 8px 6px;
+    border-top: 1px solid var(--row);
+    vertical-align: top;
+  }
+
+  th.n,
+  td.n {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .empty {
+    color: var(--muted);
+    font-size: 14px;
+    padding: 6px 0;
+  }
+
+  button:active:not(:disabled) {
+    filter: brightness(0.9);
+  }
+
+  a:focus-visible,
+  summary:focus-visible,
+  [tabindex]:focus-visible {
+    outline: 1px solid var(--accent);
+    outline-offset: 1px;
+  }
+
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  label {
+    display: block;
+    font-size: 12px;
+    color: var(--muted);
+    margin: 10px 0 4px;
+  }
+
+  input:disabled {
+    color: var(--muted);
+    opacity: 0.8;
+  }
+
+  /* Hidden wins over every display rule: the scripts show and hide parts with this class. */
+  .hidden {
+    display: none !important;
+  }
+
+  [data-ic]::before {
+    content: attr(data-ic);
+    margin-right: 0.5em;
+    font-size: 1.05em;
+  }
+
+  input:not([type]) {
+    background: var(--field);
+    border: 1px solid var(--line2);
+    color: var(--text);
+    padding: 8px 10px;
+    font: inherit;
+    border-radius: 12px;
+  }
+
+  :root {
+    accent-color: var(--accent);
+  }
+
+  body:has(#login:not(.hidden)) {
+    min-height: 0;
+  }
+
+  @media (min-width: 861px) {
+    body {
+      --sidebar-w: 208px;
+    }
+  }
+
+  @media (min-width: 861px) and (max-width: 1150px) {
+    body {
+      --sidebar-w: 64px;
+    }
+  }
+
+  @media (max-width: 860px) {
+    body {
+      padding-bottom: calc(84px + env(safe-area-inset-bottom));
+    }
+
+    .big {
+      font-size: 26px;
+    }
+  }
+
+  @media (pointer: coarse) {
+    input[type=checkbox] {
+      width: 22px;
+      height: 22px;
+      min-width: 22px;
+    }
+  }
+
+  /* Helpers */
+
+  .big.hot,
+  .big.calm {
+    color: var(--text);
+    text-shadow: none;
+  }
+
+  td.total {
+    color: var(--amber);
+    font-weight: 700;
+  }
+
+  .muted {
+    color: var(--muted);
+  }
+
+  .small {
+    font-size: 12px;
+  }
+
+  .row {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+
+  .mono {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @media (max-width: 860px) {
+    .hide-sm {
+      display: none;
+    }
+  }
+}

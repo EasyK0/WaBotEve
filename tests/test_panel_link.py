@@ -1,15 +1,18 @@
 import json
-from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
 import discord
 from aiohttp.test_utils import TestClient, TestServer
+from page_source import STATIC, page_script, page_styles
+from panel_accounts import store_at
 
 from wabot import panel_link
 from wabot.desktop_support import json_bytes
-from wabot.panel import ACTIONS_PER_MINUTE, Panel, create_app, set_user
+from wabot.panel import Panel, create_app
 from wabot.panel_bridge import LINK_TRIES, PanelBridge
+from wabot.panel_core import set_user
+from wabot.panel_routes_site import ACTIONS_PER_MINUTE
 from wabot.repository import Repository
 
 GUILD = "111111111111111111"
@@ -167,9 +170,9 @@ async def panel_client(tmp_path):
         ],
     }
     (tmp_path / "config.json").write_bytes(json_bytes(config))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
-    set_user(tmp_path / "auth.json", "kowal", "long enough password", admin=False)
-    set_user(tmp_path / "auth.json", "mira", "long enough password", admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "kowal", "long enough password", admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "mira", "long enough password", admin=False)
     folder = tmp_path / "panel"
     folder.mkdir()
     panel = Panel(
@@ -535,10 +538,8 @@ async def test_panel_accepts_bugged_and_live_shows_the_notice(tmp_path):
 
 
 def test_page_has_a_separate_confirmed_bug_button_and_translations():
-    static = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
-    script = (static / "app.js").read_text(encoding="utf-8")
-    page = (static / "index.html").read_text(encoding="utf-8")
-    assert "function bugZone(active)" in script and ".sitebug{" in page
+    script = page_script()
+    assert "function bugZone(active)" in script and ".sitebug {" in page_styles()
     assert "if (live.can_bug && active" in script  # only Trusted and higher see it
     # The first click only asks; the action goes out from the Yes button.
     zone = script.split("function bugZone(active)")[1].split("\n}\n")[0]
@@ -546,7 +547,7 @@ def test_page_has_a_separate_confirmed_bug_button_and_translations():
     assert "siteAction" not in before
     assert "siteAction({action: 'bugged'" in after and "setTimeout(closed, 15000)" in after
     for lang in ("ru", "zh"):
-        words = json.loads((static / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
+        words = json.loads((STATIC / "i18n" / f"{lang}.json").read_text(encoding="utf-8"))
         for key in (
             "⚠️ Site bugged",
             "Yes, it is bugged",
@@ -564,7 +565,7 @@ def test_page_has_a_separate_confirmed_bug_button_and_translations():
 
 
 async def test_only_trusted_and_higher_mark_a_site_bugged(tmp_path, monkeypatch):
-    from wabot.panel import ROLE_TABS, load_users, save_users
+    from wabot.panel_core import ROLE_TABS, load_users, save_users
 
     # A role that sees Live but not every tab, like User with Live added: not Trusted.
     real_roles = Panel.roles
@@ -573,9 +574,9 @@ async def test_only_trusted_and_higher_mark_a_site_bugged(tmp_path, monkeypatch)
     )
     client, folder, site_id = await panel_client(tmp_path)
     try:
-        users = load_users(tmp_path / "auth.json")
+        users = load_users(store_at(tmp_path / "auth.json"))
         users["mira"]["role"] = "scout"
-        save_users(tmp_path / "auth.json", users)
+        save_users(store_at(tmp_path / "auth.json"), users)
         await login(client, "boss")
         live = (await (await client.get("/api/overview")).json())["data"]
         assert live["can_bug"] is True  # an admin
@@ -600,4 +601,29 @@ async def test_only_trusted_and_higher_mark_a_site_bugged(tmp_path, monkeypatch)
         await client.close()
     assert Panel.trusted_up((None, ()))
     assert Panel.trusted_up(("trusted+", ROLE_TABS + ("nolink",)))
+
+
+async def test_the_bug_rights_are_worked_out_again_only_after_a_change(tmp_path, monkeypatch):
+    """Every Live overview checks site-bug-rights.json; it reads all accounts only when
+    the panel database changed since the last check (load test 2026-12-18)."""
+    from wabot.panel_core import load_users, save_users
+
+    client, folder, _ = await panel_client(tmp_path)
+    counted = []
+    real = Panel.bug_rights
+    monkeypatch.setattr(Panel, "bug_rights", lambda self: counted.append(1) or real(self))
+    try:
+        await login(client, "boss")
+        for _ in range(3):
+            assert (await client.get("/api/overview")).status == 200
+        assert len(counted) == 1
+        users = load_users(store_at(tmp_path / "auth.json"))
+        users["kowal"]["role"] = "user"
+        save_users(store_at(tmp_path / "auth.json"), users)
+        assert (await client.get("/api/overview")).status == 200
+        assert len(counted) == 2
+        saved = panel_link.read_json(folder / panel_link.BUG_RIGHTS_FILE)
+        assert saved == {"users": ["boss", "mira"]}  # kowal is a User now
+    finally:
+        await client.close()
     assert not Panel.trusted_up(("user", ("kills", "list762", "map")))

@@ -58,8 +58,10 @@ def overview(db: sqlite3.Connection, guild_id: str, now: float) -> dict:
     today = period_start("day", now)
     systems = {}
     for system in SYSTEMS:
+        # "+": through the status index, to the few open sites, not every site this
+        # system ever had (1700 per system in the load test: most of an overview's time).
         site = db.execute(
-            "SELECT * FROM board_sites WHERE guild_id = ? AND system = ? "
+            "SELECT * FROM board_sites WHERE +guild_id = ? AND +system = ? "
             "AND status IN ('open', 'claimed') ORDER BY id DESC LIMIT 1",
             (guild_id, system),
         ).fetchone()
@@ -289,6 +291,86 @@ def recent_kill(packet: dict, kill: dict, system_name: str | None) -> dict:
             }
             for a in kept
         ],
+    }
+
+
+# Kills on the Pochven map (1.29.0): a gang is 3+ kills within 10 minutes or 8+ pilots on one
+# kill. The page uses the same rule for its marks; a shared card is counted here.
+GANG_KILLS = 3
+GANG_WINDOW = 10 * 60
+GANG_PILOTS = 8
+SHARE_MINUTES = (15, 30, 60)
+
+
+def kill_share(kills: list[dict], system: str, minutes: int, now: float) -> dict | None:
+    """What a "share in the map chat" card says about one system; IDs, no names yet."""
+    here = sorted(
+        (
+            k
+            for k in kills
+            if k.get("system") == system
+            and isinstance(k.get("time"), int)
+            and 0 <= now - k["time"] < minutes * 60
+        ),
+        key=lambda k: k["time"],
+        reverse=True,
+    )
+    if not here:
+        return None
+    seen, ships, groups = set(), {}, {}
+    for kill in here:
+        for index, attacker in enumerate(kill.get("party") or []):
+            if not isinstance(attacker, dict):
+                continue
+            who = attacker.get("character") or (kill["id"], index)
+            if who in seen:
+                continue
+            seen.add(who)
+            if attacker.get("ship"):
+                ships[attacker["ship"]] = ships.get(attacker["ship"], 0) + 1
+            group = attacker.get("alliance") or attacker.get("corporation")
+            if group:
+                groups[group] = groups.get(group, 0) + 1
+    pilots = max([len(seen)] + [k.get("attackers") or 0 for k in here])
+    recent = [k for k in here if here[0]["time"] - k["time"] < GANG_WINDOW]
+    top = max(here, key=lambda k: k.get("value") or 0)
+    victim = top.get("victim") or {}
+
+    def most(counts, n):
+        return [[key, count] for key, count in sorted(counts.items(), key=lambda x: -x[1])[:n]]
+
+    return {
+        "system": system,
+        "system_id": here[0].get("system_id"),
+        "gang": len(recent) >= GANG_KILLS
+        or max(k.get("attackers") or 0 for k in here) >= GANG_PILOTS,
+        "kills": len(here),
+        "pilots": pilots,
+        "value": sum(k.get("value") or 0 for k in here),
+        "first": here[-1]["time"],
+        "last": here[0]["time"],
+        "ships": most(ships, 6),
+        "groups": most(groups, 3),
+        "top": {
+            "ship": victim.get("ship"),
+            "victim": victim.get("character"),
+            "group": victim.get("alliance") or victim.get("corporation"),
+            "value": top.get("value"),
+        },
+    }
+
+
+def kill_share_names(card: dict, names: dict) -> dict:
+    """The card with names in place of IDs, as it is kept in the chat."""
+
+    def name(value):
+        return names.get(value) or (f"#{value}" if value else "")
+
+    return {
+        **card,
+        "ships": [[name(i), n] for i, n in card["ships"]],
+        "groups": [[name(i), n] for i, n in card["groups"]],
+        "top": {**card["top"], **{k: name(card["top"][k]) for k in ("ship", "victim", "group")}},
     }
 
 

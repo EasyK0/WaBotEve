@@ -1,0 +1,4 @@
+# Lint tools for CI only: not in the source zip the server installs from.
+package.json export-ignore
+package-lock.json export-ignore
+eslint.config.js export-ignore

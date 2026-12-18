@@ -2,7 +2,56 @@
 
 All notable changes to Wabot. Adding a new version at the top publishes a GitHub release for it.
 
-## [Unreleased]
+## [2.0.0] - 2026-12-18
+
+The rebuild of the web panel's code, done in steps since 1.28.0. The page looks and works the same (checked on 48 screenshots and a click-through against 1.29.0). Nothing to do by hand: install it as usual; going back to 1.29.0 is described in `docs/web-panel.md`.
+
+
+- The panel keeps its own data in one SQLite database, `/var/lib/wabot/panel/panel.sqlite3`: accounts, logins, both chats, map notes, push subscriptions, watchlists, GIF favourites, login blocks, the Ops day counters and the panel settings. A chat message or a changed account now writes one row instead of a whole file.
+- The first start after the update reads `panel-auth.json` and the panel's JSON files into the database, each file once. The files are left as they were and nothing writes them any more, so going back to 1.29.0 finds accounts, logins, chats and settings as they were at the update; editing them afterwards has no effect. When they can be deleted, how to go back to 1.29.0 and how to restore an older full backup is in `docs/web-panel.md`. Nothing to do by hand; `wabot-cli panel-user` and `panel-users` work as before.
+- A damaged chat, map-notes, login-blocks or GIF-favourites file is read from its last good copy (`.bak`), as before.
+- `install.sh` asks for the first admin password only while the panel has no account (it used to look for `panel-auth.json`). When `panel-auth.json` is there but no account could be read from it, or the new panel cannot open its database, the update stops and puts the previous version back instead of making a new `admin`.
+- A database error on the panel's first read of the logins, a chat, the map notes or its settings fails that request instead of keeping an empty state that the next save would write over the stored data.
+- An account change writes only the accounts it changed: `wabot-cli panel-user` at the same moment as a sign-up on the page no longer deletes the new account, and a change to the same account at the same moment is refused with "Try again".
+- A panel database made by a newer version stops the panel with one line saying what to do, and `python -m wabot.panel` refuses to run as root in the `wabot` user's folder.
+- The nightly full backup holds the panel database; how to put it back is in `docs/web-panel.md`.
+- The page's scripts are ES modules: each file imports what it uses from the others, and `index.html` loads `main.js` only. They run in the same order as before, and the page looks and works the same (checked on the 48 screenshots and by clicking through the tabs).
+- The server writes an import map into the page that gives every module the build in its address, so browsers keep the modules until the next update. The page's security policy allows this one inline script by its hash.
+- ESLint checks the page's scripts in CI (`eslint.config.js`, the recommended rules). Its findings are fixed: unused variables and catch parameters, and errors thrown without the error that caused them. Node is still not needed to run the bot or the panel.
+- New decision record: `docs/adr/0004-es-modules-and-import-map.md`.
+- The panel's server code is split by feature: `panel.py` keeps the panel's state, the access checks, the route table and the command line; the handlers of each feature (login, accounts, chat, map, 7.62 list, market, ...) are in their own `panel_routes_*.py` module, shared helpers in `panel_core.py`. Nothing changes for the page or for `python -m wabot.panel` and `wabot-cli panel-user`: the same addresses, answers and headers (checked route by route, on the 48 screenshots and with a load test).
+- The app keeps the panel under a typed aiohttp key (`web.AppKey`); the middleware and the background work read it from there.
+- New decision record: `docs/adr/0005-panel-modules.md`.
+- The page's styles are rewritten in four cascade layers (base, layout, components, tabs) with one file per place: `core/tokens.css` (the colours of both themes), `core/base.css`, `core/layout.css`, `core/components.css` and one file per tab. The 1.21.0 dashboard overrides, `small-phones.css` and the letter-spacing reset are merged into the rules they changed; `!important` is left only for hiding. The page looks the same (checked on the 48 screenshots and element by element in 133 page states).
+- A disabled button no longer lights up when the mouse is over it.
+- New decision record: `docs/adr/0006-css-layers-tokens-and-one-file-per-place.md`, which replaces 0003.
+- The page's modules no longer do anything when they load: each one's start-up (its buttons, its saved settings) is an `init` that `main.js` calls in the same order as before, so the order of the imports no longer matters. A test checks that every module is started once and that none does work at load.
+- The chat, the Pochven map and the chat sounds are each one object (`Chat`, `PochvenMap`, `SoundPlayer`) that keeps their state, instead of variables spread over several files and changed through setters. The page looks and works the same (48 screenshots and a click-through of the chat, sounds, GIFs, map pings, notes, kill marks and windows).
+- New decision record: `docs/adr/0007-start-up-from-main-and-classes-for-state.md`.
+- A tab whose script fails to load or to start no longer leaves a blank page: `main.js` loads each tab's own module on its own (`core/tabs.js`) and runs every start-up step separately, so the login form and the other tabs still work, as with the classic scripts of 1.29.0. The browser console names what failed.
+- The eye in the password boxes darkens again while it is pressed.
+- The Live tab asks for the ranking, the history and the killfeed beside the site board only when they may have changed: at once when the board shows another finished site or after a change of server, "View as" or login, otherwise once a minute (the killfeed every 30 s, like the kill marks on the map). The site board, both chats and the bot status come as often as before, so the chat is as quick as before. An open Live tab sends 47 requests a minute instead of 90; a page in the background still sends only the chat checks.
+- The panel does much less per request: it reads the logged-in account instead of copying all accounts up to nine times (half of its time at 200 open pages), works out who may press Site bugged only after an account or role changed instead of on every Live refresh, finds the open site through the status index instead of reading every site a system ever had, and reads the shared ranking and history once when many pages ask at the same moment.
+- Load test on one core: 200 open Live tabs were at the limit (about 300 requests a second, p95 630 ms); now 400 open tabs, twice the accounts the panel allows, are answered in 3 ms at the 95th percentile, and the server handles 1,200 requests a second.
+- New decision record: `docs/adr/0008-one-panel-process.md`: the panel stays one process, with the measurements and when to look at it again.
+
+## [1.29.0] - 2026-12-18
+
+Kills on the Pochven map.
+
+- Systems with kills from zKillboard get a small mark: how many kills and how long ago. A gang (3+ kills in 10 minutes or 8+ pilots on one kill) shows in amber with the number of pilots and pulses three times. Marks turn grey after 15 minutes and go away after the chosen time.
+- The new Kills button next to "Notes on map" (or the K key) turns it off. Its menu: all kills or only gangs, keep 15/30/60 minutes, pulse, a sound for gangs (off at first), hide our own alliances' fights. Saved per browser.
+- Clicking a system shows its kills: numbers, a time line from the first kill to now, what the attackers fly and who they are, and the kills (a click opens it on the Killboard).
+- Share puts a card about the fight into the map chat, with a short note and the same quick answers as pings. On Discord it shows as a card with links to the map and the battle on zKillboard.
+- Quick answers under map pings and Discord reactions now go both ways: 🚀 on Discord is "On my way" on the site, and the bot reacts for the answers given on the site.
+
+## [1.28.0] - 2026-12-18
+
+Code clean-up, first part. The page looks and works exactly as before (checked on 48 screenshots: every tab, light and dark, desktop and phone).
+
+- The page's one 4,000-line script and 600 lines of styles are split into files: shared code in `core/`, one folder per tab in `tabs/` (map, chat, 7.62 list, ...), each with its scripts and styles.
+- A test fails when a name is defined twice in the page's scripts or a script asks for an element the page does not have.
+- New `docs/architecture.md` (how the bot, the panel and the page fit together) and `docs/adr/` with the first three recorded decisions.
 
 ## [1.27.1] - 2026-12-18
 

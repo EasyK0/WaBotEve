@@ -1,29 +1,26 @@
+import asyncio
 import json
 
 import pytest
 import pytest_asyncio
+from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
-from wabot import panel as panel_module
+from wabot import panel_core, panel_routes_auth
 from wabot.desktop_support import json_bytes
-from wabot.panel import (
-    LOCKOUT_SECONDS,
-    LOGIN_FAILURES,
+from wabot.panel import Panel, allowed_address, create_app
+from wabot.panel_core import (
     REMEMBER_SECONDS,
-    SESSION_SECONDS,
-    Panel,
-    allowed_address,
-    apply_admin,
-    apply_server,
     check_password,
-    create_app,
     hash_password,
     load_users,
-    read_log,
     save_password,
     set_user,
-    settings_view,
 )
+from wabot.panel_routes_auth import LOCKOUT_SECONDS, LOGIN_FAILURES, SESSION_SECONDS
+from wabot.panel_routes_bot import apply_admin, apply_server, read_log, settings_view
+from wabot.panel_store import STORE_NAME, PanelStore
 
 GUILD = "111111111111111111"
 OTHER = "222222222222222222"
@@ -57,7 +54,7 @@ def files(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes(config()))
     (tmp_path / "logs").mkdir()
     (tmp_path / "logs" / "wabot.log").write_text("line one\nline two\n", encoding="utf-8")
-    save_password(tmp_path / "panel-auth.json", "correct horse battery")
+    save_password(store_at(tmp_path / "panel-auth.json"), "correct horse battery")
     return tmp_path
 
 
@@ -147,7 +144,7 @@ async def test_session_without_remember_me_expires_with_the_browser(client):
 
 async def test_remember_me_survives_a_restart_and_renews(files):
     clock = [1000.0]
-    store = files / "panel" / "sessions.json"
+    store = files / "panel" / "sessions.json"  # where 1.29 kept them: no longer written
 
     def make():
         return Panel(
@@ -167,7 +164,9 @@ async def test_remember_me_survives_a_restart_and_renews(files):
     token = response.cookies["wabot_session"].value
     await first.close()
     # Only a hash of the token is stored.
-    assert token not in store.read_text()
+    saved = PanelStore(files / STORE_NAME).sessions()
+    assert saved and all(token not in key for key in saved)
+    assert not store.exists()
 
     # A new panel process, three weeks later: still logged in, and renewed.
     clock[0] += 21 * 24 * 3600
@@ -181,7 +180,7 @@ async def test_remember_me_survives_a_restart_and_renews(files):
     assert (await second.get("/api/me")).status == 200
     await second.post("/api/logout", headers=HEADERS)
     assert (await second.get("/api/me")).status == 401
-    assert json.loads(store.read_text()) == {}
+    assert PanelStore(files / STORE_NAME).sessions() == {}
     await second.close()
 
 
@@ -195,7 +194,7 @@ async def test_wrong_passwords_lock_the_address_out(client, monkeypatch):
     async def no_wait(_):
         return None
 
-    monkeypatch.setattr(panel_module.asyncio, "sleep", no_wait)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
     for _ in range(LOGIN_FAILURES):
         assert (await login(client, "wrong password!")).status == 401
     locked = await login(client)
@@ -346,20 +345,29 @@ def test_apply_helpers_validate_like_the_launcher():
 def test_old_single_password_file_becomes_the_admin_account(tmp_path):
     path = tmp_path / "panel-auth.json"
     path.write_bytes(json_bytes(hash_password("the old password")))
-    users = load_users(path)
+    panel = Panel(
+        config_path=tmp_path / "config.json",
+        log_path=tmp_path / "wabot.log",
+        auth_path=path,
+        control_path=tmp_path / "request",
+        show_status=lambda service: None,
+    )
+    store = panel.store  # 2.0.0: the file is read into the panel database once
+    assert path.exists() and not (tmp_path / "panel-auth.json.migrated").exists()
+    users = load_users(store)
     assert list(users) == ["admin"] and users["admin"]["admin"] is True
     assert check_password(users["admin"], "the old password")
-    set_user(path, "kolega", "a long password")
-    assert load_users(path)["kolega"]["admin"] is False
-    assert check_password(load_users(path)["admin"], "the old password")
+    set_user(store, "kolega", "a long password")
+    assert load_users(store)["kolega"]["admin"] is False
+    assert check_password(load_users(store)["admin"], "the old password")
     with pytest.raises(ValueError, match="login name"):
-        set_user(path, "Bad Name!", "a long password")
+        set_user(store, "Bad Name!", "a long password")
     with pytest.raises(ValueError, match="admin"):
-        set_user(path, "admin", "a long password", admin=False)
+        set_user(store, "admin", "a long password", admin=False)
 
 
 async def test_each_person_logs_in_with_their_own_account(client, files):
-    set_user(files / "panel-auth.json", "kolega", "kolega password 1")
+    set_user(store_at(files / "panel-auth.json"), "kolega", "kolega password 1")
     assert (await login(client, "kolega password 1", "admin")).status == 401
     assert (await login(client, "kolega password 1", "Kolega")).status == 200
     me = await (await client.get("/api/me")).json()
@@ -416,9 +424,9 @@ async def test_wrong_passwords_lock_one_account_from_many_addresses(client, monk
     async def no_wait(_):
         return None
 
-    monkeypatch.setattr(panel_module.asyncio, "sleep", no_wait)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
     client.panel.public = True
-    for number in range(panel_module.USER_LOGIN_FAILURES):
+    for number in range(panel_routes_auth.USER_LOGIN_FAILURES):
         headers = {**HEADERS, "X-Forwarded-For": f"203.0.113.{number}"}
         body = {"username": "admin", "password": "wrong password!"}
         assert (await client.post("/api/login", json=body, headers=headers)).status == 401
@@ -438,7 +446,7 @@ async def test_public_mode_accepts_any_address_with_a_secure_cookie(client):
 
 @pytest.mark.real_scrypt
 def test_passwords_use_the_owasp_scrypt_settings():
-    from wabot.panel import SCRYPT, check_password, hash_password, needs_rehash
+    from wabot.panel_core import SCRYPT, check_password, hash_password, needs_rehash
 
     stored = hash_password("long enough password")
     assert stored["scrypt"]["n"] * stored["scrypt"]["p"] >= 2**17 and SCRYPT["r"] == 8
@@ -450,9 +458,9 @@ def test_passwords_use_the_owasp_scrypt_settings():
 
 async def test_an_old_hash_is_replaced_at_the_next_good_login(tmp_path, monkeypatch):
     auth = tmp_path / "auth.json"
-    monkeypatch.setattr(panel_module, "SCRYPT", {"n": 2**8, "r": 8, "p": 1})
-    set_user(auth, "boss", "long enough password", admin=True)
-    monkeypatch.setattr(panel_module, "SCRYPT", {"n": 2**10, "r": 8, "p": 1})
+    monkeypatch.setattr(panel_core, "SCRYPT", {"n": 2**8, "r": 8, "p": 1})
+    set_user(store_at(auth), "boss", "long enough password", admin=True)
+    monkeypatch.setattr(panel_core, "SCRYPT", {"n": 2**10, "r": 8, "p": 1})
     panel = Panel(
         config_path=tmp_path / "config.json",
         log_path=tmp_path / "wabot.log",
@@ -467,7 +475,7 @@ async def test_an_old_hash_is_replaced_at_the_next_good_login(tmp_path, monkeypa
             headers={"X-Wabot-Panel": "1"},
         )
         assert response.status == 200
-    assert load_users(auth)["boss"]["scrypt"]["n"] == 2**10
+    assert load_users(store_at(auth))["boss"]["scrypt"]["n"] == 2**10
 
 
 async def test_a_stranger_cannot_set_the_site_address(tmp_path, monkeypatch):
@@ -487,3 +495,21 @@ async def test_a_stranger_cannot_set_the_site_address(tmp_path, monkeypatch):
     async with TestClient(TestServer(create_app(panel))) as client:
         await client.get("/api/me", headers={"Host": "evil.example"})
     assert panel.public_base == "https://site.example"
+
+
+async def test_the_app_keeps_its_panel_under_a_typed_key(tmp_path):
+    """The middlewares and the background work find the panel through an AppKey."""
+    panel = Panel(
+        config_path=tmp_path / "config.json",
+        log_path=tmp_path / "wabot.log",
+        auth_path=tmp_path / "auth.json",
+        control_path=tmp_path / "request",
+        show_status=lambda service: None,
+    )
+    app = create_app(panel)
+    assert app[panel_core.PANEL] is panel
+    assert all(isinstance(key, web.AppKey) for key in app)  # no string keys
+    async with TestClient(TestServer(app)) as client:
+        response = await client.get("/api/me")
+        assert response.status == 401
+        assert response.headers["X-Frame-Options"] == "DENY"

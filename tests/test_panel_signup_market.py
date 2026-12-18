@@ -3,12 +3,14 @@ from decimal import Decimal
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
 from wabot.item_catalog import CatalogItem, ItemCatalog
 from wabot.market_config import MarketSettings
 from wabot.market_esi import FetchedOrders, HistoryDay
-from wabot.panel import Panel, create_app, load_users, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import load_users, set_user
 from wabot.panel_market import MarketWatch
 
 HEADERS = {"X-Wabot-Panel": "1"}
@@ -72,7 +74,7 @@ def catalog():
 @pytest.fixture
 async def client(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": [], "servers": []}))
-    set_user(tmp_path / "auth.json", "admin", "admin password 1", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "admin", "admin password 1", admin=True)
     watch = MarketWatch(
         MarketSettings.from_config(None, environ={}),
         tmp_path / "watchlists.json",
@@ -106,7 +108,7 @@ async def test_new_accounts_wait_for_admin_approval(client):
     body = {"username": "pilot", "password": "pilot password 1"}
     created = await post(client, "/api/register", body)
     assert (await created.json())["pending"] is True
-    assert load_users(client.tmp / "auth.json")["pilot"]["pending"] is True
+    assert load_users(store_at(client.tmp / "auth.json"))["pilot"]["pending"] is True
     assert (await post(client, "/api/register", body)).status == 409
     waiting = await post(
         client, "/api/login", {"username": "pilot", "password": "pilot password 1"}
@@ -161,8 +163,7 @@ async def test_sign_up_modes_code_open_and_off(client):
         {"username": "a4", "password": "0123456789", "code": "pochven-2026"},
     )
     assert fourth.status == 429
-    options = client.tmp / "options.json"
-    options.write_text('{"signup": "off"}')
+    store_at(client.tmp / "auth.json").save_document("options", {"signup": "off"})
     closed = await client.post(
         "/api/register",
         json={"username": "a4", "password": "0123456789"},
@@ -172,7 +173,7 @@ async def test_sign_up_modes_code_open_and_off(client):
 
 
 async def test_each_account_has_its_own_watchlist_and_period(client):
-    set_user(client.tmp / "auth.json", "pilot", "pilot password 1")
+    set_user(store_at(client.tmp / "auth.json"), "pilot", "pilot password 1")
     await post(client, "/api/login", {"username": "pilot", "password": "pilot password 1"})
     found = await (await client.get("/api/items?q=data")).json()
     assert found["items"] == [{"type_id": 1, "name": "Datacaster"}]  # blueprints are not traded

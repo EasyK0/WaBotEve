@@ -7,7 +7,7 @@ the same client, scope (Jita 4-4 and Perimeter) and taxes as the bot's report.
 
 from __future__ import annotations
 
-import json
+import sqlite3
 import threading
 import time
 from dataclasses import dataclass, field
@@ -15,12 +15,12 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
 
-from wabot.desktop_support import atomic_write
 from wabot.item_catalog import ItemCatalog
 from wabot.market_analysis import analyze
 from wabot.market_config import MarketSettings
 from wabot.market_esi import ESIClient
 from wabot.market_report import analyze_orders, group_orders
+from wabot.panel_store import STORE_NAME, PanelStore
 
 WINDOWS = (7, 14, 30, 90, 180, 365)
 DEFAULT_WINDOW = 30
@@ -60,12 +60,15 @@ def _number(value: Decimal | None) -> float | None:
 @dataclass
 class MarketWatch:
     settings: MarketSettings
+    # watchlists.json before 2.0.0: the lists are now in the panel database in the same
+    # folder, where CCP's item list (eve-items.json.gz) stays a file.
     store_path: Path
     catalog: ItemCatalog | None = None
     esi: ESIClient | None = None
     clock: object = time.time
     _orders: dict = field(default_factory=dict)
     _history: dict = field(default_factory=dict)
+    _store: PanelStore | None = field(default=None, repr=False)
 
     # Items and lists
 
@@ -98,12 +101,21 @@ class MarketWatch:
         item = self._catalog().by_id.get(type_id)
         return item.name if item else f"Type {type_id}"
 
-    def _all(self) -> dict:
+    def _all(self, quiet: bool = True) -> dict:
+        """Every account's list. A database error is {} only to look at (quiet), else
+        raised, so a save never writes one list over everyone's."""
         try:
-            data = json.loads(self.store_path.read_text(encoding="utf-8"))
-        except (OSError, ValueError):
+            data = self._lists().document("watchlists", self.store_path)
+        except sqlite3.Error:
+            if not quiet:
+                raise
             return {}
         return data if isinstance(data, dict) else {}
+
+    def _lists(self) -> PanelStore:
+        if self._store is None:
+            self._store = PanelStore(self.store_path.with_name(STORE_NAME))
+        return self._store
 
     def watchlist(self, user: str) -> dict:
         entry = self._all().get(user)
@@ -134,25 +146,23 @@ class MarketWatch:
             if item is None or not item.marketable:
                 raise ValueError(f"Item {type_id} cannot be traded on the market.")
         with STORE_LOCK:  # two people saving at once both keep their list (audit B7)
-            data = self._all()
+            data = self._all(quiet=False)
             data[user] = {"items": unique, "window": window}
-            # atomic_write's mkstemp file is 0600 already; a umask is process-wide and
-            # changed it for every other thread (audit 4).
-            atomic_write(self.store_path, json.dumps(data).encode())
+            self._lists().save_document("watchlists", data)
         return self.watchlist(user)
 
     def rename(self, old: str, new: str) -> None:
         with STORE_LOCK:
-            data = self._all()
+            data = self._all(quiet=False)
             if old in data:
                 data[new] = data.pop(old)
-                atomic_write(self.store_path, json.dumps(data).encode())
+                self._lists().save_document("watchlists", data)
 
     def forget(self, user: str) -> None:
         with STORE_LOCK:
-            data = self._all()
+            data = self._all(quiet=False)
             if data.pop(user, None) is not None:
-                atomic_write(self.store_path, json.dumps(data).encode())
+                self._lists().save_document("watchlists", data)
 
     # Prices
 
