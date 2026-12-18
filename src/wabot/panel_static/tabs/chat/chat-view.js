@@ -86,9 +86,10 @@ function renderChat(data) {
       quote.onclick = () => { const target = list.querySelector('[data-id="' + m.reply.id + '"]'); if (target) { target.scrollIntoView({block: 'center', behavior: 'smooth'}); target.classList.add('flash'); setTimeout(() => target.classList.remove('flash'), 1300); } };
       row.append(quote);
     }
-    if (m.ping) row.append(pingView(m.ping));
+    if (m.kill) row.append(mkChatCard(m.kill, m.text));
+    else if (m.ping) row.append(pingView(m.ping));
     if (m.ping && chatRoom === 'map') { const a = answersView(m, data.muted); if (a) row.append(a); }
-    if (m.text) row.append(bodyWithMentions(m.text));
+    if (m.text && !m.kill) row.append(bodyWithMentions(m.text));
     else if (m.image_gone) row.append(el('div', {class: 'body gone', text: 'Photo removed after 30 days'}));
     if (m.image) {
       const img = el('img', {src: m.image, alt: 'Photo from ' + m.name, loading: 'lazy'});

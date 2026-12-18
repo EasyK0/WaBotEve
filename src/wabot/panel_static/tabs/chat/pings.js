@@ -24,6 +24,7 @@ const PINGS = {
   reship: {e: '🔧', label: 'Reship', sev: 'amber', general: true},
   standdown: {e: '🛑', label: 'Stand down', sev: 'ok', general: true},
   pingfc: {e: '⭐', label: 'FC ping', sev: 'amber', general: true},
+  zkill: {e: '⚔️', label: 'Kills', sev: 'amber', shared: true},  // a card from Share on the map (1.29.0)
 };
 // Quick answers under a ping (2026-12-02): one per person, the same again takes it back.
 // The server says which answers fit each ping (Sending scout under Need a scout…).
@@ -83,6 +84,7 @@ function pingView(ping) {
 }
 (function buildPings() {
   for (const [kind, def] of Object.entries(PINGS)) {
+    if (def.shared) continue;
     const b = el('button', {type: 'button', style: '--k:' + SEV_COLOURS[def.sev], 'data-ping': kind},
       el('span', {class: 'e', text: def.e}), el('span', {text: def.label}));
     b.onclick = () => sendPing(kind);
@@ -154,7 +156,7 @@ function openPingMenu(system, clientX, clientY, gate) {
   const grid = el('div', {class: 'pinggrid'});
   const send = (kind, at) => { sendPing(kind, {system, gate: at, count: parseInt(count.value, 10)}); closePingMenu(); };
   for (const [kind, def] of Object.entries(PINGS)) {
-    if (def.general || (gate && !GATE_PINGS.has(kind))) continue;
+    if (def.general || def.shared || (gate && !GATE_PINGS.has(kind))) continue;
     const b = el('button', {type: 'button', style: '--k:' + SEV_COLOURS[def.sev]}, el('span', {class: 'e', text: def.e}), el('span', {text: def.label}));
     b.onclick = () => {
       if (gate || !GATE_PINGS.has(kind)) { send(kind, gate); return; }
