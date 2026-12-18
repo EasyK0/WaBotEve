@@ -5,8 +5,12 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 ## [Unreleased]
 
 - The panel keeps its own data in one SQLite database, `/var/lib/wabot/panel/panel.sqlite3`: accounts, logins, both chats, map notes, push subscriptions, watchlists, GIF favourites, login blocks, the Ops day counters and the panel settings. A chat message or a changed account now writes one row instead of a whole file.
-- The first start after the update moves `panel-auth.json` and the panel's JSON files into the database and keeps each old file next to it as `*.migrated`. Nothing to do by hand; `wabot-cli panel-user` and `panel-users` work as before.
-- `install.sh` asks for the first admin password only while the panel has no account (it used to look for `panel-auth.json`).
+- The first start after the update reads `panel-auth.json` and the panel's JSON files into the database, each file once. The files are left as they were and nothing writes them any more, so going back to 1.29.0 finds accounts, logins, chats and settings as they were at the update; editing them afterwards has no effect. When they can be deleted, how to go back to 1.29.0 and how to restore an older full backup is in `docs/web-panel.md`. Nothing to do by hand; `wabot-cli panel-user` and `panel-users` work as before.
+- A damaged chat, map-notes, login-blocks or GIF-favourites file is read from its last good copy (`.bak`), as before.
+- `install.sh` asks for the first admin password only while the panel has no account (it used to look for `panel-auth.json`). When `panel-auth.json` is there but no account could be read from it, or the new panel cannot open its database, the update stops and puts the previous version back instead of making a new `admin`.
+- A database error on the panel's first read of the logins, a chat, the map notes or its settings fails that request instead of keeping an empty state that the next save would write over the stored data.
+- An account change writes only the accounts it changed: `wabot-cli panel-user` at the same moment as a sign-up on the page no longer deletes the new account, and a change to the same account at the same moment is refused with "Try again".
+- A panel database made by a newer version stops the panel with one line saying what to do, and `python -m wabot.panel` refuses to run as root in the `wabot` user's folder.
 - The nightly full backup holds the panel database; how to put it back is in `docs/web-panel.md`.
 - The page's scripts are ES modules: each file imports what it uses from the others, and `index.html` loads `main.js` only. They run in the same order as before, and the page looks and works the same (checked on the 48 screenshots and by clicking through the tabs).
 - The server writes an import map into the page that gives every module the build in its address, so browsers keep the modules until the next update. The page's security policy allows this one inline script by its hash.

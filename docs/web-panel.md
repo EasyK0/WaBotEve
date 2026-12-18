@@ -88,12 +88,43 @@ Saved settings take effect after a restart; the panel offers one right after sav
 
 ## Update
 
-Copy a new `WaBotEve-src.zip` and `install.sh` to `/root/` and run `bash /root/install.sh` without a package. Settings, token, database and the panel accounts stay as they are (the update to 1.30.0 moves the accounts from `panel-auth.json` into the panel database).
+Copy a new `WaBotEve-src.zip` and `install.sh` to `/root/` and run `bash /root/install.sh` without a package. Settings, token, database and the panel accounts stay as they are (the update to 2.0.0 reads the accounts from `panel-auth.json` into the panel database, see below).
 
 - The new code is prepared while the bot still runs; the bot and the panel stop only for the swap. The previous code stays in `/opt/wabot/app.old` and `venv.old` until the bot has started on the new one. If anything fails before that (a failed check, Ctrl+C, a dropped SSH connection), the previous code is put back and whatever was running starts again. A swap cut off by a power loss is put back by the next run.
 - A bot you stopped yourself (`systemctl stop wabot`) stays stopped after an update; start it with `wabot-cli sync && systemctl start wabot`.
 - After a crash or a Discord or DNS outage the bot is started again once a minute, for as long as it takes.
 - `wabot-cli` reads only `DISCORD_TOKEN`, `LOG_LEVEL`, `BACKUP_DIR` and `OFFSITE_BACKUP_DIR` from `/etc/wabot/wabot.env`, as plain values (the file is never run as a script). The installer accepts a token of letters, digits, `.`, `_` and `-` only.
+
+### The update to 2.0.0: the panel database
+
+Since 2.0.0 the panel keeps its own data in `/var/lib/wabot/panel/panel.sqlite3`. Nothing has to be done by hand:
+
+- The first time the new panel needs something, it reads the file older versions kept it in: `/etc/wabot/bot/panel-auth.json` (accounts; `install.sh` reads it while listing the accounts), and in `/var/lib/wabot/panel/` `sessions.json`, `chat.json`, `map-chat.json`, `map-notes.json`, `options.json`, `login-blocks.json`, `gif-favourites.json`, `push.json`, `watchlists.json` and `ops-stats.json`. A damaged chat, map-notes, login-blocks or GIF-favourites file is read from its last good copy (`.bak`), as 1.29.0 did.
+- Each file is read once. The database records which files it read (table `imports`), so a file is not read again, also when its part of the database is empty later (every login ended, say).
+- The files are only read, never changed, renamed or deleted, and nothing writes them any more. After the update they are a frozen copy of the panel as it was at the update: editing them has no effect. They are kept so that a downgrade to 1.29.0 still works.
+- When `panel-auth.json` is there but no account could be read from it (a damaged file), `install.sh` stops and puts the previous version back instead of making a new `admin` account: repair the file or take it from a full backup and run `install.sh` again; if those accounts are not needed any more, move the file away first. The update also stops when the new panel cannot open its database.
+- The old files can be deleted once you are sure you will not go back to 1.29.0 and a full backup was made on 2.0.0 (`wabot-fullbackup`): `/etc/wabot/bot/panel-auth.json` and in `/var/lib/wabot/panel/` the files listed above with their `.bak` copies. Keep `push-vapid.pem` and the other files. Without `panel-auth.json`, a downgrade asks for a new admin password.
+- A panel that stops with "The panel database … has version N, made by a newer WaBotEve" was started on a database of a newer version (after going back to older code). Install the newer version again. To stay on the older version, stop the panel and put back the `panel.sqlite3` of a full backup made before the newer version was installed (what changed since is lost), or, for 1.29.0, follow the downgrade below. `python -m wabot.panel` refuses to run as root where the folder belongs to the `wabot` user (files root makes there the panel service could not open); use `wabot-cli`.
+
+### Downgrade to 1.29.0
+
+1. Put the `WaBotEve-src.zip` and `install.sh` of 1.29.0 in `/root/` and run `bash /root/install.sh`.
+2. 1.29.0 reads the old files, so accounts, logins, chats, map notes and panel settings are back as they were when 2.0.0 was installed. What changed on 2.0.0 is not there (new accounts and passwords, chat messages, notes, settings). `panel.sqlite3` stays as it is; 1.29.0 does not use it.
+3. Back to 2.0.0 later: install it as usual. It goes on from `panel.sqlite3` as it was before the downgrade and does not read the files again, so what changed under 1.29.0 is not taken over. To take the 1.29.0 state instead, run `systemctl stop wabot-panel && mkdir -p /root/panel-db-old && mv /var/lib/wabot/panel/panel.sqlite3* /root/panel-db-old/` before installing 2.0.0: the files are then read in again, as at the first update.
+
+### A full backup from before 2.0.0 on a 2.0.0 server
+
+An archive of 1.29.0 or older has the panel's JSON files and no `panel.sqlite3`. The panel reads the files only into a database that has not read them yet, so the current database is moved aside first:
+
+```
+systemctl stop wabot-panel wabot
+mkdir -p /root/panel-db-old && mv /var/lib/wabot/panel/panel.sqlite3* /root/panel-db-old/
+tar -xzf FILE -C /
+wabot-cli restore /bot.sqlite3
+systemctl start wabot-panel wabot
+```
+
+The new database reads the restored files at the first start. An archive made on 2.0.0 is restored as described under `wabot-fullbackup` below: its `panel.sqlite3` already knows the files it read, so the old files in it are not read again.
 
 ## Files and commands
 
@@ -104,7 +135,7 @@ Copy a new `WaBotEve-src.zip` and `install.sh` to `/root/` and run `bash /root/i
 | `/etc/wabot/bot/config.json` | settings (edited by the panel) |
 | `/etc/wabot/panel-domain` | public panel address (absent = Tailscale only) |
 | `/var/lib/wabot/panel/audit.log` | panel activity log |
-| `/var/lib/wabot/panel/panel.sqlite3` | the panel's own database: accounts (password hashes), logins, chats, map notes, push subscriptions, watchlists, panel settings (mode 600). The JSON files older versions kept there and `/etc/wabot/bot/panel-auth.json` are moved in at the first start and kept as `*.migrated` |
+| `/var/lib/wabot/panel/panel.sqlite3` | the panel's own database: accounts (password hashes), logins, chats, map notes, push subscriptions, watchlists, panel settings (mode 600). The JSON files older versions kept there and `/etc/wabot/bot/panel-auth.json` are read in once and left as they were (see the update to 2.0.0) |
 | `/var/lib/wabot/bot.sqlite3` | database; `logs/` and `backups/` next to it |
 | `/var/backups/wabot/` | full copy every night (database, panel files, settings, token), root only, newest 14 |
 
