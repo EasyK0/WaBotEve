@@ -46,6 +46,7 @@ from wabot.desktop_support import (
 from wabot.panel_names import NameCache
 from wabot.panel_ops import Ops
 from wabot.panel_push import PUSH_PINGS, PushCenter, endpoint_ok, keys_ok
+from wabot.panel_store import STORE_NAME, PanelStore, import_json
 from wabot.roster_watch import (
     AUTO_ADD_KILLS,
     LIKELY_KILLS,
@@ -751,6 +752,8 @@ class Panel:
     _bug_rights_saved: list | None = field(default=None, repr=False)
     map_chat_path: Path | None = None
     _chats: dict = field(default_factory=dict)
+    _chat_saved: dict = field(default_factory=dict)  # room -> {id: JSON text in the database}
+    _store: PanelStore | None = field(default=None, repr=False)
     chat_seen: dict = field(default_factory=dict)  # room -> {login: (seen at, shown name)}
     _map: dict | None = None
     avatar_times: dict = field(default_factory=dict)  # login -> recent avatar changes
@@ -767,38 +770,54 @@ class Panel:
     gif_cache: dict = field(default_factory=dict)  # (words, page) -> (time, answer)
     ops: Ops | None = field(default=None, repr=False)  # admin Ops dashboard, made by create_app
 
-    # Sessions and login. Only a hash of each token is kept, in memory and in
-    # `sessions.json`, so logins survive a panel restart or update.
+    # The panel's own database (1.30.0, ADR 0002): data/panel/panel.sqlite3, next to the
+    # chat file the older versions wrote. Without a data folder it lives in memory.
+
+    @property
+    def store(self) -> PanelStore:
+        if self._store is None:
+            folder = next(
+                (p.parent for p in (self.chat_path, self.map_chat_path, self.sessions_path) if p),
+                None,
+            )
+            self._store = PanelStore(folder / STORE_NAME if folder else None)
+        return self._store
+
+    # Sessions and login. Only a hash of each token is kept, in memory and in the
+    # database, so logins survive a panel restart or update.
 
     def _sessions(self) -> dict:
         if not self._sessions_loaded:
             self._sessions_loaded = True
-            if self.sessions_path is not None:
-                try:
-                    data = json.loads(self.sessions_path.read_text(encoding="utf-8"))
-                    now = self.clock()
-                    for key, value in data.items():
+            now = self.clock()
+            try:
+                stored = self.store.sessions()
+            except sqlite3.Error as exc:
+                LOG.warning("Logins not read: %s", exc)
+                stored = {}
+            self.sessions.update((key, value) for key, value in stored.items() if value[1] > now)
+            data, imported = import_json(self.sessions_path)  # sessions.json before 1.30.0
+            if isinstance(data, dict):
+                for key, value in data.items():
+                    try:
                         name, expires, remember = value
                         if isinstance(name, str) and float(expires) > now:
-                            self.sessions[key] = (name, float(expires), bool(remember))
-                except (OSError, ValueError, TypeError, AttributeError):
-                    pass
+                            self.sessions.setdefault(key, (name, float(expires), bool(remember)))
+                    except (ValueError, TypeError):
+                        pass
+                self._save_sessions()
+                imported()
         return self.sessions
 
     def _save_sessions(self) -> None:
-        if self.sessions_path is None:
-            return
         now = self.clock()
         for key, (_, expires, _) in list(self.sessions.items()):
             if expires < now:
                 del self.sessions[key]
         try:
-            atomic_write(
-                self.sessions_path,
-                json.dumps({key: list(value) for key, value in self.sessions.items()}).encode(),
-            )
-        except OSError:
-            pass
+            self.store.save_sessions(self.sessions, now)
+        except sqlite3.Error as exc:
+            LOG.warning("Logins not saved: %s", exc)
 
     @staticmethod
     def _key(token: str) -> str:
@@ -2915,10 +2934,22 @@ class Panel:
         return self.map_chat_path if room == "map" else self.chat_path
 
     def chat(self, room: str = "live") -> dict:
-        """{"version", "next_id", "messages"}; read once from its file, then kept here."""
+        """{"version", "next_id", "messages"}; read once from the database, then kept here.
+        A chat file of an older version is moved into the database the first time."""
         if room not in self._chats:
             path = self._chat_file(room)
-            data = panel_link.read_json(path) if path else {}
+            try:
+                stored = self.store.chat(room)
+            except sqlite3.Error as exc:
+                LOG.warning("%s chat not read: %s", room, exc)
+                stored = None
+            if stored is not None:
+                self._chats[room] = stored
+                self._chat_saved[room] = {
+                    m["id"]: json.dumps(m, ensure_ascii=False) for m in stored["messages"]
+                }
+                return stored
+            data = panel_link.read_json(path) if path and path.exists() else {}
             messages = [
                 m
                 for m in data.get("messages") or []
@@ -2933,6 +2964,11 @@ class Panel:
                 "next_id": next_id if type(next_id) is int and next_id > last else last + 1,
                 "messages": messages[-CHAT_KEEP:],
             }
+            if data:
+                self._save_chat_rows(room)
+                if room in self._chat_saved:  # in the database now: the file is set aside
+                    _, imported = import_json(path)
+                    imported()
         return self._chats[room]
 
     @property
@@ -2984,13 +3020,16 @@ class Panel:
             self._prune_chat_images(room)
         except OSError:
             pass
-        path = self._chat_file(room)
-        if path is not None:
-            try:
-                path.parent.mkdir(parents=True, exist_ok=True)
-                panel_link.save_kept(path, json.dumps(chat, ensure_ascii=False).encode())
-            except OSError as exc:
-                LOG.warning("%s chat not saved: %s", room, exc)
+        self._save_chat_rows(room)
+
+    def _save_chat_rows(self, room: str) -> None:
+        saved = self._chat_saved.get(room, {})
+        try:
+            self.store.save_chat(room, self.chat(room), saved)
+        except (sqlite3.Error, OSError) as exc:
+            LOG.warning("%s chat not saved: %s", room, exc)
+            return
+        self._chat_saved[room] = saved
 
     def chat_muted(self, name: str) -> bool:
         try:

@@ -17,6 +17,7 @@ from wabot.panel import (
     save_users,
 )
 from wabot.panel_push import PUSH_FILE, REFUSALS_BEFORE_GONE, PushCenter
+from wabot.panel_store import STORE_NAME, PanelStore
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PHONE = "https://fcm.googleapis.com/fcm/send/p" + "a" * 40
@@ -101,16 +102,16 @@ async def test_an_edit_changes_who_is_mentioned_and_a_rename_moves_it(tmp_path, 
         sent = await (await client.post("/api/chat", json={"text": "hi"}, headers=HEADERS)).json()
         message_id = sent["messages"][-1]["id"]
         await client.put(f"/api/chat/{message_id}", json={"text": "hi @bob"}, headers=HEADERS)
-        stored = json.loads((tmp_path / "panel" / "chat.json").read_text())["messages"][-1]
+        stored = PanelStore(tmp_path / "panel" / STORE_NAME).chat("live")["messages"][-1]
         assert stored["mentions"] == ["bob"]
         rename = await client.put(
             "/api/users/bob/name", json={"username": "bobby"}, headers=HEADERS
         )
         assert rename.status == 200
-        stored = json.loads((tmp_path / "panel" / "chat.json").read_text())["messages"][-1]
+        stored = PanelStore(tmp_path / "panel" / STORE_NAME).chat("live")["messages"][-1]
         assert stored["mentions"] == ["bobby"]
         await client.put(f"/api/chat/{message_id}", json={"text": "hi all"}, headers=HEADERS)
-        stored = json.loads((tmp_path / "panel" / "chat.json").read_text())["messages"][-1]
+        stored = PanelStore(tmp_path / "panel" / STORE_NAME).chat("live")["messages"][-1]
         assert "mentions" not in stored
     finally:
         await client.close()

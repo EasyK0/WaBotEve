@@ -488,10 +488,21 @@ target.close()
 source.close()' /var/lib/wabot/bot.sqlite3 "$tmp/bot.sqlite3"
   db=(-C "$tmp" bot.sqlite3)
 fi
+if [ -f /var/lib/wabot/panel/panel.sqlite3 ]; then
+  # The panel's own database (1.30.0): logins and chats, copied the same way.
+  python3 -c 'import sqlite3, sys
+source = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
+target = sqlite3.connect(sys.argv[2])
+source.backup(target)
+target.close()
+source.close()' /var/lib/wabot/panel/panel.sqlite3 "$tmp/panel.sqlite3"
+  db+=(-C "$tmp" panel.sqlite3)
+fi
 name="$dest/wabot-full-$(date -u +%Y%m%d-%H%M%S).tar.gz"
 # Chat photos are left out: up to 2 GB, and they are removed after 30 days anyway.
 tar -czf "$name.part" --exclude=var/lib/wabot/panel/chat-images \
-  --exclude=var/lib/wabot/panel/map-chat-images -C / etc/wabot var/lib/wabot/panel "${db[@]}"
+  --exclude=var/lib/wabot/panel/map-chat-images --exclude='var/lib/wabot/panel/panel.sqlite3*' \
+  -C / etc/wabot var/lib/wabot/panel "${db[@]}"
 mv "$name.part" "$name"
 ls -1t "$dest"/wabot-full-*.tar.gz | tail -n +15 | xargs -r rm -f --
 echo "$name"
