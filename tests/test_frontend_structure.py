@@ -7,10 +7,10 @@ has fails only when that code runs.
 
 import re
 from collections import Counter
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from pathlib import Path
 
-from page_source import imports, script_names
+from page_source import imports, script_names, style_names
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
 TOP_LEVEL = re.compile(
@@ -67,3 +67,26 @@ def test_the_modules_run_in_the_order_of_the_load_chain():
         first = re.search(r"^import\b.*", (STATIC / name).read_text(encoding="utf-8"), re.M)
         # The first import is one of nothing but the order.
         assert first[0].startswith(f"import '/{before}';"), name
+
+
+def test_every_style_file_is_linked_and_in_a_cascade_layer():
+    # ADR 0005: the layer order is declared once, in the first file the page loads. A rule
+    # outside any layer would win over all of them; !important is kept for hiding only.
+    names = style_names()
+    files = [p.relative_to(STATIC).as_posix() for p in STATIC.rglob("*.css")]
+    assert sorted(names) == sorted(f for f in files if not f.startswith("ops/"))
+    assert names[0] == "core/tokens.css"
+    order = "@layer base, layout, components, tabs;"
+    important = []
+    for name in names:
+        text = (STATIC / name).read_text(encoding="utf-8")
+        important += [line.strip() for line in text.splitlines() if "!important" in line]
+        text = re.sub(r"/\*.*?\*/", "", text, flags=re.S).strip()
+        if name == names[0]:
+            text = text.removeprefix(order).strip()
+        assert order not in text, name
+        # The whole file is one layer block: its brace closes at the end of the file.
+        assert re.match(r"@layer (base|layout|components|tabs) \{", text), name
+        depth = list(accumulate(1 if c == "{" else -1 for c in text if c in "{}"))
+        assert depth[-1] == 0 and 0 not in depth[:-1], name
+    assert sorted(important) == [*["display: none !important;"] * 3, "height: auto !important;"]

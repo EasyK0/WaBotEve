@@ -537,7 +537,7 @@ async def test_panel_accepts_bugged_and_live_shows_the_notice(tmp_path):
 
 def test_page_has_a_separate_confirmed_bug_button_and_translations():
     script = page_script()
-    assert "function bugZone(active)" in script and ".sitebug{" in page_styles()
+    assert "function bugZone(active)" in script and ".sitebug {" in page_styles()
     assert "if (live.can_bug && active" in script  # only Trusted and higher see it
     # The first click only asks; the action goes out from the Yes button.
     zone = script.split("function bugZone(active)")[1].split("\n}\n")[0]

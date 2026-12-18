@@ -1,0 +1,76 @@
+/* My watchlist: one card per item with its price line. */
+
+@layer tabs {
+  /* Watchlist */
+
+  .witem {
+    border: 1px solid var(--line);
+    background: var(--card2);
+    padding: 14px;
+    position: relative;
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+
+  .witem:before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 3px;
+    background: var(--v, var(--dim));
+  }
+
+  .witem h3 {
+    margin: 0 30px 2px 0;
+    font-size: 15px;
+  }
+
+  .witem .x {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: none;
+    border: 0;
+    color: var(--muted);
+    font-size: 18px;
+    cursor: pointer;
+  }
+
+  .witem dl {
+    grid-template-columns: max-content 1fr max-content 1fr;
+    font-size: 12.5px;
+  }
+
+  .spark {
+    width: 100%;
+    height: 46px;
+    margin-top: 10px;
+    display: block;
+  }
+
+  .posbar {
+    height: 6px;
+    background: var(--raised);
+    margin-top: 10px;
+    position: relative;
+  }
+
+  .posbar i {
+    position: absolute;
+    top: -3px;
+    width: 3px;
+    height: 12px;
+    background: var(--v);
+  }
+
+  .witem dd {
+    white-space: nowrap;
+  }
+
+  @media (max-width: 480px) {
+    .witem dl {
+      grid-template-columns: max-content 1fr;
+    }
+  }
+}
