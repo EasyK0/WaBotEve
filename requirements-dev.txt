@@ -1,5 +1,5 @@
 -r requirements.txt
-pytest==9.1.1
+pytest==9.2.0
 pytest-asyncio==1.4.0
 ruff==0.16.8
 colorama==0.4.6
