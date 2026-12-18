@@ -391,6 +391,12 @@ def kill_side(kill: dict, alliances: set, pilots: set = frozenset()) -> str | No
 
 # ISK killed and lost by the 7.62 alliances, anywhere in EVE (2.1.0): the bot sums every
 # killmail into its EVE day (UTC), the panel adds the days up.
+# Alliances with their own killboard button next to 7.62, the same stats (Dawid, 2026-12-18):
+# view key -> (button label, alliance IDs). Their stats are kept under state["isk_<key>"].
+ISK_GROUPS = {
+    "iseeu": ("ISEEU", (99012403,)),  # Observatory Great Bear
+    "ark": ("ARK", (99014628,)),  # Texas.
+}
 # An empty pod is worth about 10k ISK; a pod counts only with implants in it, as Dawid asked.
 POD_TYPES = {670, 33328}
 POD_MIN_VALUE = 10_000
@@ -538,12 +544,12 @@ def isk_summary(store, now: float, month: str | None = None) -> dict:
     }
 
 
-def isk_store(db: sqlite3.Connection) -> dict:
+def isk_store(db: sqlite3.Connection, key: str = "isk762") -> dict:
     row = db.execute("SELECT payload FROM pvp_state WHERE id = 1").fetchone()
     if row is None:
         return {}
     try:
-        store = json.loads(row["payload"]).get("isk762") or {}
+        store = json.loads(row["payload"]).get(key) or {}
     except (ValueError, AttributeError):
         return {}
     return store if isinstance(store, dict) else {}

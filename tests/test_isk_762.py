@@ -89,6 +89,7 @@ class HistoryFeed(Feed):
 
 async def test_bot_loads_history_and_counts_live(monitor):  # noqa: F811
     monitor.isk_alliances = {OURS, OTHER}
+    monitor.isk_fixed = {}
     old = killmail(50, age=10 * DAY)  # 11 Sep, before the bot started counting
     both = killmail(51, victim_alliance=OTHER, attackers=(OURS,), age=12 * DAY)
     page = [killmail(1000 + n, age=3 * DAY) for n in range(200)]
@@ -124,6 +125,7 @@ def test_panel_reads_the_bot_state(tmp_path):
 
 async def test_history_goes_newest_month_first_and_shows_progress(monitor):  # noqa: F811
     monitor.feed = HistoryFeed([], {})
+    monitor.isk_fixed = {}
     monitor.state = await monitor.repository.load_pvp_state()
     monitor.state["isk762"] = {
         "live_from": int(NOW),
@@ -137,3 +139,22 @@ async def test_history_goes_newest_month_first_and_shows_progress(monitor):  # n
     await monitor.run_once()
     assert [m for _, m, _ in monitor.feed.asked] == ["2026-09", "2026-08"]
     assert isk_summary(monitor.state["isk762"], NOW)["loading"] == ["2025-09"]
+
+
+async def test_iseeu_and_ark_have_their_own_stats(monitor):  # noqa: F811
+    iseeu, ark = 99012403, 99014628
+    assert {k: v[1] for k, v in panel_data.ISK_GROUPS.items()} == {"iseeu": (iseeu,), "ark": (ark,)}
+    fight = killmail(70, victim_alliance=ark, attackers=(iseeu, OURS), age=-30, value=3e9)
+    monitor.feed = HistoryFeed(
+        [fight], {(iseeu, "2026-09"): [killmail(71, attackers=(iseeu,), age=DAY)]}
+    )
+    for _ in range(15):
+        await monitor.run_once()
+    state = monitor.state
+    later = NOW + 60
+    assert isk_summary(state["isk762"], later)["today"]["other"]["kills"] == 1
+    assert isk_summary(state["isk_iseeu"], later)["today"]["other"]["kills"] == 1
+    assert isk_summary(state["isk_iseeu"], later)["week"]["other"]["kills"] == 1  # 70 only
+    assert isk_summary(state["isk_iseeu"], later)["last"]["other"]["kills"] == 1  # 71, Sunday
+    assert isk_summary(state["isk_ark"], later)["today"]["other"]["losses"] == 1
+    assert not state["isk_ark"]["backfill"]["todo"]

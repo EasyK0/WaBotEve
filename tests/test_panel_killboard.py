@@ -171,6 +171,10 @@ async def test_killboard_endpoint_names_and_alliance_view(tmp_path):
         assert data["alliances"] == [OURS]
         ours = await (await client.get("/api/kills?view=ours")).json()
         assert [kill["id"] for kill in ours["kills"]] == [2]
+        assert ours["isk"]["week"]["pochven"]["kills"] == 0
+        iseeu = await (await client.get("/api/kills?view=iseeu&month=2026-01")).json()
+        assert iseeu["kills"] == [] and iseeu["isk"]["month"]["key"] == "2026-01"
+        assert (await (await client.get("/api/kills")).json())["isk"] is None
         assert (await client.get("/api/kills")).headers["Server"] == "Wabot"
         assert (
             "images.evetech.net"
