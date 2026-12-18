@@ -12,6 +12,9 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 - The server writes an import map into the page that gives every module the build in its address, so browsers keep the modules until the next update. The page's security policy allows this one inline script by its hash.
 - ESLint checks the page's scripts in CI (`eslint.config.js`, the recommended rules). Its findings are fixed: unused variables and catch parameters, and errors thrown without the error that caused them. Node is still not needed to run the bot or the panel.
 - New decision record: `docs/adr/0004-es-modules-and-import-map.md`.
+- The panel's server code is split by feature: `panel.py` keeps the panel's state, the access checks, the route table and the command line; the handlers of each feature (login, accounts, chat, map, 7.62 list, market, ...) are in their own `panel_routes_*.py` module, shared helpers in `panel_core.py`. Nothing changes for the page or for `python -m wabot.panel` and `wabot-cli panel-user`: the same addresses, answers and headers (checked route by route, on the 48 screenshots and with a load test).
+- The app keeps the panel under a typed aiohttp key (`web.AppKey`); the middleware and the background work read it from there.
+- New decision record: `docs/adr/0005-panel-modules.md`.
 
 ## [1.29.0] - 2026-12-18
 
