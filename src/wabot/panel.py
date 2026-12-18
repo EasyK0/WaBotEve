@@ -3128,6 +3128,7 @@ class Panel:
                 "discord": bool(m.get("discord")),
                 "crab": self.crabs.get(m.get("user")) if room == "live" else None,
                 "ping": m.get("ping"),
+                "kill": m.get("kill") if room == "map" else None,
                 "image": images + m["image"] if m.get("image") else None,
                 "gif": m.get("gif") if m.get("image") else None,
                 "image_gone": bool(m.get("image_gone")),
@@ -3322,7 +3323,10 @@ class Panel:
                         "key": key,
                         "mine": name in users,
                         "count": len(users),
-                        "names": [shown_name(accounts, u) for u in users[:20]],
+                        "names": [
+                            (message.get("reaction_names") or {}).get(u) or shown_name(accounts, u)
+                            for u in users[:20]
+                        ],
                     }
                 )
         return out
@@ -3352,6 +3356,7 @@ class Panel:
         if not self._spend("answer", name, ANSWERS_PER_MINUTE, 60):
             return error("Slow down a little: at most 10 answers a minute.", 429)
         answers = message.setdefault("answers", {})
+        before = answers.get(name)
         if not answer or answers.get(name) == answer:
             answers.pop(name, None)
         else:
@@ -3361,7 +3366,28 @@ class Panel:
         if not answers:
             del message["answers"]
         self._save_chat("map")
+        self._answers_to_discord(message, {before, answers.get(name) if answers else None})
         return web.json_response(self._chat_view(request))
+
+    def _answers_to_discord(self, message: dict, keys: set) -> None:
+        """The bot's reaction on Discord stands for everyone on the web who gave this
+        answer (1.29.0), like the chat reactions."""
+        if not self._discord_chat_on("map"):
+            return
+        given = message.get("answers") or {}
+        for key in keys - {None}:
+            on = any(a == key and not u.startswith("discord:") for u, a in given.items())
+            event = {
+                "op": "react",
+                "room": "map",
+                "id": message["id"],
+                "emoji": panel_map.ANSWER_EMOJI[key],
+                "on": on,
+            }
+            try:
+                panel_chat.write_event(self.link_folder / panel_chat.OUT_DIR, event, self.clock)
+            except OSError as exc:
+                LOG.warning("Ping answer not passed to Discord: %s", exc)
 
     def _push_answer(self, message: dict, name: str, answer: str) -> None:
         center = self.push_center()
@@ -3424,6 +3450,12 @@ class Panel:
             ping = panel_map.clean_ping(body["ping"])
             if ping is None:
                 return error("Unknown ping.", 400)
+        extra = None
+        if room == "map" and body.get("kill") is not None:
+            card = await self._kill_card(request, body["kill"])
+            if isinstance(card, web.Response):
+                return card
+            ping, extra = {"kind": "zkill", "system": card["system"]}, {"kill": card}
         if not text and not ping:
             return error("Write something first.", 400)
         if len(text) > CHAT_MAX_TEXT:
@@ -3446,8 +3478,34 @@ class Panel:
             }
             self.loud_pings[spot] = now
         self._chat_slot(name)
-        self._add_chat(name, text, reply_to=reply_to, room=room, ping=ping)
+        self._add_chat(name, text, reply_to=reply_to, room=room, ping=ping, extra=extra)
         return web.json_response(self._chat_view(request))
+
+    async def _kill_card(self, request: web.Request, value) -> dict | web.Response:
+        """A system's kills from the killfeed for "Share in the map chat" (1.29.0). The
+        server counts them itself, so a card always matches the killboard."""
+        if "kills" not in request[PANEL_ACCESS][1]:
+            return error("Your role cannot see this.", 403)
+        if not isinstance(value, dict):
+            return error("Bad request.", 400)
+        system = panel_map.system_name(value.get("system"))
+        minutes = value.get("minutes")
+        if system is None or minutes not in panel_data.SHARE_MINUTES or type(minutes) is not int:
+            return error("Bad request.", 400)
+        try:
+            kills = await self._query(panel_data.killfeed)
+        except (FileNotFoundError, sqlite3.Error):
+            kills = []
+        card = panel_data.kill_share(kills, system, minutes, self.clock())
+        if card is None:
+            return error("No kills there any more.", 404)
+        top = card["top"]
+        types = {i for i, _ in card["ships"]} | ({top["ship"]} if top["ship"] else set())
+        names = await self.type_names(types)
+        others = {i for i, _ in card["groups"]} | {top[k] for k in ("victim", "group") if top[k]}
+        if self.names is not None:
+            names.update(await self.names.resolve(others))
+        return panel_data.kill_share_names(card, names)
 
     def _add_chat(
         self,
@@ -3514,7 +3572,7 @@ class Panel:
         event = {"op": op, "room": room, "id": message["id"]}
         if op != "delete":
             text = message["text"]
-            if message.get("ping"):
+            if message.get("ping") and not message.get("kill"):  # a card goes as an embed
                 text = f"{panel_map.ping_text(message['ping'])} {text}".strip()
             links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
             for user in message.get("mentions") or []:  # @name pings the linked person
@@ -3539,6 +3597,8 @@ class Panel:
                 else None,
                 origin=message.get("origin"),
                 avatar_url=self._public_avatar_url(message["user"]),
+                kill=message.get("kill"),
+                map_url=f"{self.public_base}/#map" if self.public_base else None,
             )
         try:
             panel_chat.write_event(self.link_folder / panel_chat.OUT_DIR, event, self.clock)
@@ -3638,6 +3698,22 @@ class Panel:
         emoji = event.get("emoji")
         discord_id = str(event.get("discord_id") or "")
         if message is None or not discord_id.isdigit() or not isinstance(emoji, str):
+            return
+        answer = panel_map.answer_for_emoji(message.get("ping"), emoji) if room == "map" else None
+        if answer is not None:  # a reaction under a ping is a quick answer (1.29.0)
+            links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
+            user = self._discord_login(discord_id, links) or f"discord:{discord_id}"
+            answers = message.setdefault("answers", {})
+            if event.get("on"):
+                answers[user] = answer
+                name = clean_chat_text(event.get("name"))[:40]
+                if name and user.startswith("discord:"):
+                    message.setdefault("reaction_names", {})[user] = name
+            elif answers.get(user) == answer:
+                del answers[user]
+            if not answers:
+                del message["answers"]
+            self._save_chat(room)
             return
         emoji = next((e for e in CHAT_REACTIONS if e.replace("\ufe0f", "") == emoji), emoji)
         reactions = message.setdefault("reactions", {})

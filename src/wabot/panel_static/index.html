@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="/tabs/list762/list762.css">
 <link rel="stylesheet" href="/tabs/chat/pings.css">
 <link rel="stylesheet" href="/tabs/map/map.css">
+<link rel="stylesheet" href="/tabs/map/kills.css">
 <link rel="stylesheet" href="/core/small-phones.css">
 <link rel="stylesheet" href="/core/dashboard.css">
 </head>
@@ -188,6 +189,8 @@
           <button type="button" class="mapbtn big" id="mapOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
           <button type="button" class="mapbtn" id="mapFit" title="Show all of Pochven (0)" data-ic="⤢">Fit</button>
           <button type="button" class="mapbtn on" id="mapLabels" title="Show the newest note under each system" data-ic="📌">Notes on map</button>
+          <span class="mwmenuwrap hidden" id="mkWrap"><button type="button" class="mapbtn" id="mkBtn" title="Kills from zKillboard on the map (K)" data-ic="☠" aria-expanded="false">Kills</button>
+            <span class="mwmenu mkmenu hidden" id="mkMenu" role="menu"></span></span>
           <span class="gap"></span>
           <button type="button" class="mapbtn wide" id="mapSideBtn" title="Hide or show the side panel" data-ic="☰">Panel</button>
           <span class="mwmenuwrap wide"><button type="button" class="mapbtn" id="mapWidgetsBtn" title="Windows on the map: show, hide, float or dock" data-ic="▦" aria-expanded="false">Windows</button>
@@ -602,6 +605,7 @@
 <script src="/tabs/account/accounts.js" defer></script>
 <script src="/tabs/map/map.js" defer></script>
 <script src="/tabs/map/map-windows.js" defer></script>
+<script src="/tabs/map/kills.js" defer></script>
 <script src="/core/page.js" defer></script>
 <script src="/main.js" defer></script>
 </body>

@@ -4,6 +4,16 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.29.0] - 2026-12-18
+
+Kills on the Pochven map.
+
+- Systems with kills from zKillboard get a small mark: how many kills and how long ago. A gang (3+ kills in 10 minutes or 8+ pilots on one kill) shows in amber with the number of pilots and pulses three times. Marks turn grey after 15 minutes and go away after the chosen time.
+- The new Kills button next to "Notes on map" (or the K key) turns it off. Its menu: all kills or only gangs, keep 15/30/60 minutes, pulse, a sound for gangs (off at first), hide our own alliances' fights. Saved per browser.
+- Clicking a system shows its kills: numbers, a time line from the first kill to now, what the attackers fly and who they are, and the kills (a click opens it on the Killboard).
+- Share puts a card about the fight into the map chat, with a short note and the same quick answers as pings. On Discord it shows as a card with links to the map and the battle on zKillboard.
+- Quick answers under map pings and Discord reactions now go both ways: 🚀 on Discord is "On my way" on the site, and the bot reacts for the answers given on the site.
+
 ## [1.28.0] - 2026-12-18
 
 Code clean-up, first part. The page looks and works exactly as before (checked on 48 screenshots: every tab, light and dark, desktop and phone).

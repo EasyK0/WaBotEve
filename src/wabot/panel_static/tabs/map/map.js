@@ -38,6 +38,7 @@ async function refreshMap(force) {
   map.notes = map.notes.filter(n => !n.until || n.until > now());
   drawNotes();
   if (first) { renderMapSide(); requestAnimationFrame(() => fitMap(false)); }
+  mkRefresh().catch(() => {});
 }
 
 function buildMap() {
@@ -70,11 +71,11 @@ function buildMap() {
       svgEl('rect', {class: 'stripe', x: -w/2, y: -h/2, width: w - 9, height: 3, fill: KRAI_COLOURS[s.krai]}));
     if (s.home) g.append(svgEl('polygon', {class: 'homemark', points: `${-w/2+14},${-6} ${-w/2+21},${7} ${-w/2+7},${7}`}));
     g.append(svgEl('text', {class: 'nm', x: s.home ? 6 : 0, y: 1, text: sysName(s.name)}));
-    const dyn = svgEl('g'), pingG = svgEl('g');
-    g.append(dyn, pingG);
+    const killG = svgEl('g'), dyn = svgEl('g'), pingG = svgEl('g');
+    g.append(killG, dyn, pingG);
     g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectSystem(s.name, true); } });
     g.addEventListener('contextmenu', e => { if (openPingMenu(s.name, e.clientX, e.clientY)) e.preventDefault(); });
-    map.nodes[s.name] = {g, dyn, pingG, title, w, h};
+    map.nodes[s.name] = {g, dyn, pingG, killG, title, w, h};
     systems.append(g);
   }
   view.append(krai, gates, systems, map.gatePings);
@@ -84,6 +85,7 @@ function buildMap() {
     legend.append(el('span', {translate: 'no'}, el('i', {class: 'k', style: 'background:' + KRAI_COLOURS[key]}), sysName(label)));
   for (const kind of MAP_KIND_ORDER)
     legend.append(el('span', {class: 'nk'}, el('i', {class: 'n', style: 'background:' + MAP_KINDS[kind][1]}), MAP_KINDS[kind][0]));
+  mkLegend(legend);
   if (map.sel) selectSystem(map.sel, false);
 }
 
@@ -221,7 +223,7 @@ function renderMapSide() {
   const here = pingHere && !me.preview ? pingsIn(s.name) : 0;
   const clearHere = here ? el('button', {class: 'chatbell', type: 'button', text: '🧹 ' + here, title: 'Clear the pings here'}) : null;
   if (clearHere) clearHere.onclick = () => clearPings(s.name);
-  box.append(el('h3', {}, el('span', {text: sysName(s.name), title: s.name, translate: 'no'}), pingHere, clearHere, close), el('p', {class: 'sub', text: sysName(map.layout.krai[s.krai]) + (s.home ? ' · home system' : '')}), gates,
+  box.append(el('h3', {}, el('span', {text: sysName(s.name), title: s.name, translate: 'no'}), pingHere, clearHere, close), el('p', {class: 'sub', text: sysName(map.layout.krai[s.krai]) + (s.home ? ' · home system' : '')}), gates, mkSysCard(s.name),
     ...(map.hidden ? [] : [el('div', {class: 'notes', id: 'mapSysNotes'})]));
   if (map.hidden) return;
   if (map.canWrite) {

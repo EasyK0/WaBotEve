@@ -27,6 +27,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === '-' || e.key === '_') zoomCentre(1 / 1.3);
   else if (e.key === '0') fitMap(true);
   else if (e.key === 'f' || e.key === 'F') toggleMapFull();
+  else if ((e.key === 'k' || e.key === 'K') && mkAllowed()) mkToggle();
   else if (e.key === 'Escape') { if ($('#mapWrap').classList.contains('full')) { $('#mapWrap').classList.remove('full'); updateFullButton(); } else selectSystem(null); }
   else return;
   e.preventDefault();
