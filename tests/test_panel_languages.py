@@ -7,6 +7,7 @@ from aiohttp.test_utils import TestClient, TestServer
 from wabot import panel_map
 from wabot.desktop_support import json_bytes
 from wabot.panel import LOCKOUT_SECONDS, Panel, create_app, load_users, save_users, set_user
+from wabot.panel_store import STORE_NAME, PanelStore
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"
@@ -178,7 +179,7 @@ async def test_map_chat_carries_intel_pings_for_map_note_roles(tmp_path):
             assert (
                 await client.put(f"/api/users/{old}/name", json=body, headers=HEADERS)
             ).status == 200
-        saved = json.loads((tmp_path / "panel" / "map-chat.json").read_text("utf-8"))
+        saved = PanelStore(tmp_path / "panel" / STORE_NAME).chat("map")
         assert {m["user"] for m in saved["messages"]} == {"Scout10"}
 
         # The Live chat is a different room and takes no pings.
@@ -189,7 +190,7 @@ async def test_map_chat_carries_intel_pings_for_map_note_roles(tmp_path):
         assert live.status in (200, 400)
         live_chat = await (await client.get("/api/chat")).json()
         assert all(m.get("ping") is None for m in live_chat["messages"])
-        assert json.loads((tmp_path / "panel" / "map-chat.json").read_text("utf-8"))["messages"]
+        assert PanelStore(tmp_path / "panel" / STORE_NAME).chat("map")["messages"]
     finally:
         await client.close()
 

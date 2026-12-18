@@ -24,6 +24,7 @@ from wabot.panel import (
     set_user,
     settings_view,
 )
+from wabot.panel_store import STORE_NAME, PanelStore
 
 GUILD = "111111111111111111"
 OTHER = "222222222222222222"
@@ -147,7 +148,7 @@ async def test_session_without_remember_me_expires_with_the_browser(client):
 
 async def test_remember_me_survives_a_restart_and_renews(files):
     clock = [1000.0]
-    store = files / "panel" / "sessions.json"
+    store = files / "panel" / "sessions.json"  # where 1.29 kept them: no longer written
 
     def make():
         return Panel(
@@ -167,7 +168,9 @@ async def test_remember_me_survives_a_restart_and_renews(files):
     token = response.cookies["wabot_session"].value
     await first.close()
     # Only a hash of the token is stored.
-    assert token not in store.read_text()
+    saved = PanelStore(files / "panel" / STORE_NAME).sessions()
+    assert saved and all(token not in key for key in saved)
+    assert not store.exists()
 
     # A new panel process, three weeks later: still logged in, and renewed.
     clock[0] += 21 * 24 * 3600
@@ -181,7 +184,7 @@ async def test_remember_me_survives_a_restart_and_renews(files):
     assert (await second.get("/api/me")).status == 200
     await second.post("/api/logout", headers=HEADERS)
     assert (await second.get("/api/me")).status == 401
-    assert json.loads(store.read_text()) == {}
+    assert PanelStore(files / "panel" / STORE_NAME).sessions() == {}
     await second.close()
 
 

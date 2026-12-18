@@ -21,6 +21,7 @@ from wabot.panel import (
     strip_metadata,
 )
 from wabot.panel_bridge import WebMember
+from wabot.panel_store import STORE_NAME, PanelStore
 from wabot.repository import Repository
 
 
@@ -210,7 +211,7 @@ async def test_chat_is_kept_on_the_server_and_only_for_live(tmp_path):
         await client.close()
 
     # A restarted panel (or a refreshed page) still has the history.
-    assert json.loads((tmp_path / "panel" / "chat.json").read_text())["next_id"] == 3
+    assert PanelStore(tmp_path / "panel" / STORE_NAME).chat("live")["next_id"] == 3
     client = await chat_client(tmp_path)
     try:
         await login(client, "boss")
