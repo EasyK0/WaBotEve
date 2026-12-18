@@ -1,9 +1,8 @@
-import '/tabs/chat/gifs.js';  // runs before this file (load order, ADR 0004)
 import { $, me, tab } from '/core/i18n.js';
 import { api, notice } from '/core/dom.js';
 import { setActionKey } from '/tabs/live/live.js';
-import { resetChats } from '/tabs/chat/chat.js';
-export { discordTimer, loadDiscord, setDiscordTimer };
+import { chat } from '/tabs/chat/chat.js';
+export { discordTimer, initDiscord, loadDiscord, setDiscordTimer };
 
 // Discord link ------------------------------------------------------------------
 
@@ -35,36 +34,39 @@ async function loadDiscord() {
   }
   return data;
 }
-$('#discordGet').onclick = async () => {
-  try {
-    const {code} = await api('/api/discord/code', {method: 'POST'});
-    const box = $('#discordCode'); box.textContent = '/link ' + code; box.classList.remove('hidden');
-    notice('Type the /link line from the Discord card below on Discord. This page updates by itself once it worked.');
-    clearInterval(discordTimer);
-    let checks = 0;
-    discordTimer = setInterval(async () => {
-      if (!me || tab !== 'account' || ++checks > 200) { clearInterval(discordTimer); discordTimer = null; return; }
-      const data = await api('/api/discord').catch(() => null);
-      if (data && data.linked) { clearInterval(discordTimer); await loadDiscord(); setActionKey(null); notice('Linked. The site buttons are on the Live tab now.'); }
-    }, 3000);
-  } catch (e) { notice(e.message, 'error'); }
-};
-$('#boardNameSave').onclick = async () => {
-  try {
-    await api('/api/me/board-name', {method: 'PUT', body: {board_name: $('#boardName').value}});
-    $('#boardName').blur(); await loadDiscord(); resetChats();
-    notice('Saved. The bot uses this name on Discord from now on.');
-  } catch (e) { notice(e.message, 'error'); }
-};
-$('#discordUnlink').onclick = async () => {
-  if (!confirm('Unlink your Discord account? The site buttons disappear from Live.')) return;
-  try {
-    const {id} = await api('/api/discord/unlink', {method: 'POST'});
-    for (let i = 0; id && i < 15; i++) {
-      await new Promise(r => setTimeout(r, 1000));
-      const result = await api('/api/site/' + id);
-      if (result.done) { notice(result.message, result.ok ? undefined : 'error'); break; }
-    }
-    await loadDiscord(); setActionKey(null);
-  } catch (e) { notice(e.message, 'error'); }
-};
+
+function initDiscord() {
+  $('#discordGet').onclick = async () => {
+    try {
+      const {code} = await api('/api/discord/code', {method: 'POST'});
+      const box = $('#discordCode'); box.textContent = '/link ' + code; box.classList.remove('hidden');
+      notice('Type the /link line from the Discord card below on Discord. This page updates by itself once it worked.');
+      clearInterval(discordTimer);
+      let checks = 0;
+      discordTimer = setInterval(async () => {
+        if (!me || tab !== 'account' || ++checks > 200) { clearInterval(discordTimer); discordTimer = null; return; }
+        const data = await api('/api/discord').catch(() => null);
+        if (data && data.linked) { clearInterval(discordTimer); await loadDiscord(); setActionKey(null); notice('Linked. The site buttons are on the Live tab now.'); }
+      }, 3000);
+    } catch (e) { notice(e.message, 'error'); }
+  };
+  $('#boardNameSave').onclick = async () => {
+    try {
+      await api('/api/me/board-name', {method: 'PUT', body: {board_name: $('#boardName').value}});
+      $('#boardName').blur(); await loadDiscord(); chat.reset();
+      notice('Saved. The bot uses this name on Discord from now on.');
+    } catch (e) { notice(e.message, 'error'); }
+  };
+  $('#discordUnlink').onclick = async () => {
+    if (!confirm('Unlink your Discord account? The site buttons disappear from Live.')) return;
+    try {
+      const {id} = await api('/api/discord/unlink', {method: 'POST'});
+      for (let i = 0; id && i < 15; i++) {
+        await new Promise(r => setTimeout(r, 1000));
+        const result = await api('/api/site/' + id);
+        if (result.done) { notice(result.message, result.ok ? undefined : 'error'); break; }
+      }
+      await loadDiscord(); setActionKey(null);
+    } catch (e) { notice(e.message, 'error'); }
+  };
+}

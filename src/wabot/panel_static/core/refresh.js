@@ -1,4 +1,3 @@
-import '/tabs/home/home.js';  // runs before this file (load order, ADR 0004)
 import { $, me, setClockSkew, tab } from '/core/i18n.js';
 import { isStale, q, viewApi } from '/core/dom.js';
 import { canSee } from '/core/roles.js';
@@ -8,10 +7,10 @@ import { refreshLog } from '/tabs/bot/log.js';
 import { refreshLive, siteView } from '/tabs/live/live.js';
 import { refreshHistory, refreshRanking } from '/tabs/ranking/ranking.js';
 import { refreshKills } from '/tabs/kills/kills.js';
-import { refreshChat } from '/tabs/chat/chat.js';
+import { chat } from '/tabs/chat/chat.js';
 import { refreshIntel, refreshList } from '/tabs/list762/list762.js';
 import { refreshMarket } from '/tabs/market/market.js';
-import { refreshMap } from '/tabs/map/map.js';
+import { map } from '/tabs/map/map.js';
 export { refreshTab };
 
 async function refreshTab() {
@@ -20,7 +19,7 @@ async function refreshTab() {
   // A browser tab in the background only keeps the chat (its pings ring) and does not
   // reload the page's tables every 5 s; it catches up the moment it is shown again.
   if (document.hidden && tabLoaded[which] !== undefined) {
-    try { if (me) await refreshChat(); } catch { /* next time */ }
+    try { if (me) await chat.refresh(); } catch { /* next time */ }
     return;
   }
   try {
@@ -34,7 +33,7 @@ async function refreshTab() {
     // No Live tab (or a preview of such a role): nothing of it stays on Home (1.26.5).
     else if (tab === 'home') { $('#homeKpis').replaceChildren(); $('#homeLive').textContent = ''; }
     else if (tab === 'live') await refreshLive();
-    else if (tab === 'map') await refreshMap();
+    else if (tab === 'map') await map.refresh();
     else if (tab === 'ranking') await refreshRanking();
     else if (tab === 'history') await refreshHistory('#history', 30);
     else if (tab === 'kills') await refreshKills('#kills', 150);
@@ -45,5 +44,5 @@ async function refreshTab() {
     tabOk(which);
   } catch (e) { if (!isStale(e)) tabFailed(e, which); }  // the next refresh tries again
   // Chat pings (@name, Fight) ring on every tab, even when this tab's data failed to load.
-  try { if (me) await refreshChat(); } catch { /* next time */ }
+  try { if (me) await chat.refresh(); } catch { /* next time */ }
 }

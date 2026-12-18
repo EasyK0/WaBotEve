@@ -1,9 +1,8 @@
-import '/tabs/market/market.js';  // runs before this file (load order, ADR 0004)
 import { $, $$, NAMES, SYSTEMS, tr } from '/core/i18n.js';
 import { api, el, notice, when } from '/core/dom.js';
 import { loadGuilds } from '/tabs/skillplans/skillplans.js';
 import { setRosterLoaded } from '/tabs/kills/kills.js';
-export { loadSettings };
+export { initSettings, loadSettings };
 
 // Settings (admin) ------------------------------------------------------------
 
@@ -93,32 +92,6 @@ async function loadSettings() {
   } catch (e) { notice(e.message, 'error'); }
 }
 
-$('#saveRosterForum').onclick = async () => {
-  try {
-    await api('/api/admin-roster-forum', {method: 'PUT', body: {channel_id: $('#rosterForum').value}});
-    setRosterLoaded(null);
-    notice('Saved. The bot reads the forum within a few seconds; open Settings again to see the result.');
-  } catch (e) { notice(e.message, 'error'); }
-};
-
-$('#saveRoster').onclick = async () => {
-  try {
-    const result = await api('/api/admin-roster', {method: 'PUT', body: {text: $('#rosterText').value}});
-    $('#rosterCount').textContent = ' ' + result.count + ' pilots';
-    setRosterLoaded(null);
-    notice('7.62 list saved: ' + result.count + ' pilots.');
-  } catch (e) { notice(e.message, 'error'); }
-};
-
-$('#saveIsk').onclick = async () => {
-  const body = {isk: {}, lp: {}};
-  for (const n of SYSTEMS) { body.isk[n] = $('#isk' + NAMES[n]).value; body.lp[n] = $('#lp' + NAMES[n]).value; }
-  try {
-    await api('/api/isk', {method: 'PUT', body});
-    notice('Payout per site saved. Statistics uses it right away.');
-  } catch (e) { notice(e.message, 'error'); }
-};
-
 // Same reading as the server (parse_amount): commas, spaces or dots separate thousands;
 // "1.500" is 1500 like on the server, "1.5e9" stays 1.5e9 (audit 3, M10).
 function amount(text) {
@@ -140,19 +113,44 @@ function updateCalc() {
   $('#calcResult').textContent = (iskGain === null && lpGain === null) ? '–' :
     'This site paid ' + (iskGain === null ? '?' : iskGain.toLocaleString('en-US')) + ' ISK and ' + (lpGain === null ? '?' : lpGain.toLocaleString('en-US')) + ' LP';
 }
-['#calcIskBefore', '#calcIskAfter', '#calcLpBefore', '#calcLpAfter'].forEach(id => $(id).addEventListener('input', updateCalc));
-$$('[data-calc]').forEach(b => b.onclick = () => {
-  if (!calc || (calc.isk === null && calc.lp === null)) { notice('Fill in the wallet before and after first.', 'error'); return; }
-  const name = NAMES[b.dataset.calc];
-  if (calc.isk !== null) $('#isk' + name).value = calc.isk.toLocaleString('en-US');
-  if (calc.lp !== null) $('#lp' + name).value = calc.lp.toLocaleString('en-US');
-  notice(name + ' filled in. Press Save to keep it.');
-});
 
-$('#saveAdmin').onclick = async () => {
-  try {
-    const data = await api('/api/admin', {method: 'PUT', body: {admin_user_id: $('#admin').value}});
-    $('#admin').value = data.settings.admin_user_id;
-    notice('Saved. The bot uses the new admin after a restart.', 'info', true);
-  } catch (e) { notice(e.message, 'error'); }
-};
+function initSettings() {
+  $('#saveRosterForum').onclick = async () => {
+    try {
+      await api('/api/admin-roster-forum', {method: 'PUT', body: {channel_id: $('#rosterForum').value}});
+      setRosterLoaded(null);
+      notice('Saved. The bot reads the forum within a few seconds; open Settings again to see the result.');
+    } catch (e) { notice(e.message, 'error'); }
+  };
+  $('#saveRoster').onclick = async () => {
+    try {
+      const result = await api('/api/admin-roster', {method: 'PUT', body: {text: $('#rosterText').value}});
+      $('#rosterCount').textContent = ' ' + result.count + ' pilots';
+      setRosterLoaded(null);
+      notice('7.62 list saved: ' + result.count + ' pilots.');
+    } catch (e) { notice(e.message, 'error'); }
+  };
+  $('#saveIsk').onclick = async () => {
+    const body = {isk: {}, lp: {}};
+    for (const n of SYSTEMS) { body.isk[n] = $('#isk' + NAMES[n]).value; body.lp[n] = $('#lp' + NAMES[n]).value; }
+    try {
+      await api('/api/isk', {method: 'PUT', body});
+      notice('Payout per site saved. Statistics uses it right away.');
+    } catch (e) { notice(e.message, 'error'); }
+  };
+  ['#calcIskBefore', '#calcIskAfter', '#calcLpBefore', '#calcLpAfter'].forEach(id => $(id).addEventListener('input', updateCalc));
+  $$('[data-calc]').forEach(b => b.onclick = () => {
+    if (!calc || (calc.isk === null && calc.lp === null)) { notice('Fill in the wallet before and after first.', 'error'); return; }
+    const name = NAMES[b.dataset.calc];
+    if (calc.isk !== null) $('#isk' + name).value = calc.isk.toLocaleString('en-US');
+    if (calc.lp !== null) $('#lp' + name).value = calc.lp.toLocaleString('en-US');
+    notice(name + ' filled in. Press Save to keep it.');
+  });
+  $('#saveAdmin').onclick = async () => {
+    try {
+      const data = await api('/api/admin', {method: 'PUT', body: {admin_user_id: $('#admin').value}});
+      $('#admin').value = data.settings.admin_user_id;
+      notice('Saved. The bot uses the new admin after a restart.', 'info', true);
+    } catch (e) { notice(e.message, 'error'); }
+  };
+}

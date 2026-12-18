@@ -1,11 +1,11 @@
 import { el } from '/core/dom.js';
 import { canSee, openTab } from '/core/roles.js';
-import { onSystemNames, selectSystem } from '/tabs/map/map.js';
+import { map } from '/tabs/map/map.js';
 export {
   $, $$, I18N, LANGS, NAMES, ROLE_CHOICES, ROLE_TABS, SYSNAMES, SYSTEMS, TAB_NAMES, THEME_KEY,
-  applyTheme, clockSkew, guild, i18nReady, live, me, previewRole, realAdmin, roles, setClockSkew,
-  setGuild, setLive, setMe, setPreviewRole, setRealAdmin, setRoles, setTab, sysName, tab, tr,
-  useLang, withSystemNames
+  applyTheme, clockSkew, guild, i18nReady, initI18n, live, me, previewRole, realAdmin, roles,
+  setClockSkew, setGuild, setLive, setMe, setPreviewRole, setRealAdmin, setRoles, setTab, sysName,
+  tab, tr, useLang, withSystemNames
 };
 
 // Page languages (2026-12-01). The page is written in English; for 中文 and Русский the
@@ -20,9 +20,6 @@ function applyTheme() {
   const button = document.getElementById('themeBtn');
   if (button) button.textContent = light ? '☾' : '☀';
 }
-applyTheme();
-// The sidebar shows only icons on narrow windows and on the map: the name is the tooltip.
-for (const b of document.querySelectorAll('#topnav button, #topnav a')) b.title = b.lastChild.data.trim();
 const LANGS = {en: 'English', zh: '中文', ru: 'Русский'};
 const I18N = {lang: 'en', exact: new Map(), patterns: [], observer: null, loading: false};
 const I18N_ATTRS = ['placeholder', 'title', 'aria-label', 'label', 'alt'];
@@ -171,27 +168,11 @@ function useLang(lang) {
   // language and half in the other, with two observers (audit 6, 6B-2): a reload instead.
   if (I18N.lang === 'en' && !I18N.loading) loadLang(lang).catch(() => {}); else langReload(lang);
 }
-const nativeConfirm = window.confirm.bind(window), nativePrompt = window.prompt.bind(window);
-window.confirm = message => nativeConfirm(tr(message));
-window.prompt = (message, value) => nativePrompt(tr(message), value);
-const i18nReady = loadLang(guessLang()).catch(() => {});
+let i18nReady = null;  // set by initI18n: settled once the page language's words are in
 // System and Krai names as the EVE client shows them in each language ({lang: {English: local}}).
 // Everyone loads all of them: a Chinese name in the chat becomes the English one for English readers.
 const SYSNAMES = {names: {}, alias: new Map(), re: null};
 const sysName = name => (SYSNAMES.names[I18N.lang] || {})[name] || name;
-fetch('/i18n/systems.json', {credentials: 'same-origin'}).then(r => r.ok ? r.json() : {}).then(data => {
-  SYSNAMES.names = data || {};
-  const alias = new Map();
-  for (const names of Object.values(SYSNAMES.names)) for (const [en, local] of Object.entries(names)) {
-    alias.set(en.toLowerCase(), en); if (local) alias.set(local.toLowerCase(), en);
-  }
-  SYSNAMES.alias = alias;
-  const words = [...alias.keys()].sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
-  // Latin and Cyrillic names only as whole words; Chinese has no spaces between words.
-  const han = words.filter(w => /\p{Script=Han}/u.test(w));
-  SYSNAMES.re = words.length ? new RegExp('(?<![\\p{L}\\p{N}])(?:' + words.join('|') + ')(?![\\p{L}\\p{N}])' + (han.length ? '|' + han.join('|') : ''), 'giu') : null;
-  onSystemNames();
-}).catch(() => {});
 // Free text (chat, notes) with every system name, written in any language, in the reader's language.
 // Returns DOM nodes; a name is a link to the system on the map.
 function withSystemNames(text) {
@@ -204,7 +185,7 @@ function withSystemNames(text) {
     out.push(document.createTextNode(text.slice(last, match.index)));
     const shown = sysName(en);
     const ref = el('span', {class: 'sysref', text: shown, translate: 'no', title: shown === word ? en : word});
-    ref.onclick = ev => { ev.stopPropagation(); if (canSee('map')) { if (tab !== 'map') openTab('map'); selectSystem(en, true); } };
+    ref.onclick = ev => { ev.stopPropagation(); if (canSee('map')) { if (tab !== 'map') openTab('map'); map.selectSystem(en, true); } };
     out.push(ref);
     last = match.index + word.length;
   }
@@ -229,3 +210,27 @@ function setGuild(value) { guild = value; }
 function setTab(value) { tab = value; }
 function setLive(value) { live = value; }
 function setClockSkew(value) { clockSkew = value; }
+
+// Start-up (main.js): the look, the language and the system names, before anything is drawn.
+function initI18n() {
+  applyTheme();
+  // The sidebar shows only icons on narrow windows and on the map: the name is the tooltip.
+  for (const b of document.querySelectorAll('#topnav button, #topnav a')) b.title = b.lastChild.data.trim();
+  const nativeConfirm = window.confirm.bind(window), nativePrompt = window.prompt.bind(window);
+  window.confirm = message => nativeConfirm(tr(message));
+  window.prompt = (message, value) => nativePrompt(tr(message), value);
+  i18nReady = loadLang(guessLang()).catch(() => {});
+  fetch('/i18n/systems.json', {credentials: 'same-origin'}).then(r => r.ok ? r.json() : {}).then(data => {
+    SYSNAMES.names = data || {};
+    const alias = new Map();
+    for (const names of Object.values(SYSNAMES.names)) for (const [en, local] of Object.entries(names)) {
+      alias.set(en.toLowerCase(), en); if (local) alias.set(local.toLowerCase(), en);
+    }
+    SYSNAMES.alias = alias;
+    const words = [...alias.keys()].sort((a, b) => b.length - a.length).map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    // Latin and Cyrillic names only as whole words; Chinese has no spaces between words.
+    const han = words.filter(w => /\p{Script=Han}/u.test(w));
+    SYSNAMES.re = words.length ? new RegExp('(?<![\\p{L}\\p{N}])(?:' + words.join('|') + ')(?![\\p{L}\\p{N}])' + (han.length ? '|' + han.join('|') : ''), 'giu') : null;
+    map.onSystemNames();
+  }).catch(() => {});
+}

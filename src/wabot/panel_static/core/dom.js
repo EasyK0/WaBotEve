@@ -1,10 +1,9 @@
-import '/core/i18n.js';  // runs before this file (load order, ADR 0004)
 import { $, I18N, clockSkew, guild, previewRole } from '/core/i18n.js';
 import { showLogin } from '/core/login.js';
 import { control } from '/core/status.js';
 export {
-  api, clearNotice, countdown, dateLang, el, hm, isStale, isk, notice, now, pad, q, qp, viewApi,
-  viewChanged, when
+  api, clearNotice, countdown, dateLang, el, hm, initDom, isStale, isk, notice, now, pad, q, qp,
+  viewApi, viewChanged, when
 };
 
 function el(tag, attrs={}, ...children) {
@@ -56,7 +55,6 @@ function notice(text, kind='info', withRestart=false) {
   if (float) noticeTimer = setTimeout(() => { if (box.classList.contains('float')) clearNotice(); }, kind === 'error' ? 12000 : 7000);
 }
 function clearNotice() { $('#notice').className = 'notice'; }
-$('#notice').addEventListener('click', () => { if ($('#notice').classList.contains('float')) clearNotice(); });
 
 const pad = n => String(n).padStart(2, '0');
 function hm(ts) { if (!ts) return '–'; const d = new Date(ts * 1000); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
@@ -80,3 +78,7 @@ function isk(value) {
 const now = () => Date.now() / 1000 - clockSkew;
 const q = () => guild ? '?guild=' + encodeURIComponent(guild) : '';
 const qp = extra => (guild ? '?guild=' + encodeURIComponent(guild) + '&' : '?') + extra;
+
+function initDom() {
+  $('#notice').addEventListener('click', () => { if ($('#notice').classList.contains('float')) clearNotice(); });
+}

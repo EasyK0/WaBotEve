@@ -18,6 +18,9 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 - The page's styles are rewritten in four cascade layers (base, layout, components, tabs) with one file per place: `core/tokens.css` (the colours of both themes), `core/base.css`, `core/layout.css`, `core/components.css` and one file per tab. The 1.21.0 dashboard overrides, `small-phones.css` and the letter-spacing reset are merged into the rules they changed; `!important` is left only for hiding. The page looks the same (checked on the 48 screenshots and element by element in 133 page states).
 - A disabled button no longer lights up when the mouse is over it.
 - New decision record: `docs/adr/0006-css-layers-tokens-and-one-file-per-place.md`, which replaces 0003.
+- The page's modules no longer do anything when they load: each one's start-up (its buttons, its saved settings) is an `init` that `main.js` calls in the same order as before, so the order of the imports no longer matters. A test checks that every module is started once and that none does work at load.
+- The chat, the Pochven map and the chat sounds are each one object (`Chat`, `PochvenMap`, `SoundPlayer`) that keeps their state, instead of variables spread over several files and changed through setters. The page looks and works the same (48 screenshots and a click-through of the chat, sounds, GIFs, map pings, notes, kill marks and windows).
+- New decision record: `docs/adr/0007-start-up-from-main-and-classes-for-state.md`.
 
 ## [1.29.0] - 2026-12-18
 
