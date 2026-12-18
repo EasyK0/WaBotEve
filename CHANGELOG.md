@@ -12,6 +12,9 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 - The server writes an import map into the page that gives every module the build in its address, so browsers keep the modules until the next update. The page's security policy allows this one inline script by its hash.
 - ESLint checks the page's scripts in CI (`eslint.config.js`, the recommended rules). Its findings are fixed: unused variables and catch parameters, and errors thrown without the error that caused them. Node is still not needed to run the bot or the panel.
 - New decision record: `docs/adr/0004-es-modules-and-import-map.md`.
+- The page's styles are rewritten in four cascade layers (base, layout, components, tabs) with one file per place: `core/tokens.css` (the colours of both themes), `core/base.css`, `core/layout.css`, `core/components.css` and one file per tab. The 1.21.0 dashboard overrides, `small-phones.css` and the letter-spacing reset are merged into the rules they changed; `!important` is left only for hiding. The page looks the same (checked on the 48 screenshots and element by element in 133 page states).
+- A disabled button no longer lights up when the mouse is over it.
+- New decision record: `docs/adr/0005-css-layers-tokens-and-one-file-per-place.md`, which replaces 0003.
 
 ## [1.29.0] - 2026-12-18
 
