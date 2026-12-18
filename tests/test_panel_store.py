@@ -77,9 +77,13 @@ def test_a_database_moved_aside_reads_the_old_files_again(tmp_path):
     folder = tmp_path / "panel"
     folder.mkdir()
     (folder / "sessions.json").write_text(json.dumps({"abc": ["boss", 5000.0, True]}))
-    make(tmp_path)._sessions()
+    first = make(tmp_path)
+    first._sessions()
     (folder / "sessions.json").write_text(json.dumps({"xyz": ["bob", 6000.0, False]}))
-    assert make(tmp_path)._sessions() == {"abc": ("boss", 5000.0, True)}
+    second = make(tmp_path)
+    assert second._sessions() == {"abc": ("boss", 5000.0, True)}
+    first.store.close()  # Windows cannot move a file that is still open
+    second.store.close()
     for path in folder.glob(STORE_NAME + "*"):
         path.rename(tmp_path / path.name)
     assert make(tmp_path)._sessions() == {"xyz": ("bob", 6000.0, False)}
