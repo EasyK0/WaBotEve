@@ -1,15 +1,32 @@
+import '/tabs/kills/kills.js';  // runs before this file (load order, ADR 0004)
+import { $, $$, me, tab, tr } from '/core/i18n.js';
+import { el, viewApi } from '/core/dom.js';
+import { canSee } from '/core/roles.js';
+import { restoreDraft } from '/core/status.js';
+import { alarm, beep, chime, showNote, softTick, sound } from '/tabs/chat/sounds.js';
+import { PINGS, noticeAnswers, pingLine, pushOn, setAnswersSeen } from '/tabs/chat/pings.js';
+import { chatFollow, dropPhoto, renderChat, setChatMode } from '/tabs/chat/chat-view.js';
+import { drawPings } from '/tabs/map/map.js';
+export {
+  CHAT_SEEN_KEY, avatarImg, chatData, chatRoom, chatRooms, chatSending, pingMentions, refreshChat,
+  renderOnline, resetChats, roomAllowed, roomApi, roomKey, roomTab, setChatData, setChatRoom,
+  setChatSending, storeGet, updateUnread
+};
+
 // Chat on Live: kept on the server, so it survives a refresh. It is also checked on other
 // tabs, so the Live tab shows how many messages are new (and "@" when someone wrote your name).
 // Two rooms share this one chat box (2026-12-01): "live" on the Live tab and "map" on the
 // Map tab, with intel pings. The box moves to the tab that is open; both rooms are checked.
-let chatSending = false, chatData = null, chatMode = null, chatRoom = 'live';  // mode: {reply|edit, message}
+let chatSending = false, chatData = null, chatRoom = 'live';
+function setChatSending(value) { chatSending = value; }
+function setChatData(value) { chatData = value; }
 const chatRooms = {live: {version: null, data: null}, map: {version: null, data: null}};
 const CHAT_SEEN_KEY = 'wabotChatSeen', CHAT_PINGED_KEY = 'wabotChatPinged';
 const roomKey = (key, room) => room === 'map' ? key + 'Map' : key;
 const roomApi = (room = chatRoom) => room === 'map' ? '/api/map-chat' : '/api/chat';
 const roomTab = room => room === 'map' ? 'map' : 'live';
 function roomAllowed(room) { return !!me && (room === 'map' ? canSee('map') && canSee('mapnotes') : canSee('live')); }
-function resetChats() { for (const st of Object.values(chatRooms)) { st.version = null; st.data = null; } chatData = null; answersSeen = null; }
+function resetChats() { for (const st of Object.values(chatRooms)) { st.version = null; st.data = null; } chatData = null; setAnswersSeen(null); }
 function setChatRoom(room) {
   if (room === chatRoom || !roomAllowed(room)) return;
   chatRoom = room;
@@ -23,8 +40,8 @@ function setChatRoom(room) {
   if (chatData) renderChat(chatData); else { $('#chatList').textContent = ''; $('#chatOnline').classList.add('hidden'); }
 }
 // Per account, so two logins in one browser do not share what was read.
-function storeGet(key) { try { return Number(localStorage.getItem(key + ':' + me.username)) || 0; } catch (e) { return 0; } }
-function storeSet(key, value) { try { localStorage.setItem(key + ':' + me.username, String(value)); } catch (e) { /* private window */ } }
+function storeGet(key) { try { return Number(localStorage.getItem(key + ':' + me.username)) || 0; } catch { return 0; } }
+function storeSet(key, value) { try { localStorage.setItem(key + ':' + me.username, String(value)); } catch { /* private window */ } }
 async function refreshChat(force) {
   await Promise.all(['live', 'map'].filter(roomAllowed).map(room => pollRoom(room, force && room === chatRoom)));
   updateUnread();

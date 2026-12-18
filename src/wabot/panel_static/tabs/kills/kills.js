@@ -1,5 +1,13 @@
+import '/tabs/ranking/ranking.js';  // runs before this file (load order, ADR 0004)
+import { $, $$ } from '/core/i18n.js';
+import { api, el, isStale, isk, notice, now, viewApi, viewChanged, when } from '/core/dom.js';
+import { openTab } from '/core/roles.js';
+import { kpi } from '/tabs/intel/intel.js';
+export { groupText, img, killName, refreshKills, setKillOpen, setRosterLoaded, systemName };
+
 // Killboard: our own zKillboard for Pochven. Names come from the server.
-let killView = 'all', killOpen = null, killData = null;
+let killView = 'all', killOpen = null;
+function setKillOpen(value) { killOpen = value; }
 const IMG = 'https://images.evetech.net/';
 function img(kind, id, size, px) {
   if (!id) return el('span', {style: 'display:inline-block;width:' + px + 'px;height:' + px + 'px'});
@@ -17,7 +25,6 @@ function finalBlow(kill) { return (kill.party || []).find(p => p.final) || (kill
 async function refreshKills(selector, limit) {
   const big = selector === '#kills';
   const data = await viewApi('/api/kills' + (big && killView === 'ours' ? '?view=ours' : ''));
-  if (big) killData = data;
   const names = data.names || {}, root = $(selector); root.textContent = '';
   const kills = data.kills.slice(0, limit);
   if (big) { renderKillStats(data); renderRoster().catch(() => {}); }
@@ -61,6 +68,7 @@ async function refreshKills(selector, limit) {
 }
 
 let rosterLoaded = null;
+function setRosterLoaded(value) { rosterLoaded = value; }
 async function renderRoster() {
   const box = $('#rosterBox');
   box.classList.toggle('hidden', killView !== 'ours');
@@ -150,7 +158,7 @@ $('#killShade').onclick = closeKill;
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && killOpen && !$('#killDetail').classList.contains('hidden')) closeKill(); });
 
 $$('#killViews button').forEach(b => b.onclick = () => {
-  killView = b.dataset.view; killOpen = null; viewGen++;
+  killView = b.dataset.view; killOpen = null; viewChanged();
   $$('#killViews button').forEach(x => x.classList.toggle('active', x === b));
   refreshKills('#kills', 150).catch(e => { if (!isStale(e)) notice(e.message, 'error'); });
 });

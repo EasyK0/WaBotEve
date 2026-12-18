@@ -1,3 +1,9 @@
+import '/core/refresh.js';  // runs before this file (load order, ADR 0004)
+import { $, $$, me, tr } from '/core/i18n.js';
+import { api, notice } from '/core/dom.js';
+import { chatRoom } from '/tabs/chat/chat.js';
+export { control, refreshStatus, restoreDraft };
+
 // Bot status ----------------------------------------------------------------
 
 const STATES = {active: ['ok', 'Bot online'], activating: ['warn', 'Bot starting'], deactivating: ['warn', 'Bot stopping'],
@@ -15,10 +21,10 @@ function saveDraft() {
   try {
     if (text.trim() && chatRoom) sessionStorage.setItem(DRAFT_KEY, JSON.stringify({room: chatRoom, text, user: me && me.username}));
     else sessionStorage.removeItem(DRAFT_KEY);
-  } catch (e) { /* private mode: nothing kept */ }
+  } catch { /* private mode: nothing kept */ }
 }
 let pendingDraft = null;
-try { pendingDraft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); sessionStorage.removeItem(DRAFT_KEY); } catch (e) { pendingDraft = null; }
+try { pendingDraft = JSON.parse(sessionStorage.getItem(DRAFT_KEY) || 'null'); sessionStorage.removeItem(DRAFT_KEY); } catch { pendingDraft = null; }
 function restoreDraft() {
   if (!pendingDraft || !me || pendingDraft.user !== me.username || pendingDraft.room !== chatRoom) return;
   if (!$('#chatText').value) $('#chatText').value = String(pendingDraft.text).slice(0, 500);
@@ -62,7 +68,7 @@ async function refreshStatus() {
     $('#since').textContent = s.state === 'active' && s.since ? s.since : '–';
     $('#restarts').textContent = s.restarts || '0';
     $('#version').textContent = s.version;
-  } catch (e) { /* the next refresh tries again */ }
+  } catch { /* the next refresh tries again */ }
 }
 
 async function control(action) {

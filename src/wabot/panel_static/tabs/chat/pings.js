@@ -1,3 +1,20 @@
+import '/tabs/chat/push.js';  // runs before this file (load order, ADR 0004)
+import { $, me, sysName, tab, tr, withSystemNames } from '/core/i18n.js';
+import { api, el, notice } from '/core/dom.js';
+import { openTab } from '/core/roles.js';
+import {
+  chatData, chatRoom, chatRooms, chatSending, refreshChat, roomAllowed, setChatSending
+} from '/tabs/chat/chat.js';
+import { alarm, audio, chime, sound } from '/tabs/chat/sounds.js';
+import { enablePush } from '/tabs/chat/push.js';
+import { chatCall, chatMode, renderChat, setChatMode } from '/tabs/chat/chat-view.js';
+import { UI, drawPings, map, neighbours, renderMapSide, saveUi, selectSystem } from '/tabs/map/map.js';
+export {
+  PINGS, SEV_COLOURS, answersView, bodyWithMentions, clearPings, fillPingGates, fillPingSystems,
+  myChatName, noticeAnswers, openPingMenu, openPings, pingLine, pingView, pingsIn, pushOn,
+  renderBell, setAnswersSeen, setMyChatName, setPushChecked, setPushOn
+};
+
 // Intel pings: a fixed list, so each reader gets the words in their page language.
 const SEV_COLOURS = {red: 'var(--danger)', amber: 'var(--amber)', ok: 'var(--ok)', info: 'var(--kino)'};
 const PINGS = {
@@ -54,6 +71,7 @@ function answersView(m, muted) {
 }
 // Someone answered my ping: a chime and a short line at the top (the push covers a hidden page).
 let answersSeen = null;
+function setAnswersSeen(value) { answersSeen = value; }
 function noticeAnswers(data) {
   const now = new Set(), fresh = [];
   for (const m of data.messages) for (const a of (m.mine && m.ping && m.answers) || []) for (const n of PING_ANSWERS[a.key] ? a.names : []) {
@@ -134,7 +152,7 @@ async function sendPing(kind, quick) {
   const editing = !quick && chatMode && chatMode.kind === 'edit';
   const body = {text: editing || quick ? '' : $('#chatText').value.trim(), ping};
   if (!quick && chatMode && chatMode.kind === 'reply') body.reply_to = chatMode.message.id;
-  chatSending = true;
+  setChatSending(true);
   try {
     const data = await api('/api/map-chat', {method: 'POST', body});
     if (chatRoom === 'map') renderChat(data); else refreshChat(true).catch(() => {});
@@ -144,7 +162,7 @@ async function sendPing(kind, quick) {
       $('#chatPings').classList.add('hidden'); $('#chatPingOpen').classList.remove('on');
     }
   } catch (e) { notice(e.message, 'error'); }
-  chatSending = false;
+  setChatSending(false);
 }
 // Right-click (or long-press) on a system: a small menu to ping it at once.
 function closePingMenu() { const m = $('#pingMenu'); if (m) m.remove(); }
@@ -253,6 +271,9 @@ $('#sndNoteOn').onclick = async () => {
 };
 let myChatName = '';
 let pushChecked = false, pushOn = false;
+function setMyChatName(value) { myChatName = value; }
+function setPushChecked(value) { pushChecked = value; }
+function setPushOn(value) { pushOn = value; }
 function renderBell() {
   const on = window.Notification && Notification.permission === 'granted';
   $('#chatBell').textContent = on ? '🔔 Sounds · notifications on' : '🔔 Sounds';

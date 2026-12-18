@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import base64
 import contextlib
 import copy
 import getpass
@@ -5436,6 +5437,13 @@ class Panel:
         text = PAGE_LINK.sub(
             lambda m: f'{m[1]}="/{m[2]}?v={page_build()}"', page.read_text(encoding="utf-8")
         )
+        # The modules import each other by their plain address: the import map gives each
+        # one the build too (ADR 0004). The CSP allows this one inline script by its hash.
+        text = text.replace(
+            '<script type="module"',
+            f'<script type="importmap">{page_import_map()[0]}</script>\n<script type="module"',
+            1,
+        )
         return web.Response(text=text, content_type="text/html")
 
     async def page_file(self, request: web.Request) -> web.Response:
@@ -5458,6 +5466,7 @@ class Panel:
 
 
 _PAGE_BUILD: list = []
+_PAGE_IMPORT_MAP: list = []
 
 
 def page_files() -> list[str]:
@@ -5482,6 +5491,20 @@ def page_build() -> str:
                 pass
         _PAGE_BUILD.append(digest.hexdigest()[:12])
     return _PAGE_BUILD[0]
+
+
+def page_import_map() -> tuple[str, str]:
+    """The page's import map, {"imports": {"/core/dom.js": "/core/dom.js?v=<build>", ...}} for
+    every script, and its hash for the CSP (ADR 0004)."""
+    if not _PAGE_IMPORT_MAP:
+        build = page_build()
+        imports = {
+            f"/{name}": f"/{name}?v={build}" for name in page_files() if name.endswith(".js")
+        }
+        text = json.dumps({"imports": imports}, separators=(",", ":"))
+        digest = base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
+        _PAGE_IMPORT_MAP.append((text, f"'sha256-{digest}'"))
+    return _PAGE_IMPORT_MAP[0]
 
 
 def error(message: str, status: int) -> web.Response:
@@ -5895,7 +5918,8 @@ def create_app(panel: Panel) -> web.Application:
                 "default-src 'self'; "
                 # *.klipy.com: the small previews in the GIF picker (1.26.0).
                 "img-src 'self' blob: https://images.evetech.net https://*.klipy.com; "
-                "script-src 'self'; object-src 'none'; base-uri 'none'; "
+                # The hash: the page's import map, its only inline script (ADR 0004).
+                f"script-src 'self' {page_import_map()[1]}; object-src 'none'; base-uri 'none'; "
                 "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; "
                 # Skill plans tab: the EVE Remap Planner page inside a frame.
                 "frame-src https://easyk0.github.io"

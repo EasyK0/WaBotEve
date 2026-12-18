@@ -1,3 +1,15 @@
+import '/tabs/map/map-windows.js';  // runs before this file (load order, ADR 0004)
+import { $, $$, me, sysName, tab, tr } from '/core/i18n.js';
+import { api, el, isStale, isk, notice, now, viewApi } from '/core/dom.js';
+import { canSee, openTab } from '/core/roles.js';
+import { groupText, killName, setKillOpen, systemName } from '/tabs/kills/kills.js';
+import { chatRoom, refreshChat, roomAllowed } from '/tabs/chat/chat.js';
+import { beep } from '/tabs/chat/sounds.js';
+import { bodyWithMentions } from '/tabs/chat/pings.js';
+import { renderChat } from '/tabs/chat/chat-view.js';
+import { UI, cutBox, map, renderMapSide, saveUi, selectSystem, svgEl } from '/tabs/map/map.js';
+export { mkAllowed, mkChatCard, mkLegend, mkRefresh, mkSysCard, mkToggle };
+
 // Kills on the Pochven map (1.29.0): the Killboard's zKillboard feed drawn on the systems, a
 // card in the System window and "Share" into the map chat (and so to Discord). Off with the
 // Kills button or K; each browser keeps its own choice, like the chat sounds.
@@ -174,7 +186,7 @@ function mkSysCard(name) {
         el('div', {class: 'g', translate: 'no', text: groupText(names, v) || ' '})),
       el('div', {class: 'r'}, el('div', {text: isk(kill.value)}), el('div', {class: 'g', text: mkAgo(kill.time)})),
       el('span', {class: 'ch', text: '›'}));
-    row.onclick = row.onkeydown = e => { if (e.type === 'keydown' && e.key !== 'Enter') return; killOpen = kill.id; openTab('kills'); };
+    row.onclick = row.onkeydown = e => { if (e.type === 'keydown' && e.key !== 'Enter') return; setKillOpen(kill.id); openTab('kills'); };
     card.append(row);
   }
   const all = el('button', {type: 'button', text: 'Open on the Killboard →'});

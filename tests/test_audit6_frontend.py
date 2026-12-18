@@ -96,7 +96,7 @@ def test_the_account_language_waits_for_the_page_dictionary():
     show = _function("showApp")
     assert "await i18nReady;" in show
     assert (
-        show.index("me = await api('/api/me')")
+        show.index("setMe(await api('/api/me'))")
         < show.index("await i18nReady;")
         < show.index("useLang(me.lang)")
     )
@@ -116,7 +116,8 @@ def test_a_second_dictionary_is_not_loaded_while_the_first_is_on_its_way():
 
 
 def test_system_names_that_arrive_late_draw_the_map_again():
-    assert "if (typeof onSystemNames === 'function') onSystemNames();" in SCRIPT
+    loaded = SCRIPT[SCRIPT.index("fetch('/i18n/systems.json'") :]
+    assert "SYSNAMES.re = " in loaded[: loaded.index("onSystemNames();")]
     hook = _function("onSystemNames")
     assert "buildMap(); drawNotes();" in hook
     assert "fillPingSystems()" in hook and "renderChat(chatData)" in hook
@@ -221,10 +222,10 @@ def test_every_new_tab_link_has_noopener_and_no_inline_code():
         for match in re.finditer(r"target[=:]\s*['\"]_blank['\"]", source):
             around = source[max(0, match.start() - 300) : match.end() + 200]
             assert "noopener" in around, around
-    # The CSP allows scripts only from the page's own files: no inline handlers or scripts.
+    # The CSP allows scripts only from the page's own files (and the import map the server
+    # writes, by its hash): no inline handlers or scripts.
     assert not re.search(r"\son[a-z]+\s*=", HTML)
-    tags = re.findall(r"<script[^>]*>", HTML)
-    assert tags and all(re.fullmatch(r'<script src="/[a-z0-9/-]+\.js" defer>', tag) for tag in tags)
+    assert re.findall(r"<script[^>]*>", HTML) == ['<script type="module" src="/main.js">']
     assert "javascript:" not in SCRIPT and "javascript:" not in HTML
 
 

@@ -1,3 +1,10 @@
+import '/tabs/settings/settings.js';  // runs before this file (load order, ADR 0004)
+import { $, LANGS, me, roles, tr, useLang } from '/core/i18n.js';
+import { api, dateLang, el, notice } from '/core/dom.js';
+import { langOptions } from '/core/login.js';
+import { avatarImg } from '/tabs/chat/chat.js';
+export { loadAudit, loadUsers };
+
 // Accounts ----------------------------------------------------------------------
 
 function renderUsers(users) {
@@ -92,7 +99,7 @@ function renderBlocks(blocks) {
   box.append(table);
 }
 async function loadBlocks() {
-  try { renderBlocks((await api('/api/users-blocks')).blocks); } catch (e) { /* admins only */ }
+  try { renderBlocks((await api('/api/users-blocks')).blocks); } catch { /* admins only */ }
 }
 
 async function loadUsers() {
@@ -115,7 +122,7 @@ async function loadUsers() {
       const shared = $('#signupCodeRole'); shared.textContent = '';
       shared.append(...roles.map(r => el('option', {value: r, text: r === 'trusted' ? 'trusted (default)' : r})));
       shared.value = roles.includes(codeRole) ? codeRole : 'trusted';
-    } catch (e) { /* roles stay as they are */ }
+    } catch { /* roles stay as they are */ }
   } catch (e) { notice(e.message, 'error'); }
 }
 function renderInvites(invites) {
@@ -146,7 +153,7 @@ function copyText(text, button) {
   const fallback = () => {
     const area = el('textarea', {style: 'position:fixed;top:0;left:0;opacity:0'}); area.value = text;
     document.body.append(area); area.select();
-    try { document.execCommand('copy'); done(); } catch (e) { prompt('Copy this:', text); }
+    try { document.execCommand('copy'); done(); } catch { prompt('Copy this:', text); }
     area.remove();
   };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
@@ -173,7 +180,7 @@ $('#saveSignup').onclick = async () => {
     notice('Sign-up saved.'); loadAudit();
   } catch (e) { notice(e.message, 'error'); }
 };
-async function loadAudit() { if (!me || !me.admin) return; try { $('#audit').textContent = (await api('/api/audit')).lines.join('\n'); } catch (e) { /* admins only */ } }
+async function loadAudit() { if (!me || !me.admin) return; try { $('#audit').textContent = (await api('/api/audit')).lines.join('\n'); } catch { /* admins only */ } }
 
 $('#saveUser').onclick = async () => {
   try {

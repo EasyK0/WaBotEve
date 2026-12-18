@@ -1,3 +1,10 @@
+import '/tabs/map/map.js';  // runs before this file (load order, ADR 0004)
+import { $, $$ } from '/core/i18n.js';
+import { el } from '/core/dom.js';
+import { roomAllowed } from '/tabs/chat/chat.js';
+import { UI, applyMapSide, applyUi, map, pageZoom, saveUi } from '/tabs/map/map.js';
+export { applyWidgets, mwFloat, mwState, sizeMapToPage };
+
 // Windows on the map (like Wanderer): they float over the map, are dragged by their bar (and snap
 // to the edges and to each other), resized from the corner, folded or hidden; or they sit docked in
 // the side panel as before. Each viewer's layout is kept in this browser.
