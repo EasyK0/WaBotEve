@@ -1,0 +1,106 @@
+/* Account and admin pages: picture, page size, accounts and roles. */
+
+@layer tabs {
+  /* Account */
+
+  .steps {
+    padding-left: 20px;
+    line-height: 1.6;
+  }
+
+  .steps li {
+    margin: 4px 0;
+  }
+
+  #users img.av {
+    width: 24px;
+    height: 24px;
+    margin-right: 8px;
+  }
+
+  .avpick {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+
+  .avpick img.av {
+    width: 88px;
+    height: 88px;
+    border: 1px solid var(--line2);
+    border-radius: 50%;
+  }
+
+  .roles td,
+  .roles th {
+    text-align: center;
+  }
+
+  .roles td:first-child,
+  .roles th:first-child {
+    text-align: left;
+  }
+
+  .uisize {
+    display: inline-flex;
+    border: 1px solid var(--line2);
+    border-radius: 99px;
+    overflow: hidden;
+  }
+
+  .uisize button {
+    background: transparent;
+    border: 0;
+    color: var(--muted);
+    font: 600 12px/1 inherit;
+    padding: 6px 8px;
+    cursor: pointer;
+    min-width: 30px;
+  }
+
+  .uisize button + button {
+    border-left: 1px solid var(--line2);
+  }
+
+  .uisize button:hover {
+    color: var(--text);
+    background: var(--accent-hover);
+  }
+
+  .roles button {
+    white-space: nowrap;
+  }
+
+  #users td {
+    vertical-align: middle;
+  }
+
+  @media (max-width: 860px) {
+    #blocks .kb {
+      display: block;
+      overflow-x: auto;
+      table-layout: auto;
+    }
+
+    #blocks .kb td:first-child {
+      width: auto;
+    }
+
+    [data-panel=account] table:not(.roles) td,
+    [data-panel=account] table:not(.roles) th {
+      white-space: nowrap;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .avpick {
+      align-items: flex-start;
+    }
+
+    .avpick img.av {
+      width: 64px;
+      height: 64px;
+    }
+  }
+}

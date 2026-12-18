@@ -1,6 +1,6 @@
 # 3. CSS cascade layers decide which style wins
 
-Status: accepted (2026-12-18)
+Status: replaced by [ADR 0006](0006-css-layers-tokens-and-one-file-per-place.md)
 
 ## Decision
 

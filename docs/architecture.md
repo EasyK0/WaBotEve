@@ -68,20 +68,24 @@ No framework and no build step: the browser loads the files as they are in the r
 
 ```
 src/wabot/panel_static/
-  index.html            the page's HTML; links the styles and loads main.js
+  index.html            the page's HTML; links the styles in layer order and loads main.js
   main.js               the module the page loads; runs last: asks who is logged in and draws the page
   core/                 shared by every tab
-    base.css, dashboard.css, small-phones.css
+    tokens.css          colour names of both themes; declares the cascade layers
+    base.css, layout.css, components.css
     i18n.js             page languages (EN/ZH/RU) and dates
     dom.js              $(), el(), api(), notice()
     login.js, roles.js, refresh.js, status.js, tab-errors.js, page.js
-  tabs/<tab>/           one folder per tab, its scripts and styles together
+  tabs/<tab>/           one folder per tab, its scripts and styles (<tab>.css) together
     home/ live/ map/ chat/ kills/ ranking/ list762/ intel/ market/ watchlist/
     bot/ settings/ account/ skillplans/
   i18n/                 words for 中文 and Русский
   sw.js                 service worker (push notifications)
   ops/                  the Ops dashboard, a separate build (OpsBoard)
 ```
+
+The styles are in four cascade layers, `base, layout, components, tabs`: a later layer wins whatever the
+selectors, and each file is one layer block ([ADR 0006](adr/0006-css-layers-tokens-and-one-file-per-place.md)).
 
 The server adds `?v=<build>` to every script and style address, where the build is a hash of all page
 files, so browsers keep them until the next update and open pages reload themselves after one. The

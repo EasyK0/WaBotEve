@@ -1,0 +1,294 @@
+/* Killboard: the list, the day stats and the kill details. */
+
+@layer tabs {
+  /* Killboard */
+
+  .kb {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .rgrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 8px;
+    margin-top: 10px;
+  }
+
+  .rgrid div {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    border: 1px solid var(--row);
+    padding: 4px;
+    border-radius: 12px;
+  }
+
+  .rgrid img {
+    display: block;
+    border: 1px solid var(--line);
+  }
+
+  .kb .ours {
+    color: var(--amber);
+  }
+
+  .kb tr.km {
+    cursor: pointer;
+  }
+
+  .kb tr.km:hover td {
+    background: var(--accent-subtle);
+  }
+
+  .kb tr.km.open td {
+    background: var(--amber-soft);
+  }
+
+  .kb td {
+    vertical-align: middle;
+  }
+
+  .kb img,
+  .kd img {
+    display: block;
+    background: var(--void);
+    border: 1px solid var(--line);
+  }
+
+  .kb .kw {
+    line-height: 1.35;
+  }
+
+  .kb .kw b {
+    color: var(--text);
+  }
+
+  .kb .grp {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .kb .isk {
+    color: var(--amber);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+
+  .kb .isk.big1 {
+    color: var(--danger);
+  }
+
+  .kd .head {
+    display: flex;
+    gap: 16px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+    padding-right: 40px;
+  }
+
+  .kd .head h3 {
+    margin: 0;
+    font-size: 20px;
+  }
+
+  .kd .vals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 10px;
+    margin: 10px 0 16px;
+  }
+
+  .kd .vals div {
+    border: 1px solid var(--line);
+    padding: 8px 10px;
+    border-radius: 12px;
+  }
+
+  .kd .vals b {
+    display: block;
+    font-size: 18px;
+    color: var(--amber);
+  }
+
+  .fb {
+    font-size: 10px;
+    border: 1px solid var(--accent-strong);
+    padding: 0 5px;
+    margin-left: 6px;
+    border-radius: 99px;
+    color: var(--danger);
+    white-space: nowrap;
+    border-color: var(--danger);
+  }
+
+  .dmg {
+    height: 3px;
+    margin-top: 4px;
+    background: color-mix(in srgb, var(--danger) 30%, transparent);
+  }
+
+  .dmg i {
+    display: block;
+    height: 100%;
+    background: var(--danger);
+  }
+
+  .kgrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  .kgrid.open {
+    grid-template-columns: minmax(0, 1fr) 430px;
+  }
+
+  .kgrid.open .kb .hide-open {
+    display: none;
+  }
+
+  .kgrid > .card {
+    margin-bottom: 0;
+  }
+
+  #killDetail {
+    position: sticky;
+    top: calc(var(--hh, 60px) + 12px);
+    max-height: calc(100vh - var(--hh, 60px) - 24px);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+
+  .kclose {
+    position: sticky;
+    top: 4px;
+    float: right;
+    z-index: 2;
+    background: var(--card);
+    border: 1px solid var(--line);
+    color: var(--text);
+    width: 34px;
+    height: 34px;
+    font-size: 18px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+    border-radius: 12px;
+  }
+
+  .kclose:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .kshade {
+    display: none;
+  }
+
+  .kd .kb {
+    table-layout: fixed;
+  }
+
+  .kd .kb th:first-child,
+  .kd .kb th:nth-child(3) {
+    width: 44px;
+  }
+
+  .kd .kb th:last-child {
+    width: 112px;
+  }
+
+  .kd .kb td.n span {
+    white-space: nowrap;
+  }
+
+  .kd .kb .kw {
+    overflow-wrap: anywhere;
+  }
+
+  .kd .head .row img {
+    width: 32px;
+    height: 32px;
+  }
+
+  @media (max-width: 1100px) {
+    .kgrid.open {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .kgrid.open .kb .hide-open {
+      display: table-cell;
+    }
+
+    #killDetail {
+      position: fixed;
+      top: 0;
+      right: 0;
+      bottom: 0;
+      width: min(480px, 100%);
+      max-height: none;
+      z-index: 50;
+      margin: 0;
+      border-width: 0 0 0 1px;
+      box-shadow: -18px 0 40px var(--overlay);
+      border-radius: 20px 0 0 20px;
+    }
+
+    .kshade {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 49;
+      background: var(--overlay);
+    }
+  }
+
+  @media (max-width: 860px) {
+    .kb .hide-sm {
+      display: none;
+    }
+
+    .kb {
+      font-size: 13px;
+      table-layout: fixed;
+    }
+
+    .kb td {
+      padding: 7px 3px;
+    }
+
+    .kb .kw {
+      overflow-wrap: anywhere;
+      word-break: break-word;
+    }
+
+    .kb td:first-child {
+      width: 42px;
+    }
+
+    .kb tr.km td:nth-last-child(2) {
+      width: 70px;
+    }
+
+    .kb tr.km td:last-child {
+      width: 74px;
+    }
+
+    #killStats {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .kd .head img {
+      width: 64px;
+      height: 64px;
+    }
+
+    .kgrid.open .kb .hide-open {
+      display: none;
+    }
+  }
+}
