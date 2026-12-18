@@ -189,6 +189,7 @@ class Panel(
     pending_actions: dict = field(default_factory=dict)
     # What site-bug-rights.json last got from this panel (None: not written yet).
     _bug_rights_saved: list | None = field(default=None, repr=False)
+    _bug_rights_generation: int | None = field(default=None, repr=False)
     map_chat_path: Path | None = None
     _chats: dict = field(default_factory=dict)
     _chat_saved: dict = field(default_factory=dict)  # room -> {id: JSON text in the database}
@@ -277,7 +278,7 @@ class Panel(
             self._drop(key)
             return None
         try:
-            entry = load_users(self.store).get(name)
+            entry = self.store.account(name)
             if entry is None or entry.get("pending"):
                 self._drop(key)
                 return None
@@ -313,7 +314,7 @@ class Panel(
 
     def is_admin(self, name: str) -> bool:
         try:
-            return bool(load_users(self.store).get(name, {}).get("admin"))
+            return bool((self.store.account(name) or {}).get("admin"))
         except sqlite3.Error:
             return False
 
@@ -390,7 +391,7 @@ class Panel(
             request[PANEL_PREVIEW] = preview
             return preview, tuple(roles[preview]["tabs"])
         try:
-            role = load_users(self.store).get(name, {}).get("role")
+            role = (self.store.account(name) or {}).get("role")
         except sqlite3.Error:
             return DEFAULT_ROLE, ()
         if role is None:

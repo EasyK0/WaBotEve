@@ -58,8 +58,10 @@ def overview(db: sqlite3.Connection, guild_id: str, now: float) -> dict:
     today = period_start("day", now)
     systems = {}
     for system in SYSTEMS:
+        # "+": through the status index, to the few open sites, not every site this
+        # system ever had (1700 per system in the load test: most of an overview's time).
         site = db.execute(
-            "SELECT * FROM board_sites WHERE guild_id = ? AND system = ? "
+            "SELECT * FROM board_sites WHERE +guild_id = ? AND +system = ? "
             "AND status IN ('open', 'claimed') ORDER BY id DESC LIMIT 1",
             (guild_id, system),
         ).fetchone()
