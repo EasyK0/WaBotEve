@@ -1,4 +1,4 @@
-import { $, $$, NAMES, SYSTEMS, clockSkew, live, setClockSkew, setLive, tab, tr } from '/core/i18n.js';
+import { $, $$, NAMES, SYSTEMS, clockSkew, live, me, previewRole, setClockSkew, setLive, tab, tr } from '/core/i18n.js';
 import { api, countdown, el, hm, notice, now, pad, q, qp, viewApi, when } from '/core/dom.js';
 import { canSee, openTab } from '/core/roles.js';
 import { refreshHistory, renderRanking } from '/tabs/ranking/ranking.js';
@@ -7,16 +7,36 @@ export { refreshLive, setActionKey, siteView, tick };
 
 // Live ----------------------------------------------------------------------
 
+// The overview (the site board) every 5 s. The tables beside it change on the bot's
+// schedule: ranking and history when a site is finished, the killfeed as the bot reads
+// zKillboard. They are asked for again when the overview shows another finished site or
+// the view changed (server, "View as", login), otherwise once a minute, the kills every
+// 30 s like the kill marks on the map: about half the requests of an open Live tab.
+const SIDE_SECONDS = {week: 60, day: 60, history: 60, kills: 30};
+const sideSeen = {};  // part -> {key, at} of its last answer
+function sideDue(part, key) {
+  const seen = sideSeen[part], age = seen ? Date.now() - seen.at : -1;
+  return !seen || seen.key !== key || !(age >= 0 && age < SIDE_SECONDS[part] * 1000);
+}
 async function refreshLive() {
   const overview = await viewApi('/api/overview' + q());
   setClockSkew(Date.now() / 1000 - overview.data.now);
   setLive(overview.data);
   renderSystems();
+  const view = [q(), previewRole, me && me.username].join('|');
+  const sites = view + '|' + SYSTEMS.map(s => { const d = overview.data.systems[s]; return d.today + ':' + (d.last && d.last.payout_at); });
   const side = [];
-  if (canSee('ranking')) side.push(viewApi('/api/ranking' + qp('period=week')).then(rank => renderRanking($('#liveRanking'), rank.data.slice(0, 5))));
-  if (canSee('ranking')) side.push(viewApi('/api/ranking' + qp('period=day')).then(rank => renderRanking($('#liveRankingDay'), rank.data.slice(0, 5))));
-  if (canSee('history')) side.push(refreshHistory('#liveHistory', 5));
-  if (canSee('kills')) side.push(refreshKills('#liveKills', 5));
+  const load = (part, key, get) => {
+    if (!sideDue(part, key)) return;
+    // After a change once more 10 s later: the server shares one ranking and history answer
+    // for 5 s, so the first one after a finished site may still be the one from before it.
+    const again = sideSeen[part] && sideSeen[part].key !== key ? (SIDE_SECONDS[part] - 10) * 1000 : 0;
+    side.push(get().then(() => { sideSeen[part] = {key, at: Date.now() - again}; }));
+  };
+  if (canSee('ranking')) load('week', sites, () => viewApi('/api/ranking' + qp('period=week')).then(rank => renderRanking($('#liveRanking'), rank.data.slice(0, 5))));
+  if (canSee('ranking')) load('day', sites, () => viewApi('/api/ranking' + qp('period=day')).then(rank => renderRanking($('#liveRankingDay'), rank.data.slice(0, 5))));
+  if (canSee('history')) load('history', sites, () => refreshHistory('#liveHistory', 5));
+  if (canSee('kills')) load('kills', view, () => refreshKills('#liveKills', 5));
   await Promise.all(side);
 }
 
