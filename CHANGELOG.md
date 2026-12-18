@@ -2,6 +2,11 @@
 
 All notable changes to Wabot. Adding a new version at the top publishes a GitHub release for it.
 
+## [Unreleased]
+
+- Dependency updates: aiohttp 3.14.5, idna 3.22; for development pytest 9.2.0 and ruff 0.17.7.
+- CI: actions/checkout 7.0.1 and actions/setup-python 7.1.0 (pinned by commit).
+
 ## [2.0.0] - 2026-12-18
 
 The rebuild of the web panel's code, done in steps since 1.28.0. The page looks and works the same (checked on 48 screenshots and a click-through against 1.29.0). Nothing to do by hand: install it as usual; going back to 1.29.0 is described in `docs/web-panel.md`.
