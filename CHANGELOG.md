@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-18
+
+- Admin alerts can also go to a Discord channel: `alerts.log_channel_id` in `config.json`, or **Settings → Admin alerts** on the web panel. The direct message to the admin stays, the same alert still goes out at most once per 30 minutes and channel posts ping nobody.
+- The daily 7.62 list alerts (new characters and packs) can go to their own channel, `alerts.list_channel_id`; without it they go to the log channel. Without either setting everything works as before.
+
 ## [2.2.3] - 2026-12-18
 
 - Discord: empty capsules (10k ISK or less) no longer get a kill alert, neither in the Pochven system channels nor in the alliance feed. A pod with implants in it is still posted.
