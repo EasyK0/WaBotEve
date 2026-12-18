@@ -8,6 +8,7 @@ from wabot.alerts import AdminAlerts
 from wabot.backup import BackupManager
 from wabot.commands import CommandHandlers, register_commands, timer_command
 from wabot.config import Settings
+from wabot.list_sightings import ListSightings
 from wabot.market import MarketMonitor
 from wabot.market_analysis import AnalysisButton
 from wabot.market_commands import MarketCommands, register_market_commands
@@ -83,7 +84,14 @@ class Wabot(discord.Client):
         # Each server gets only the commands of its enabled features. Commands are
         # registered remotely only by the explicit `sync` CLI command.
         self.sender.board_channels = dict(buttons_only)
-        self.alerts = AdminAlerts(self, settings.alerts_admin_id, self.sender)
+        self.alerts = AdminAlerts(
+            self,
+            settings.alerts_admin_id,
+            self.sender,
+            log_channel_id=settings.alerts_log_channel_id,
+            list_channel_id=settings.alerts_list_channel_id,
+            list_pochven=settings.alerts_list_pochven,
+        )
         if self.market is not None:
             self.market.alerts = self.alerts
         if self.pvp is not None:
@@ -112,6 +120,9 @@ class Wabot(discord.Client):
         self.roster_watch = (
             RosterWatch(panel_folder, alerts=self.alerts) if panel_folder.is_dir() else None
         )
+        # Listed 7.62 pilots on a Pochven killmail, when switched on (2.4.0).
+        if self.pvp is not None and panel_folder.is_dir() and settings.alerts_list_pochven:
+            self.pvp.sightings = ListSightings(panel_folder, self.alerts, self.pvp._name)
         if self.panel_bridge is not None:
             register_link_command(
                 self.tree,
@@ -359,6 +370,8 @@ class Wabot(discord.Client):
                         task.cancel()
             if self.background:
                 await asyncio.gather(*self.background, return_exceptions=True)
+            if self.pvp is not None and self.pvp.sightings is not None:
+                await self.pvp.sightings.drain()
             await self.alerts.drain()
             await self.sender.close()
             await super().close()

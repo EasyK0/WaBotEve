@@ -758,7 +758,12 @@ class RosterWatch:
         )
         text = summary(changes) if changes else first_note
         if text and self.alerts is not None and self.alerts.enabled:
-            await self.alerts.send("roster-check", text, prefix="📋 **7.62 list** —")
+            await self.alerts.send(
+                "roster-check",
+                text,
+                prefix="📋 **7.62 list** —",
+                channel_id=self.alerts.list_channel_id,
+            )
         return state
 
     @staticmethod

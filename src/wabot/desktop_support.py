@@ -22,7 +22,7 @@ from pathlib import Path
 
 from filelock import FileLock
 
-from wabot.alerts import parse_alerts_admin
+from wabot.alerts import parse_alerts
 from wabot.backup import _validate_database, restore_database
 from wabot.market_config import _ENV_FIELDS, MarketSettings
 from wabot.messages import MessageSettings
@@ -70,7 +70,7 @@ def validate_config(config: object) -> dict:
     if "messages" in config and not isinstance(config["messages"], dict):
         raise ValueError("messages must be a configuration object.")
     messages = MessageSettings.from_config(config.get("messages"))
-    alerts_admin = parse_alerts_admin(config.get("alerts"))
+    alerts = parse_alerts(config.get("alerts"))
     for server in servers or ():
         conflict = server.board_conflict()
         if conflict:
@@ -84,7 +84,7 @@ def validate_config(config: object) -> dict:
     if "messages" in result:
         result["messages"] = messages.overrides
     if "alerts" in result:
-        result["alerts"] = {"admin_user_id": alerts_admin}
+        result["alerts"] = alerts.to_json()
     return result
 
 

@@ -618,10 +618,7 @@
  "Empty board channel = board off. Leave the reminder channel empty to keep everything in one channel.": "看板频道留空 = 关闭看板。提醒频道留空则全部放在一个频道。",
  "Keep the /timer command next to the board": "保留看板旁的 /timer 命令",
  "Saved. The bot uses the new settings after a restart.": "已保存。机器人重启后使用新设置。",
- "Admin alerts · direct message": "管理员警报 · 私信",
  "Admin user ID": "管理员用户 ID",
- "The bot sends problems to this Discord user in a private message. Empty = alerts off. In Discord: Settings → Advanced → Developer Mode, then right-click your name → Copy User ID.": "机器人会把问题私信发给这个 Discord 用户。留空 = 关闭警报。在 Discord：设置 → 高级 → 开发者模式，然后右键你的名字 → 复制用户 ID。",
- "Saved. The bot uses the new admin after a restart.": "已保存。机器人重启后使用新的管理员。",
  "The configuration cannot be read: {0}": "无法读取配置：{0}",
  "Add at least one Discord server.": "至少添加一个 Discord 服务器。",
  "Panel settings cannot be saved here.": "这里无法保存面板设置。",
@@ -1099,5 +1096,12 @@
  "{0} kills": "{0} 次击杀",
  "{0} ISK lost": "损失 {0} ISK",
  "{0} min ago": "{0} 分钟前",
- "fight {0} min": "战斗 {0} 分钟"
+ "fight {0} min": "战斗 {0} 分钟",
+ "Admin alerts · direct message and channels": "管理员提醒 · 私信和频道",
+ "The bot sends problems to this Discord user in a private message and, if set, to the log channel. The 7.62 list alerts go to their own channel if set, otherwise to the log channel. Empty = off. In Discord: Settings → Advanced → Developer Mode, then right-click a name or channel → Copy ID.": "机器人会把问题私信给这个 Discord 用户，如已设置，也发到日志频道。7.62 名单提醒如设置了自己的频道就发到那里，否则发到日志频道。留空 = 关闭。在 Discord 中：设置 → 高级 → 开发者模式，然后右键名字或频道 → 复制 ID。",
+ "Log channel ID (admin alerts)": "日志频道 ID（管理员提醒）",
+ "7.62 list alerts channel ID": "7.62 名单提醒频道 ID",
+ "Also post there when a listed 7.62 pilot is on a Pochven killmail (at most once per pack and system per 30 minutes)": "当 7.62 名单上的飞行员出现在 Pochven 击毁报告中时也发到那里（每个小队每个星系每 30 分钟最多一次）",
+ "Saved. The bot uses the new alert settings after a restart.": "已保存。机器人重启后使用新的提醒设置。",
+ "The 7.62 in Pochven switch must be on or off.": "“7.62 在 Pochven”开关只能是开或关。"
 }

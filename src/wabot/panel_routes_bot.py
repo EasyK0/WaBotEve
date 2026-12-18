@@ -70,7 +70,13 @@ def settings_view(config: dict) -> dict:
             }
         )
     alerts = config.get("alerts") or {}
-    return {"servers": servers, "admin_user_id": alerts.get("admin_user_id") or ""}
+    return {
+        "servers": servers,
+        "admin_user_id": alerts.get("admin_user_id") or "",
+        "log_channel_id": alerts.get("log_channel_id") or "",
+        "list_channel_id": alerts.get("list_channel_id") or "",
+        "list_pochven": alerts.get("list_pochven") is True,
+    }
 
 
 def _id(value) -> str | None:
@@ -123,9 +129,19 @@ def apply_server(config: dict, guild_id: str, changes: dict) -> dict:
     return validate_config(result)
 
 
-def apply_admin(config: dict, admin_user_id) -> dict:
+def apply_admin(config: dict, admin_user_id, channels: dict | None = None) -> dict:
+    """The alerts admin and, when given, the two alert channels; a missing one is kept."""
     result = copy.deepcopy(config)
-    result["alerts"] = {"admin_user_id": _id(admin_user_id)}
+    alerts = dict(result.get("alerts") or {})
+    alerts["admin_user_id"] = _id(admin_user_id)
+    for name in ("log_channel_id", "list_channel_id"):
+        if channels and name in channels:
+            alerts[name] = _id(channels[name])
+    if channels and "list_pochven" in channels:
+        if type(channels["list_pochven"]) is not bool:
+            raise ValueError("The 7.62 in Pochven switch must be on or off.")
+        alerts["list_pochven"] = channels["list_pochven"]
+    result["alerts"] = alerts
     return validate_config(result)
 
 
@@ -307,9 +323,9 @@ class BotRoutes:
     async def save_admin(self, request: web.Request) -> web.Response:
         body = await json_body(request)
         try:
-            config = apply_admin(self._read(), body.get("admin_user_id"))
+            config = apply_admin(self._read(), body.get("admin_user_id"), body)
         except ValueError as exc:
             return error(str(exc), 400)
         self._write(config)
-        self.audit(request, "saved alert admin ID")
+        self.audit(request, "saved alert admin and channels")
         return web.json_response({"ok": True, "settings": settings_view(config)})

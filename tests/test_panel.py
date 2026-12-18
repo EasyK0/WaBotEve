@@ -513,3 +513,36 @@ async def test_the_app_keeps_its_panel_under_a_typed_key(tmp_path):
         response = await client.get("/api/me")
         assert response.status == 401
         assert response.headers["X-Frame-Options"] == "DENY"
+
+
+def test_panel_saves_alert_channels_and_keeps_them_when_not_sent():
+    from wabot.panel_routes_bot import apply_admin, settings_view
+
+    config = {"guild_ids": ["1"], "alerts": {"admin_user_id": "5"}}
+    saved = apply_admin(config, "5", {"log_channel_id": "6", "list_channel_id": " 7 "})
+    assert saved["alerts"] == {"admin_user_id": "5", "log_channel_id": "6", "list_channel_id": "7"}
+    view = settings_view(saved)
+    assert (view["log_channel_id"], view["list_channel_id"]) == ("6", "7")
+    # An older page sends only the admin: the channels stay.
+    assert apply_admin(saved, "9")["alerts"]["log_channel_id"] == "6"
+    # Empty fields turn a channel off.
+    assert apply_admin(saved, "5", {"log_channel_id": ""})["alerts"] == {
+        "admin_user_id": "5",
+        "list_channel_id": "7",
+    }
+
+
+def test_panel_saves_the_7_62_in_pochven_switch():
+    import pytest
+
+    from wabot.panel_routes_bot import apply_admin, settings_view
+
+    config = {"guild_ids": ["1"], "alerts": {"admin_user_id": "5", "list_channel_id": "7"}}
+    saved = apply_admin(config, "5", {"list_pochven": True})
+    assert saved["alerts"]["list_pochven"] is True
+    assert settings_view(saved)["list_pochven"] is True
+    assert settings_view(config)["list_pochven"] is False
+    # Off is saved as no key, like before 2.4.0.
+    assert "list_pochven" not in apply_admin(saved, "5", {"list_pochven": False})["alerts"]
+    with pytest.raises(ValueError):
+        apply_admin(config, "5", {"list_pochven": "yes"})
