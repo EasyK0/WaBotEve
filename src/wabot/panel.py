@@ -625,7 +625,6 @@ def create_app(panel: Panel) -> web.Application:
             web.get("/api/market", panel.market),
             web.get("/api/intel", panel.intel),
             web.get("/api/isk", panel.get_isk),
-            web.put("/api/isk", panel.save_isk),
             web.get("/api/items", panel.items),
             web.get("/api/watchlist", panel.watchlist),
             web.put("/api/watchlist", panel.save_watchlist),
