@@ -14,15 +14,20 @@ Wabot is two processes on one Linux server (or one Windows PC), sharing a data f
           └──┬─────────────┬──┘               │              │
              │ read/write  │ files      ┌─────▼─────┐  ┌─────▼──────────────┐
              │             └───────────►│ bot.sqlite3│  │ data/panel/        │
-             └─────────────────────────►│ (bot owns) │  │ accounts, chat,    │
-                                        └───────────┘  │ sessions, exchange │
-                                                       │ files with the bot │
+             └─────────────────────────►│ (bot owns) │  │ panel.sqlite3,     │
+                                        └───────────┘  │ exchange files     │
+                                                       │ with the bot       │
                                                        └────────────────────┘
 ```
 
 - **Bot** (`src/wabot/bot.py`, `wabot run`): owns `bot.sqlite3` and its migrations (`src/wabot/migrations/`).
 - **Panel** (`src/wabot/panel.py`, `python -m wabot.panel serve`): the web page and its JSON API. It reads the
-  bot's database read-only and keeps its own state in `data/panel/`.
+  bot's database read-only and keeps its own state in `data/panel/panel.sqlite3`
+  ([ADR 0002](adr/0002-separate-database-for-the-panel.md), `panel_store.py`, migrations in
+  `src/wabot/panel_migrations/`): accounts, logins, both chats, and one row per small panel-only document
+  (settings, login blocks, GIF favourites, map notes, push subscriptions, watchlists, Ops day counters).
+  Each older JSON file is moved in once and kept next to it as `*.migrated`. `wabot-cli panel-user`
+  writes the same database from another process.
 - **Panel ↔ bot**: small JSON files in `data/panel/` (`panel_link.py` lists them): the panel writes a request
   (for example a site-board button pressed on the page), the bot answers in another file. Each file has one
   writer.
