@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import argparse
 import asyncio
-import contextlib
 import getpass
 import hashlib
 import ipaddress
@@ -33,6 +32,7 @@ from wabot.panel_core import (
     AVATAR_RESPONSE,
     DEFAULT_ROLE,
     LOG,
+    PANEL,
     PANEL_ACCESS,
     PANEL_PREVIEW,
     PANEL_USER,
@@ -51,9 +51,9 @@ from wabot.panel_names import NameCache
 from wabot.panel_ops import Ops
 from wabot.panel_routes_auth import AuthRoutes
 from wabot.panel_routes_bot import BotRoutes, systemctl_show
-from wabot.panel_routes_chat import ChatRoutes
+from wabot.panel_routes_chat import ChatRoutes, discord_chat
 from wabot.panel_routes_map import MapRoutes
-from wabot.panel_routes_market import MarketRoutes
+from wabot.panel_routes_market import MarketRoutes, close_market, item_catalog
 from wabot.panel_routes_media import MediaRoutes
 from wabot.panel_routes_page import PageRoutes, page_import_map
 from wabot.panel_routes_push import PushRoutes
@@ -455,143 +455,101 @@ def allowed_address(address: str | None) -> bool:
     return any(ip in network for network in ALLOWED_NETWORKS)
 
 
-def create_app(panel: Panel) -> web.Application:
-    @web.middleware
-    async def guard(request: web.Request, handler):
-        # Public mode: the HTTPS proxy on this server connects from loopback.
-        if not panel.public and not allowed_address(request.remote):
-            return web.Response(status=403, text="Forbidden")
-        # The site's own address comes from install.sh (PANEL_ORIGIN). Only without it is
-        # the Host header used, and then only after a login: before, any request could set
-        # the address used for Discord pictures and the Ops checks (audit 2026-12-16).
-        if panel.public and not panel.public_base:
-            fixed = os.environ.get("PANEL_ORIGIN", "")
-            if re.fullmatch(r"https://[A-Za-z0-9.-]{1,253}", fixed):
-                panel.public_base = fixed
-        path = request.path
-        if path.startswith("/api/"):
-            # Same-origin fetch only: a form or link on another site cannot add this header.
-            if request.method != "GET" and request.headers.get("X-Wabot-Panel") != "1":
-                return error("Missing panel header.", 403)
-            # Logging out works with an expired session too: the cookie still goes.
-            if path not in ("/api/login", "/api/register", "/api/signup", "/api/logout"):
-                name = panel.user(request)
-                if name is None:
-                    return error("Please log in.", 401)
-                request[PANEL_USER] = name
-                if (
-                    panel.public
-                    and not panel.public_base
-                    and re.fullmatch(r"[A-Za-z0-9.-]{1,253}", request.host or "")
-                ):
-                    panel.public_base = "https://" + request.host  # no PANEL_ORIGIN set
-                role, tabs = request[PANEL_ACCESS] = panel.access(request, name)
-                if path.startswith(ADMIN_PATHS) and role is not None:
-                    if request.get(PANEL_PREVIEW):
-                        return error("Preview: this role cannot do this.", 403)
-                    if not ("users" in tabs and moderator_path(request.method, path)):
-                        return error("Only a panel admin can do this.", 403)
-                if (
-                    request.get(PANEL_PREVIEW)
-                    and request.method != "GET"
-                    and path not in ("/api/logout", "/api/push/pending")
-                ):
+@web.middleware
+async def guard(request: web.Request, handler):
+    panel = request.app[PANEL]
+    # Public mode: the HTTPS proxy on this server connects from loopback.
+    if not panel.public and not allowed_address(request.remote):
+        return web.Response(status=403, text="Forbidden")
+    # The site's own address comes from install.sh (PANEL_ORIGIN). Only without it is
+    # the Host header used, and then only after a login: before, any request could set
+    # the address used for Discord pictures and the Ops checks (audit 2026-12-16).
+    if panel.public and not panel.public_base:
+        fixed = os.environ.get("PANEL_ORIGIN", "")
+        if re.fullmatch(r"https://[A-Za-z0-9.-]{1,253}", fixed):
+            panel.public_base = fixed
+    path = request.path
+    if path.startswith("/api/"):
+        # Same-origin fetch only: a form or link on another site cannot add this header.
+        if request.method != "GET" and request.headers.get("X-Wabot-Panel") != "1":
+            return error("Missing panel header.", 403)
+        # Logging out works with an expired session too: the cookie still goes.
+        if path not in ("/api/login", "/api/register", "/api/signup", "/api/logout"):
+            name = panel.user(request)
+            if name is None:
+                return error("Please log in.", 401)
+            request[PANEL_USER] = name
+            if (
+                panel.public
+                and not panel.public_base
+                and re.fullmatch(r"[A-Za-z0-9.-]{1,253}", request.host or "")
+            ):
+                panel.public_base = "https://" + request.host  # no PANEL_ORIGIN set
+            role, tabs = request[PANEL_ACCESS] = panel.access(request, name)
+            if path.startswith(ADMIN_PATHS) and role is not None:
+                if request.get(PANEL_PREVIEW):
                     return error("Preview: this role cannot do this.", 403)
-                for tab, prefixes in TAB_PATHS.items():
-                    if tab not in tabs and (
-                        path in prefixes
-                        or path.startswith(tuple(p for p in prefixes if p.endswith("/")))
-                    ):
-                        return error("Your role cannot see this.", 403)
-        try:
-            response = await handler(request)
-        except web.HTTPException:
-            raise  # 404, 405, 413…: their headers come from secure_headers below
-        except Exception:
-            # Never a stack trace for the visitor; the log has it (audit 2, package 6).
-            LOG.exception("panel request %s %s failed", request.method, path)
-            if panel.ops is not None:
-                panel.ops.count_error()
-            return error("Server error. Try again in a moment.", 500)
-        if PANEL_USER in request and path != "/api/logout":
-            panel.renew(request, response)
-        return response
+                if not ("users" in tabs and moderator_path(request.method, path)):
+                    return error("Only a panel admin can do this.", 403)
+            if (
+                request.get(PANEL_PREVIEW)
+                and request.method != "GET"
+                and path not in ("/api/logout", "/api/push/pending")
+            ):
+                return error("Preview: this role cannot do this.", 403)
+            for tab, prefixes in TAB_PATHS.items():
+                if tab not in tabs and (
+                    path in prefixes
+                    or path.startswith(tuple(p for p in prefixes if p.endswith("/")))
+                ):
+                    return error("Your role cannot see this.", 403)
+    try:
+        response = await handler(request)
+    except web.HTTPException:
+        raise  # 404, 405, 413…: their headers come from secure_headers below
+    except Exception:
+        # Never a stack trace for the visitor; the log has it (audit 2, package 6).
+        LOG.exception("panel request %s %s failed", request.method, path)
+        if panel.ops is not None:
+            panel.ops.count_error()
+        return error("Server error. Try again in a moment.", 500)
+    if PANEL_USER in request and path != "/api/logout":
+        panel.renew(request, response)
+    return response
 
-    async def secure_headers(request: web.Request, response: web.StreamResponse) -> None:
-        """On every answer, errors from the framework too (audit 2, package 6)."""
-        response.headers.setdefault("Cache-Control", "no-store")
-        response.headers["X-Frame-Options"] = "DENY"
-        response.headers["X-Content-Type-Options"] = "nosniff"
-        response.headers["Referrer-Policy"] = "no-referrer"
-        response.headers["Server"] = "Wabot"  # no framework or Python version
-        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
-        if response.get(AVATAR_RESPONSE):
-            response.headers["Content-Security-Policy"] = AVATAR_CSP
-        else:
-            response.headers["Content-Security-Policy"] = (
-                "default-src 'self'; "
-                # *.klipy.com: the small previews in the GIF picker (1.26.0).
-                "img-src 'self' blob: https://images.evetech.net https://*.klipy.com; "
-                # The hash: the page's import map, its only inline script (ADR 0004).
-                f"script-src 'self' {page_import_map()[1]}; object-src 'none'; base-uri 'none'; "
-                "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; "
-                # Skill plans tab: the EVE Remap Planner page inside a frame.
-                "frame-src https://easyk0.github.io"
-            )
-        if panel.public:
-            response.headers["Strict-Transport-Security"] = "max-age=31536000"
 
+async def secure_headers(request: web.Request, response: web.StreamResponse) -> None:
+    """On every answer, errors from the framework too (audit 2, package 6)."""
+    response.headers.setdefault("Cache-Control", "no-store")
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    response.headers["Server"] = "Wabot"  # no framework or Python version
+    response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+    if response.get(AVATAR_RESPONSE):
+        response.headers["Content-Security-Policy"] = AVATAR_CSP
+    else:
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            # *.klipy.com: the small previews in the GIF picker (1.26.0).
+            "img-src 'self' blob: https://images.evetech.net https://*.klipy.com; "
+            # The hash: the page's import map, its only inline script (ADR 0004).
+            f"script-src 'self' {page_import_map()[1]}; object-src 'none'; base-uri 'none'; "
+            "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; "
+            # Skill plans tab: the EVE Remap Planner page inside a frame.
+            "frame-src https://easyk0.github.io"
+        )
+    if request.app[PANEL].public:
+        response.headers["Strict-Transport-Security"] = "max-age=31536000"
+
+
+def create_app(panel: Panel) -> web.Application:
     app = web.Application(middlewares=[guard], client_max_size=64 * 1024)
+    app[PANEL] = panel
     app.on_response_prepare.append(secure_headers)
-
-    async def close_market(app):
-        if panel.market_watch is not None:
-            await panel.market_watch.close()
-
     app.on_cleanup.append(close_market)
-
-    async def item_catalog(app):
-        stop = asyncio.Event()
-
-        async def run():
-            wait = 120  # not right at start: the panel is busy then
-            while True:
-                with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(stop.wait(), wait)
-                if stop.is_set():
-                    return
-                try:
-                    if await asyncio.to_thread(panel.market_watch.refresh_catalog):
-                        LOG.info("Item catalog updated from CCP")
-                except Exception as exc:  # tomorrow tries again
-                    LOG.warning("Item catalog update failed: %s", type(exc).__name__)
-                wait = 86400
-
-        task = asyncio.create_task(run())
-        yield
-        stop.set()
-        await task
-
     if panel.market_watch is not None:
         app.cleanup_ctx.append(item_catalog)
-
-    async def discord_chat(app):
-        stop = asyncio.Event()
-
-        async def run():
-            while not stop.is_set():
-                try:
-                    panel.take_discord()
-                except Exception as exc:  # the next round tries again
-                    LOG.warning("Discord chat failed: %s", type(exc).__name__)
-                with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(stop.wait(), 2)
-
-        task = asyncio.create_task(run())
-        yield
-        stop.set()
-        await task
-
     app.cleanup_ctx.append(discord_chat)
     panel.ops = Ops(panel)
     app.cleanup_ctx.append(panel.ops.run)

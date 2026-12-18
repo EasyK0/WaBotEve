@@ -3,13 +3,47 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 
 from aiohttp import web
 
 from wabot import panel_data
-from wabot.panel_core import PANEL_USER, error, json_body
+from wabot.panel_core import LOG, PANEL, PANEL_USER, error, json_body
 
 WATCH_PER_MINUTE = 60  # market lookups per person (the page asks one per item)
+
+
+# Background work for the app (create_app in wabot.panel adds it).
+
+
+async def close_market(app):
+    panel = app[PANEL]
+    if panel.market_watch is not None:
+        await panel.market_watch.close()
+
+
+async def item_catalog(app):
+    panel = app[PANEL]
+    stop = asyncio.Event()
+
+    async def run():
+        wait = 120  # not right at start: the panel is busy then
+        while True:
+            with contextlib.suppress(TimeoutError):
+                await asyncio.wait_for(stop.wait(), wait)
+            if stop.is_set():
+                return
+            try:
+                if await asyncio.to_thread(panel.market_watch.refresh_catalog):
+                    LOG.info("Item catalog updated from CCP")
+            except Exception as exc:  # tomorrow tries again
+                LOG.warning("Item catalog update failed: %s", type(exc).__name__)
+            wait = 86400
+
+    task = asyncio.create_task(run())
+    yield
+    stop.set()
+    await task
 
 
 class MarketRoutes:

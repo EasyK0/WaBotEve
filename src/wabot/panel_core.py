@@ -9,11 +9,15 @@ import logging
 import re
 import secrets
 from pathlib import Path
+from typing import TYPE_CHECKING
 
 from aiohttp import web
 
 from wabot import panel_link
 from wabot.panel_store import PanelStore, import_json
+
+if TYPE_CHECKING:
+    from wabot.panel import Panel
 
 SESSION_COOKIE = "wabot_session"
 # "Remember me": the login lasts 30 days and renews itself while the account is used.
@@ -42,6 +46,8 @@ LEGACY_USER = "admin"
 SCRYPT = {"n": 2**16, "r": 8, "p": 2}
 SCRYPT_MAXMEM = 256 * 1024 * 1024
 MIN_PASSWORD_LENGTH = 10
+# The Panel an application serves: middlewares and background work read it from the app.
+PANEL: web.AppKey[Panel] = web.AppKey("panel")
 PANEL_USER = web.RequestKey("panel_user", str)
 PANEL_ACCESS = web.RequestKey("panel_access", tuple)
 PANEL_PREVIEW = web.RequestKey("panel_preview", str)

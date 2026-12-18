@@ -3,6 +3,7 @@ import json
 
 import pytest
 import pytest_asyncio
+from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
 from panel_accounts import store_at
 
@@ -494,3 +495,21 @@ async def test_a_stranger_cannot_set_the_site_address(tmp_path, monkeypatch):
     async with TestClient(TestServer(create_app(panel))) as client:
         await client.get("/api/me", headers={"Host": "evil.example"})
     assert panel.public_base == "https://site.example"
+
+
+async def test_the_app_keeps_its_panel_under_a_typed_key(tmp_path):
+    """The middlewares and the background work find the panel through an AppKey."""
+    panel = Panel(
+        config_path=tmp_path / "config.json",
+        log_path=tmp_path / "wabot.log",
+        auth_path=tmp_path / "auth.json",
+        control_path=tmp_path / "request",
+        show_status=lambda service: None,
+    )
+    app = create_app(panel)
+    assert app[panel_core.PANEL] is panel
+    assert all(isinstance(key, web.AppKey) for key in app)  # no string keys
+    async with TestClient(TestServer(app)) as client:
+        response = await client.get("/api/me")
+        assert response.status == 401
+        assert response.headers["X-Frame-Options"] == "DENY"
