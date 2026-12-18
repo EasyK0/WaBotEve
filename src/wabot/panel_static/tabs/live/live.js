@@ -1,8 +1,7 @@
 import { $, $$, NAMES, SYSTEMS, clockSkew, live, me, previewRole, setClockSkew, setLive, tab, tr } from '/core/i18n.js';
 import { api, countdown, el, hm, notice, now, pad, q, qp, viewApi, when } from '/core/dom.js';
 import { canSee, openTab } from '/core/roles.js';
-import { refreshHistory, renderRanking } from '/tabs/ranking/ranking.js';
-import { refreshKills } from '/tabs/kills/kills.js';
+import { tabs } from '/core/tabs.js';
 export { refreshLive, setActionKey, siteView, tick };
 
 // Live ----------------------------------------------------------------------
@@ -33,10 +32,10 @@ async function refreshLive() {
     const again = sideSeen[part] && sideSeen[part].key !== key ? (SIDE_SECONDS[part] - 10) * 1000 : 0;
     side.push(get().then(() => { sideSeen[part] = {key, at: Date.now() - again}; }));
   };
-  if (canSee('ranking')) load('week', sites, () => viewApi('/api/ranking' + qp('period=week')).then(rank => renderRanking($('#liveRanking'), rank.data.slice(0, 5))));
-  if (canSee('ranking')) load('day', sites, () => viewApi('/api/ranking' + qp('period=day')).then(rank => renderRanking($('#liveRankingDay'), rank.data.slice(0, 5))));
-  if (canSee('history')) load('history', sites, () => refreshHistory('#liveHistory', 5));
-  if (canSee('kills')) load('kills', view, () => refreshKills('#liveKills', 5));
+  if (canSee('ranking')) load('week', sites, () => viewApi('/api/ranking' + qp('period=week')).then(rank => tabs.ranking.renderRanking?.($('#liveRanking'), rank.data.slice(0, 5))));
+  if (canSee('ranking')) load('day', sites, () => viewApi('/api/ranking' + qp('period=day')).then(rank => tabs.ranking.renderRanking?.($('#liveRankingDay'), rank.data.slice(0, 5))));
+  if (canSee('history')) load('history', sites, async () => tabs.ranking.refreshHistory?.('#liveHistory', 5));
+  if (canSee('kills')) load('kills', view, async () => tabs.kills.refreshKills?.('#liveKills', 5));
   await Promise.all(side);
 }
 

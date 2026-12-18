@@ -4,9 +4,8 @@ import { avatarImg, chat, renderOnline, roomApi } from '/tabs/chat/chat.js';
 import {
   answersView, bodyWithMentions, noticeAnswers, pingLine, pingView, renderBell
 } from '/tabs/chat/pings.js';
-import { closeGifs, gifStar, loadFavs } from '/tabs/chat/gifs.js';
 import { map, svgEl } from '/tabs/map/map.js';
-import { mkChatCard } from '/tabs/map/kills.js';
+import { tabs } from '/core/tabs.js';
 export { chatAnswer, chatCall, dropPhoto, initChatView, placeChat, renderChat, setChatMode };
 
 // A chat answer goes to the room it was asked from: when the person moved to the other room
@@ -85,7 +84,7 @@ function renderChat(data) {
       quote.onclick = () => { const target = list.querySelector('[data-id="' + m.reply.id + '"]'); if (target) { target.scrollIntoView({block: 'center', behavior: 'smooth'}); target.classList.add('flash'); setTimeout(() => target.classList.remove('flash'), 1300); } };
       row.append(quote);
     }
-    if (m.kill) row.append(mkChatCard(m.kill, m.text));
+    if (m.kill) row.append(tabs.mapKills.mkChatCard?.(m.kill, m.text) || '');
     else if (m.ping) row.append(pingView(m.ping));
     if (m.ping && chat.room === 'map') { const a = answersView(m, data.muted); if (a) row.append(a); }
     if (m.text && !m.kill) row.append(bodyWithMentions(m.text));
@@ -95,7 +94,7 @@ function renderChat(data) {
       img.onload = () => { if (stick || chat.follow) list.scrollTop = list.scrollHeight; };
       img.onclick = () => openPhoto(m.image);
       const pic = el('div', {class: 'pic'}, img);
-      if (m.gif) { pic.classList.add('fav'); pic.append(gifStar({gif: m.gif, preview: m.gif})); loadFavs(); }
+      if (m.gif) { pic.classList.add('fav'); pic.append(tabs.gifs.gifStar?.({gif: m.gif, preview: m.gif}) || ''); tabs.gifs.loadFavs?.(); }
       row.append(pic);
     } else if (m.image_gone && m.text) row.append(el('div', {class: 'pic gone', text: 'Photo removed after 30 days'}));
     if (m.reactions.length) {
@@ -340,7 +339,7 @@ function initChatView() {
     else if (ev.key === 'Escape') { suggest.list = []; renderSuggest(); }
   });
   $('#chatText').addEventListener('blur', () => setTimeout(() => { suggest.list = []; renderSuggest(); }, 150));
-  $('#chatEmojiOpen').onclick = () => { closeGifs(); const box = $('#chatEmoji'); box.classList.toggle('hidden'); $('#chatEmojiOpen').classList.toggle('on', !box.classList.contains('hidden')); $('#chatPings').classList.add('hidden'); $('#chatPingOpen').classList.remove('on'); };
+  $('#chatEmojiOpen').onclick = () => { tabs.gifs.closeGifs?.(); const box = $('#chatEmoji'); box.classList.toggle('hidden'); $('#chatEmojiOpen').classList.toggle('on', !box.classList.contains('hidden')); $('#chatPings').classList.add('hidden'); $('#chatPingOpen').classList.remove('on'); };
   $('#chatForm').addEventListener('submit', async (event) => {
     event.preventDefault();
     const input = $('#chatText'), text = input.value.trim();

@@ -1,5 +1,5 @@
 import { el, pad } from '/core/dom.js';
-export { bars, duration, kpi, perDay };
+export { bars, duration, groupText, img, killName, kpi, perDay, systemName };
 
 // Intel -----------------------------------------------------------------------
 
@@ -25,3 +25,17 @@ function bars(values, labels, title) {
   wrap.append(chart, axis);
   return wrap;
 }
+
+// Pictures and names of the killboard, also used by the 7.62 list and the kills on the map.
+const IMG = 'https://images.evetech.net/';
+function img(kind, id, size, px) {
+  if (!id) return el('span', {style: 'display:inline-block;width:' + px + 'px;height:' + px + 'px'});
+  const path = kind === 'char' ? 'characters/' + id + '/portrait' : kind === 'corp' ? 'corporations/' + id + '/logo' :
+    kind === 'alli' ? 'alliances/' + id + '/logo' : kind === 'render' ? 'types/' + id + '/render' : 'types/' + id + '/icon';
+  return el('img', {src: IMG + path + '?size=' + size, width: px, height: px, alt: '', loading: 'lazy'});
+}
+function killName(names, id, fallback) { return id ? (names[id] || '#' + id) : (fallback || '–'); }
+function groupText(names, p) {
+  return [p.corporation ? killName(names, p.corporation) : null, p.alliance ? killName(names, p.alliance) : null].filter(Boolean).join(' / ');
+}
+function systemName(kill, names) { return kill.system || killName(names, kill.system_id, '?'); }

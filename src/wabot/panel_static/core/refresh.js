@@ -2,14 +2,8 @@ import { $, me, setClockSkew, tab } from '/core/i18n.js';
 import { isStale, q, viewApi } from '/core/dom.js';
 import { canSee } from '/core/roles.js';
 import { tabFailed, tabLoaded, tabOk } from '/core/tab-errors.js';
-import { homeKpis } from '/tabs/home/home.js';
-import { refreshLog } from '/tabs/bot/log.js';
-import { refreshLive, siteView } from '/tabs/live/live.js';
-import { refreshHistory, refreshRanking } from '/tabs/ranking/ranking.js';
-import { refreshKills } from '/tabs/kills/kills.js';
+import { tabs } from '/core/tabs.js';
 import { chat } from '/tabs/chat/chat.js';
-import { refreshIntel, refreshList } from '/tabs/list762/list762.js';
-import { refreshMarket } from '/tabs/market/market.js';
 import { map } from '/tabs/map/map.js';
 export { refreshTab };
 
@@ -22,25 +16,26 @@ async function refreshTab() {
     try { if (me) await chat.refresh(); } catch { /* next time */ }
     return;
   }
+  // A tab whose module did not load (core/tabs.js) fails here and says so like any other.
   try {
     if (tab === 'home' && canSee('live')) {  // the Live tile says where the site is
       const overview = (await viewApi('/api/overview' + q())).data;
       setClockSkew(Date.now() / 1000 - overview.now);
-      const view = siteView(overview.site);
+      const view = tabs.live.siteView(overview.site);
       $('#homeLive').replaceChildren(view.state, view.cls ? '' : ' · ' + view.big);
-      await homeKpis(overview);
+      await tabs.home.homeKpis(overview);
     }
     // No Live tab (or a preview of such a role): nothing of it stays on Home (1.26.5).
     else if (tab === 'home') { $('#homeKpis').replaceChildren(); $('#homeLive').textContent = ''; }
-    else if (tab === 'live') await refreshLive();
+    else if (tab === 'live') await tabs.live.refreshLive();
     else if (tab === 'map') await map.refresh();
-    else if (tab === 'ranking') await refreshRanking();
-    else if (tab === 'history') await refreshHistory('#history', 30);
-    else if (tab === 'kills') await refreshKills('#kills', 150);
-    else if (tab === 'list762') await refreshList();
-    else if (tab === 'market') await refreshMarket();
-    else if (tab === 'intel') await refreshIntel();
-    else if (tab === 'bot') await refreshLog();
+    else if (tab === 'ranking') await tabs.ranking.refreshRanking();
+    else if (tab === 'history') await tabs.ranking.refreshHistory('#history', 30);
+    else if (tab === 'kills') await tabs.kills.refreshKills('#kills', 150);
+    else if (tab === 'list762') await tabs.list762.refreshList();
+    else if (tab === 'market') await tabs.market.refreshMarket();
+    else if (tab === 'intel') await tabs.list762.refreshIntel();
+    else if (tab === 'bot') await tabs.log.refreshLog();
     tabOk(which);
   } catch (e) { if (!isStale(e)) tabFailed(e, which); }  // the next refresh tries again
   // Chat pings (@name, Fight) ring on every tab, even when this tab's data failed to load.

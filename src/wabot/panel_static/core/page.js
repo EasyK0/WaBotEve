@@ -4,7 +4,7 @@ import { refreshTab } from '/core/refresh.js';
 import { refreshStatus } from '/core/status.js';
 import { map } from '/tabs/map/map.js';
 import { applyWidgets } from '/tabs/map/map-windows.js';
-import { mkAllowed, mkToggle } from '/tabs/map/kills.js';
+import { tabs } from '/core/tabs.js';
 export { initPage };
 
 function initPage() {
@@ -37,7 +37,7 @@ function initPage() {
     else if (e.key === '-' || e.key === '_') map.zoomCentre(1 / 1.3);
     else if (e.key === '0') map.fit(true);
     else if (e.key === 'f' || e.key === 'F') map.toggleFull();
-    else if ((e.key === 'k' || e.key === 'K') && mkAllowed()) mkToggle();
+    else if ((e.key === 'k' || e.key === 'K') && tabs.mapKills.mkAllowed?.()) tabs.mapKills.mkToggle();
     else if (e.key === 'Escape') { if ($('#mapWrap').classList.contains('full')) { $('#mapWrap').classList.remove('full'); map.updateFullButton(); } else map.selectSystem(null); }
     else return;
     e.preventDefault();
