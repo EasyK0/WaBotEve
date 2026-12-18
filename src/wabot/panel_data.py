@@ -395,7 +395,7 @@ def kill_side(kill: dict, alliances: set, pilots: set = frozenset()) -> str | No
 # view key -> (button label, alliance IDs). Their stats are kept under state["isk_<key>"].
 ISK_GROUPS = {
     "iseeu": ("ISEEU", (99012403,)),  # Observatory Great Bear
-    "ark": ("ARK", (99014628,)),  # Texas.
+    "ark": ("Texas", (99014628,)),  # Texas. [ARK]
 }
 # An empty pod is worth about 10k ISK; a pod counts only with implants in it, as Dawid asked.
 POD_TYPES = {670, 33328}

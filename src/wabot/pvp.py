@@ -211,7 +211,7 @@ class PvpMonitor:
         self.isk_alliances = {
             int(alliance) for _, config in self.servers for alliance in config.alliance_ids
         }
-        # Alliances with their own killboard button and ISK stats (ISEEU, ARK).
+        # Alliances with their own killboard button and ISK stats (ISEEU, Texas).
         self.isk_fixed = dict(ISK_GROUPS)
         self._names = OrderedDict()
         self.repository = repository
