@@ -1,8 +1,7 @@
-import '/core/roles.js';  // runs before this file (load order, ADR 0004)
 import { $, guild, setGuild } from '/core/i18n.js';
 import { api, el, viewChanged } from '/core/dom.js';
 import { refreshTab } from '/core/refresh.js';
-export { loadGuilds, openPlanner };
+export { initSkillplans, loadGuilds, openPlanner };
 
 // Skill plans: the EVE Remap Planner page, loaded only when this tab is first opened.
 const PLANNER_URL = 'https://easyk0.github.io/EveRemapPlanner/';
@@ -23,4 +22,7 @@ async function loadGuilds() {
   select.value = guild || '';
   select.classList.toggle('hidden', servers.length < 2);
 }
-$('#guild').onchange = () => { setGuild($('#guild').value); viewChanged(); refreshTab(); };
+
+function initSkillplans() {
+  $('#guild').onchange = () => { setGuild($('#guild').value); viewChanged(); refreshTab(); };
+}

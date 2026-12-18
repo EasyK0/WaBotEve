@@ -1,9 +1,8 @@
-import '/tabs/ranking/ranking.js';  // runs before this file (load order, ADR 0004)
 import { $, $$ } from '/core/i18n.js';
 import { api, el, isStale, isk, notice, now, viewApi, viewChanged, when } from '/core/dom.js';
 import { openTab } from '/core/roles.js';
 import { kpi } from '/tabs/intel/intel.js';
-export { groupText, img, killName, refreshKills, setKillOpen, setRosterLoaded, systemName };
+export { groupText, img, initKills, killName, refreshKills, setKillOpen, setRosterLoaded, systemName };
 
 // Killboard: our own zKillboard for Pochven. Names come from the server.
 let killView = 'all', killOpen = null;
@@ -154,11 +153,13 @@ function renderKillDetail(kill, names) {
   root.append(el('div', {class: 'kd'}, head, vals, party.length ? table : null, more, link));
   root.scrollTop = top;
 }
-$('#killShade').onclick = closeKill;
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && killOpen && !$('#killDetail').classList.contains('hidden')) closeKill(); });
 
-$$('#killViews button').forEach(b => b.onclick = () => {
-  killView = b.dataset.view; killOpen = null; viewChanged();
-  $$('#killViews button').forEach(x => x.classList.toggle('active', x === b));
-  refreshKills('#kills', 150).catch(e => { if (!isStale(e)) notice(e.message, 'error'); });
-});
+function initKills() {
+  $('#killShade').onclick = closeKill;
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && killOpen && !$('#killDetail').classList.contains('hidden')) closeKill(); });
+  $$('#killViews button').forEach(b => b.onclick = () => {
+    killView = b.dataset.view; killOpen = null; viewChanged();
+    $$('#killViews button').forEach(x => x.classList.toggle('active', x === b));
+    refreshKills('#kills', 150).catch(e => { if (!isStale(e)) notice(e.message, 'error'); });
+  });
+}

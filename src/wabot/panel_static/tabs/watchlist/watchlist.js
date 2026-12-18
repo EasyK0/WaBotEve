@@ -1,7 +1,6 @@
-import '/tabs/list762/list762.js';  // runs before this file (load order, ADR 0004)
 import { $ } from '/core/i18n.js';
 import { api, el, isk, notice, when } from '/core/dom.js';
-export { loadWatch };
+export { initWatchlist, loadWatch };
 
 // Watchlist -------------------------------------------------------------------
 
@@ -79,26 +78,28 @@ function fillWatch(box, data, remove) {
   box.append(el('div', {class: 'muted small', style: 'margin-top:6px', text: 'Net per unit after tax and fees · prices ' + when(data.fetched_at)}));
 }
 
-$('#itemSearch').addEventListener('input', () => {
-  clearTimeout(searchTimer);
-  const asked = ++searchGen;
-  searchTimer = setTimeout(async () => {
-    const q = $('#itemSearch').value.trim(), box = $('#itemResults');
-    if (q.length < 2) { box.classList.add('hidden'); return; }
-    const {items} = await api('/api/items?q=' + encodeURIComponent(q)).catch(() => ({items: []}));
-    // A slower answer for what was typed before must not replace the newer list (audit 6, 6B-7).
-    if (asked !== searchGen) return;
-    box.textContent = '';
-    for (const item of items) {
-      const b = el('button', {text: item.name});
-      b.onclick = () => {
-        box.classList.add('hidden'); $('#itemSearch').value = '';
-        if (!watch.items.some(i => i.type_id === item.type_id)) saveWatch([...watch.items.map(i => i.type_id), item.type_id], watch.window);
-      };
-      box.append(b);
-    }
-    if (!items.length) box.append(el('div', {class: 'empty', style: 'padding:8px 10px', text: 'No market item found.'}));
-    box.classList.remove('hidden');
-  }, 250);
-});
-document.addEventListener('click', e => { if (!e.target.closest('#itemResults') && e.target.id !== 'itemSearch') $('#itemResults').classList.add('hidden'); });
+function initWatchlist() {
+  $('#itemSearch').addEventListener('input', () => {
+    clearTimeout(searchTimer);
+    const asked = ++searchGen;
+    searchTimer = setTimeout(async () => {
+      const q = $('#itemSearch').value.trim(), box = $('#itemResults');
+      if (q.length < 2) { box.classList.add('hidden'); return; }
+      const {items} = await api('/api/items?q=' + encodeURIComponent(q)).catch(() => ({items: []}));
+      // A slower answer for what was typed before must not replace the newer list (audit 6, 6B-7).
+      if (asked !== searchGen) return;
+      box.textContent = '';
+      for (const item of items) {
+        const b = el('button', {text: item.name});
+        b.onclick = () => {
+          box.classList.add('hidden'); $('#itemSearch').value = '';
+          if (!watch.items.some(i => i.type_id === item.type_id)) saveWatch([...watch.items.map(i => i.type_id), item.type_id], watch.window);
+        };
+        box.append(b);
+      }
+      if (!items.length) box.append(el('div', {class: 'empty', style: 'padding:8px 10px', text: 'No market item found.'}));
+      box.classList.remove('hidden');
+    }, 250);
+  });
+  document.addEventListener('click', e => { if (!e.target.closest('#itemResults') && e.target.id !== 'itemSearch') $('#itemResults').classList.add('hidden'); });
+}

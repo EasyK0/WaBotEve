@@ -1,6 +1,7 @@
 # 4. ES modules and an import map for the web page
 
-Status: accepted (2026-12-18)
+Status: accepted (2026-12-18). The load order chain and the chat's setters are replaced by
+[ADR 0007](0007-start-up-from-main-and-classes-for-state.md).
 
 ## Decision
 

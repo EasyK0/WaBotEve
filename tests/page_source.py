@@ -2,8 +2,9 @@
 
 Since 1.28.0 the page is split into files: shared code in core/, one folder per tab in
 tabs/, and main.js last. Since the ES modules (ADR 0004) index.html loads main.js only and
-the browser runs the others in the order their imports give; the helpers here read them in
-that order, so a check on "the page's script" sees all of it.
+the browser loads the others in the order their imports give; the helpers here read them in
+that order, so a check on "the page's script" sees all of it. What each module does at
+start-up, main.js calls in its own order (ADR 0007).
 """
 
 import re
@@ -25,7 +26,7 @@ def imports(name: str) -> list[str]:
 
 
 def script_names() -> list[str]:
-    """The page's modules in the order the browser runs them: a module runs after the ones
+    """The page's modules in the order the browser loads them: a module loads after the ones
     it imports, taken depth first in the order of its imports (one already started is skipped)."""
     order: list[str] = []
     started: set[str] = set()
@@ -53,3 +54,12 @@ def page_script() -> str:
 
 def page_styles() -> str:
     return "\n".join((STATIC / name).read_text(encoding="utf-8") for name in style_names())
+
+
+def function_source(script: str, name: str) -> str:
+    """One function of the page script: a top-level function (it ends at the first "}" in
+    column 0) or a method of a class (it ends at the first "}" in its own indentation)."""
+    match = re.search(rf"^(?:async )?function {name}\(.*?^\}}$", script, re.S | re.M)
+    match = match or re.search(rf"^  (?:async )?{name}\([^\n]*\{{\n.*?^  \}}$", script, re.S | re.M)
+    assert match, name
+    return match.group(0)

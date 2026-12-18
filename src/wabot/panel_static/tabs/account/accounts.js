@@ -1,9 +1,8 @@
-import '/tabs/settings/settings.js';  // runs before this file (load order, ADR 0004)
 import { $, LANGS, me, roles, tr, useLang } from '/core/i18n.js';
 import { api, dateLang, el, notice } from '/core/dom.js';
 import { langOptions } from '/core/login.js';
 import { avatarImg } from '/tabs/chat/chat.js';
-export { loadAudit, loadUsers };
+export { initAccounts, loadAudit, loadUsers };
 
 // Accounts ----------------------------------------------------------------------
 
@@ -158,44 +157,45 @@ function copyText(text, button) {
   };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
 }
-$('#makeInvite').onclick = async () => {
-  try {
-    const lang = $('#inviteLang').value || 'en';
-    const data = await api('/api/users-invites', {method: 'POST', body: {role: $('#inviteRole').value, lang, note: $('#inviteNote').value, uses: +$('#inviteUses').value, days: +$('#inviteDays').value}});
-    const link = inviteLink(data.code, lang);
-    const box = $('#inviteNew'); box.textContent = ''; box.classList.remove('hidden');
-    const b1 = el('button', {class: 'btn', text: 'Copy code'}); b1.onclick = () => copyText(data.code, b1);
-    const b2 = el('button', {class: 'btn', text: 'Copy link'}); b2.onclick = () => copyText(link, b2);
-    box.append(el('p', {class: 'label', text: 'New code · role ' + $('#inviteRole').value + ' · ' + ($('#inviteUses').value === '0' ? 'no limit' : $('#inviteUses').value + (($('#inviteUses').value === '1') ? ' account' : ' accounts')) + ' · ' + $('#inviteDays').selectedOptions[0].textContent + ' · ' + LANGS[lang]}),
-      el('p', {class: 'mono', style: 'font-size:22px;letter-spacing:.12em;margin:4px 0', text: data.code}),
-      el('p', {class: 'small muted mono', style: 'overflow-wrap:anywhere', text: link}),
-      el('div', {class: 'row'}, b1, b2));
-    $('#inviteNote').value = '';
-    renderInvites(data.invites); loadAudit();
-  } catch (e) { notice(e.message, 'error'); }
-};
-$('#saveSignup').onclick = async () => {
-  try {
-    await api('/api/users-signup', {method: 'PUT', body: {mode: $('#signupMode').value, code: $('#signupCode').value, code_role: $('#signupCodeRole').value || 'trusted', code_lang: $('#signupCodeLang').value || 'en'}});
-    notice('Sign-up saved.'); loadAudit();
-  } catch (e) { notice(e.message, 'error'); }
-};
 async function loadAudit() { if (!me || !me.admin) return; try { $('#audit').textContent = (await api('/api/audit')).lines.join('\n'); } catch { /* admins only */ } }
 
-$('#saveUser').onclick = async () => {
-  try {
-    const data = await api('/api/users', {method: 'POST', body: {username: $('#newUser').value, password: $('#newUserPassword').value, admin: $('#newUserAdmin').checked}});
-    renderUsers(data.users);
-    notice('Account ' + $('#newUser').value.trim() + ' saved. Give the login and password to that person.');
-    $('#newUser').value = ''; $('#newUserPassword').value = ''; $('#newUserAdmin').checked = false;
-    loadAudit();
-  } catch (e) { notice(e.message, 'error'); }
-};
-
-$('#changePassword').onclick = async () => {
-  try {
-    await api('/api/me/password', {method: 'PUT', body: {old_password: $('#oldPassword').value, new_password: $('#newPassword').value}});
-    $('#oldPassword').value = ''; $('#newPassword').value = '';
-    notice('Password changed. Your other logins were ended.');
-  } catch (e) { notice(e.message, 'error'); }
-};
+function initAccounts() {
+  $('#makeInvite').onclick = async () => {
+    try {
+      const lang = $('#inviteLang').value || 'en';
+      const data = await api('/api/users-invites', {method: 'POST', body: {role: $('#inviteRole').value, lang, note: $('#inviteNote').value, uses: +$('#inviteUses').value, days: +$('#inviteDays').value}});
+      const link = inviteLink(data.code, lang);
+      const box = $('#inviteNew'); box.textContent = ''; box.classList.remove('hidden');
+      const b1 = el('button', {class: 'btn', text: 'Copy code'}); b1.onclick = () => copyText(data.code, b1);
+      const b2 = el('button', {class: 'btn', text: 'Copy link'}); b2.onclick = () => copyText(link, b2);
+      box.append(el('p', {class: 'label', text: 'New code · role ' + $('#inviteRole').value + ' · ' + ($('#inviteUses').value === '0' ? 'no limit' : $('#inviteUses').value + (($('#inviteUses').value === '1') ? ' account' : ' accounts')) + ' · ' + $('#inviteDays').selectedOptions[0].textContent + ' · ' + LANGS[lang]}),
+        el('p', {class: 'mono', style: 'font-size:22px;letter-spacing:.12em;margin:4px 0', text: data.code}),
+        el('p', {class: 'small muted mono', style: 'overflow-wrap:anywhere', text: link}),
+        el('div', {class: 'row'}, b1, b2));
+      $('#inviteNote').value = '';
+      renderInvites(data.invites); loadAudit();
+    } catch (e) { notice(e.message, 'error'); }
+  };
+  $('#saveSignup').onclick = async () => {
+    try {
+      await api('/api/users-signup', {method: 'PUT', body: {mode: $('#signupMode').value, code: $('#signupCode').value, code_role: $('#signupCodeRole').value || 'trusted', code_lang: $('#signupCodeLang').value || 'en'}});
+      notice('Sign-up saved.'); loadAudit();
+    } catch (e) { notice(e.message, 'error'); }
+  };
+  $('#saveUser').onclick = async () => {
+    try {
+      const data = await api('/api/users', {method: 'POST', body: {username: $('#newUser').value, password: $('#newUserPassword').value, admin: $('#newUserAdmin').checked}});
+      renderUsers(data.users);
+      notice('Account ' + $('#newUser').value.trim() + ' saved. Give the login and password to that person.');
+      $('#newUser').value = ''; $('#newUserPassword').value = ''; $('#newUserAdmin').checked = false;
+      loadAudit();
+    } catch (e) { notice(e.message, 'error'); }
+  };
+  $('#changePassword').onclick = async () => {
+    try {
+      await api('/api/me/password', {method: 'PUT', body: {old_password: $('#oldPassword').value, new_password: $('#newPassword').value}});
+      $('#oldPassword').value = ''; $('#newPassword').value = '';
+      notice('Password changed. Your other logins were ended.');
+    } catch (e) { notice(e.message, 'error'); }
+  };
+}

@@ -1,4 +1,3 @@
-import '/tabs/watchlist/watchlist.js';  // runs before this file (load order, ADR 0004)
 import { $ } from '/core/i18n.js';
 import { el, isk, viewApi, when } from '/core/dom.js';
 export { refreshMarket };
