@@ -1,3 +1,21 @@
+import '/tabs/account/accounts.js';  // runs before this file (load order, ADR 0004)
+import { $, $$, me, sysName, tab, tr, withSystemNames } from '/core/i18n.js';
+import { api, el, notice, now, viewApi, when } from '/core/dom.js';
+import { chatData, chatRooms, roomAllowed } from '/tabs/chat/chat.js';
+import {
+  PINGS, SEV_COLOURS, clearPings, fillPingGates, fillPingSystems, openPingMenu, openPings, pingLine,
+  pingsIn
+} from '/tabs/chat/pings.js';
+import { renderChat } from '/tabs/chat/chat-view.js';
+import { duration } from '/tabs/intel/intel.js';
+import { applyWidgets, mwFloat, mwState, sizeMapToPage } from '/tabs/map/map-windows.js';
+import { mkLegend, mkRefresh, mkSysCard } from '/tabs/map/kills.js';
+export {
+  UI, applyMapSide, applyUi, cutBox, drawPings, fitMap, map, neighbours, onSystemNames, pageZoom,
+  refreshMap, renderMapSide, saveUi, selectSystem, svgEl, toggleMapFull, updateFullButton,
+  zoomCentre
+};
+
 // Pochven map -----------------------------------------------------------------
 // 27 systems with their gates; people pin notes on systems ("what's happening where").
 // The layout comes from the server once; notes refresh with the tab like the chat.
@@ -13,9 +31,9 @@ const KRAI_LABELS = {perun: [431, 190], svarog: [628, 392], veles: [234, 392]};
 const MAP_SCALE = 2, SVGNS = 'http://www.w3.org/2000/svg';
 const map = {layout: null, version: null, notes: [], canWrite: false, sel: null, nodes: {}, gates: [],
   view: {k: 1, x: 0, y: 0}, moved: false, kind: 'hostile', labels: true, side: true};
-try { Object.assign(map, JSON.parse(localStorage.getItem('wabotMap') || '{}')); } catch (e) { /* private window */ }
+try { Object.assign(map, JSON.parse(localStorage.getItem('wabotMap') || '{}')); } catch { /* private window */ }
 function saveMapPrefs() {
-  try { localStorage.setItem('wabotMap', JSON.stringify({labels: map.labels, side: map.side, kind: map.kind})); } catch (e) { /* private window */ }
+  try { localStorage.setItem('wabotMap', JSON.stringify({labels: map.labels, side: map.side, kind: map.kind})); } catch { /* private window */ }
 }
 function svgEl(tag, attrs={}, ...children) {
   const node = document.createElementNS(SVGNS, tag);
@@ -256,7 +274,6 @@ function renderMapSide() {
 
 function selectSystem(name, centre) {
   map.sel = name && mapSystem(name) ? name : null;
-  const lit = new Set(map.sel ? [map.sel, ...neighbours(map.sel)] : []);
   for (const [n, node] of Object.entries(map.nodes)) node.g.classList.toggle('sel', n === map.sel);
   for (const [a, b, line] of map.gates) line.classList.toggle('lit', !!map.sel && (a === map.sel || b === map.sel));
   renderMapSide();
@@ -334,7 +351,7 @@ function zoomCentre(factor) { const r = stageSize(); zoomAt(factor, r.width / 2,
           if (start !== held || held.moved || pointers.size !== 1) return;
           held.menu = true;
           held.target.dispatchEvent(new MouseEvent('contextmenu', {bubbles: true, cancelable: true, clientX: held.x, clientY: held.y}));
-          if (navigator.vibrate) try { navigator.vibrate(15); } catch (err) { /* not allowed */ }
+          if (navigator.vibrate) try { navigator.vibrate(15); } catch { /* not allowed */ }
         }, 500);
       }
     }
@@ -407,9 +424,9 @@ $('#mapOut').onclick = () => zoomCentre(1 / 1.3);
 $('#mapFit').onclick = () => fitMap(true);
 $('#mapLabels').onclick = () => { map.labels = !map.labels; saveMapPrefs(); $('#mapLabels').classList.toggle('on', map.labels); drawNotes(); };
 $('#mapLabels').classList.toggle('on', map.labels);
-function applyMapSide() { $('#mapWrap').classList.toggle('noside', !map.side && !(typeof mwFloat === 'function' && mwFloat())); $('#mapSideBtn').classList.toggle('on', map.side); }
+function applyMapSide(float = mwFloat()) { $('#mapWrap').classList.toggle('noside', !map.side && !float); $('#mapSideBtn').classList.toggle('on', map.side); }
 $('#mapSideBtn').onclick = () => { map.side = !map.side; saveMapPrefs(); applyMapSide(); };
-applyMapSide();
+applyMapSide(false);  // the map windows (map-windows.js) are set up after this file
 $('#mapWindow').onclick = () => window.open(location.origin + '/#map', 'pochvenMap', 'popup,width=1500,height=900');
 function toggleMapFull() {
   const wrap = $('#mapWrap');
@@ -428,8 +445,8 @@ $('#mapFull').onclick = toggleMapFull;
 
 // Page size, side panel width and chat height: each viewer sets them for this browser.
 const UI_KEY = 'wabotUi';
-const UI = (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch (e) { return {}; } })();
-function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(UI)); } catch (e) { /* private window */ } }
+const UI = (() => { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } })();
+function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(UI)); } catch { /* private window */ } }
 function applyUi() {
   const scale = Math.min(1.6, Math.max(0.7, UI.scale || 1));
   document.documentElement.style.zoom = scale === 1 ? '' : String(scale);

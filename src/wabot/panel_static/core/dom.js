@@ -1,3 +1,12 @@
+import '/core/i18n.js';  // runs before this file (load order, ADR 0004)
+import { $, I18N, clockSkew, guild, previewRole } from '/core/i18n.js';
+import { showLogin } from '/core/login.js';
+import { control } from '/core/status.js';
+export {
+  api, clearNotice, countdown, dateLang, el, hm, isStale, isk, notice, now, pad, q, qp, viewApi,
+  viewChanged, when
+};
+
 function el(tag, attrs={}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
@@ -21,6 +30,7 @@ async function api(path, options={}) {
 // login) is dropped instead of drawn over the new view (audit 5, 5C-5): viewGen counts the
 // changes like logGen does for the log, and the next refresh asks again.
 let viewGen = 0;
+function viewChanged() { viewGen++; }
 async function viewApi(path) {
   const gen = viewGen;
   const data = await api(path);

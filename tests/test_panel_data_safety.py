@@ -1,9 +1,13 @@
 """Audit 2, package 10: files that cannot be read do not wipe data; payouts merge."""
 
+import base64
+import hashlib
 import json
+import re
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
+from page_source import script_names
 
 from wabot import panel as panel_module
 from wabot.desktop_support import json_bytes
@@ -144,13 +148,38 @@ async def test_every_answer_has_the_safety_headers(tmp_path, monkeypatch):
         assert login.status in (400, 401)
         page = await (await client.get("/")).text()
         build = panel_module.page_build()
-        assert "<script>" not in page and f'<script src="/main.js?v={build}"' in page
+        assert "<script>" not in page and f'<script type="module" src="/main.js?v={build}"' in page
         assert f'<link rel="stylesheet" href="/core/base.css?v={build}">' in page
         for name in ("main.js", "core/dom.js", "tabs/map/map.css"):
             script = await client.get(f"/{name}?v={build}")
             assert script.status == 200 and "immutable" in script.headers["Cache-Control"]
         for bad in ("/core/../panel.py", "/tabs/map/x.py", "/core/BASE.css", "/tabs/a/b/c.js"):
             assert (await client.get(bad)).status == 404
+    finally:
+        await client.close()
+
+
+async def test_the_import_map_gives_every_module_the_build(tmp_path, monkeypatch):
+    """ADR 0004: the modules import each other by their plain address; the import map the
+    server writes into the page adds the build, so every module is kept until the next update."""
+    client = await start(tmp_path, monkeypatch)
+    try:
+        response = await client.get("/")
+        page = await response.text()
+        build = panel_module.page_build()
+        found = re.findall(r'<script type="importmap">(.*?)</script>', page)
+        assert len(found) == 1
+        assert page.index('<script type="importmap">') < page.index('<script type="module"')
+        imports = json.loads(found[0])["imports"]
+        assert imports == {f"/{name}": f"/{name}?v={build}" for name in script_names()}
+        for address in imports.values():
+            module = await client.get(address)
+            assert module.status == 200 and "immutable" in module.headers["Cache-Control"]
+        # The CSP allows this one inline script by its hash, and no other.
+        digest = base64.b64encode(hashlib.sha256(found[0].encode()).digest()).decode()
+        policy = response.headers["Content-Security-Policy"]
+        assert f"script-src 'self' 'sha256-{digest}';" in policy
+        assert "unsafe-inline" not in policy.split("style-src")[0]
     finally:
         await client.close()
 

@@ -1,3 +1,10 @@
+import '/tabs/market/market.js';  // runs before this file (load order, ADR 0004)
+import { $, $$, NAMES, SYSTEMS, tr } from '/core/i18n.js';
+import { api, el, notice, when } from '/core/dom.js';
+import { loadGuilds } from '/tabs/skillplans/skillplans.js';
+import { setRosterLoaded } from '/tabs/kills/kills.js';
+export { loadSettings };
+
 // Settings (admin) ------------------------------------------------------------
 
 const BOARD_FIELDS = [
@@ -89,7 +96,7 @@ async function loadSettings() {
 $('#saveRosterForum').onclick = async () => {
   try {
     await api('/api/admin-roster-forum', {method: 'PUT', body: {channel_id: $('#rosterForum').value}});
-    rosterLoaded = null;
+    setRosterLoaded(null);
     notice('Saved. The bot reads the forum within a few seconds; open Settings again to see the result.');
   } catch (e) { notice(e.message, 'error'); }
 };
@@ -98,7 +105,7 @@ $('#saveRoster').onclick = async () => {
   try {
     const result = await api('/api/admin-roster', {method: 'PUT', body: {text: $('#rosterText').value}});
     $('#rosterCount').textContent = ' ' + result.count + ' pilots';
-    rosterLoaded = null;
+    setRosterLoaded(null);
     notice('7.62 list saved: ' + result.count + ' pilots.');
   } catch (e) { notice(e.message, 'error'); }
 };

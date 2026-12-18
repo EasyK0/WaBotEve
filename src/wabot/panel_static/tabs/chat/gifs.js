@@ -1,3 +1,10 @@
+import '/tabs/chat/chat-view.js';  // runs before this file (load order, ADR 0004)
+import { $, $$, tr } from '/core/i18n.js';
+import { api, el, notice } from '/core/dom.js';
+import { chatRoom, chatSending, roomApi, setChatSending } from '/tabs/chat/chat.js';
+import { chatAnswer, chatMode, setChatMode } from '/tabs/chat/chat-view.js';
+export { closeGifs, gifStar, loadFavs };
+
 // GIF picker (1.26.0): search and favourites; the server loads the chosen GIF itself.
 const gifs = {tab: 'trending', q: '', favs: [], loaded: false, timer: null, turn: 0};
 const isFav = gif => gifs.favs.some(f => f.gif === gif);
@@ -48,14 +55,14 @@ async function renderGifs() {
 function closeGifs() { $('#chatGifs').classList.add('hidden'); $('#chatGifOpen').classList.remove('on'); }
 async function sendGif(url) {
   if (chatSending) return;
-  chatSending = true;
+  setChatSending(true);
   const room = chatRoom, body = {url};
   if (chatMode && chatMode.kind === 'reply') body.reply_to = chatMode.message.id;
   try {
     if (chatAnswer(room, await api(roomApi(room) + '/gif', {method: 'POST', body}))) setChatMode(null);
     closeGifs();
   } catch (e) { notice(e.message, 'error'); }
-  chatSending = false;
+  setChatSending(false);
 }
 $('#chatGifOpen').onclick = async () => {
   const box = $('#chatGifs'), open = box.classList.contains('hidden');

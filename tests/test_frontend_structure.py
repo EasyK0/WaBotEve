@@ -7,7 +7,10 @@ has fails only when that code runs.
 
 import re
 from collections import Counter
+from itertools import pairwise
 from pathlib import Path
+
+from page_source import imports, script_names
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
 TOP_LEVEL = re.compile(
@@ -45,3 +48,22 @@ def test_every_id_the_script_asks_for_exists():
     known |= set(re.findall(r"""\bid:\s*'([\w-]+)'""", scripts))  # made by el(...)
     known |= set(re.findall(r"""\.id\s*=\s*'([\w-]+)'""", scripts))
     assert sorted(wanted - known) == []
+
+
+def test_every_script_is_a_module_the_page_runs():
+    # index.html loads main.js only (ADR 0004): a file no module imports would never run.
+    names = script_names()
+    assert sorted(names) == sorted(path.relative_to(STATIC).as_posix() for path in page_scripts())
+    assert len(names) == len(set(names)) and names[-1] == "main.js"
+
+
+def test_the_modules_run_in_the_order_of_the_load_chain():
+    # The files still do work when they load (wire buttons, read settings), in the order they
+    # had as classic scripts: each module first imports the one that runs before it.
+    names = script_names()
+    assert names[0] == "core/i18n.js"
+    for before, name in pairwise(names):
+        assert imports(name)[0] == before, name
+        first = re.search(r"^import\b.*", (STATIC / name).read_text(encoding="utf-8"), re.M)
+        # The first import is one of nothing but the order.
+        assert first[0].startswith(f"import '/{before}';"), name
