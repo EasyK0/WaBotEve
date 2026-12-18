@@ -7,6 +7,7 @@ import contextlib
 import json
 import re
 import sqlite3
+import time
 
 from aiohttp import web
 
@@ -308,8 +309,14 @@ class StatsRoutes:
                 for p in [kill.get("victim") or {}, *(kill.get("party") or [])]
                 if isinstance(p, dict) and p.get("character") in pilots
             )
+        isk = None
         if request.query.get("view") == "ours":
             data = [kill for kill in data if kill["side"]]
+            try:
+                store = await self._query(panel_data.isk_store)
+            except (FileNotFoundError, sqlite3.Error):
+                store = {}
+            isk = panel_data.isk_summary(store, time.time(), request.query.get("month"))
         types, others = panel_data.kill_ids(data)
         names = await self.type_names(types)
         others |= set(ours)
@@ -320,5 +327,6 @@ class StatsRoutes:
                 "kills": data,
                 "names": {str(key): value for key, value in names.items()},
                 "alliances": sorted(ours),
+                "isk": isk,
             }
         )

@@ -11,10 +11,11 @@ function finalBlow(kill) { return (kill.party || []).find(p => p.final) || (kill
 
 async function refreshKills(selector, limit) {
   const big = selector === '#kills';
-  const data = await viewApi('/api/kills' + (big && killView === 'ours' ? '?view=ours' : ''));
+  const ours = big && killView === 'ours';
+  const data = await viewApi('/api/kills' + (ours ? '?view=ours' + (iskMonth ? '&month=' + iskMonth : '') : ''));
   const names = data.names || {}, root = $(selector); root.textContent = '';
   const kills = data.kills.slice(0, limit);
-  if (big) { renderKillStats(data); renderRoster().catch(() => {}); }
+  if (big) { renderKillStats(data); renderIsk(ours ? data.isk : null); renderRoster().catch(() => {}); }
   if (!kills.length) {
     root.append(el('p', {class: 'empty', text: big && killView === 'ours'
       ? (data.alliances.length ? 'No kills or losses of the 7.62 alliances in Pochven lately.' : 'No alliances chosen yet. An admin picks them for the Discord alliance feed.')
@@ -75,13 +76,96 @@ function renderKillStats(data) {
   const value = day.reduce((sum, k) => sum + (k.value || 0), 0);
   const top = data.kills.reduce((best, k) => (k.value || 0) > ((best && best.value) || 0) ? k : best, null);
   const cards = [kpi('Kills · 24 h', String(day.length), data.kills.length + ' on the board'), kpi('ISK destroyed · 24 h', isk(value), 'total value')];
-  if (killView === 'ours') {
-    const kills = day.filter(k => k.side === 'kill'), losses = day.filter(k => k.side === 'loss');
-    cards.push(kpi('Kills / losses · 24 h', kills.length + ' / ' + losses.length,
-      isk(kills.reduce((s, k) => s + (k.value || 0), 0)) + ' killed · ' + isk(losses.reduce((s, k) => s + (k.value || 0), 0)) + ' lost'));
-  }
   if (top) cards.push(kpi('Biggest kill', isk(top.value || 0), top.victim && top.victim.ship ? killName(data.names, top.victim.ship) : systemName(top, data.names)));
   root.append(...cards);
+}
+
+// ISK killed and lost by the 7.62 alliances anywhere in EVE (2.1.0). Days and weeks are
+// EVE time (UTC), weeks Monday to Sunday; the server sums them, this only draws them.
+let iskPeriod = 'today', iskMonth = '';
+const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const utcDate = (stamp, options) => new Date(stamp * 1000).toLocaleDateString('en-GB', {timeZone: 'UTC', ...options});
+const iskSign = v => (v < 0 ? '−' : '+') + isk(Math.abs(v));
+const iskEff = (killed, lost) => killed + lost > 0 ? Math.round(100 * killed / (killed + lost)) : null;
+function iskTotal(part) {
+  return {killed: part.pochven.killed + part.other.killed, kills: part.pochven.kills + part.other.kills,
+    lost: part.pochven.lost + part.other.lost, losses: part.pochven.losses + part.other.losses};
+}
+function shiftMonth(key, step) {
+  const [y, m] = key.split('-').map(Number), d = new Date(Date.UTC(y, m - 1 + step, 1));
+  return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0');
+}
+function reloadIsk() {
+  viewChanged();
+  refreshKills('#kills', 150).catch(e => { if (!isStale(e)) notice(e.message, 'error'); });
+}
+function renderIsk(data) {
+  const box = $('#iskBox');
+  box.classList.toggle('hidden', !data);
+  if (!data) return;
+  box.textContent = '';
+  const part = data[iskPeriod], all = iskTotal(part);
+  const title = {
+    today: 'Today · EVE time · ' + utcDate(part.start, {weekday: 'short', day: 'numeric', month: 'short'}),
+    week: 'This week · ' + utcDate(part.start, {day: 'numeric', month: 'short'}) + ' – ' + utcDate(part.start + 6 * 86400, {day: 'numeric', month: 'short'}),
+    last: 'Last week · ' + utcDate(part.start, {day: 'numeric', month: 'short'}) + ' – ' + utcDate(part.start + 6 * 86400, {day: 'numeric', month: 'short'}),
+    month: 'Month · ' + utcDate(part.start, {month: 'long', year: 'numeric'})}[iskPeriod];
+  const chips = el('div', {class: 'chips'});
+  for (const [value, text] of [['today', 'Today'], ['week', 'This week'], ['last', 'Last week'], ['month', 'Month']]) {
+    const b = el('button', {type: 'button', class: value === iskPeriod ? 'active' : '', text});
+    b.onclick = () => { iskPeriod = value; renderIsk(data); };
+    chips.append(b);
+  }
+  const top = el('div', {class: 'top'}, el('p', {class: 'label', text: 'ISK · 7.62 · ' + title}), chips);
+  if (iskPeriod === 'month') {
+    const current = utcDate(data.now, {year: 'numeric'}) + '-' + String(new Date(data.now * 1000).getUTCMonth() + 1).padStart(2, '0');
+    const prev = el('button', {type: 'button', class: 'btn secondary', title: 'Month before', text: '‹'});
+    const next = el('button', {type: 'button', class: 'btn secondary', title: 'Month after', text: '›'});
+    prev.disabled = !!data.first && part.key <= data.first;
+    next.disabled = part.key >= current;
+    prev.onclick = () => { iskMonth = shiftMonth(part.key, -1); reloadIsk(); };
+    next.onclick = () => { iskMonth = shiftMonth(part.key, 1); reloadIsk(); };
+    top.append(el('div', {class: 'iskmonth'}, prev, next));
+  }
+  const eff = iskEff(all.killed, all.lost);
+  const effBar = el('div', {class: 'effbar'}, el('i', {style: 'width:' + (eff === null ? 0 : eff) + '%'}));
+  if (eff === null) effBar.classList.add('none');
+  const kpis = el('div', {class: 'iskk'},
+    kpi('ISK killed', isk(all.killed), all.kills + ' kills · Pochven ' + isk(part.pochven.killed)),
+    kpi('ISK lost', isk(all.lost), all.losses + ' losses · Pochven ' + isk(part.pochven.lost)),
+    kpi('Balance', iskSign(all.killed - all.lost), 'killed − lost'),
+    kpi('ISK efficiency', eff === null ? '–' : eff + '%'));
+  const [killedV, lostV, balanceV, effCard] = kpis.querySelectorAll('.kpi');
+  killedV.querySelector('.v').classList.add('up');
+  lostV.querySelector('.v').classList.add('down');
+  balanceV.querySelector('.v').classList.add(all.killed >= all.lost ? 'up' : 'down');
+  effCard.append(effBar);
+  const table = el('table', {}, el('tr', {}, ...['Where', 'Killed', 'Lost', 'Balance', 'Eff.'].map(t => el('th', {text: t}))));
+  const row = (name, x, cls) => {
+    const e = iskEff(x.killed, x.lost);
+    table.append(el('tr', {class: cls || ''}, el('td', {text: name}),
+      el('td', {class: 'up'}, document.createTextNode(isk(x.killed)), el('div', {class: 'grp', text: x.kills + ' kills'})),
+      el('td', {class: 'down'}, document.createTextNode(isk(x.lost)), el('div', {class: 'grp', text: x.losses + ' losses'})),
+      el('td', {text: iskSign(x.killed - x.lost)}),
+      el('td', {text: e === null ? '–' : e + '%'})));
+  };
+  row('Pochven', part.pochven); row('Rest of EVE', part.other); row('Whole EVE', all, 'tot');
+  const month = iskPeriod === 'month';
+  const bars = month ? part.days : data.days;
+  const max = Math.max(1, ...bars.map(b => Math.max(b.killed, b.lost)));
+  const today = Math.floor(data.now / 86400) * 86400;
+  const chart = el('div', {class: 'iskdays' + (month ? ' month' : '')});
+  for (const b of bars) {
+    const name = month ? String(new Date(b.start * 1000).getUTCDate()) : DAY_NAMES[(new Date(b.start * 1000).getUTCDay() + 6) % 7];
+    chart.append(el('div', {class: 'd' + (b.start === today ? ' today' : '') + (b.start > today ? ' future' : ''),
+      title: utcDate(b.start, {weekday: 'short', day: 'numeric', month: 'short'}) + ': ' + isk(b.killed) + ' killed, ' + isk(b.lost) + ' lost'},
+      el('div', {class: 'pair'}, el('i', {class: 'k', style: 'height:' + (b.killed / max * 100) + '%'}), el('i', {class: 'l', style: 'height:' + (b.lost / max * 100) + '%'})),
+      el('span', {text: name})));
+  }
+  const legend = el('div', {class: 'legend'}, el('span', {}, el('b', {class: 'k'}), document.createTextNode('killed')), el('span', {}, el('b', {class: 'l'}), document.createTextNode('lost')));
+  box.append(top, kpis,
+    el('div', {class: 'isksplit'}, table, el('div', {}, el('p', {class: 'label', text: month ? 'Day by day' : 'This week day by day'}), chart, legend)),
+    el('p', {class: 'isknote', text: 'Kills and losses of the 7.62 alliances anywhere in EVE. Days and weeks in EVE time (UTC), week Monday–Sunday. Full killmail value as on zKillboard. Pods count only when worth over 10k ISK (implants).'}));
 }
 
 function closeKill() {

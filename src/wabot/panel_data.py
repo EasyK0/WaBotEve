@@ -389,6 +389,162 @@ def kill_side(kill: dict, alliances: set, pilots: set = frozenset()) -> str | No
     return None
 
 
+# ISK killed and lost by the 7.62 alliances, anywhere in EVE (2.1.0): the bot sums every
+# killmail into its EVE day (UTC), the panel adds the days up.
+# An empty pod is worth about 10k ISK; a pod counts only with implants in it, as Dawid asked.
+POD_TYPES = {670, 33328}
+POD_MIN_VALUE = 10_000
+
+
+def isk_record(data: dict, zkb: dict, alliances: set, pochven: set) -> dict | None:
+    """One killmail as {id, time, side, value, pochven}; None when no 7.62 alliance is on it.
+
+    The value is zKillboard's totalValue (ship, fit and cargo at Jita prices), the whole
+    killmail, as zKillboard counts it; a loss wins over a kill when we shot our own.
+    """
+    victim = data.get("victim") if isinstance(data.get("victim"), dict) else {}
+    attackers = [a for a in data.get("attackers") or [] if isinstance(a, dict)]
+    if victim.get("alliance_id") in alliances:
+        side = "loss"
+    elif any(a.get("alliance_id") in alliances for a in attackers):
+        side = "kill"
+    else:
+        return None
+    kill_id, system = data.get("killmail_id"), data.get("solar_system_id")
+    if _id(kill_id) is None or _id(system) is None:
+        return None
+    value = zkb.get("totalValue") if isinstance(zkb, dict) else None
+    if not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value):
+        value = 0.0
+    if victim.get("ship_type_id") in POD_TYPES and value <= POD_MIN_VALUE:
+        return None
+    stamp = datetime.fromisoformat(str(data["killmail_time"]).replace("Z", "+00:00"))
+    if stamp.tzinfo is None:
+        return None
+    return {
+        "id": kill_id,
+        "time": int(stamp.timestamp()),
+        "side": side,
+        "value": round(max(0.0, float(value)), 2),
+        "pochven": system in pochven,
+    }
+
+
+def isk_week_start(now: float) -> int:
+    """Monday 00:00 EVE time (UTC) of the week holding `now`."""
+    day = int(now // 86400) * 86400
+    return day - datetime.fromtimestamp(day, UTC).weekday() * 86400
+
+
+def _day_key(stamp: float) -> str:
+    return datetime.fromtimestamp(stamp, UTC).strftime("%Y-%m-%d")
+
+
+# A day is kept for good as 8 numbers: Pochven killed ISK, kills, lost ISK, losses, then the
+# same for the rest of EVE (about 60 bytes a day). Killmail IDs are kept ISK_SEEN_DAYS only,
+# so the live feed and the zKillboard backfill never count a killmail twice.
+ISK_SEEN_DAYS = 14
+
+
+def isk_add(store: dict, record: dict, now: float, *, old: bool = False) -> bool:
+    """Count one isk_record into `store` (the bot's state["isk762"]); False when already in.
+
+    `old` is the history backfill, which keeps its own list of IDs per month.
+    """
+    seen = store.setdefault("seen", {})
+    days = store.setdefault("days", {})
+    key = str(record["id"])
+    if key in seen:
+        return False
+    if record["time"] >= now - ISK_SEEN_DAYS * 86400:
+        seen[key] = record["time"]
+    elif not old:
+        return False
+    day = days.setdefault(_day_key(record["time"]), [0.0, 0, 0.0, 0, 0.0, 0, 0.0, 0])
+    at = (0 if record["pochven"] else 4) + (0 if record["side"] == "kill" else 2)
+    day[at] = round(day[at] + record["value"], 2)
+    day[at + 1] += 1
+    return True
+
+
+def isk_prune(store: dict, now: float) -> None:
+    cut = now - ISK_SEEN_DAYS * 86400
+    store["seen"] = {k: t for k, t in (store.get("seen") or {}).items() if t >= cut}
+
+
+def _isk_sums(days: dict, start: int, end: int) -> dict:
+    sums = [0.0, 0, 0.0, 0, 0.0, 0, 0.0, 0]
+    for stamp in range(start, end, 86400):
+        day = days.get(_day_key(stamp))
+        if isinstance(day, list) and len(day) == 8:
+            sums = [
+                x + (y if isinstance(y, (int, float)) else 0)
+                for x, y in zip(sums, day, strict=True)
+            ]
+    return {
+        "pochven": {"killed": sums[0], "kills": sums[1], "lost": sums[2], "losses": sums[3]},
+        "other": {"killed": sums[4], "kills": sums[5], "lost": sums[6], "losses": sums[7]},
+    }
+
+
+def _isk_bars(days: dict, start: int, count: int) -> list[dict]:
+    bars = []
+    for n in range(count):
+        sums = _isk_sums(days, start + n * 86400, start + (n + 1) * 86400)
+        bars.append(
+            {
+                "start": start + n * 86400,
+                "killed": sums["pochven"]["killed"] + sums["other"]["killed"],
+                "lost": sums["pochven"]["lost"] + sums["other"]["lost"],
+            }
+        )
+    return bars
+
+
+ISK_MONTH = re.compile(r"(20\d\d)-(0[1-9]|1[0-2])")
+
+
+def isk_summary(store, now: float, month: str | None = None) -> dict:
+    """Today, this week and last week (EVE time, weeks Monday-Sunday) with this week day by
+    day, and one month (`YYYY-MM`, default the current one) with its days."""
+    days = (store.get("days") if isinstance(store, dict) else None) or {}
+    days = days if isinstance(days, dict) else {}
+    today = int(now // 86400) * 86400
+    week = isk_week_start(now)
+    current = datetime.fromtimestamp(today, UTC).replace(day=1)
+    match = ISK_MONTH.fullmatch(month or "")
+    first = current.replace(year=int(match[1]), month=int(match[2])) if match else current
+    first = min(first, current)
+    after = (first.replace(day=28) + timedelta(days=4)).replace(day=1)
+    start, end = int(first.timestamp()), int(after.timestamp())
+    known = sorted(k for k in days if isinstance(k, str))
+    return {
+        "today": {"start": today, **_isk_sums(days, today, today + 86400)},
+        "week": {"start": week, **_isk_sums(days, week, week + 7 * 86400)},
+        "last": {"start": week - 7 * 86400, **_isk_sums(days, week - 7 * 86400, week)},
+        "days": _isk_bars(days, week, 7),
+        "month": {
+            "key": first.strftime("%Y-%m"),
+            "start": start,
+            **_isk_sums(days, start, end),
+            "days": _isk_bars(days, start, (end - start) // 86400),
+        },
+        "first": known[0][:7] if known else None,
+        "now": int(now),
+    }
+
+
+def isk_store(db: sqlite3.Connection) -> dict:
+    row = db.execute("SELECT payload FROM pvp_state WHERE id = 1").fetchone()
+    if row is None:
+        return {}
+    try:
+        store = json.loads(row["payload"]).get("isk762") or {}
+    except (ValueError, AttributeError):
+        return {}
+    return store if isinstance(store, dict) else {}
+
+
 ROSTER_LIMIT = 2000
 ROSTER_NAME_CHARS = set("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 '-.")
 
