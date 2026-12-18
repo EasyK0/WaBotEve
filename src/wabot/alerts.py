@@ -1,4 +1,7 @@
-"""Admin alerts as direct messages to one admin; the same alert at most once per 30 minutes."""
+"""Admin alerts as direct messages to one admin and, if set, to a log channel.
+
+The same alert goes out at most once per 30 minutes. The 7.62 list alerts can go to their own
+channel (2.3.0)."""
 
 from __future__ import annotations
 
@@ -7,6 +10,7 @@ import logging
 import re
 import time
 from collections.abc import Callable
+from dataclasses import dataclass
 
 import discord
 
@@ -18,23 +22,66 @@ SEND_TIMEOUT_SECONDS = 15
 MAX_ALERT_LENGTH = 1900
 
 
-def parse_alerts_admin(value) -> str | None:
-    """The `alerts` configuration object; an empty admin ID turns alerts off."""
-    if value is None:
-        return None
-    # `channel_id` is accepted and ignored: the first betas used an alerts channel.
-    if not isinstance(value, dict) or set(value) - {"admin_user_id", "channel_id"}:
-        raise ValueError("alerts must be an object with admin_user_id.")
-    admin = value.get("admin_user_id")
-    if admin is None or admin == "":
+ALERT_KEYS = {"admin_user_id", "channel_id", "log_channel_id", "list_channel_id", "list_pochven"}
+
+
+@dataclass(frozen=True, slots=True)
+class AlertSettings:
+    admin_user_id: str | None = None
+    # Every admin alert also goes to this channel (2.3.0).
+    log_channel_id: str | None = None
+    # The 7.62 list alerts go to this channel instead of the log channel (2.3.0).
+    list_channel_id: str | None = None
+    # A post in that channel when a listed pilot is on a Pochven killmail (2.4.0).
+    list_pochven: bool = False
+
+    def to_json(self) -> dict:
+        """The `alerts` object; channels only when set, so older files stay as they were."""
+        result: dict = {"admin_user_id": self.admin_user_id}
+        if self.log_channel_id:
+            result["log_channel_id"] = self.log_channel_id
+        if self.list_channel_id:
+            result["list_channel_id"] = self.list_channel_id
+        if self.list_pochven:
+            result["list_pochven"] = True
+        return result
+
+
+def _discord_id(value, label: str) -> str | None:
+    if value is None or value == "":
         return None
     if (
-        not isinstance(admin, str)
-        or re.fullmatch(r"[1-9][0-9]{0,19}", admin) is None
-        or int(admin) >= 2**64
+        not isinstance(value, str)
+        or re.fullmatch(r"[1-9][0-9]{0,19}", value) is None
+        or int(value) >= 2**64
     ):
-        raise ValueError("The admin user ID for alerts must be a valid Discord ID.")
-    return admin
+        raise ValueError(f"The {label} must be a valid Discord ID.")
+    return value
+
+
+def parse_alerts(value) -> AlertSettings:
+    """The `alerts` configuration object; no admin and no channel turns alerts off."""
+    if value is None:
+        return AlertSettings()
+    # `channel_id` is accepted and ignored: the first betas used an alerts channel.
+    if not isinstance(value, dict) or set(value) - ALERT_KEYS:
+        raise ValueError("alerts must be an object with admin_user_id.")
+    list_pochven = value.get("list_pochven", False)
+    if type(list_pochven) is not bool:
+        raise ValueError("alerts.list_pochven must be true or false.")
+    return AlertSettings(
+        list_pochven=list_pochven,
+        admin_user_id=_discord_id(value.get("admin_user_id"), "admin user ID for alerts"),
+        log_channel_id=_discord_id(value.get("log_channel_id"), "channel ID for admin alerts"),
+        list_channel_id=_discord_id(
+            value.get("list_channel_id"), "channel ID for 7.62 list alerts"
+        ),
+    )
+
+
+def parse_alerts_admin(value) -> str | None:
+    """Only the admin of the `alerts` object; an empty admin ID turns direct messages off."""
+    return parse_alerts(value).admin_user_id
 
 
 class AdminAlerts:
@@ -46,10 +93,16 @@ class AdminAlerts:
         admin_user_id: str | None,
         sender,
         *,
+        log_channel_id: str | None = None,
+        list_channel_id: str | None = None,
+        list_pochven: bool = False,
         clock: Callable[[], float] = time.time,
     ) -> None:
         self.client = client
         self.admin_user_id = admin_user_id
+        self.log_channel_id = log_channel_id
+        self.list_channel_id = list_channel_id
+        self.list_pochven = list_pochven
         self._dm_channel_id: str | None = None
         self.sender = sender
         self.clock = clock
@@ -60,7 +113,7 @@ class AdminAlerts:
 
     @property
     def enabled(self) -> bool:
-        return self.admin_user_id is not None
+        return bool(self.admin_user_id or self.log_channel_id or self.list_channel_id)
 
     def _throttled(self, key: str) -> bool:
         now = self.clock()
@@ -84,16 +137,41 @@ class AdminAlerts:
             self._dm_channel_id = str(channel.id)
         return self._dm_channel_id
 
-    async def send(self, key: str, text: str, *, prefix: str = "⚠️ **Wabot alert** —") -> bool:
-        """Post one alert now. Returns whether a message was sent."""
-        if not self.enabled or self._throttled(key):
+    async def send(
+        self,
+        key: str,
+        text: str,
+        *,
+        prefix: str = "⚠️ **Wabot alert** —",
+        channel_id: str | None = None,
+        direct: bool = True,
+    ) -> bool:
+        """Post one alert now: a direct message to the admin and a post in `channel_id`, or
+        else in the log channel. `direct=False` posts only in the channel. Returns whether
+        any message was sent."""
+        channel = channel_id or self.log_channel_id
+        admin = self.admin_user_id if direct else None
+        if not (admin or channel) or self._throttled(key):
             return False
         content = f"{prefix} {text}"[:MAX_ALERT_LENGTH]
+        sent = False
+        if admin:
+            sent = await self._post(key, content, None)
+        if channel:
+            sent = await self._post(key, content, channel) or sent
+        return sent
+
+    async def _post(self, key: str, content: str, channel_id: str | None) -> bool:
+        """One message; `None` is the admin's direct messages."""
         try:
             async with asyncio.timeout(SEND_TIMEOUT_SECONDS):
-                channel_id = await self._dm_channel()
                 if channel_id is None:
-                    return False
+                    channel_id = await self._dm_channel()
+                    if channel_id is None:
+                        return False
+                    where = "direct message"
+                else:
+                    where = "channel"
                 await self.sender.post_message(
                     channel_id,
                     {
@@ -108,11 +186,13 @@ class AdminAlerts:
                     retry_server_errors=False,
                 )
         except Exception as exc:
-            # A closed DM (privacy settings, blocked bot) must not stop the bot.
-            self._dm_channel_id = None
+            # A closed DM (privacy settings, blocked bot) or a missing channel must not stop
+            # the bot.
+            if channel_id is None or channel_id == self._dm_channel_id:
+                self._dm_channel_id = None
             log.warning("Admin alert could not be sent (%s); key=%s", type(exc).__name__, key)
             return False
-        log.info("Admin alert sent; key=%s", key)
+        log.info("Admin alert sent; key=%s to=%s", key, where)
         return True
 
     def notify(self, key: str, text: str) -> None:

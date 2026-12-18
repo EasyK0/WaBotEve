@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
 
-from .alerts import parse_alerts_admin
+from .alerts import parse_alerts
 from .market_config import MarketSettings
 from .messages import MessageSettings
 from .pvp_config import PvpSettings
@@ -31,6 +31,9 @@ class Settings:
     messages: MessageSettings = field(default_factory=MessageSettings)
     servers: tuple[ServerSettings, ...] = ()
     alerts_admin_id: str | None = None
+    alerts_log_channel_id: str | None = None
+    alerts_list_channel_id: str | None = None
+    alerts_list_pochven: bool = False
 
     @property
     def server_settings(self) -> tuple[ServerSettings, ...]:
@@ -144,7 +147,7 @@ class Settings:
             if "messages" in config and not isinstance(config["messages"], dict):
                 raise ValueError("messages must be a configuration object.")
             messages = MessageSettings.from_config(config.get("messages"))
-            alerts_admin_id = parse_alerts_admin(config.get("alerts"))
+            alerts = parse_alerts(config.get("alerts"))
         except ValueError as exc:
             raise ConfigurationError(str(exc)) from exc
         return cls(
@@ -160,5 +163,8 @@ class Settings:
             pvp=pvp,
             messages=messages,
             servers=servers,
-            alerts_admin_id=alerts_admin_id,
+            alerts_admin_id=alerts.admin_user_id,
+            alerts_log_channel_id=alerts.log_channel_id,
+            alerts_list_channel_id=alerts.list_channel_id,
+            alerts_list_pochven=alerts.list_pochven,
         )

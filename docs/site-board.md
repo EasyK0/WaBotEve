@@ -44,6 +44,18 @@ A site that broke in the game can be taken off the board with **⚠️ Site bugg
 
 Alerts arrive as direct messages from the bot. On **Bot token & alerts** enter the admin's Discord user ID (Discord: Settings → Advanced → Developer Mode, then right-click your name → Copy User ID) and click **Save admin ID**. Empty = alerts off. The admin must share a server with the bot and allow direct messages from server members; **Send test DM** checks this without starting the bot. An alerts channel saved by an earlier beta is ignored.
 
+On the web panel (**Settings → Admin alerts**) two channels can be set as well, or in `config.json` under `alerts`:
+
+- `log_channel_id`: every admin alert is also posted in this channel.
+- `list_channel_id`: the daily 7.62 list alerts (new characters and packs) are posted in this channel instead of the log channel.
+- `list_pochven` (`true`/`false`, default off): a short post in that channel when a pilot from the 7.62 list is on a Pochven killmail, at most once per pack and system per 30 minutes. Only in the channel, never as a direct message.
+
+```json
+"alerts": {"admin_user_id": "123…", "log_channel_id": "456…", "list_channel_id": "789…"}
+```
+
+Both are optional; the direct message to the admin stays. Channel posts never ping anyone, and the same alert still goes out at most once per 30 minutes. The bot needs to see and write in both channels. Restart the bot after saving.
+
 The bot writes when:
 
 - it starts again after a crash, a killed process or a power loss;

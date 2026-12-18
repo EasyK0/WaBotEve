@@ -203,3 +203,84 @@ def test_queue_reports_skipped_failed_and_unknown_reminders():
         (2, "failed"),
     ]
     assert problems[2][3] == "Channel missing."
+
+
+def test_parse_alert_channels():
+    from wabot.alerts import AlertSettings, parse_alerts
+
+    assert parse_alerts(None) == AlertSettings()
+    settings = parse_alerts(
+        {"admin_user_id": "123", "log_channel_id": "456", "list_channel_id": "789"}
+    )
+    assert settings == AlertSettings("123", "456", "789")
+    assert settings.to_json() == {
+        "admin_user_id": "123",
+        "log_channel_id": "456",
+        "list_channel_id": "789",
+    }
+    # Without channels the saved object is the same as before 2.3.0.
+    assert parse_alerts({"admin_user_id": "123", "log_channel_id": ""}).to_json() == {
+        "admin_user_id": "123"
+    }
+    for bad in ({"log_channel_id": "abc"}, {"list_channel_id": 5}):
+        with pytest.raises(ValueError):
+            parse_alerts(bad)
+
+
+def channel_alerts(admin="900", log="77", listed=None):
+    notifier, sender, now = alerts(admin)
+    notifier.log_channel_id = log
+    notifier.list_channel_id = listed
+    return notifier, sender, now
+
+
+async def test_alert_goes_to_dm_and_log_channel_once_per_30_minutes():
+    notifier, sender, now = channel_alerts()
+    assert await notifier.send("backup", "The backup failed.")
+    targets = [c.args[0] for c in sender.post_message.call_args_list]
+    assert targets == ["4242", "77"]
+    for call in sender.post_message.call_args_list:
+        assert call.args[1]["allowed_mentions"]["parse"] == []
+    now[0] += ALERT_COOLDOWN_SECONDS - 1
+    assert not await notifier.send("backup", "The backup failed.")
+    assert sender.post_message.await_count == 2
+
+
+async def test_log_channel_alone_turns_alerts_on():
+    notifier, sender, _ = channel_alerts(admin=None)
+    assert notifier.enabled
+    assert await notifier.send("backup", "The backup failed.")
+    assert [c.args[0] for c in sender.post_message.call_args_list] == ["77"]
+
+
+async def test_alert_to_own_channel_replaces_log_channel():
+    notifier, sender, _ = channel_alerts(listed="88")
+    assert await notifier.send("roster-check", "New pack.", channel_id=notifier.list_channel_id)
+    assert [c.args[0] for c in sender.post_message.call_args_list] == ["4242", "88"]
+
+
+async def test_failed_channel_post_keeps_dm_working():
+    notifier, sender, _ = channel_alerts()
+
+    async def post(channel, payload, **kwargs):
+        if channel == "77":
+            raise PermanentDeliveryError("missing access")
+
+    sender.post_message.side_effect = post
+    assert await notifier.send("backup", "The backup failed.")
+    assert notifier._dm_channel_id == "4242"
+
+
+async def test_no_target_sends_nothing():
+    notifier, sender, _ = channel_alerts(admin=None, log=None, listed="88")
+    assert not await notifier.send("backup", "The backup failed.")
+    sender.post_message.assert_not_awaited()
+
+
+def test_parse_7_62_in_pochven_switch():
+    from wabot.alerts import parse_alerts
+
+    assert parse_alerts({"list_pochven": True}).list_pochven is True
+    assert parse_alerts({}).list_pochven is False
+    with pytest.raises(ValueError):
+        parse_alerts({"list_pochven": "yes"})
