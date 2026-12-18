@@ -60,7 +60,7 @@ def _number(value: Decimal | None) -> float | None:
 @dataclass
 class MarketWatch:
     settings: MarketSettings
-    # watchlists.json before 1.30.0: the lists are now in the panel database in the same
+    # watchlists.json before 2.0.0: the lists are now in the panel database in the same
     # folder, where CCP's item list (eve-items.json.gz) stays a file.
     store_path: Path
     catalog: ItemCatalog | None = None
@@ -101,10 +101,14 @@ class MarketWatch:
         item = self._catalog().by_id.get(type_id)
         return item.name if item else f"Type {type_id}"
 
-    def _all(self) -> dict:
+    def _all(self, quiet: bool = True) -> dict:
+        """Every account's list. A database error is {} only to look at (quiet), else
+        raised, so a save never writes one list over everyone's."""
         try:
             data = self._lists().document("watchlists", self.store_path)
         except sqlite3.Error:
+            if not quiet:
+                raise
             return {}
         return data if isinstance(data, dict) else {}
 
@@ -142,21 +146,21 @@ class MarketWatch:
             if item is None or not item.marketable:
                 raise ValueError(f"Item {type_id} cannot be traded on the market.")
         with STORE_LOCK:  # two people saving at once both keep their list (audit B7)
-            data = self._all()
+            data = self._all(quiet=False)
             data[user] = {"items": unique, "window": window}
             self._lists().save_document("watchlists", data)
         return self.watchlist(user)
 
     def rename(self, old: str, new: str) -> None:
         with STORE_LOCK:
-            data = self._all()
+            data = self._all(quiet=False)
             if old in data:
                 data[new] = data.pop(old)
                 self._lists().save_document("watchlists", data)
 
     def forget(self, user: str) -> None:
         with STORE_LOCK:
-            data = self._all()
+            data = self._all(quiet=False)
             if data.pop(user, None) is not None:
                 self._lists().save_document("watchlists", data)
 

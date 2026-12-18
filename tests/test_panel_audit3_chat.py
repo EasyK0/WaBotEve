@@ -50,6 +50,7 @@ async def test_someone_elses_map_note_needs_an_unmuted_account_and_a_budget(tmp_
         await login(client, "mod")
         refused = await client.delete(f"/api/map/notes/{ids[0]}", headers=HEADERS)
         assert refused.status == 403
+        users = load_users(store_at(client.auth))  # the login changed the account meanwhile
         users["mod"].pop("chat_muted")
         save_users(store_at(client.auth), users)
         codes = [

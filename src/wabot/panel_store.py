@@ -1,8 +1,9 @@
 """The web panel's own SQLite database, data/panel/panel.sqlite3 (ADR 0002).
 
-The panel keeps what only it uses here (1.30.0): accounts, logins, the chat rooms and
+The panel keeps what only it uses here (2.0.0): accounts, logins, the chat rooms and
 its small settings files. The bot's database stays the bot's; the files the panel and the
-bot exchange stay files.
+bot exchange stay files. The JSON files of 1.29.0 and older are read in once and left as
+they were (table `imports`), so a downgrade to 1.29.0 still finds them.
 
 One connection, used from the event loop and a few worker threads: every query is small
 (one login, one chat message), and a lock keeps one thread's query out of another's
@@ -27,6 +28,18 @@ from pathlib import Path
 LOG = logging.getLogger(__name__)
 
 STORE_NAME = "panel.sqlite3"
+CONFLICT = "This account was changed at the same moment somewhere else. Try again."
+
+
+class NewerDatabase(RuntimeError):
+    """The database was made by a newer panel (after going back to an older version)."""
+
+
+class Accounts(dict):
+    """{login: account} as accounts() reads it. It remembers the stored rows it was read
+    from (`read`), so save_accounts writes only the accounts the caller changed."""
+
+    read: dict
 
 
 def _migrations() -> list:
@@ -108,8 +121,10 @@ class PanelStore:
         with self.write() as db:
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version > len(migrations):
-                raise RuntimeError(
-                    f"Panel database version {version} is newer than this panel ({len(migrations)})."
+                raise NewerDatabase(
+                    f"The panel database {self.path} has version {version}, made by a newer"
+                    f" WaBotEve than this one (which knows up to {len(migrations)}). Install the"
+                    " newer version again; docs/web-panel.md says how to go back."
                 )
             for number, migration in enumerate(migrations, start=1):
                 if number <= version:
@@ -124,6 +139,29 @@ class PanelStore:
                     raise RuntimeError(f"Incomplete SQL in {migration.name}.")
                 db.execute(f"PRAGMA user_version = {number}")
 
+    # Files of 1.29.0 and older -------------------------------------------------------
+
+    def imported(self, path: Path) -> bool:
+        with self.lock:
+            row = self.db.execute("SELECT 1 FROM imports WHERE file = ?", (path.name,))
+            return row.fetchone() is not None
+
+    def old_file(self, path: Path | None, *, backup: bool = False):
+        """The value of a JSON file of 1.29.0 or older that was never read in, else None.
+        The caller saves it with `imported=path`, which records it in the same write."""
+        if path is None or not path.is_file() or self.imported(path):
+            return None
+        return import_json(path, backup=backup)
+
+    @staticmethod
+    def _mark(db, path: Path | None) -> None:
+        if path is not None:
+            db.execute(
+                "INSERT INTO imports (file, source, imported_at) VALUES (?, ?, ?)"
+                " ON CONFLICT (file) DO NOTHING",
+                (path.name, str(path), time.time()),
+            )
+
     # Logins ------------------------------------------------------------------------
 
     def sessions(self) -> dict:
@@ -136,9 +174,10 @@ class PanelStore:
                 )
             }
 
-    def save_sessions(self, sessions: dict, now: float) -> None:
+    def save_sessions(self, sessions: dict, now: float, imported: Path | None = None) -> None:
         """Make the table hold exactly `sessions` (without the expired ones)."""
         with self.write() as db:
+            self._mark(db, imported)
             db.execute("DELETE FROM sessions WHERE expires_at < ?", (now,))
             stored = {key for (key,) in db.execute("SELECT token_hash FROM sessions")}
             for key in stored - sessions.keys():
@@ -173,11 +212,12 @@ class PanelStore:
             ]
         return {"version": row[0], "next_id": row[1], "messages": messages}
 
-    def save_chat(self, room: str, chat: dict, saved: dict) -> None:
+    def save_chat(self, room: str, chat: dict, saved: dict, imported: Path | None = None) -> None:
         """Write what changed since the last save. `saved` is {id: JSON text} of the rows
         in the table; it is updated in place."""
         rows = {m["id"]: json.dumps(m, ensure_ascii=False) for m in chat["messages"]}
         with self.write() as db:
+            self._mark(db, imported)
             db.execute(
                 "INSERT INTO chat_rooms (room, version, next_id) VALUES (?, ?, ?)"
                 " ON CONFLICT (room) DO UPDATE SET version = excluded.version,"
@@ -201,50 +241,69 @@ class PanelStore:
 
     # Accounts ----------------------------------------------------------------------
 
-    def accounts(self) -> dict:
+    def _account_rows(self) -> dict:
+        """{login: stored JSON text}, kept until the next write; never changed in place."""
+        self._fresh()
+        if "account_rows" not in self._cache:
+            rows = self.db.execute("SELECT name, data FROM accounts")
+            self._cache["account_rows"] = dict(rows)
+        return self._cache["account_rows"]
+
+    def accounts(self) -> Accounts:
         """{login: account}. Asked for up to 9 times per request (load test 2026-12-16),
         so it is kept in memory; every caller gets its own copy to change."""
         with self.lock:
-            self._fresh()
+            rows = self._account_rows()
             if "accounts" not in self._cache:
-                rows = self.db.execute("SELECT name, data FROM accounts")
-                users = {name: json.loads(data) for name, data in rows}
+                users = {name: json.loads(data) for name, data in rows.items()}
                 self._cache["accounts"] = pickle.dumps(users, pickle.HIGHEST_PROTOCOL)
-            return pickle.loads(self._cache["accounts"])
+            users = Accounts(pickle.loads(self._cache["accounts"]))
+            users.read = rows
+        return users
 
     def account(self, name: str) -> dict | None:
         """One account, the caller's own copy. The checks on every request need only the
         one: copying all of them three to nine times per request was half of the panel's
         time at 200 users (load test 2026-12-18)."""
         with self.lock:
-            self._fresh()
-            if "account_rows" not in self._cache:
-                rows = self.db.execute("SELECT name, data FROM accounts")
-                self._cache["account_rows"] = dict(rows)
-            data = self._cache["account_rows"].get(name)
+            data = self._account_rows().get(name)
         return None if data is None else json.loads(data)
 
-    def save_accounts(self, users: dict) -> None:
-        """Make the table hold exactly `users`; only the accounts that changed are written."""
+    def save_accounts(self, users: dict, imported: Path | None = None) -> None:
+        """Write the accounts the caller added, changed or removed since it read them with
+        accounts(). The command line and the panel each read, change one account and save:
+        what the other one did meanwhile stays, and a change to the same account at the
+        same moment is refused (ValueError). A plain dict makes the table hold exactly it."""
         rows = {name: json.dumps(entry, ensure_ascii=False) for name, entry in users.items()}
+        read = getattr(users, "read", None)
         with self.write() as db:
             stored = dict(db.execute("SELECT name, data FROM accounts"))
-            for gone in stored.keys() - rows.keys():
-                db.execute("DELETE FROM accounts WHERE name = ?", (gone,))
+            if read is None:
+                read = stored
+            changed = {name: data for name, data in rows.items() if read.get(name) != data}
+            gone = read.keys() - rows.keys()
+            if any(stored.get(name) != read.get(name) for name in (*changed, *gone)):
+                raise ValueError(CONFLICT)
+            for name in gone:
+                db.execute("DELETE FROM accounts WHERE name = ?", (name,))
             db.executemany(
                 "INSERT INTO accounts (name, data) VALUES (?, ?)"
                 " ON CONFLICT (name) DO UPDATE SET data = excluded.data",
-                [(name, data) for name, data in rows.items() if stored.get(name) != data],
+                list(changed.items()),
             )
-            saved = {name: json.loads(data) for name, data in rows.items()}
-            self._cache["accounts"] = pickle.dumps(saved, pickle.HIGHEST_PROTOCOL)
-            self._cache["account_rows"] = rows
+            self._mark(db, imported)
+            now = {name: data for name, data in stored.items() if name not in gone}
+            now.update(changed)
+            self._cache.pop("accounts", None)
+            self._cache["account_rows"] = now
+        if isinstance(users, Accounts):
+            users.read = rows
 
     # Small files, one JSON value each --------------------------------------------------
 
-    def document(self, name: str, old: Path | None = None):
+    def document(self, name: str, old: Path | None = None, *, backup: bool = False):
         """The value saved under `name`, None when there is none. `old` is the file it was
-        kept in before 1.30.0: moved in the first time it is asked for."""
+        kept in before 2.0.0: read in once, while nothing is saved under `name` (old_file)."""
         key = ("document", name)
         with self.lock:
             self._fresh()
@@ -253,18 +312,18 @@ class PanelStore:
                     "SELECT data FROM documents WHERE name = ?", (name,)
                 ).fetchone()
                 if row is None:
-                    data, imported = import_json(old)
+                    data = self.old_file(old, backup=backup)
                     if data is not None:
-                        self.save_document(name, data)
-                        imported()
+                        self.save_document(name, data, imported=old)
                         return pickle.loads(self._cache[key])
                 value = json.loads(row[0]) if row is not None else None
                 self._cache[key] = pickle.dumps(value, pickle.HIGHEST_PROTOCOL)
             return pickle.loads(self._cache[key])
 
-    def save_document(self, name: str, value) -> None:
+    def save_document(self, name: str, value, imported: Path | None = None) -> None:
         data = json.dumps(value, ensure_ascii=False)
         with self.write() as db:
+            self._mark(db, imported)
             db.execute(
                 "INSERT INTO documents (name, data, updated_at) VALUES (?, ?, ?)"
                 " ON CONFLICT (name) DO UPDATE SET data = excluded.data,"
@@ -275,21 +334,26 @@ class PanelStore:
             self._cache[("document", name)] = pickle.dumps(value, pickle.HIGHEST_PROTOCOL)
 
 
-def import_json(path: Path | None):
-    """The object of an old JSON file and a function that sets the file aside once its
-    content is safely in the database (renamed to `*.migrated`, never deleted)."""
+def import_json(path: Path | None, *, backup: bool = False):
+    """The value of a JSON file of 1.29.0 or older; None when there is none or it cannot be
+    read. The file is only read, never changed. `backup`: a damaged file falls back to its
+    last good copy (`.bak`), as 1.29.0 read the chats, map notes, login blocks and GIF
+    favourites."""
     if path is None or not path.is_file():
-        return None, lambda: None
-    try:
-        data = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, ValueError) as exc:
-        LOG.warning("%s not imported: %s", path, exc)
-        return None, lambda: None
-
-    def done() -> None:
+        return None
+    copies = (path, path.with_name(path.name + ".bak")) if backup else (path,)
+    for copy in copies:
+        if copy is not path and not copy.is_file():
+            break
         try:
-            path.replace(path.with_name(path.name + ".migrated"))
-        except OSError as exc:
-            LOG.warning("%s imported but not renamed: %s", path, exc)
-
-    return data, done
+            data = json.loads(copy.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as exc:
+            LOG.warning("%s not imported: %s", copy, exc)
+            continue
+        if backup and not isinstance(data, dict):
+            LOG.warning("%s not imported: not a JSON object", copy)
+            continue
+        if copy is not path:
+            LOG.warning("%s is damaged: its last good copy %s was imported", path, copy)
+        return data
+    return None

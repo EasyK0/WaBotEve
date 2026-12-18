@@ -69,8 +69,8 @@ async def start(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("damage", ["{cut", '{"notes": [{"id": 1, "until": "x"}]}'])
 async def test_map_notes_survive_a_damaged_old_file(tmp_path, monkeypatch, damage):
-    """1.30.0: the notes are in the panel database. A damaged map-notes.json left from
-    before gives no error, and one that cannot be read stays where it is."""
+    """2.0.0: the notes are in the panel database. A damaged map-notes.json left from
+    before gives no error, and the file stays as it was."""
     (tmp_path / "panel").mkdir()
     path = tmp_path / "panel" / "map-notes.json"
     path.write_text(damage)
@@ -78,7 +78,7 @@ async def test_map_notes_survive_a_damaged_old_file(tmp_path, monkeypatch, damag
     try:
         response = await client.get("/api/map")
         assert response.status == 200 and (await response.json())["notes"] == []
-        assert path.exists() == damage.startswith("{cut")
+        assert path.read_text() == damage
         for text in ("one", "two"):
             note = {"system": "Kino", "text": text, "kind": "info", "hours": 0}
             assert (await client.post("/api/map/notes", json=note, headers=HEADERS)).status == 200
