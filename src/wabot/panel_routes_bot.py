@@ -75,6 +75,7 @@ def settings_view(config: dict) -> dict:
         "admin_user_id": alerts.get("admin_user_id") or "",
         "log_channel_id": alerts.get("log_channel_id") or "",
         "list_channel_id": alerts.get("list_channel_id") or "",
+        "list_pochven": alerts.get("list_pochven") is True,
     }
 
 
@@ -136,6 +137,10 @@ def apply_admin(config: dict, admin_user_id, channels: dict | None = None) -> di
     for name in ("log_channel_id", "list_channel_id"):
         if channels and name in channels:
             alerts[name] = _id(channels[name])
+    if channels and "list_pochven" in channels:
+        if type(channels["list_pochven"]) is not bool:
+            raise ValueError("The 7.62 in Pochven switch must be on or off.")
+        alerts["list_pochven"] = channels["list_pochven"]
     result["alerts"] = alerts
     return validate_config(result)
 

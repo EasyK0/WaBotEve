@@ -275,3 +275,12 @@ async def test_no_target_sends_nothing():
     notifier, sender, _ = channel_alerts(admin=None, log=None, listed="88")
     assert not await notifier.send("backup", "The backup failed.")
     sender.post_message.assert_not_awaited()
+
+
+def test_parse_7_62_in_pochven_switch():
+    from wabot.alerts import parse_alerts
+
+    assert parse_alerts({"list_pochven": True}).list_pochven is True
+    assert parse_alerts({}).list_pochven is False
+    with pytest.raises(ValueError):
+        parse_alerts({"list_pochven": "yes"})

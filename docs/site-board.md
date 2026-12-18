@@ -48,6 +48,7 @@ On the web panel (**Settings → Admin alerts**) two channels can be set as well
 
 - `log_channel_id`: every admin alert is also posted in this channel.
 - `list_channel_id`: the daily 7.62 list alerts (new characters and packs) are posted in this channel instead of the log channel.
+- `list_pochven` (`true`/`false`, default off): a short post in that channel when a pilot from the 7.62 list is on a Pochven killmail, at most once per pack and system per 30 minutes. Only in the channel, never as a direct message.
 
 ```json
 "alerts": {"admin_user_id": "123…", "log_channel_id": "456…", "list_channel_id": "789…"}

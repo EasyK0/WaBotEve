@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.4.0] - 2026-12-18
+
+- New alert: when a pilot from the 7.62 list is on a Pochven killmail, the bot posts one short message in the 7.62 list alerts channel: owner and pack, system, KILL or LOSS for them, which listed pilots in which ships, EVE time and the zKillboard link. At most one post per pack and system per 30 minutes, so a fight does not flood the channel. No pings, no direct message.
+- Off by default: switch it on with **Also post there when a listed 7.62 pilot is on a Pochven killmail** under Settings → Admin alerts on the web panel, or `alerts.list_pochven: true` in `config.json`. It needs the 7.62 list alerts channel and the daily 7.62 list check.
+
 ## [2.3.0] - 2026-12-18
 
 - Admin alerts can also go to a Discord channel: `alerts.log_channel_id` in `config.json`, or **Settings → Admin alerts** on the web panel. The direct message to the admin stays, the same alert still goes out at most once per 30 minutes and channel posts ping nobody.
