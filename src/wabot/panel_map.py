@@ -226,6 +226,8 @@ LOUD_PINGS = frozenset(
     {"fight", "hostiles", "gatecamp", "bubbles", "tackled", "help", "reinforce", "sitetaken"}
 )
 LOUD_PING_SECONDS = 10
+# These pings reach everyone on Discord with @everyone (2026-12-18); the rest stay quiet.
+EVERYONE_PINGS = frozenset({"fight"})
 # Quick answers under a ping (2026-12-02), fitted to the ping: "Need a scout" gets
 # "Sending scout", "Site here" gets "Taking the site" / "Coming to help". One per person.
 ANSWERS_BY_KIND = {

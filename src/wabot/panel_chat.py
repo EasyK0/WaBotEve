@@ -532,8 +532,10 @@ class DiscordChat:
         if event.get("op") == "send" and origin:
             sent["origin"] = str(origin.get("channel"))
             sent[sent["origin"]] = int(origin.get("message"))
+        # Only the panel sets "everyone", and only for a fight ping in the Map chat: a person
+        # typing @everyone on the web never pings anyone.
         allowed = discord.AllowedMentions(
-            everyone=False,
+            everyone=event.get("everyone") is True and room == "map",
             roles=False,
             users=[
                 discord.Object(id=int(i)) for i in USER_MENTION.findall(event.get("text") or "")
@@ -611,6 +613,8 @@ class DiscordChat:
                 **kwargs,
             )
             sent[key] = message.id
+            if allowed.everyone and not message.mention_everyone:
+                await self._everyone_reply(channel_id, key, message, sent)
         elif key in sent and event.get("op") == "edit":
             await hook.edit_message(
                 sent[key], content=self.content(event), allowed_mentions=allowed
@@ -620,6 +624,34 @@ class DiscordChat:
                 await hook.delete_message(sent[key])
             except discord.NotFound:
                 pass
+            reply = sent.get(f"everyone:{key}")
+            channel = self.client.get_channel(channel_id) if reply else None
+            if channel is not None:
+                try:
+                    await channel.get_partial_message(reply).delete()
+                except discord.HTTPException:
+                    pass
+
+    async def _everyone_reply(self, channel_id, key, message, sent) -> None:
+        """A webhook pings @everyone only when the channel's @everyone role may do that,
+        which most servers forbid. Then the bot, which usually may, answers the ping with
+        a short @everyone of its own."""
+        channel = self.client.get_channel(channel_id)
+        guild = getattr(channel, "guild", None)
+        if guild is None or not channel.permissions_for(guild.me).mention_everyone:
+            log.warning(
+                "Fight ping in channel %s could not ping @everyone: give the bot "
+                "Mention @everyone there",
+                key,
+            )
+            return
+        reply = await channel.send(
+            "@everyone",
+            reference=message,
+            mention_author=False,
+            allowed_mentions=discord.AllowedMentions(everyone=True, users=False, roles=False),
+        )
+        sent[f"everyone:{key}"] = reply.id
 
     def _save_map(self) -> None:
         if len(self.map) > MAP_KEEP:  # the newest stay (they were added last)

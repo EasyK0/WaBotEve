@@ -714,6 +714,9 @@ class ChatRoutes:
             text = message["text"]
             if message.get("ping") and not message.get("kill"):  # a card goes as an embed
                 text = f"{panel_map.ping_text(message['ping'])} {text}".strip()
+                if message["ping"].get("kind") in panel_map.EVERYONE_PINGS:
+                    text = f"@everyone {text}"
+                    event["everyone"] = True
             links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
             for user in message.get("mentions") or []:  # @name pings the linked person
                 link = links.get(user)
