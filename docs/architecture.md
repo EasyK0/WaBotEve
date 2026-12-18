@@ -103,6 +103,25 @@ scripts in the order the browser loads them and the styles in the order the page
 tests. ESLint checks the scripts in CI (`eslint.config.js`, `package.json`); nothing of Node is needed
 to run the bot or the panel.
 
+## Polling and load
+
+The page asks; the server never pushes to it (web push aside). An open page runs one step every
+5 s (`core/refresh.js`): the data of the tab on screen and both chat rooms (the chats ring on
+every tab), plus the bot status every 10 s. A page in the background asks only for the chats and
+catches up the moment it is shown again. The chats send `since=<version>` and get a short
+"same" answer while nothing is new; they also tell the server who is online.
+
+On the Live tab the site board (`/api/overview`) comes every 5 s. The ranking, history and
+killfeed beside it are asked for only when they may have changed: at once when the board shows
+another finished site or the view changed (server, "View as", login), otherwise once a minute,
+the killfeed every 30 s like the kill marks on the map (`tabs/live/live.js`). An open Live tab
+sends about 47 requests a minute, a hidden page 24.
+
+The server answers from memory where it can: the accounts (one account per check, not a copy of
+all), Ranking and History shared by everyone for 5 s and read once when many pages ask at the
+same moment, Intel for 60 s, the online list's pictures for 10 s. The panel is one process on one core; the load test and the numbers that keep it so are
+in [ADR 0008](adr/0008-one-panel-process.md).
+
 ## Decisions
 
 Recorded in [docs/adr](adr/): one short file per decision, never edited once accepted; a changed decision
