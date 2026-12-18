@@ -4,7 +4,8 @@ Since 1.28.0 the page is split into files: shared code in core/, one folder per 
 tabs/, and main.js last. Since the ES modules (ADR 0004) index.html loads main.js only and
 the browser loads the others in the order their imports give; the helpers here read them in
 that order, so a check on "the page's script" sees all of it. What each module does at
-start-up, main.js calls in its own order (ADR 0007).
+start-up, main.js calls in its own order (ADR 0007). The tabs' own modules main.js loads
+afterwards with import(), each on its own (core/tabs.js).
 """
 
 import re
@@ -18,6 +19,7 @@ def html() -> str:
 
 
 IMPORT = re.compile(r"^import\b[^;]*?'/([^']+)'", re.M)
+TAB_MODULE = re.compile(r"^  (\w+): '/(tabs/[^']+\.js)',$", re.M)
 
 
 def imports(name: str) -> list[str]:
@@ -25,9 +27,15 @@ def imports(name: str) -> list[str]:
     return IMPORT.findall((STATIC / name).read_text(encoding="utf-8"))
 
 
+def tab_modules() -> dict[str, str]:
+    """The modules main.js loads with import() (core/tabs.js): name in `tabs` -> address."""
+    return dict(TAB_MODULE.findall((STATIC / "core" / "tabs.js").read_text(encoding="utf-8")))
+
+
 def script_names() -> list[str]:
     """The page's modules in the order the browser loads them: a module loads after the ones
-    it imports, taken depth first in the order of its imports (one already started is skipped)."""
+    it imports, taken depth first in the order of its imports (one already started is skipped);
+    then the tabs' own modules that main.js loads with import()."""
     order: list[str] = []
     started: set[str] = set()
 
@@ -40,6 +48,8 @@ def script_names() -> list[str]:
         order.append(name)
 
     for name in re.findall(r'<script type="module" src="/([^"]+)"', html()):
+        visit(name)
+    for name in tab_modules().values():
         visit(name)
     return order
 

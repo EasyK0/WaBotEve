@@ -1,6 +1,6 @@
 import { $, me, tab } from '/core/i18n.js';
 import { api, notice } from '/core/dom.js';
-import { setActionKey } from '/tabs/live/live.js';
+import { tabs } from '/core/tabs.js';
 import { chat } from '/tabs/chat/chat.js';
 export { discordTimer, initDiscord, loadDiscord, setDiscordTimer };
 
@@ -46,7 +46,7 @@ function initDiscord() {
       discordTimer = setInterval(async () => {
         if (!me || tab !== 'account' || ++checks > 200) { clearInterval(discordTimer); discordTimer = null; return; }
         const data = await api('/api/discord').catch(() => null);
-        if (data && data.linked) { clearInterval(discordTimer); await loadDiscord(); setActionKey(null); notice('Linked. The site buttons are on the Live tab now.'); }
+        if (data && data.linked) { clearInterval(discordTimer); await loadDiscord(); tabs.live.setActionKey?.(null); notice('Linked. The site buttons are on the Live tab now.'); }
       }, 3000);
     } catch (e) { notice(e.message, 'error'); }
   };
@@ -66,7 +66,7 @@ function initDiscord() {
         const result = await api('/api/site/' + id);
         if (result.done) { notice(result.message, result.ok ? undefined : 'error'); break; }
       }
-      await loadDiscord(); setActionKey(null);
+      await loadDiscord(); tabs.live.setActionKey?.(null);
     } catch (e) { notice(e.message, 'error'); }
   };
 }

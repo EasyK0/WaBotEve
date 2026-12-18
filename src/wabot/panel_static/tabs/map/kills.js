@@ -1,7 +1,8 @@
 import { $, $$, me, sysName, tab, tr } from '/core/i18n.js';
 import { api, el, isStale, isk, notice, now, viewApi } from '/core/dom.js';
 import { canSee, openTab } from '/core/roles.js';
-import { groupText, killName, setKillOpen, systemName } from '/tabs/kills/kills.js';
+import { groupText, killName, systemName } from '/tabs/intel/intel.js';
+import { tabs } from '/core/tabs.js';
 import { chat, roomAllowed } from '/tabs/chat/chat.js';
 import { sounds } from '/tabs/chat/sounds.js';
 import { bodyWithMentions } from '/tabs/chat/pings.js';
@@ -172,7 +173,7 @@ function mkSysCard(name) {
         el('div', {class: 'g', translate: 'no', text: groupText(names, v) || ' '})),
       el('div', {class: 'r'}, el('div', {text: isk(kill.value)}), el('div', {class: 'g', text: mkAgo(kill.time)})),
       el('span', {class: 'ch', text: '›'}));
-    row.onclick = row.onkeydown = e => { if (e.type === 'keydown' && e.key !== 'Enter') return; setKillOpen(kill.id); openTab('kills'); };
+    row.onclick = row.onkeydown = e => { if (e.type === 'keydown' && e.key !== 'Enter') return; tabs.kills.setKillOpen?.(kill.id); openTab('kills'); };
     card.append(row);
   }
   const all = el('button', {type: 'button', text: 'Open on the Killboard →'});

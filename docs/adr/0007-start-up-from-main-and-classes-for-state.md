@@ -1,6 +1,9 @@
 # 7. Start-up from main.js, and classes for the parts with state
 
 Status: accepted (2026-12-18). Replaces the load order chain of [ADR 0004](0004-es-modules-and-import-map.md).
+Note (2026-12-18): main.js loads the tabs' own modules with `import()`, each on its own (`core/tabs.js`),
+and runs each start-up step in a `try`, so a tab whose module fails to load or start is left out and
+the login and the other tabs still work; other modules call those tabs through `tabs.<name>`.
 
 ## Decision
 

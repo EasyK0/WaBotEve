@@ -3,19 +3,13 @@ import {
   roles, setLive, setMe, setPreviewRole, setRoles, setTab, tab, tr
 } from '/core/i18n.js';
 import { api, clearNotice, el, notice, viewChanged } from '/core/dom.js';
-import { openPlanner } from '/tabs/skillplans/skillplans.js';
 import { refreshTab } from '/core/refresh.js';
-import { resetLog } from '/tabs/bot/log.js';
-import { setActionKey } from '/tabs/live/live.js';
+import { tabs } from '/core/tabs.js';
 import {
   CHAT_SEEN_KEY, avatarImg, chat, roomAllowed, roomKey, roomTab, storeGet
 } from '/tabs/chat/chat.js';
 import { disablePush } from '/tabs/chat/push.js';
 import { placeChat } from '/tabs/chat/chat-view.js';
-import { loadDiscord } from '/tabs/account/discord.js';
-import { loadWatch } from '/tabs/watchlist/watchlist.js';
-import { loadSettings } from '/tabs/settings/settings.js';
-import { loadAudit, loadUsers } from '/tabs/account/accounts.js';
 import { map } from '/tabs/map/map.js';
 import { sizeMapToPage } from '/tabs/map/map-windows.js';
 export { applyAccess, canSee, initRoles, loadRoles, openTab };
@@ -44,7 +38,7 @@ async function setPreview(role) {
   try { setMe(await api('/api/me')); } catch (e) { setPreviewRole(null); viewChanged(); setMe(await api('/api/me')); notice(e.message, 'error'); }
   applyAccess();
   $('#viewAs').value = previewRole || '';
-  setLive(null); setActionKey(null); chat.reset();
+  setLive(null); tabs.live.setActionKey?.(null); chat.reset();
   openTab(tab);
 }
 function renderViewAs() {
@@ -96,13 +90,13 @@ function openTab(name) {
   $$('[data-panel]').forEach(p => p.classList.toggle('hidden', p.dataset.panel !== name));
   $$('#topnav button, #dock button').forEach(b => b.classList.toggle('on', b.dataset.tab === name));
   const current = $('#topnav button.on'); if (current) current.scrollIntoView({block: 'nearest'});
-  if (name === 'bot') { resetLog(); $('#log').textContent = ''; }
-  if (name === 'settings') loadSettings();
-  if (name === 'account' && canSee('live')) loadDiscord().catch(e => notice(e.message, 'error'));
-  if (name === 'account' && me.admin) { loadUsers(); loadAudit(); }
-  else if (name === 'account' && me.moderator) loadUsers();
-  if (name === 'market') loadWatch().catch(e => notice(e.message, 'error'));
-  if (name === 'skillplans') openPlanner();
+  if (name === 'bot') { tabs.log.resetLog?.(); $('#log').textContent = ''; }
+  if (name === 'settings') tabs.settings.loadSettings?.();
+  if (name === 'account' && canSee('live')) tabs.discord.loadDiscord?.().catch(e => notice(e.message, 'error'));
+  if (name === 'account' && me.admin) { tabs.accounts.loadUsers?.(); tabs.accounts.loadAudit?.(); }
+  else if (name === 'account' && me.moderator) tabs.accounts.loadUsers?.();
+  if (name === 'market') tabs.watchlist.loadWatch?.().catch(e => notice(e.message, 'error'));
+  if (name === 'skillplans') tabs.skillplans.openPlanner?.();
   document.body.classList.toggle('widemain', name === 'map');
   if (name === 'map') sizeMapToPage();
   if (name === 'map') requestAnimationFrame(() => { if (!map.moved) map.fit(false); });
@@ -130,7 +124,7 @@ function initRoles() {
     try {
       const custom = Object.fromEntries(Object.entries(roles).filter(([n]) => n !== 'trusted'));
       setRoles((await api('/api/roles', {method: 'PUT', body: {roles: custom}})).roles);
-      renderRoles(); renderViewAs(); loadUsers(); loadAudit();
+      renderRoles(); renderViewAs(); tabs.accounts.loadUsers?.(); tabs.accounts.loadAudit?.();
       notice('Roles saved. They apply at once.');
     } catch (e) { notice(e.message, 'error'); }
   };
