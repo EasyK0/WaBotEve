@@ -220,7 +220,21 @@ def killfeed(db: sqlite3.Connection) -> list[dict]:
     if not isinstance(recent, list):
         return []
     # Kills saved by bots before 1.14 lack the victim and attackers; the bot refetches them.
-    return [kill for kill in recent if isinstance(kill, dict) and "victim" in kill][:RECENT_KILLS]
+    return [
+        kill
+        for kill in recent
+        if isinstance(kill, dict) and "victim" in kill and not empty_pod(kill)
+    ][:RECENT_KILLS]
+
+
+def empty_pod(kill: dict) -> bool:
+    """An empty capsule (worth about 10k ISK): left off the killboard and the map, as in the
+    ISK stats (Dawid, 2026-12-18). A pod with implants in it still shows."""
+    victim = kill.get("victim") if isinstance(kill.get("victim"), dict) else {}
+    value = kill.get("value")
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        value = 0
+    return victim.get("ship") in POD_TYPES and value <= POD_MIN_VALUE
 
 
 def _id(value) -> int | None:

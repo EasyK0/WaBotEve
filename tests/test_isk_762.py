@@ -158,3 +158,18 @@ async def test_iseeu_and_ark_have_their_own_stats(monitor):  # noqa: F811
     assert isk_summary(state["isk_iseeu"], later)["last"]["other"]["kills"] == 1  # 71, Sunday
     assert isk_summary(state["isk_ark"], later)["today"]["other"]["losses"] == 1
     assert not state["isk_ark"]["backfill"]["todo"]
+
+
+def test_empty_pods_are_left_off_the_killboard_and_map(tmp_path):
+    import json
+    import sqlite3
+
+    def kill(kill_id, ship, value):
+        return {"id": kill_id, "time": 1, "value": value, "victim": {"ship": ship}}
+
+    recent = [kill(1, 670, 10_000.0), kill(2, 33328, 9_500), kill(3, 670, 3e8), kill(4, 587, 5e3)]
+    db = sqlite3.connect(tmp_path / "bot.sqlite3")
+    db.row_factory = sqlite3.Row
+    db.execute("CREATE TABLE pvp_state (id INTEGER PRIMARY KEY, payload TEXT)")
+    db.execute("INSERT INTO pvp_state VALUES (1, ?)", (json.dumps({"recent": recent}),))
+    assert [k["id"] for k in panel_data.killfeed(db)] == [3, 4]
