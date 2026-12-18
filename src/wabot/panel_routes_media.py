@@ -533,7 +533,7 @@ class MediaRoutes:
         if url.startswith("/api/avatars/u/"):
             return f"{self.public_base}/pub/avatars/{url.rsplit('/', 1)[1]}"
         try:
-            mode = (load_users(self.store).get(user) or {}).get("avatar")
+            mode = (self.store.account(user) or {}).get("avatar")
         except sqlite3.Error:
             mode = None
         if mode != "auto" and self.discord_link(user):  # their real Discord picture

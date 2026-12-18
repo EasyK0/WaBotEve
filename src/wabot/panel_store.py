@@ -62,6 +62,7 @@ class PanelStore:
         # What was read, as pickled copies, until another connection commits (_fresh).
         self._cache: dict = {}
         self._version = None
+        self._generation = 0  # see generation()
         self.db.execute("PRAGMA busy_timeout = 10000")
         if path is not None:
             self.db.execute("PRAGMA journal_mode = WAL")
@@ -83,6 +84,7 @@ class PanelStore:
                 self.db.execute("ROLLBACK")
                 raise
             self.db.execute("COMMIT")
+            self._generation += 1
 
     def _fresh(self) -> None:
         """Forget what was read once another connection (the command line) has written:
@@ -92,6 +94,14 @@ class PanelStore:
         if version != self._version:
             self._version = version
             self._cache.clear()
+            self._generation += 1
+
+    def generation(self) -> int:
+        """Changes with every write, here or from another connection: work that depends only
+        on what is stored (the Site bugged rights) is done again only after a change."""
+        with self.lock:
+            self._fresh()
+            return self._generation
 
     def _migrate(self) -> None:
         migrations = _migrations()
@@ -202,6 +212,18 @@ class PanelStore:
                 self._cache["accounts"] = pickle.dumps(users, pickle.HIGHEST_PROTOCOL)
             return pickle.loads(self._cache["accounts"])
 
+    def account(self, name: str) -> dict | None:
+        """One account, the caller's own copy. The checks on every request need only the
+        one: copying all of them three to nine times per request was half of the panel's
+        time at 200 users (load test 2026-12-18)."""
+        with self.lock:
+            self._fresh()
+            if "account_rows" not in self._cache:
+                rows = self.db.execute("SELECT name, data FROM accounts")
+                self._cache["account_rows"] = dict(rows)
+            data = self._cache["account_rows"].get(name)
+        return None if data is None else json.loads(data)
+
     def save_accounts(self, users: dict) -> None:
         """Make the table hold exactly `users`; only the accounts that changed are written."""
         rows = {name: json.dumps(entry, ensure_ascii=False) for name, entry in users.items()}
@@ -216,6 +238,7 @@ class PanelStore:
             )
             saved = {name: json.loads(data) for name, data in rows.items()}
             self._cache["accounts"] = pickle.dumps(saved, pickle.HIGHEST_PROTOCOL)
+            self._cache["account_rows"] = rows
 
     # Small files, one JSON value each --------------------------------------------------
 

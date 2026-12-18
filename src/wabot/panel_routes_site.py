@@ -64,13 +64,18 @@ class SiteRoutes:
         """Keep site-bug-rights.json for the bot up to date (written only on a change)."""
         if self.link_folder is None or not self.link_folder.is_dir():
             return
-        allowed = self.bug_rights()
-        if allowed == self._bug_rights_saved:
+        # Accounts and roles are in the panel database: nothing to do until it changed
+        # (every Live overview asks; load test 2026-12-18).
+        generation = self.store.generation()
+        if generation == self._bug_rights_generation:
             return
-        path = self.link_folder / panel_link.BUG_RIGHTS_FILE
-        if panel_link.read_json(path).get("users") != allowed:
-            panel_link.write_json(path, {"users": allowed})
-        self._bug_rights_saved = allowed
+        allowed = self.bug_rights()
+        if allowed != self._bug_rights_saved:
+            path = self.link_folder / panel_link.BUG_RIGHTS_FILE
+            if panel_link.read_json(path).get("users") != allowed:
+                panel_link.write_json(path, {"users": allowed})
+            self._bug_rights_saved = allowed
+        self._bug_rights_generation = generation
 
     def bugged_notice(self, guild: str, site: dict) -> dict | None:
         """The latest site marked bugged on this server, while it is still news: for
@@ -141,16 +146,16 @@ class SiteRoutes:
     def board_name(self, user: str) -> str:
         """The account's own name for the site board and the chat; the login by default."""
         try:
-            users = load_users(self.store)
+            entry = self.store.account(user)
         except sqlite3.Error:
-            users = {}
-        return shown_name(users, user)
+            entry = None
+        return shown_name({user: entry} if entry else {}, user)
 
     def web_id(self, user: str) -> str:
         """The board ID of a Trusted+ account is "web:<this>": its first login, kept
         when an admin renames the account so its stats stay together."""
         try:
-            kept = load_users(self.store).get(user, {}).get("web_id")
+            kept = (self.store.account(user) or {}).get("web_id")
         except sqlite3.Error:
             kept = None
         return kept if valid_username(kept) else user

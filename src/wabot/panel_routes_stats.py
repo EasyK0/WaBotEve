@@ -151,12 +151,26 @@ class StatsRoutes:
         hit = cache.get((guild, *key))
         if hit is not None and 0 <= self.clock() - hit[0] < SHARED_DATA_SECONDS:
             return web.json_response(hit[1])
-        response = await self._guild_data(request, function, *args)
-        if response.status == 200:
-            if len(cache) > 50:
-                cache.clear()
-            cache[(guild, *key)] = (self.clock(), json.loads(response.body))
-        return response
+        # One database read at a time per answer: the viewers who ask while it runs get the
+        # same one (600 pages opened at once each read the ranking, load test 2026-12-18).
+        running = self.__dict__.setdefault("_shared_running", {})
+        if (guild, *key) not in running:
+
+            async def read():
+                try:
+                    response = await self._guild_data(request, function, *args)
+                    data = json.loads(response.body)
+                    if response.status == 200:
+                        if len(cache) > 50:
+                            cache.clear()
+                        cache[(guild, *key)] = (self.clock(), data)
+                    return response.status, data
+                finally:
+                    del running[(guild, *key)]
+
+            running[(guild, *key)] = asyncio.ensure_future(read())
+        status, data = await asyncio.shield(running[(guild, *key)])
+        return web.json_response(data, status=status)
 
     def isk_per_site(self, key: str = "isk_per_site") -> dict:
         values = self.options().get(key)

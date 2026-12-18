@@ -601,4 +601,29 @@ async def test_only_trusted_and_higher_mark_a_site_bugged(tmp_path, monkeypatch)
         await client.close()
     assert Panel.trusted_up((None, ()))
     assert Panel.trusted_up(("trusted+", ROLE_TABS + ("nolink",)))
+
+
+async def test_the_bug_rights_are_worked_out_again_only_after_a_change(tmp_path, monkeypatch):
+    """Every Live overview checks site-bug-rights.json; it reads all accounts only when
+    the panel database changed since the last check (load test 2026-12-18)."""
+    from wabot.panel_core import load_users, save_users
+
+    client, folder, _ = await panel_client(tmp_path)
+    counted = []
+    real = Panel.bug_rights
+    monkeypatch.setattr(Panel, "bug_rights", lambda self: counted.append(1) or real(self))
+    try:
+        await login(client, "boss")
+        for _ in range(3):
+            assert (await client.get("/api/overview")).status == 200
+        assert len(counted) == 1
+        users = load_users(store_at(tmp_path / "auth.json"))
+        users["kowal"]["role"] = "user"
+        save_users(store_at(tmp_path / "auth.json"), users)
+        assert (await client.get("/api/overview")).status == 200
+        assert len(counted) == 2
+        saved = panel_link.read_json(folder / panel_link.BUG_RIGHTS_FILE)
+        assert saved == {"users": ["boss", "mira"]}  # kowal is a User now
+    finally:
+        await client.close()
     assert not Panel.trusted_up(("user", ("kills", "list762", "map")))

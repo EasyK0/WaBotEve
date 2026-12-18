@@ -152,7 +152,7 @@ class ChatRoutes:
 
     def chat_muted(self, name: str) -> bool:
         try:
-            return bool(load_users(self.store).get(name, {}).get("chat_muted"))
+            return bool((self.store.account(name) or {}).get("chat_muted"))
         except sqlite3.Error:
             return False
 

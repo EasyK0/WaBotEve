@@ -18,7 +18,6 @@ from wabot.panel_core import (
     choice,
     error,
     json_body,
-    load_users,
 )
 from wabot.panel_push import PUSH_PINGS, PushCenter, endpoint_ok, keys_ok
 
@@ -48,7 +47,7 @@ class PushRoutes:
 
     def _sees_room(self, name: str, room: str) -> bool:
         try:
-            entry = load_users(self.store).get(name)
+            entry = self.store.account(name)
         except sqlite3.Error:
             return False
         if not entry or entry.get("pending"):

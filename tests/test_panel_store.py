@@ -173,6 +173,41 @@ def test_callers_get_copies_and_see_what_the_command_line_wrote(tmp_path):
     assert len(reads) == 1
 
 
+def test_one_account_is_read_without_copying_them_all(tmp_path):
+    panel = make(tmp_path)
+    for name in ("boss", "pilot"):
+        set_user(panel.store, name, "long enough password")
+    reads = []
+    panel.store.db.set_trace_callback(
+        lambda sql: reads.append(sql) if "FROM accounts" in sql else None
+    )
+    panel.store.account("boss")["admin"] = False  # a caller changing its copy
+    assert panel.store.account("boss")["admin"] is True
+    assert panel.store.account("nobody") is None
+    assert reads == []  # from memory, also right after its own write
+    users = load_users(panel.store)
+    users["pilot"]["lang"] = "pl"
+    save_users(panel.store, users)
+    assert panel.store.account("pilot")["lang"] == "pl"
+    assert len(reads) == 1  # only the one in save_users
+    set_user(PanelStore(tmp_path / "panel" / STORE_NAME), "scout", "another long password")
+    assert panel.store.account("scout") is not None  # the command line's write is seen
+    assert len(reads) == 2
+
+
+def test_the_generation_changes_with_every_write_and_only_then(tmp_path):
+    store = make(tmp_path).store
+    first = store.generation()
+    load_users(store)
+    store.account("boss")
+    assert store.generation() == first  # reads change nothing
+    set_user(store, "boss", "long enough password")
+    second = store.generation()
+    assert second != first
+    set_user(PanelStore(tmp_path / "panel" / STORE_NAME), "pilot", "another long password")
+    assert store.generation() != second  # also a write from another connection
+
+
 def test_the_command_line_uses_the_panel_database(tmp_path, monkeypatch, capsys):
     data = tmp_path / "data"
     auth = tmp_path / "etc" / "panel-auth.json"

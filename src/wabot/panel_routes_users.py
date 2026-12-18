@@ -347,7 +347,7 @@ class UsersRoutes:
 
     def user_lang(self, name: str) -> str:
         try:
-            lang = load_users(self.store).get(name, {}).get("lang")
+            lang = (self.store.account(name) or {}).get("lang")
         except sqlite3.Error:
             return DEFAULT_LANG
         return lang if lang in LANGUAGES else DEFAULT_LANG

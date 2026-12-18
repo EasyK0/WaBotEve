@@ -109,6 +109,24 @@ def test_overview_shows_what_the_board_shows(database):
     assert archee["today"] == 0
 
 
+def test_the_open_site_is_found_through_the_status_index(database):
+    """Not by reading every site a system ever had: that was most of each overview's time
+    with a year of sites (load test 2026-12-18)."""
+    db = panel_data.connect(database)
+    plans = []
+    real = db.execute
+
+    class Spy:
+        def execute(self, sql, params=()):
+            if "FROM board_sites" in sql:
+                plans.append(" ".join(row[3] for row in real("EXPLAIN QUERY PLAN " + sql, params)))
+            return real(sql, params)
+
+    panel_data.overview(Spy(), GUILD, NOW)
+    assert len(plans) == 3
+    assert all("idx_board_sites_status" in plan for plan in plans), plans
+
+
 def test_read_only_connection_cannot_write(database):
     db = panel_data.connect(database)
     with pytest.raises(Exception, match="readonly"):
@@ -238,6 +256,34 @@ async def test_a_viewer_sees_live_data_but_changes_nothing(viewer, tmp_path):
         response = await viewer.request(method, path, json={"action": "stop"}, headers=HEADERS)
         assert response.status == 403, path
     assert not (tmp_path / "panel" / "request").exists()
+
+
+async def test_viewers_asking_at_once_share_one_ranking_read(viewer, monkeypatch):
+    """600 pages opened at once each read the ranking while the first read still ran (load
+    test 2026-12-18): now the ones who ask meanwhile wait for the same answer."""
+    import asyncio
+    import time
+
+    reads = []
+    real = panel_data.ranking
+
+    def slow(*args):
+        reads.append(args[2])
+        time.sleep(0.2)
+        return real(*args)
+
+    monkeypatch.setattr(panel_data, "ranking", slow)
+    paths = [f"/api/ranking?guild={GUILD}&period=week"] * 5 + [
+        f"/api/ranking?guild={GUILD}&period=day"
+    ]
+    answers = await asyncio.gather(*(viewer.get(path) for path in paths))
+    assert [answer.status for answer in answers] == [200] * 6
+    bodies = [await answer.json() for answer in answers]
+    assert all(body == bodies[0] for body in bodies[:5])
+    assert sorted(reads) == ["day", "week"]  # one read per answer, not one per viewer
+    assert (await viewer.get(paths[0])).status == 200
+    assert len(reads) == 2  # shared for 5 s
+    assert viewer.panel._shared_running == {}
 
 
 async def test_admin_sets_isk_per_site_for_intel(viewer, tmp_path):
