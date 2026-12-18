@@ -1,0 +1,163 @@
+/* Home: greeting, key numbers and the tiles. */
+
+@layer tabs {
+  /* Home */
+
+  .home {
+    margin: 0 auto;
+    max-width: none;
+  }
+
+  .tiles {
+    display: grid;
+    margin-bottom: 22px;
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 12px;
+  }
+
+  .tile {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    text-align: left;
+    font: inherit;
+    color: var(--text);
+    cursor: pointer;
+    position: relative;
+    border: 1px solid var(--line);
+    clip-path: none;
+    background: var(--card);
+    border-radius: 16px;
+    min-height: 0;
+    padding: 14px 16px;
+  }
+
+  .tile:hover,
+  .tile:focus-visible {
+    border-color: var(--accent);
+    outline: 0;
+    background: var(--card2);
+  }
+
+  .tile[data-ic]::before {
+    font-size: 26px;
+    line-height: 1;
+    margin: 0 0 4px;
+  }
+
+  .tile b {
+    font-weight: 600;
+    font-size: 14px;
+  }
+
+  .tile.admin b {
+    color: var(--muted);
+  }
+
+  a.tile {
+    text-decoration: none;
+  }
+
+  .tile .d {
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+
+  .tile .st {
+    margin-top: auto;
+    color: var(--amber);
+    font-size: 12px;
+  }
+
+  .tile .badge {
+    position: absolute;
+    top: 14px;
+    right: 24px;
+    min-width: 20px;
+    padding: 0 6px;
+    border-radius: 10px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 11px;
+    line-height: 18px;
+    text-align: center;
+  }
+
+  .tile .badge.at {
+    background: var(--amber);
+    color: var(--ink);
+  }
+
+  .kspark {
+    width: 96px;
+    height: 32px;
+    flex: none;
+  }
+
+  .kspark path {
+    fill: none;
+    stroke: var(--accent);
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+  }
+
+  .kbars {
+    display: flex;
+    align-items: flex-end;
+    gap: 2px;
+    height: 32px;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .kbars i {
+    width: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+  }
+
+  .hello {
+    font-size: 34px;
+    line-height: 1.15;
+    font-weight: 700;
+    margin: 4px 0 18px;
+  }
+
+  .hello em {
+    font-family: Georgia, serif;
+    font-weight: 400;
+    color: var(--accent);
+  }
+
+  .light .tile .badge.at {
+    color: #fff;
+  }
+
+  @media (max-width: 860px) {
+    .tiles {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .tile .d {
+      display: none;
+    }
+
+    .hello {
+      font-size: 26px;
+    }
+
+    .home {
+      padding-bottom: 56px;
+    }
+  }
+
+  @media (max-width: 480px) {
+    .kspark,
+    .kbars {
+      display: none;
+    }
+  }
+}

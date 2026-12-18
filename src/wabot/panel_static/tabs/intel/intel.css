@@ -1,0 +1,35 @@
+/* Intel: the hour chart and the month switch. */
+
+@layer tabs {
+  /* Intel */
+
+  .axis {
+    display: flex;
+    gap: 3px;
+    font-size: 10px;
+    color: var(--dim);
+    margin-top: 4px;
+  }
+
+  .axis span {
+    flex: 1;
+    text-align: center;
+    overflow: hidden;
+  }
+
+  #intelSystems td.n {
+    white-space: nowrap;
+  }
+
+  .monthnav {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-left: 6px;
+  }
+
+  .monthnav b {
+    min-width: 120px;
+    text-align: center;
+  }
+}

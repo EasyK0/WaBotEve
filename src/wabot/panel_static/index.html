@@ -8,13 +8,22 @@
 <title>Cartel Pochven</title>
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/core/tokens.css">
 <link rel="stylesheet" href="/core/base.css">
-<link rel="stylesheet" href="/tabs/list762/list762.css">
-<link rel="stylesheet" href="/tabs/chat/pings.css">
+<link rel="stylesheet" href="/core/layout.css">
+<link rel="stylesheet" href="/core/components.css">
+<link rel="stylesheet" href="/tabs/home/home.css">
+<link rel="stylesheet" href="/tabs/live/live.css">
+<link rel="stylesheet" href="/tabs/chat/chat.css">
 <link rel="stylesheet" href="/tabs/map/map.css">
 <link rel="stylesheet" href="/tabs/map/kills.css">
-<link rel="stylesheet" href="/core/small-phones.css">
-<link rel="stylesheet" href="/core/dashboard.css">
+<link rel="stylesheet" href="/tabs/ranking/ranking.css">
+<link rel="stylesheet" href="/tabs/kills/kills.css">
+<link rel="stylesheet" href="/tabs/list762/list762.css">
+<link rel="stylesheet" href="/tabs/intel/intel.css">
+<link rel="stylesheet" href="/tabs/market/market.css">
+<link rel="stylesheet" href="/tabs/watchlist/watchlist.css">
+<link rel="stylesheet" href="/tabs/account/account.css">
 </head>
 <body>
 <section id="login" class="card hidden">
@@ -32,7 +41,7 @@
     </div>
     <label class="check"><input type="checkbox" id="remember" checked> Remember me on this device (30 days)</label>
     <div class="row" style="margin-top:12px"><button class="btn" type="submit" id="loginButton">Log in</button></div>
-    <p id="loginError" class="small" style="color:var(--red)"></p>
+    <p id="loginError" class="small"></p>
     <p id="loginInfo" class="small" style="color:var(--ok)"></p>
     <p class="small muted" id="signupSwitch"></p>
     <div class="langpick"><label for="loginLang">Language</label><select id="loginLang" translate="no"></select></div>
@@ -480,7 +489,7 @@
           <button class="btn" id="boardNameSave">Save name</button>
         </div>
       </div>
-      <p id="discordCode" class="mono hidden" style="font-size:28px;color:var(--amber);letter-spacing:.12em;margin:10px 0"></p>
+      <p id="discordCode" class="mono hidden" style="font-size:28px;color:var(--amber);margin:10px 0"></p>
       <div class="row" style="margin-top:8px">
         <button class="btn" id="discordGet">Get a code</button>
         <button class="btn secondary hidden" id="discordUnlink">Unlink</button>
