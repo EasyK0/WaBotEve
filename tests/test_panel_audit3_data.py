@@ -5,9 +5,9 @@ import asyncio
 import json
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
+from page_source import page_script
 from test_panel_audit3_accounts import login, start
 
 from wabot import panel_bridge
@@ -18,7 +18,6 @@ from wabot.panel_link import HEARTBEAT_FILE
 from wabot.panel_market import MarketWatch
 
 HEADERS = {"X-Wabot-Panel": "1"}
-APP_JS = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static" / "app.js"
 SAMPLES = [
     "1.500",
     "1.5",
@@ -52,7 +51,7 @@ def test_amounts_as_people_type_them():
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
 def test_the_page_reads_amounts_like_the_server():
-    script = APP_JS.read_text(encoding="utf-8")
+    script = page_script()
     start_at = script.index("function amount(text) {")
     end_at = script.index("\n}\n", start_at) + 3
     program = (

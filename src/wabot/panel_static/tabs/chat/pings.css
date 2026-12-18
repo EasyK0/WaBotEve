@@ -1,0 +1,46 @@
+/* Languages and map chat pings (2026-12-01) */
+.langpick{display:flex;align-items:center;gap:10px;margin-top:14px;justify-content:flex-end}
+.langpick label{margin:0;font-size:12px;color:var(--muted)}
+.chatpings{background:var(--c-0d0809);border:1px solid var(--line2);padding:8px;margin-bottom:8px;max-height:46vh;overflow-y:auto}
+.pingwhere{gap:6px;flex-wrap:nowrap}.pingwhere select{flex:1;min-width:0}.pingwhere input{width:96px;flex:none}
+[data-ic]::before{content:attr(data-ic);margin-right:.5em;letter-spacing:0;font-size:1.05em;text-transform:none}
+.chatsound label{display:flex;gap:8px;align-items:center;margin:4px 0;font-size:13px;cursor:pointer}
+.chatsound input[type=range]{flex:1}
+.chatsound .row{gap:6px;flex-wrap:wrap;margin-top:8px}
+.pinghead{font-size:10px;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin:8px 0 4px}
+.pingmenu{position:fixed;z-index:80;width:min(440px,calc(100vw - 12px));max-height:calc(100vh - 12px);overflow-y:auto;background:var(--card);border:1px solid var(--line2);box-shadow:0 12px 32px var(--a-0-0-0-6);padding:8px}
+.pingmenu .pmhead{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.pingmenu .pmhead b{font-size:15px;letter-spacing:.06em;text-transform:uppercase;margin-right:auto}
+.pingmenu .pmhead input{width:92px}
+.pingmenu .pmclear{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;margin-top:8px;padding:9px;background:var(--c-2a1517);border:1px solid var(--red);color:var(--text);font:inherit;font-size:13px;letter-spacing:.08em;text-transform:uppercase;cursor:pointer}
+.pingmenu .pmclear:hover{background:var(--red)}
+.pingmenu .pmgates{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:6px}
+.pingmenu .pmgates button{padding:9px 8px;background:var(--card2);border:1px solid var(--line2);color:var(--text);font:inherit;font-size:13px;cursor:pointer;text-align:left}
+.pingmenu .pmgates button:hover{border-color:var(--red)}
+.chatlist .newline{flex-shrink:0;display:flex;align-items:center;gap:8px;margin:4px 0;color:var(--red);font-size:11px;letter-spacing:.12em;text-transform:uppercase}
+.chatlist .newline::before,.chatlist .newline::after{content:"";flex:1;border-top:1px solid var(--red)}
+.pinggrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(122px,1fr));gap:4px}
+.pinggrid button{display:flex;align-items:center;gap:6px;background:var(--card);border:1px solid var(--line2);border-left:3px solid var(--k);color:var(--text);font:inherit;font-size:12px;text-align:left;padding:6px 7px;cursor:pointer;line-height:1.2}
+.pinggrid button:hover{background:var(--c-2a1517);border-color:var(--k)}
+.pinggrid button:disabled{opacity:.45;cursor:not-allowed}
+.pinggrid button .e{font-size:16px;flex:none}
+.chatmsg .ping{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:2px 0;padding:4px 8px;border-left:3px solid var(--k);background:linear-gradient(90deg,color-mix(in srgb,var(--k) 18%,transparent),transparent);font-size:14px}
+.chatmsg .ping .e{font-size:18px}
+.chatmsg .ping .pl{font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--k)}
+.chatmsg .ping button{background:none;border:0;border-bottom:1px dotted var(--line2);color:var(--text);font:inherit;font-weight:600;cursor:pointer;padding:0;letter-spacing:.06em;text-transform:uppercase}
+.chatmsg .ping button:hover{color:var(--amber)}
+.chatmsg .ping .cnt{font:600 13px ui-monospace,Consolas,monospace;color:var(--amber)}
+.mapside .chat{margin:0}.mapside .chatlist{max-height:var(--chat-h,40vh)}
+.chatgrip{height:9px;margin:-6px 0 6px;cursor:ns-resize;position:relative;touch-action:none}
+.chatgrip::after{content:"";position:absolute;left:calc(50% - 22px);top:3px;width:44px;height:3px;border-radius:2px;background:var(--line2)}
+.chatgrip:hover::after,.chatgrip.on::after{background:var(--red)}
+.mapsplit{cursor:ew-resize;position:relative;touch-action:none}
+.mapsplit::after{content:"";position:absolute;top:calc(50% - 24px);left:2px;width:3px;height:48px;border-radius:2px;background:var(--line2)}
+.mapsplit:hover::after,.mapsplit.on::after{background:var(--red)}
+.uisize{display:inline-flex;border:1px solid var(--line2)}
+.uisize button{background:transparent;border:0;color:var(--muted);font:600 12px/1 inherit;padding:6px 8px;cursor:pointer;min-width:30px}
+.uisize button+button{border-left:1px solid var(--line2)}
+.uisize button:hover{color:var(--text);background:var(--a-224-38-46-1)}
+.mapsvg .pingmark{font-size:22px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.mapsvg .pingring{fill:none;transform-box:fill-box;transform-origin:center;stroke-width:3;animation:ring 1.2s ease-out infinite;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.mapsvg .pingring{animation:none;opacity:.7}}

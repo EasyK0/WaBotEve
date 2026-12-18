@@ -143,9 +143,14 @@ async def test_every_answer_has_the_safety_headers(tmp_path, monkeypatch):
         login = await client.post("/api/login", data=deep, headers=HEADERS)
         assert login.status in (400, 401)
         page = await (await client.get("/")).text()
-        assert "<script>" not in page and '<script src="/app.js?v=' in page
-        script = await client.get("/app.js?v=" + panel_module.page_build())
-        assert "immutable" in script.headers["Cache-Control"]
+        build = panel_module.page_build()
+        assert "<script>" not in page and f'<script src="/main.js?v={build}"' in page
+        assert f'<link rel="stylesheet" href="/core/base.css?v={build}">' in page
+        for name in ("main.js", "core/dom.js", "tabs/map/map.css"):
+            script = await client.get(f"/{name}?v={build}")
+            assert script.status == 200 and "immutable" in script.headers["Cache-Control"]
+        for bad in ("/core/../panel.py", "/tabs/map/x.py", "/core/BASE.css", "/tabs/a/b/c.js"):
+            assert (await client.get(bad)).status == 404
     finally:
         await client.close()
 

@@ -1,5 +1,5 @@
 """Audit 3, package 13: what the page loads (translations with the build, every server
-message translated) and the phone map limits in app.js."""
+message translated) and the phone map limits in the page script."""
 
 import ast
 import json
@@ -7,6 +7,7 @@ import re
 from pathlib import Path
 
 from aiohttp.test_utils import TestClient, TestServer
+from page_source import page_script
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app, page_build, set_user
@@ -35,7 +36,7 @@ async def start(tmp_path):
 async def test_translations_carry_the_page_build(tmp_path):
     client = await start(tmp_path)
     try:
-        script = await (await client.get("/app.js")).text()
+        script = await (await client.get("/core/i18n.js")).text()
         assert "__PAGE_BUILD__" not in script
         assert f"const I18N_BUILD = '{page_build()}'" in script
         fresh = await client.get(f"/i18n/ru.json?v={page_build()}")
@@ -102,6 +103,6 @@ def test_every_server_message_has_a_translation():
 
 
 def test_the_map_zooms_out_far_enough_for_a_small_phone():
-    script = (STATIC / "app.js").read_text(encoding="utf-8")
+    script = page_script()
     assert "MAP_MIN_K = 0.1" in script
     assert "Math.max(0.2, " not in script  # every zoom path uses the same limit

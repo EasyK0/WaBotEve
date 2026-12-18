@@ -1,0 +1,116 @@
+/* Pochven map (2026-12-01) */
+body.widemain main{max-width:none;padding:0}
+@media (min-width:861px){body.widemain .mapwrap:not(.full){height:var(--map-h,calc(100vh - 120px));min-height:360px}}
+body.widemain .mapwrap:not(.full) .mapstage{border:0}
+body.widemain .mapwrap:not(.full):not(.float){gap:0}
+body.widemain .mapwrap:not(.full):not(.float) .mapside{padding:8px 8px 8px 0}
+body.widemain #notice:not(:empty){position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--head-h,110px) + 8px);z-index:950;width:min(720px,calc(100vw - 24px));margin:0}
+@media (min-width:861px){body.widemain{overflow:hidden}}
+.mapwrap{display:grid;grid-template-columns:minmax(0,1fr) 7px var(--side,340px);gap:4px;height:calc(100vh - 150px);min-height:520px}
+.mapwrap.noside{grid-template-columns:minmax(0,1fr)}.mapwrap.noside .mapside,.mapwrap.noside .mapsplit{display:none}
+.mapwrap.full{position:fixed;inset:0;z-index:60;height:auto;padding:10px;background:var(--bg)}
+.mapwrap:fullscreen{height:100vh;padding:10px;background:var(--bg)}
+.mapstage{position:relative;min-width:0;background:radial-gradient(900px 500px at 50% 40%,var(--c-3a0b0e) 0%,transparent 75%),var(--c-050304);border:1px solid var(--line);overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab}
+.mapstage.drag{cursor:grabbing}
+.mapstage svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+.maptools{position:absolute;top:10px;left:10px;right:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;pointer-events:none;z-index:2}
+.maptools>*{pointer-events:auto}
+.maptools input{width:170px;padding:6px 9px;font-size:13px;background:var(--a-8-5-6-88)}
+.mapbtn{background:var(--a-8-5-6-88);border:1px solid var(--line2);color:var(--text);font:inherit;font-size:12px;letter-spacing:.1em;text-transform:uppercase;min-width:32px;height:32px;padding:0 10px;cursor:pointer}
+.mapbtn:hover{border-color:var(--red);background:var(--c-2a1517)}
+.mapbtn.on{border-color:var(--amber);color:var(--amber)}
+.mapbtn.big{font-size:17px;padding:0;letter-spacing:0}
+.maptools .gap{flex:1}
+.maplegend{position:absolute;left:10px;bottom:10px;display:flex;gap:12px;flex-wrap:wrap;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);background:var(--a-8-5-6-88);border:1px solid var(--line);padding:6px 10px;pointer-events:none;z-index:2}
+.maplegend span{display:inline-flex;align-items:center;gap:6px}
+.maplegend i{width:10px;height:10px;display:inline-block}
+.maplegend i.k{height:3px;width:14px}
+.maplegend i.n{border-radius:50%}
+.mapside{display:flex;flex-direction:column;gap:12px;min-height:0;overflow-y:auto}
+/* Windows on the map (2026-12-01, like Wanderer): docked in the side panel, or floating over the
+   map where each one is dragged by its bar, resized from its corner, folded or hidden. */
+.mw{display:contents}.mwbar{display:none}.mw.off{display:none}
+.mapwrap.float{display:block;position:relative}
+.mapwrap.float .mapstage{position:absolute;inset:0}
+.mapwrap.float .mapsplit{display:none}
+.mapwrap.float .mapside{display:contents}
+.mapwrap.float .mw{display:flex;flex-direction:column;position:absolute;z-index:3;min-width:300px;min-height:34px;background:var(--a-8-5-6-88);border:1px solid var(--line2);box-shadow:0 10px 28px var(--a-0-0-0-6);resize:both;overflow:hidden;backdrop-filter:blur(3px)}
+.mapwrap.float .mw.off,.mw.na{display:none!important}
+.mapwrap.float .maptools{z-index:900}
+.mapwrap.float .mw.moving{opacity:.85;box-shadow:0 14px 36px var(--a-0-0-0-6),0 0 0 1px var(--red)}
+.mapwrap.float #mapChatSlot .chatlist{height:auto}
+.mapwrap.float .mwbar{display:flex;align-items:center;gap:2px;flex:none;height:30px;padding:0 4px 0 10px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);background:var(--c-2a1517);border-bottom:1px solid var(--line2);cursor:move;user-select:none;touch-action:none}
+.mapwrap.float .mwbar .t{margin-right:auto}
+.mwbar button{background:none;border:0;color:var(--muted);font:inherit;font-size:14px;width:26px;height:26px;cursor:pointer;letter-spacing:0}
+.mwbar button:hover{color:var(--text)}
+.mapwrap.float .mwbody{flex:1;min-height:0;overflow:auto}
+.mapwrap.float .mw .card{margin:0;border:0;background:transparent;box-shadow:none}
+.mapwrap.float .mw.min{height:auto!important;min-height:0;resize:none}.mapwrap.float .mw.min .mwbody{display:none}
+.mapwrap.float .mw[data-w=chat] .mwbody{display:flex;flex-direction:column;overflow:hidden}
+.mapwrap.float .mw[data-w=chat].min .mwbody{display:none}
+.mapwrap.float #mapChatSlot{flex:1;min-height:0;display:flex;flex-direction:column}
+.mapwrap.float #mapChatSlot .chat{flex:1;min-height:0;display:flex;flex-direction:column}
+.mapwrap.float #mapChatSlot .chatlist{flex:1;max-height:none;min-height:60px}
+.mapwrap.float #mapChatSlot .chatgrip{display:none}
+.mapwrap.float .mw[data-w=chat] #chatCard>.label{display:none}
+.mwmenuwrap{position:relative}
+.mwmenu{position:absolute;top:36px;right:0;z-index:9;min-width:230px;background:var(--card);border:1px solid var(--line2);box-shadow:0 10px 28px var(--a-0-0-0-6);padding:6px;display:flex;flex-direction:column;gap:2px}
+.mwmenu.hidden{display:none}
+.mwmenu label,.mwmenu button{display:flex;align-items:center;gap:8px;background:none;border:0;color:var(--text);font:inherit;font-size:13px;text-align:left;padding:6px 8px;cursor:pointer}
+.mwmenu label:hover,.mwmenu button:hover{background:var(--c-2a1517)}
+.mwmenu label{margin:0;justify-content:flex-start;letter-spacing:.02em}.mwmenu label input{width:auto;flex:none;margin:0;padding:0}.mwmenu label span{flex:1}
+.mapwrap.float #mapNotesCard>.label{display:none}.mwbar .n{color:var(--amber);margin-left:6px}
+.mwmenu hr{border:0;border-top:1px solid var(--line2);margin:4px 0}
+.mapside .card{margin:0}
+.mapsys h3{margin:0;font-size:20px;letter-spacing:.16em;text-transform:uppercase;display:flex;align-items:center;gap:10px}
+.mapsys h3:before{content:"";width:4px;height:20px;background:var(--c)}
+.mapsys .sub{font-size:12px;color:var(--muted);letter-spacing:.12em;text-transform:uppercase;margin:4px 0 10px}
+.mapsys .gates{font-size:13px;color:var(--muted);margin-bottom:12px}
+.mapsys .gates button{background:none;border:0;color:var(--text);cursor:pointer;font:inherit;padding:0;border-bottom:1px dotted var(--line2)}
+.mapsys .gates button:hover{color:var(--amber);border-color:var(--amber)}
+.kinds{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:8px}
+.kinds button{flex:1;min-width:70px;background:var(--c-0d0809);border:1px solid var(--line2);color:var(--muted);font:inherit;font-size:11px;letter-spacing:.12em;text-transform:uppercase;padding:6px 4px;cursor:pointer}
+.kinds button.on{color:var(--text);border-color:var(--k);background:var(--c-2a1517);box-shadow:inset 0 -2px 0 var(--k)}
+.noteform{display:flex;flex-direction:column;gap:8px}
+.noteform .row{flex-wrap:nowrap}.noteform .row select{flex:1}
+.notes{display:flex;flex-direction:column;gap:6px}
+.note{display:grid;grid-template-columns:20px 1fr auto;gap:4px 9px;align-items:start;padding:7px 8px;background:var(--a-224-38-46-035);border-left:2px solid var(--k)}
+.note .kd{width:20px;height:20px;border-radius:50%;background:color-mix(in srgb,var(--k) 22%,transparent);border:1px solid var(--k);display:grid;place-items:center;font-size:11px;line-height:1;margin-top:1px}
+.note .tx{overflow-wrap:anywhere;font-size:14px}
+.note .tx b{letter-spacing:.08em;text-transform:uppercase;font-size:12px;cursor:pointer;margin-right:6px}
+.note .tx b:hover{color:var(--amber)}
+.note .by{grid-column:2/4;font-size:11px;color:var(--dim)}
+.note .x{background:none;border:0;color:var(--dim);cursor:pointer;font-size:14px;padding:0 2px}
+.note .x:hover{color:var(--red)}
+.mapsvg .gate{stroke:var(--line2);stroke-width:2.5}
+.mapsvg .gate.cross{stroke-dasharray:7 6;stroke:var(--c-6e1d20)}
+.mapsvg .gate.lit{stroke:var(--amber);stroke-width:3.5}
+.mapsvg .gate.camp{stroke:var(--red);stroke-width:4;stroke-dasharray:none}
+.mapsvg .gatehit{stroke:transparent;stroke-width:16;cursor:context-menu}
+.mapsvg .gatehit:hover{stroke:var(--a-224-38-46-1)}
+.mapsvg .gateping{cursor:pointer}
+.mapsvg .gatepad{fill:transparent;stroke:none}
+#mapStage{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+@media (pointer:coarse){.chatmsg .answers button{min-height:36px;padding-left:10px;padding-right:10px}}
+.mapsvg .gatemark{font-size:18px;text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.mapsvg .gatering{fill:none;stroke-width:2.5;animation:ring 1.2s ease-out infinite;transform-box:fill-box;transform-origin:center;pointer-events:none}
+@media (prefers-reduced-motion:reduce){.mapsvg .gatering{animation:none;opacity:.7}}
+.mapsvg .krai{font:700 27px "Segoe UI",system-ui,sans-serif;letter-spacing:.4em;text-anchor:middle;opacity:.2;text-transform:uppercase}
+.mapsvg .sysg{cursor:pointer;outline:none}
+.mapsvg .sysg:focus-visible .box{stroke:var(--text);stroke-width:3}
+.mapsvg .box{fill:var(--card2);stroke:var(--line2);stroke-width:1.5}
+.mapsvg .sysg:hover .box{fill:var(--c-2a1517);stroke:var(--text)}
+.mapsvg .sysg.sel .box{stroke:var(--amber);stroke-width:3;fill:var(--c-2a1a0b)}
+.mapsvg .sysg.dim{opacity:.35}
+.mapsvg .stripe{stroke:none}
+.mapsvg .nm{font:600 15px "Segoe UI",system-ui,sans-serif;letter-spacing:.06em;fill:var(--text);text-anchor:middle;dominant-baseline:central;pointer-events:none}
+.mapsvg .home .nm{font-size:17px;font-weight:700}
+.mapsvg .homemark{fill:var(--red);filter:drop-shadow(0 0 4px var(--red))}
+.mapsvg .badge circle{stroke:var(--bg);stroke-width:2}
+.mapsvg .badge text{font:700 12px "Segoe UI",system-ui,sans-serif;fill:var(--c-050304);text-anchor:middle;dominant-baseline:central}
+.mapsvg .lbl{font:600 12px "Segoe UI",system-ui,sans-serif;fill:#fff;text-anchor:middle;pointer-events:none;paint-order:stroke;stroke:var(--c-050304);stroke-width:4px;stroke-linejoin:round}
+.mapsvg .ring{fill:none;transform-box:fill-box;transform-origin:center;stroke-width:2.5;animation:ring 2s ease-out infinite;pointer-events:none}
+@keyframes ring{from{opacity:.9;transform:scale(1)}to{opacity:0;transform:scale(1.35)}}
+@media (prefers-reduced-motion:reduce){.mapsvg .ring{animation:none;opacity:.6}}
+@media (max-width:1100px){.mapwrap{grid-template-columns:minmax(0,1fr) 300px}}
+@media (max-width:860px){.mapsplit{display:none}.mapwrap,.mapwrap.noside{grid-template-columns:minmax(0,1fr);height:auto}.mapstage{height:40vh;min-height:240px}.mapwrap:not(.full) .mapside{overflow:visible}.mapside>.mw[data-w=chat]>.mwbody{order:-1}.mapside .chatlist{max-height:var(--chat-h,32vh)}.mapwrap.full .mapstage{height:100%}.mapwrap.full{grid-template-rows:1fr}.mapwrap.full .mapside{display:none}.maptools input{width:120px}.maplegend{display:none}.maptools .wide{display:none}}

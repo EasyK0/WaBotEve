@@ -10,9 +10,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from page_source import page_script
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
-SCRIPT = (STATIC / "app.js").read_text(encoding="utf-8")
+SCRIPT = page_script()
 HTML = (STATIC / "index.html").read_text(encoding="utf-8")
 WORKER = (STATIC / "sw.js").read_text(encoding="utf-8")
 NODE = shutil.which("node")
@@ -20,7 +21,7 @@ needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 
 
 def _function(name: str) -> str:
-    """The source of one top-level function of app.js (it ends at the first "}" in column 0)."""
+    """The source of one top-level function of the page script (it ends at the first "}" in column 0)."""
     match = re.search(rf"^(?:async )?function {name}\(.*?^\}}$", SCRIPT, re.S | re.M)
     assert match, name
     return match.group(0)
@@ -222,7 +223,8 @@ def test_every_new_tab_link_has_noopener_and_no_inline_code():
             assert "noopener" in around, around
     # The CSP allows scripts only from the page's own files: no inline handlers or scripts.
     assert not re.search(r"\son[a-z]+\s*=", HTML)
-    assert re.findall(r"<script[^>]*>", HTML) == ['<script src="/app.js">']
+    tags = re.findall(r"<script[^>]*>", HTML)
+    assert tags and all(re.fullmatch(r'<script src="/[a-z0-9/-]+\.js" defer>', tag) for tag in tags)
     assert "javascript:" not in SCRIPT and "javascript:" not in HTML
 
 

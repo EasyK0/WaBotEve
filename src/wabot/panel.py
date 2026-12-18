@@ -251,6 +251,13 @@ def moderator_path(method: str, path: str) -> bool:
     return any(method == m and pattern.fullmatch(path) for m, pattern in MODERATOR_PATHS)
 
 
+PANEL_STATIC = Path(__file__).with_name("panel_static")
+# The page's own scripts and styles (1.28.0): one folder per tab, shared code in core/.
+PAGE_FILE = re.compile(
+    r"main\.js|core/[a-z0-9-]{1,40}\.(?:js|css)|tabs/[a-z0-9]{1,20}/[a-z0-9-]{1,40}\.(?:js|css)"
+)
+PAGE_LINK = re.compile(r'(src|href)="/(main\.js|(?:core|tabs)/[^"?]+)"')
+
 # Files of the Ops dashboard build (panel_static/ops): no folders but assets/, no dot files.
 OPS_FILE = re.compile(r"(?:assets/)?[A-Za-z0-9_-][A-Za-z0-9._-]{0,99}")
 OPS_TYPES = {
@@ -5303,19 +5310,27 @@ class Panel:
     async def index(self, request: web.Request) -> web.Response:
         if self.ops is not None:
             self.ops.count_visit()
-        page = Path(__file__).with_name("panel_static") / "index.html"
-        # The script is a file of its own (no inline script, so the page's CSP can forbid
-        # them, audit 2); its address carries the build, so a browser keeps it until the
-        # next update.
-        text = page.read_text(encoding="utf-8").replace(
-            '<script src="/app.js">', f'<script src="/app.js?v={page_build()}">', 1
+        page = PANEL_STATIC / "index.html"
+        # Scripts and styles are files of their own (no inline script, so the page's CSP can
+        # forbid them, audit 2); their addresses carry the build, so a browser keeps them
+        # until the next update.
+        text = PAGE_LINK.sub(
+            lambda m: f'{m[1]}="/{m[2]}?v={page_build()}"', page.read_text(encoding="utf-8")
         )
         return web.Response(text=text, content_type="text/html")
 
-    async def app_script(self, request: web.Request) -> web.Response:
-        script = Path(__file__).with_name("panel_static") / "app.js"
-        text = script.read_text(encoding="utf-8").replace("__PAGE_BUILD__", page_build())
-        response = web.Response(text=text, content_type="text/javascript")
+    async def page_file(self, request: web.Request) -> web.Response:
+        """One script or style of the page: main.js, core/*, tabs/<tab>/* (1.28.0)."""
+        name = request.path.lstrip("/")
+        path = PANEL_STATIC / name
+        if not PAGE_FILE.fullmatch(name) or not path.is_file():
+            raise web.HTTPNotFound()
+        text = path.read_text(encoding="utf-8")
+        if name.endswith(".js"):
+            text = text.replace("__PAGE_BUILD__", page_build())
+        response = web.Response(
+            text=text, content_type="text/javascript" if name.endswith(".js") else "text/css"
+        )
         if request.query.get("v") == page_build():
             response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
         else:
@@ -5326,15 +5341,24 @@ class Panel:
 _PAGE_BUILD: list = []
 
 
+def page_files() -> list[str]:
+    """The page's own scripts and styles, as their addresses without the leading "/"."""
+    return sorted(
+        path.relative_to(PANEL_STATIC).as_posix()
+        for folder in ("core", "tabs")
+        for path in (PANEL_STATIC / folder).rglob("*")
+        if path.is_file()
+    ) + ["main.js"]
+
+
 def page_build() -> str:
     """A short fingerprint of the page this server serves: open pages compare it and
     reload themselves after an update (2026-12-02)."""
     if not _PAGE_BUILD:
-        folder = Path(__file__).with_name("panel_static")
         digest = hashlib.sha256()
-        for name in ("index.html", "app.js", "sw.js", "i18n/ru.json", "i18n/zh.json"):
+        for name in ("index.html", "sw.js", "i18n/ru.json", "i18n/zh.json", *page_files()):
             try:
-                digest.update((folder / name).read_bytes())
+                digest.update((PANEL_STATIC / name).read_bytes())
             except OSError:
                 pass
         _PAGE_BUILD.append(digest.hexdigest()[:12])
@@ -5823,7 +5847,9 @@ def create_app(panel: Panel) -> web.Application:
             web.get("/favicon.svg", panel.favicon),
             web.get("/favicon.ico", panel.favicon),
             web.get("/sw.js", panel.service_worker),
-            web.get("/app.js", panel.app_script),
+            web.get("/main.js", panel.page_file),
+            web.get("/core/{name}", panel.page_file),
+            web.get("/tabs/{tab}/{name}", panel.page_file),
             web.get("/manifest.webmanifest", panel.manifest),
             web.get("/api/push", panel.push_info),
             web.post("/api/push", panel.push_subscribe),

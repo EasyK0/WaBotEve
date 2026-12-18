@@ -8,15 +8,16 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from page_source import page_script
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
-SCRIPT = (STATIC / "app.js").read_text(encoding="utf-8")
+SCRIPT = page_script()
 NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 
 
 def _function(name: str) -> str:
-    """The source of one top-level function of app.js (it ends at the first "}" in column 0)."""
+    """The source of one top-level function of the page script (it ends at the first "}" in column 0)."""
     match = re.search(rf"^(?:async )?function {name}\(.*?^\}}$", SCRIPT, re.S | re.M)
     assert match, name
     return match.group(0)
