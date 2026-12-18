@@ -229,10 +229,12 @@ def test_every_new_tab_link_has_noopener_and_no_inline_code():
 
 def test_the_bugged_notice_shows_the_discord_name_as_text():
     # bug.by is a raw Discord display name (site-bugs.json): only ever text, never HTML.
+    # It goes into the site status sub line (siteView), which renderSystems sets as text.
+    view = _function("siteView")
+    line = next(x for x in view.splitlines() if "bug.by" in x)
+    assert line.strip().startswith("sub: ") and "innerHTML" not in view
     systems = _function("renderSystems")
-    line = next(x for x in systems.splitlines() if "bug.by" in x)
-    assert "el('div', {class: 'sub bugnote', text: " in line
-    assert "innerHTML" not in systems and "bug.by" not in systems.replace(line, "")
+    assert "el('div', {class: 'sub', text: view.sub})" in systems and "innerHTML" not in systems
     assert "active.system" in _function("bugZone") and "innerHTML" not in _function("bugZone")
 
 

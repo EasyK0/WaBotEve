@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.4.2] - 2026-12-18
+
+- Live and the Home tile show **Bugged** as the site status after a site was marked bugged (system, who marked it and when), instead of "Up somewhere". It stays until the next site is reported or finished, at most 3 hours, like the old "Last site marked bugged" line it replaces.
+
 ## [2.4.1] - 2026-12-18
 
 - The payout per site is fixed: 1,608,750,000 ISK and 128,704 LP for one finished site, the same in Kino, Niarja and Archee. Settings shows it but nobody can change it any more; the ISK form and the wallet calculator are gone, and `PUT /api/isk` no longer exists. Values saved by an older version are ignored. Statistics (Intel) always count with the fixed payout.
