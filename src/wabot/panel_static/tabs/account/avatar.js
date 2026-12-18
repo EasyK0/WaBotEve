@@ -1,9 +1,8 @@
-import '/core/login.js';  // runs before this file (load order, ADR 0004)
 import { $, I18N, me, useLang } from '/core/i18n.js';
 import { api, el, notice } from '/core/dom.js';
 import { showApp } from '/core/login.js';
 import { applyAccess } from '/core/roles.js';
-export { renderAvatar, renderSignupSwitch, setSigningUp, setSignupMode };
+export { initAvatar, renderAvatar, renderSignupSwitch, setSigningUp, setSignupMode };
 
 // Avatar (Account tab) -----------------------------------------------------------
 function renderAvatar(info) {
@@ -31,29 +30,6 @@ async function squareAvatar(file) {
   if (!blob || blob.type !== 'image/webp') blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
   return blob;
 }
-$('#avatarUpload').onclick = () => $('#avatarFile').click();
-$('#avatarFile').onchange = async () => {
-  const file = $('#avatarFile').files[0]; $('#avatarFile').value = '';
-  if (!file) return;
-  try {
-    const blob = await squareAvatar(file);
-    const response = await fetch('/api/me/avatar', {method: 'POST', body: blob, credentials: 'same-origin', headers: {'X-Wabot-Panel': '1', 'Content-Type': 'application/octet-stream'}});
-    const data = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(data.error || ('Error ' + response.status));
-    renderAvatar(data); notice('Avatar saved.');
-  } catch (e) { notice(e.message, 'error'); }
-};
-for (const [id, use] of [['#avatarDiscord', 'discord'], ['#avatarAuto', 'auto']]) {
-  $(id).onclick = async () => {
-    try { renderAvatar(await api('/api/me/avatar', {method: 'PUT', body: {use}})); notice('Avatar saved.'); }
-    catch (e) { notice(e.message, 'error'); }
-  };
-}
-$('#myLang').onchange = async () => {
-  const lang = $('#myLang').value;
-  try { await api('/api/me/lang', {method: 'PUT', body: {lang}}); me.lang = lang; useLang(lang); }
-  catch (e) { notice(e.message, 'error'); $('#myLang').value = me.lang || 'en'; }
-};
 
 let signupMode = 'off', signingUp = false;
 function setSignupMode(value) { signupMode = value; }
@@ -71,12 +47,6 @@ function renderSignupSwitch() {
   if (signingUp && signupMode === 'approval') box.append(document.createTextNode(' · an admin approves new accounts, or use an invite code'));
 }
 
-$('#loginForm').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  if ($('#loginButton').disabled) return;  // a double click logs in once
-  $('#loginButton').disabled = true;
-  try { await submitLogin(); } finally { $('#loginButton').disabled = false; }
-});
 async function submitLogin() {
   $('#loginError').textContent = ''; $('#loginInfo').textContent = '';
   const body = {username: $('#username').value, password: $('#password').value, remember: $('#remember').checked};
@@ -98,4 +68,36 @@ async function submitLogin() {
     $('#password').value = '';
     await showApp();
   } catch (e) { $('#loginError').textContent = e.message; }
+}
+
+function initAvatar() {
+  $('#avatarUpload').onclick = () => $('#avatarFile').click();
+  $('#avatarFile').onchange = async () => {
+    const file = $('#avatarFile').files[0]; $('#avatarFile').value = '';
+    if (!file) return;
+    try {
+      const blob = await squareAvatar(file);
+      const response = await fetch('/api/me/avatar', {method: 'POST', body: blob, credentials: 'same-origin', headers: {'X-Wabot-Panel': '1', 'Content-Type': 'application/octet-stream'}});
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || ('Error ' + response.status));
+      renderAvatar(data); notice('Avatar saved.');
+    } catch (e) { notice(e.message, 'error'); }
+  };
+  for (const [id, use] of [['#avatarDiscord', 'discord'], ['#avatarAuto', 'auto']]) {
+    $(id).onclick = async () => {
+      try { renderAvatar(await api('/api/me/avatar', {method: 'PUT', body: {use}})); notice('Avatar saved.'); }
+      catch (e) { notice(e.message, 'error'); }
+    };
+  }
+  $('#myLang').onchange = async () => {
+    const lang = $('#myLang').value;
+    try { await api('/api/me/lang', {method: 'PUT', body: {lang}}); me.lang = lang; useLang(lang); }
+    catch (e) { notice(e.message, 'error'); $('#myLang').value = me.lang || 'en'; }
+  };
+  $('#loginForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if ($('#loginButton').disabled) return;  // a double click logs in once
+    $('#loginButton').disabled = true;
+    try { await submitLogin(); } finally { $('#loginButton').disabled = false; }
+  });
 }

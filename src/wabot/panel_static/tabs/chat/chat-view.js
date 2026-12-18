@@ -1,32 +1,26 @@
-import '/tabs/chat/pings.js';  // runs before this file (load order, ADR 0004)
 import { $, $$, me, previewRole, tr } from '/core/i18n.js';
 import { api, dateLang, el, isStale, notice, when } from '/core/dom.js';
+import { avatarImg, chat, renderOnline, roomApi } from '/tabs/chat/chat.js';
 import {
-  avatarImg, chatData, chatRoom, chatRooms, chatSending, pingMentions, refreshChat, renderOnline,
-  roomApi, setChatData, setChatSending, updateUnread
-} from '/tabs/chat/chat.js';
-import {
-  answersView, bodyWithMentions, myChatName, noticeAnswers, pingLine, pingView, renderBell,
-  setMyChatName
+  answersView, bodyWithMentions, noticeAnswers, pingLine, pingView, renderBell
 } from '/tabs/chat/pings.js';
 import { closeGifs, gifStar, loadFavs } from '/tabs/chat/gifs.js';
-import { drawPings, svgEl } from '/tabs/map/map.js';
+import { map, svgEl } from '/tabs/map/map.js';
 import { mkChatCard } from '/tabs/map/kills.js';
-export { chatAnswer, chatCall, chatFollow, chatMode, dropPhoto, placeChat, renderChat, setChatMode };
+export { chatAnswer, chatCall, dropPhoto, initChatView, placeChat, renderChat, setChatMode };
 
 // A chat answer goes to the room it was asked from: when the person moved to the other room
 // in the meantime, it is only kept for that room (audit 4, C-1). True when it was drawn.
 function chatAnswer(room, data) {
-  if (room === chatRoom) { renderChat(data); return true; }
-  if (chatRooms[room]) { chatRooms[room].data = data; chatRooms[room].version = data.version; }
+  if (room === chat.room) { renderChat(data); return true; }
+  if (chat.rooms[room]) { chat.rooms[room].data = data; chat.rooms[room].version = data.version; }
   return false;
 }
-async function chatCall(path, method, body, room = chatRoom) {
+async function chatCall(path, method, body, room = chat.room) {
   try { chatAnswer(room, await api(path, {method, body})); } catch (e) { notice(e.message, 'error'); }
 }
-let chatMode = null;  // {kind: reply|edit, message}
-function setChatMode(mode) {
-  chatMode = mode;
+function setChatMode(mode) {  // {kind: reply|edit, message} or null
+  chat.mode = mode;
   const bar = $('#chatBar'), input = $('#chatText');
   bar.classList.toggle('hidden', !mode);
   if (!mode) return;
@@ -35,33 +29,21 @@ function setChatMode(mode) {
   if (mode.kind === 'edit') input.value = m.text;
   input.focus();
 }
-$('#chatBarDrop').onclick = () => { if (chatMode && chatMode.kind === 'edit') $('#chatText').value = ''; setChatMode(null); };
 // Where the chat list stands when a tab is opened (2026-12-01): at the first message
 // not read yet, under a "New messages" line, or at the bottom when everything is read.
-let chatFollow = true, chatNewFrom = 0;
+let chatNewFrom = 0;
 function placeChat(seen) {
-  const list = $('#chatList'), data = chatData;
+  const list = $('#chatList'), data = chat.data;
   const firstNew = data && data.messages.find(m => m.id > seen && !m.mine);
   chatNewFrom = firstNew ? firstNew.id : 0;
   if (data) renderChat(data);
   // Always the newest message (1.26.4); unread ones keep their "New messages" line above.
   // For a few seconds the list holds on to the bottom while avatars and photos load.
-  chatFollow = true; chatPin = Date.now() + 4000;
+  chat.follow = true; chatPin = Date.now() + 4000;
   const put = () => { list.scrollTop = list.scrollHeight; };
   requestAnimationFrame(put); setTimeout(() => { if (Date.now() < chatPin) put(); }, 300);
 }
 let chatPin = 0;  // until when the chat holds on to the bottom; any scrolling by hand ends it
-for (const ev of ['wheel', 'touchstart', 'mousedown', 'keydown']) $('#chatList').addEventListener(ev, () => { chatPin = 0; }, {passive: true});
-$('#chatList').addEventListener('scroll', () => {
-  const list = $('#chatList'), was = chatFollow;
-  if (Date.now() < chatPin && list.clientHeight) { list.scrollTop = list.scrollHeight; return; }
-  if (list.clientHeight) chatFollow = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
-  if (chatFollow !== was) updateUnread();  // reached the bottom: now it is read
-}, {passive: true});
-$('#chatNewBelow').onclick = () => {
-  const list = $('#chatList');
-  list.scrollTop = list.scrollHeight; chatFollow = true; updateUnread();
-};
 // The week's top three site runners wear a crab badge with their place.
 function crabBadge(place) {
   const line = (d, width) => svgEl('path', {d, fill: 'none', stroke: 'currentColor', 'stroke-width': width, 'stroke-linecap': 'round'});
@@ -75,20 +57,20 @@ function crabBadge(place) {
 }
 
 function renderChat(data) {
-  const room = chatRoom;  // the buttons below act on this room, even after a switch
-  chatRooms[chatRoom].version = data.version; chatRooms[chatRoom].data = data; setChatData(data);
+  const room = chat.room;  // the buttons below act on this room, even after a switch
+  chat.rooms[chat.room].version = data.version; chat.rooms[chat.room].data = data; chat.data = data;
   const list = $('#chatList');
   const first = !list.querySelector('.chatmsg');
   // A hidden list (other tab) has no size: keep what the person last did there.
   const shown = list.clientHeight > 0, before = list.scrollTop;
-  const atBottom = shown ? list.scrollHeight - list.scrollTop - list.clientHeight < 40 : chatFollow;
+  const atBottom = shown ? list.scrollHeight - list.scrollTop - list.clientHeight < 40 : chat.follow;
   const opened = list.querySelector('.chatmsg.open');
   const openId = opened ? opened.dataset.id : null;
   const menuRow = $('.reactmenu') && $('.reactmenu').closest('.chatmsg');
   const menuId = menuRow ? menuRow.dataset.id : null;
   list.textContent = '';
   if (!data.messages.length) list.append(el('p', {class: 'empty', text: 'No messages yet. Say hello.'}));
-  const mine = data.messages.find(m => m.mine); if (mine) setMyChatName(mine.name);
+  const mine = data.messages.find(m => m.mine); if (mine) chat.myName = mine.name;
   for (const m of data.messages) {
     const row = el('div', {class: 'chatmsg' + (m.mine ? ' mine' : '') + (m.mentions_me ? ' mention' : '') + (String(m.id) === openId ? ' open' : ''), 'data-id': String(m.id)});
     const head = el('div', {class: 'head'},
@@ -105,12 +87,12 @@ function renderChat(data) {
     }
     if (m.kill) row.append(mkChatCard(m.kill, m.text));
     else if (m.ping) row.append(pingView(m.ping));
-    if (m.ping && chatRoom === 'map') { const a = answersView(m, data.muted); if (a) row.append(a); }
+    if (m.ping && chat.room === 'map') { const a = answersView(m, data.muted); if (a) row.append(a); }
     if (m.text && !m.kill) row.append(bodyWithMentions(m.text));
     else if (m.image_gone) row.append(el('div', {class: 'body gone', text: 'Photo removed after 30 days'}));
     if (m.image) {
       const img = el('img', {src: m.image, alt: 'Photo from ' + m.name, loading: 'lazy'});
-      img.onload = () => { if (stick || chatFollow) list.scrollTop = list.scrollHeight; };
+      img.onload = () => { if (stick || chat.follow) list.scrollTop = list.scrollHeight; };
       img.onclick = () => openPhoto(m.image);
       const pic = el('div', {class: 'pic'}, img);
       if (m.gif) { pic.classList.add('fav'); pic.append(gifStar({gif: m.gif, preview: m.gif})); loadFavs(); }
@@ -161,7 +143,7 @@ function renderChat(data) {
     });
     if (m.author) act(m.author_muted ? '🔊' : '🔇', (m.author_muted ? 'Let ' : 'Mute ') + m.name + (m.author_muted ? ' write again' : ' in the chat'), async () => {
       if (!m.author_muted && !confirm('Mute ' + m.name + '? They can still read the chat but not write.')) return;
-      try { await api('/api/chat-mute/' + encodeURIComponent(m.author), {method: 'PUT', body: {muted: !m.author_muted}}); await refreshChat(true); }
+      try { await api('/api/chat-mute/' + encodeURIComponent(m.author), {method: 'PUT', body: {muted: !m.author_muted}}); await chat.refresh(true); }
       catch (e) { if (!isStale(e)) notice(e.message, 'error'); }
     });
     if (acts.childNodes.length) row.append(acts);
@@ -174,15 +156,14 @@ function renderChat(data) {
     const more = list.querySelector('.chatmsg[data-id="' + menuId + '"] .acts .more');
     if (more) more.click();
   }
-  if (stick) { list.scrollTop = list.scrollHeight; chatFollow = true; }
+  if (stick) { list.scrollTop = list.scrollHeight; chat.follow = true; }
   else if (shown) list.scrollTop = before;  // rebuilding the list must not move what is being read
   $('#chatMuted').classList.toggle('hidden', !data.muted);
   for (const id of ['#chatText', '#chatSend', '#chatPhoto', '#chatGifOpen', '#chatEmojiOpen', '#chatPingOpen']) $(id).disabled = !!data.muted;
   if (data.online) renderOnline(data.online, data.online_avatars);
-  pingMentions(); updateUnread(); renderBell();
-  if (chatRoom === 'map') { drawPings(); noticeAnswers(data); }
+  chat.pingMentions(); chat.updateUnread(); renderBell();
+  if (chat.room === 'map') { map.drawPings(); noticeAnswers(data); }
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) updateUnread(); });
 // Which reactions this person uses most, kept in this browser per account.
 const REACT_USE_KEY = 'wabotReactUse';
 function reactionUse() { try { return JSON.parse(localStorage.getItem(REACT_USE_KEY + ':' + me.username)) || {}; } catch { return {}; } }
@@ -195,7 +176,6 @@ function topReactions(all) {
   return [...all].map((e, i) => [e, use[e] || 0, i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, 3).map(x => x[0]);
 }
 function closeReactMenu() { const open = $('.reactmenu'); if (!open) return null; const opener = open.opener; open.remove(); return opener; }
-document.addEventListener('pointerdown', e => { if (!e.target.closest('.reactmenu,.acts .more')) closeReactMenu(); });
 function openPhoto(src) {
   const box = el('div', {class: 'lightbox', role: 'dialog', 'aria-label': 'Photo'}, el('img', {src, alt: 'Photo'}));
   const close = () => { box.remove(); document.removeEventListener('keydown', esc); };
@@ -240,13 +220,6 @@ function dropPhoto() {
   if (chatPhoto) URL.revokeObjectURL(chatPhoto.url);
   chatPhoto = null; $('#chatPending').classList.add('hidden'); $('#chatFile').value = '';
 }
-$('#chatPhoto').onclick = () => $('#chatFile').click();
-$('#chatFile').onchange = () => { const f = $('#chatFile').files[0]; if (f) pickPhoto(f); };
-$('#chatPendingDrop').onclick = dropPhoto;
-$('#chatText').addEventListener('paste', e => {
-  const item = [...(e.clipboardData ? e.clipboardData.items : [])].find(i => i.type.startsWith('image/'));
-  if (item) { e.preventDefault(); pickPhoto(item.getAsFile()); }
-});
 
 // Emoji with Discord-style names: the 😀 list, or type ":fi" for suggestions, ":fire:" turns into 🔥.
 const EMOJI = [
@@ -269,14 +242,14 @@ function insertAtCursor(text) {
   input.value = (input.value.slice(0, start) + text + input.value.slice(end)).slice(0, 500);
   input.focus(); input.selectionStart = input.selectionEnd = Math.min(500, start + text.length);
 }
-(function buildEmoji() {
+function buildEmoji() {
   const box = $('#chatEmoji');
   for (const e of EMOJI) {
     const b = el('button', {type: 'button', text: e[0], title: ':' + emojiName(e) + ':', style: e[0] === 'o7' ? 'font-size:16px;font-weight:600;color:var(--amber)' : ''});
     b.onclick = () => insertAtCursor(e[0] === 'o7' ? 'o7 ' : e[0]);
     box.append(b);
   }
-})();
+}
 
 // ":fi" shows suggestions above the box; arrows choose, Enter or Tab puts it in, Esc closes.
 let suggest = {list: [], index: 0, from: 0};
@@ -308,68 +281,93 @@ function useSuggest() {
   input.selectionStart = input.selectionEnd = Math.min(500, suggest.from + add.length);
   suggest.list = []; renderSuggest(); input.focus();
 }
-$('#chatText').addEventListener('input', () => {
-  const input = $('#chatText'), caret = input.selectionStart, before = input.value.slice(0, caret);
-  // A whole ":name:" turns into the emoji at once.
-  const whole = before.match(/(^|\s):([a-z0-9_+-]{2,}):$/i);
-  if (whole) {
-    const e = EMOJI.find(x => x[1].split(' ').includes(whole[2].toLowerCase()));
-    if (e) {
-      const from = caret - whole[2].length - 2, add = e[0] === 'o7' ? 'o7' : e[0];
-      input.value = input.value.slice(0, from) + add + input.value.slice(caret);
-      input.selectionStart = input.selectionEnd = from + add.length;
-      suggest.list = []; renderSuggest(); return;
+
+function initChatView() {
+  $('#chatBarDrop').onclick = () => { if (chat.mode && chat.mode.kind === 'edit') $('#chatText').value = ''; setChatMode(null); };
+  for (const ev of ['wheel', 'touchstart', 'mousedown', 'keydown']) $('#chatList').addEventListener(ev, () => { chatPin = 0; }, {passive: true});
+  $('#chatList').addEventListener('scroll', () => {
+    const list = $('#chatList'), was = chat.follow;
+    if (Date.now() < chatPin && list.clientHeight) { list.scrollTop = list.scrollHeight; return; }
+    if (list.clientHeight) chat.follow = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+    if (chat.follow !== was) chat.updateUnread();  // reached the bottom: now it is read
+  }, {passive: true});
+  $('#chatNewBelow').onclick = () => {
+    const list = $('#chatList');
+    list.scrollTop = list.scrollHeight; chat.follow = true; chat.updateUnread();
+  };
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) chat.updateUnread(); });
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.reactmenu,.acts .more')) closeReactMenu(); });
+  $('#chatPhoto').onclick = () => $('#chatFile').click();
+  $('#chatFile').onchange = () => { const f = $('#chatFile').files[0]; if (f) pickPhoto(f); };
+  $('#chatPendingDrop').onclick = dropPhoto;
+  $('#chatText').addEventListener('paste', e => {
+    const item = [...(e.clipboardData ? e.clipboardData.items : [])].find(i => i.type.startsWith('image/'));
+    if (item) { e.preventDefault(); pickPhoto(item.getAsFile()); }
+  });
+  buildEmoji();
+  $('#chatText').addEventListener('input', () => {
+    const input = $('#chatText'), caret = input.selectionStart, before = input.value.slice(0, caret);
+    // A whole ":name:" turns into the emoji at once.
+    const whole = before.match(/(^|\s):([a-z0-9_+-]{2,}):$/i);
+    if (whole) {
+      const e = EMOJI.find(x => x[1].split(' ').includes(whole[2].toLowerCase()));
+      if (e) {
+        const from = caret - whole[2].length - 2, add = e[0] === 'o7' ? 'o7' : e[0];
+        input.value = input.value.slice(0, from) + add + input.value.slice(caret);
+        input.selectionStart = input.selectionEnd = from + add.length;
+        suggest.list = []; renderSuggest(); return;
+      }
     }
-  }
-  const part = before.match(/(^|\s):([a-z0-9_+-]{2,})$/i);
-  suggest = part ? {list: emojiMatches(part[2]), index: 0, from: caret - part[2].length - 1} : {list: [], index: 0, from: 0};
-  // "@mi" suggests people who wrote in the chat or are online.
-  const at = before.match(/(^|\s)@([^\s@]{0,20})$/);
-  if (!part && at && chatData) {
-    const word = at[2].toLowerCase();
-    const people = [...new Set([...(chatData.online || []), ...chatData.messages.map(m => m.name).reverse()])]
-      .filter(n => n !== myChatName && n.toLowerCase().startsWith(word)).slice(0, 8);
-    suggest = {list: people.map(person => ({person})), index: 0, from: caret - at[2].length - 1};
-  }
-  renderSuggest();
-});
-$('#chatText').addEventListener('keydown', ev => {
-  if (!suggest.list.length) { if (ev.key === 'Escape' && chatMode) { $('#chatBarDrop').click(); } return; }
-  if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
-    ev.preventDefault();
-    suggest.index = (suggest.index + (ev.key === 'ArrowDown' ? 1 : -1) + suggest.list.length) % suggest.list.length;
+    const part = before.match(/(^|\s):([a-z0-9_+-]{2,})$/i);
+    suggest = part ? {list: emojiMatches(part[2]), index: 0, from: caret - part[2].length - 1} : {list: [], index: 0, from: 0};
+    // "@mi" suggests people who wrote in the chat or are online.
+    const at = before.match(/(^|\s)@([^\s@]{0,20})$/);
+    if (!part && at && chat.data) {
+      const word = at[2].toLowerCase();
+      const people = [...new Set([...(chat.data.online || []), ...chat.data.messages.map(m => m.name).reverse()])]
+        .filter(n => n !== chat.myName && n.toLowerCase().startsWith(word)).slice(0, 8);
+      suggest = {list: people.map(person => ({person})), index: 0, from: caret - at[2].length - 1};
+    }
     renderSuggest();
-  } else if (ev.key === 'Enter' || ev.key === 'Tab') { ev.preventDefault(); useSuggest(); }
-  else if (ev.key === 'Escape') { suggest.list = []; renderSuggest(); }
-});
-$('#chatText').addEventListener('blur', () => setTimeout(() => { suggest.list = []; renderSuggest(); }, 150));
-$('#chatEmojiOpen').onclick = () => { closeGifs(); const box = $('#chatEmoji'); box.classList.toggle('hidden'); $('#chatEmojiOpen').classList.toggle('on', !box.classList.contains('hidden')); $('#chatPings').classList.add('hidden'); $('#chatPingOpen').classList.remove('on'); };
-$('#chatForm').addEventListener('submit', async (event) => {
-  event.preventDefault();
-  const input = $('#chatText'), text = input.value.trim();
-  if ((!text && !chatPhoto && !(chatMode && chatMode.kind === 'edit')) || chatSending) return;
-  setChatSending(true); $('#chatSend').disabled = true;
-  const room = chatRoom;  // the answer and the cleared input belong to this room (audit 4, C-1)
-  try {
-    if (chatPhoto) {
-      const headers = {'X-Wabot-Panel': '1', 'Content-Type': chatPhoto.blob.type};
-      if (previewRole) headers['X-Wabot-View-As'] = previewRole;
-      const reply = chatMode && chatMode.kind === 'reply' ? '&reply_to=' + chatMode.message.id : '';
-      const response = await fetch(roomApi(room) + '/image?text=' + encodeURIComponent(text) + reply, {method: 'POST', headers, body: chatPhoto.blob, credentials: 'same-origin'});
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || ('Error ' + response.status));
-      if (chatAnswer(room, data)) dropPhoto();
-    } else if (chatMode && chatMode.kind === 'edit') {
-      chatAnswer(room, await api(roomApi(room) + '/' + chatMode.message.id, {method: 'PUT', body: {text}}));
-    } else {
-      const body = {text};
-      if (chatMode && chatMode.kind === 'reply') body.reply_to = chatMode.message.id;
-      chatAnswer(room, await api(roomApi(room), {method: 'POST', body}));
-    }
-    if (room === chatRoom) {  // the other room's input, reply and photo stay as they are
-      setChatMode(null);
-      input.value = ''; $('#chatEmoji').classList.add('hidden'); $('#chatEmojiOpen').classList.remove('on');
-    }
-  } catch (e) { notice(e.message, 'error'); }
-  setChatSending(false); $('#chatSend').disabled = false; input.focus();
-});
+  });
+  $('#chatText').addEventListener('keydown', ev => {
+    if (!suggest.list.length) { if (ev.key === 'Escape' && chat.mode) { $('#chatBarDrop').click(); } return; }
+    if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
+      ev.preventDefault();
+      suggest.index = (suggest.index + (ev.key === 'ArrowDown' ? 1 : -1) + suggest.list.length) % suggest.list.length;
+      renderSuggest();
+    } else if (ev.key === 'Enter' || ev.key === 'Tab') { ev.preventDefault(); useSuggest(); }
+    else if (ev.key === 'Escape') { suggest.list = []; renderSuggest(); }
+  });
+  $('#chatText').addEventListener('blur', () => setTimeout(() => { suggest.list = []; renderSuggest(); }, 150));
+  $('#chatEmojiOpen').onclick = () => { closeGifs(); const box = $('#chatEmoji'); box.classList.toggle('hidden'); $('#chatEmojiOpen').classList.toggle('on', !box.classList.contains('hidden')); $('#chatPings').classList.add('hidden'); $('#chatPingOpen').classList.remove('on'); };
+  $('#chatForm').addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const input = $('#chatText'), text = input.value.trim();
+    if ((!text && !chatPhoto && !(chat.mode && chat.mode.kind === 'edit')) || chat.sending) return;
+    chat.sending = true; $('#chatSend').disabled = true;
+    const room = chat.room;  // the answer and the cleared input belong to this room (audit 4, C-1)
+    try {
+      if (chatPhoto) {
+        const headers = {'X-Wabot-Panel': '1', 'Content-Type': chatPhoto.blob.type};
+        if (previewRole) headers['X-Wabot-View-As'] = previewRole;
+        const reply = chat.mode && chat.mode.kind === 'reply' ? '&reply_to=' + chat.mode.message.id : '';
+        const response = await fetch(roomApi(room) + '/image?text=' + encodeURIComponent(text) + reply, {method: 'POST', headers, body: chatPhoto.blob, credentials: 'same-origin'});
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || ('Error ' + response.status));
+        if (chatAnswer(room, data)) dropPhoto();
+      } else if (chat.mode && chat.mode.kind === 'edit') {
+        chatAnswer(room, await api(roomApi(room) + '/' + chat.mode.message.id, {method: 'PUT', body: {text}}));
+      } else {
+        const body = {text};
+        if (chat.mode && chat.mode.kind === 'reply') body.reply_to = chat.mode.message.id;
+        chatAnswer(room, await api(roomApi(room), {method: 'POST', body}));
+      }
+      if (room === chat.room) {  // the other room's input, reply and photo stay as they are
+        setChatMode(null);
+        input.value = ''; $('#chatEmoji').classList.add('hidden'); $('#chatEmojiOpen').classList.remove('on');
+      }
+    } catch (e) { notice(e.message, 'error'); }
+    chat.sending = false; $('#chatSend').disabled = false; input.focus();
+  });
+}

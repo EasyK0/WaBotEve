@@ -1,4 +1,3 @@
-import '/tabs/skillplans/skillplans.js';  // runs before this file (load order, ADR 0004)
 import { $, tab, tr } from '/core/i18n.js';
 import { isStale } from '/core/dom.js';
 export { tabFailed, tabLoaded, tabOk };

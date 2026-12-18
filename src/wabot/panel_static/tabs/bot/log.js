@@ -1,4 +1,3 @@
-import '/core/status.js';  // runs before this file (load order, ADR 0004)
 import { $ } from '/core/i18n.js';
 import { api } from '/core/dom.js';
 export { refreshLog, resetLog };

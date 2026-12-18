@@ -8,7 +8,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from page_source import page_script
+from page_source import function_source, page_script
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
 SCRIPT = page_script()
@@ -17,10 +17,8 @@ needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 
 
 def _function(name: str) -> str:
-    """The source of one top-level function of the page script (it ends at the first "}" in column 0)."""
-    match = re.search(rf"^(?:async )?function {name}\(.*?^\}}$", SCRIPT, re.S | re.M)
-    assert match, name
-    return match.group(0)
+    """The source of one function or class method of the page script."""
+    return function_source(SCRIPT, name)
 
 
 def _node(code: str):
@@ -35,26 +33,26 @@ def _node(code: str):
 def test_chat_answers_are_not_drawn_into_the_other_room():
     assert "renderChat(await api(" not in SCRIPT  # every answer goes through chatAnswer
     submit = SCRIPT[SCRIPT.index("$('#chatForm').addEventListener('submit'") :]
-    submit = submit[: submit.index("\n});")]
-    assert "const room = chatRoom;" in submit
+    submit = submit[: submit.index("\n  });")]
+    assert "const room = chat.room;" in submit
     assert "roomApi()" not in submit
     # The input is cleared only in the room the message was sent from.
-    assert re.search(r"if \(room === chatRoom\) \{[^}]*input\.value = ''", submit)
+    assert re.search(r"if \(room === chat\.room\) \{[^}]*input\.value = ''", submit)
     render = _function("renderChat")
-    assert "const room = chatRoom;" in render
+    assert "const room = chat.room;" in render
     assert "roomApi()" not in render and render.count(", room)") >= 3
 
 
 @needs_node
 def test_chat_answer_keeps_the_other_rooms_data_without_drawing_it():
     code = (
-        "let chatRoom = 'live', drawn = [];"
-        "const chatRooms = {live: {version: null, data: null}, map: {version: null, data: null}};"
-        "function renderChat(d) { drawn.push(d.version); chatRooms[chatRoom].data = d; chatRooms[chatRoom].version = d.version; }"
+        "const drawn = [];"
+        "const chat = {room: 'live', rooms: {live: {version: null, data: null}, map: {version: null, data: null}}};"
+        "function renderChat(d) { drawn.push(d.version); chat.rooms[chat.room].data = d; chat.rooms[chat.room].version = d.version; }"
         + _function("chatAnswer")
         + ";const a = chatAnswer('map', {version: 7});"  # sent in map, the person is on live now
         "const b = chatAnswer('live', {version: 3});"
-        "console.log(JSON.stringify({a, b, drawn, map: chatRooms.map.version, live: chatRooms.live.version}));"
+        "console.log(JSON.stringify({a, b, drawn, map: chat.rooms.map.version, live: chat.rooms.live.version}));"
     )
     assert _node(code) == {"a": False, "b": True, "drawn": [3], "map": 7, "live": 3}
 
@@ -63,7 +61,7 @@ def test_chat_answer_keeps_the_other_rooms_data_without_drawing_it():
 
 
 def test_logout_reloads_the_page():
-    line = next(x for x in SCRIPT.splitlines() if x.startswith("$('#logout').onclick"))
+    line = next(x for x in SCRIPT.splitlines() if x.lstrip().startswith("$('#logout').onclick"))
     assert "location.reload()" in line and "showLogin()" not in line
 
 

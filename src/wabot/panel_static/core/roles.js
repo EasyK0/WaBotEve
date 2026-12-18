@@ -1,4 +1,3 @@
-import '/tabs/account/avatar.js';  // runs before this file (load order, ADR 0004)
 import {
   $, $$, ROLE_CHOICES, ROLE_TABS, TAB_NAMES, THEME_KEY, applyTheme, me, previewRole, realAdmin,
   roles, setLive, setMe, setPreviewRole, setRoles, setTab, tab, tr
@@ -9,23 +8,17 @@ import { refreshTab } from '/core/refresh.js';
 import { resetLog } from '/tabs/bot/log.js';
 import { setActionKey } from '/tabs/live/live.js';
 import {
-  CHAT_SEEN_KEY, avatarImg, chatRoom, resetChats, roomAllowed, roomKey, roomTab, setChatRoom,
-  storeGet, updateUnread
+  CHAT_SEEN_KEY, avatarImg, chat, roomAllowed, roomKey, roomTab, storeGet
 } from '/tabs/chat/chat.js';
 import { disablePush } from '/tabs/chat/push.js';
-import { setPushChecked } from '/tabs/chat/pings.js';
 import { placeChat } from '/tabs/chat/chat-view.js';
 import { loadDiscord } from '/tabs/account/discord.js';
 import { loadWatch } from '/tabs/watchlist/watchlist.js';
 import { loadSettings } from '/tabs/settings/settings.js';
 import { loadAudit, loadUsers } from '/tabs/account/accounts.js';
-import { fitMap, map } from '/tabs/map/map.js';
+import { map } from '/tabs/map/map.js';
 import { sizeMapToPage } from '/tabs/map/map-windows.js';
-export { applyAccess, canSee, loadRoles, openTab };
-
-// A fresh page keeps nothing of the account (audit 4, C-2), but only once the server ended the
-// session (audit 5, 5C-3): after a 502 the cookie still works, so the page says so and stays.
-$('#logout').onclick = async () => { await disablePush(); setPushChecked(false); try { await api('/api/logout', {method: 'POST'}); } catch (e) { notice(tr('Could not log out: {0} Try again.').replace('{0}', tr(e.message)), 'error'); return; } location.reload(); };
+export { applyAccess, canSee, initRoles, loadRoles, openTab };
 
 // Tabs and servers ----------------------------------------------------------
 
@@ -51,7 +44,7 @@ async function setPreview(role) {
   try { setMe(await api('/api/me')); } catch (e) { setPreviewRole(null); viewChanged(); setMe(await api('/api/me')); notice(e.message, 'error'); }
   applyAccess();
   $('#viewAs').value = previewRole || '';
-  setLive(null); setActionKey(null); resetChats();
+  setLive(null); setActionKey(null); chat.reset();
   openTab(tab);
 }
 function renderViewAs() {
@@ -60,8 +53,6 @@ function renderViewAs() {
   for (const name of Object.keys(roles || {})) select.append(el('option', {value: name, text: 'View as: ' + name}));
   select.value = previewRole || '';
 }
-$('#viewAs').onchange = () => setPreview($('#viewAs').value);
-$('#previewExit').onclick = () => setPreview(null);
 
 async function loadRoles() {
   const saved = previewRole; setPreviewRole(null);
@@ -94,21 +85,6 @@ function renderRoles() {
     table.append(el('tr', {}, el('td', {text: name + (fixed ? ' (default)' : '')}), ...cells, actions));
   }
 }
-$('#addRole').onclick = () => {
-  const name = $('#newRole').value.trim().toLowerCase();
-  if (!name) return;
-  if (roles[name]) { notice('That role already exists.', 'error'); return; }
-  roles[name] = {tabs: ['live']}; $('#newRole').value = '';
-  renderRoles(); notice('Tick what "' + name + '" sees, then press Save roles.');
-};
-$('#saveRoles').onclick = async () => {
-  try {
-    const custom = Object.fromEntries(Object.entries(roles).filter(([n]) => n !== 'trusted'));
-    setRoles((await api('/api/roles', {method: 'PUT', body: {roles: custom}})).roles);
-    renderRoles(); renderViewAs(); loadUsers(); loadAudit();
-    notice('Roles saved. They apply at once.');
-  } catch (e) { notice(e.message, 'error'); }
-};
 
 function openTab(name) {
   if (!$('[data-panel="' + name + '"]') || (!me.admin && (name === 'bot' || name === 'settings'))) name = 'home';
@@ -129,14 +105,37 @@ function openTab(name) {
   if (name === 'skillplans') openPlanner();
   document.body.classList.toggle('widemain', name === 'map');
   if (name === 'map') sizeMapToPage();
-  if (name === 'map') requestAnimationFrame(() => { if (!map.moved) fitMap(false); });
-  if (name === 'map' && roomAllowed('map')) setChatRoom('map');
-  if (name === 'map' && innerWidth <= 860 && !location.hash) setTimeout(() => { $('#mapWrap').scrollIntoView({block: 'start'}); if (!map.moved) fitMap(false); }, 150);
-  else if (name === 'live') setChatRoom('live');
-  if (name === roomTab(chatRoom)) { placeChat(seenBefore[chatRoom]); updateUnread(); }
+  if (name === 'map') requestAnimationFrame(() => { if (!map.moved) map.fit(false); });
+  if (name === 'map' && roomAllowed('map')) chat.setRoom('map');
+  if (name === 'map' && innerWidth <= 860 && !location.hash) setTimeout(() => { $('#mapWrap').scrollIntoView({block: 'start'}); if (!map.moved) map.fit(false); }, 150);
+  else if (name === 'live') chat.setRoom('live');
+  if (name === roomTab(chat.room)) { placeChat(seenBefore[chat.room]); chat.updateUnread(); }
   refreshTab();
 }
-$$('button[data-tab]').forEach(b => b.onclick = () => openTab(b.dataset.tab));
-$('#me').onclick = () => openTab('account');
-$('#themeBtn').onclick = () => { try { localStorage.setItem(THEME_KEY, document.documentElement.classList.contains('light') ? 'dark' : 'light'); } catch { /* private mode */ } applyTheme(); };
-$('#homeLogo').onclick = ev => { ev.preventDefault(); openTab('home'); };
+
+function initRoles() {
+  // A fresh page keeps nothing of the account (audit 4, C-2), but only once the server ended the
+  // session (audit 5, 5C-3): after a 502 the cookie still works, so the page says so and stays.
+  $('#logout').onclick = async () => { await disablePush(); chat.pushChecked = false; try { await api('/api/logout', {method: 'POST'}); } catch (e) { notice(tr('Could not log out: {0} Try again.').replace('{0}', tr(e.message)), 'error'); return; } location.reload(); };
+  $('#viewAs').onchange = () => setPreview($('#viewAs').value);
+  $('#previewExit').onclick = () => setPreview(null);
+  $('#addRole').onclick = () => {
+    const name = $('#newRole').value.trim().toLowerCase();
+    if (!name) return;
+    if (roles[name]) { notice('That role already exists.', 'error'); return; }
+    roles[name] = {tabs: ['live']}; $('#newRole').value = '';
+    renderRoles(); notice('Tick what "' + name + '" sees, then press Save roles.');
+  };
+  $('#saveRoles').onclick = async () => {
+    try {
+      const custom = Object.fromEntries(Object.entries(roles).filter(([n]) => n !== 'trusted'));
+      setRoles((await api('/api/roles', {method: 'PUT', body: {roles: custom}})).roles);
+      renderRoles(); renderViewAs(); loadUsers(); loadAudit();
+      notice('Roles saved. They apply at once.');
+    } catch (e) { notice(e.message, 'error'); }
+  };
+  $$('button[data-tab]').forEach(b => b.onclick = () => openTab(b.dataset.tab));
+  $('#me').onclick = () => openTab('account');
+  $('#themeBtn').onclick = () => { try { localStorage.setItem(THEME_KEY, document.documentElement.classList.contains('light') ? 'dark' : 'light'); } catch { /* private mode */ } applyTheme(); };
+  $('#homeLogo').onclick = ev => { ev.preventDefault(); openTab('home'); };
+}

@@ -1,11 +1,10 @@
-import '/tabs/intel/intel.js';  // runs before this file (load order, ADR 0004)
 import { $, $$, NAMES, SYSTEMS, me, tr } from '/core/i18n.js';
 import { api, dateLang, el, isStale, isk, notice, pad, qp, viewApi } from '/core/dom.js';
 import { canSee } from '/core/roles.js';
 import { tabFailed, tabOk } from '/core/tab-errors.js';
 import { img } from '/tabs/kills/kills.js';
 import { bars, duration, kpi, perDay } from '/tabs/intel/intel.js';
-export { refreshIntel, refreshList };
+export { initList762, refreshIntel, refreshList };
 
 // 7.62 list: every pilot of the multibox forum, searchable.
 const list = {pilots: [], at: 0, status: '', sort: 'owner', desc: false, shown: 200, posts: [], ids: {}, post: null};
@@ -197,15 +196,6 @@ async function refreshRosterNew(data) {
   other.forEach(c => otherTable.append(rosterRow(c, packs)));
   $('#rosterShowOther').disabled = $('#rosterIgnoreOther').disabled = !other.length;
 }
-$('#rosterCheck').onclick = () => rosterPost({action: 'check'});
-$('#rosterAuto').onchange = () => rosterPost({action: 'auto', on: $('#rosterAuto').checked});
-$('#rosterAddAll').onclick = () => rosterPost({action: 'add_many', ids: (rosterData.new || []).filter(c => c.likely).map(c => c.id)});
-$('#rosterIgnoreLikely').onclick = () => rosterPost({action: 'ignore_many', ids: (rosterData.new || []).filter(c => c.likely).map(c => c.id)});
-$('#rosterIgnoreOther').onclick = () => rosterPost({action: 'ignore_many', ids: (rosterData.new || []).filter(c => !c.likely).map(c => c.id)});
-$('#rosterShowOther').onclick = () => {
-  const hidden = $('#rosterOther').classList.toggle('hidden');
-  $('#rosterShowOther').textContent = hidden ? 'Show' : 'Hide';
-};
 function listMatches() {
   const words = $('#listSearch').value.toLowerCase().split(/\s+/).filter(Boolean);
   const owner = $('#listOwner').value;
@@ -595,7 +585,6 @@ function openPost(post, highlight) {
   $('#viewList').classList.add('haspost');
   if (hitRow) hitRow.scrollIntoView({block: 'center'}); else view.scrollIntoView({block: 'start'});
 }
-$('#postSearch').oninput = () => renderPosts();
 function showListView(view) {
   if (view === 'new' && !(me && canSee('roster'))) view = 'list';
   list.view = view;
@@ -604,16 +593,6 @@ function showListView(view) {
   $('#viewNew').classList.toggle('hidden', view !== 'new');
   $$('#listViews button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
 }
-$$('#listViews button').forEach(b => b.onclick = () => showListView(b.dataset.view));
-
-$('#listSearch').oninput = () => { list.shown = 200; renderList(); };
-$('#listOwner').onchange = () => { list.shown = 200; renderList(); };
-$('#listMore').onclick = () => { list.shown += 300; renderList(); };
-$$('#listStatus button').forEach(b => b.onclick = () => {
-  list.status = b.dataset.status; list.shown = 200;
-  $$('#listStatus button').forEach(x => x.classList.toggle('active', x === b));
-  renderList();
-});
 
 let intelPeriod = 'month', intelMonth = new Date().toISOString().slice(0, 7);  // months follow EVE time
 async function refreshIntel() {
@@ -664,15 +643,36 @@ async function refreshIntel() {
   $('#intelPilots').textContent = '';
   $('#intelPilots').append(data.pilots.length ? pilots : el('p', {class: 'empty', text: 'No sites in this period yet.'}));
 }
-$$('#intelPeriods button').forEach(b => b.onclick = () => {
-  intelPeriod = b.dataset.intel;
-  $$('#intelPeriods button').forEach(x => x.classList.toggle('active', x === b));
-  refreshIntel().then(() => tabOk('intel'), e => tabFailed(e, 'intel'));
-});
 
-for (const [id, step] of [['#intelPrev', -1], ['#intelNext', 1]]) $(id).onclick = () => {
-  const d = new Date(intelMonth + '-01T00:00:00Z');
-  d.setUTCMonth(d.getUTCMonth() + step);
-  intelMonth = d.toISOString().slice(0, 7);
-  refreshIntel().then(() => tabOk('intel'), e => tabFailed(e, 'intel'));
-};
+function initList762() {
+  $('#rosterCheck').onclick = () => rosterPost({action: 'check'});
+  $('#rosterAuto').onchange = () => rosterPost({action: 'auto', on: $('#rosterAuto').checked});
+  $('#rosterAddAll').onclick = () => rosterPost({action: 'add_many', ids: (rosterData.new || []).filter(c => c.likely).map(c => c.id)});
+  $('#rosterIgnoreLikely').onclick = () => rosterPost({action: 'ignore_many', ids: (rosterData.new || []).filter(c => c.likely).map(c => c.id)});
+  $('#rosterIgnoreOther').onclick = () => rosterPost({action: 'ignore_many', ids: (rosterData.new || []).filter(c => !c.likely).map(c => c.id)});
+  $('#rosterShowOther').onclick = () => {
+    const hidden = $('#rosterOther').classList.toggle('hidden');
+    $('#rosterShowOther').textContent = hidden ? 'Show' : 'Hide';
+  };
+  $('#postSearch').oninput = () => renderPosts();
+  $$('#listViews button').forEach(b => b.onclick = () => showListView(b.dataset.view));
+  $('#listSearch').oninput = () => { list.shown = 200; renderList(); };
+  $('#listOwner').onchange = () => { list.shown = 200; renderList(); };
+  $('#listMore').onclick = () => { list.shown += 300; renderList(); };
+  $$('#listStatus button').forEach(b => b.onclick = () => {
+    list.status = b.dataset.status; list.shown = 200;
+    $$('#listStatus button').forEach(x => x.classList.toggle('active', x === b));
+    renderList();
+  });
+  $$('#intelPeriods button').forEach(b => b.onclick = () => {
+    intelPeriod = b.dataset.intel;
+    $$('#intelPeriods button').forEach(x => x.classList.toggle('active', x === b));
+    refreshIntel().then(() => tabOk('intel'), e => tabFailed(e, 'intel'));
+  });
+  for (const [id, step] of [['#intelPrev', -1], ['#intelNext', 1]]) $(id).onclick = () => {
+    const d = new Date(intelMonth + '-01T00:00:00Z');
+    d.setUTCMonth(d.getUTCMonth() + step);
+    intelMonth = d.toISOString().slice(0, 7);
+    refreshIntel().then(() => tabOk('intel'), e => tabFailed(e, 'intel'));
+  };
+}
