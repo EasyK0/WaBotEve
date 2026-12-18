@@ -4456,13 +4456,24 @@ class Panel:
         return sorted(found)
 
     def _type_names(self, ids) -> dict[int, str]:
-        if self.market_watch is None:
-            return {}
-        try:
-            catalog = self.market_watch._catalog()
-        except (ValueError, OSError):
-            return {}
-        return {i: catalog.by_id[i].name for i in ids if i in catalog.by_id}
+        found = {}
+        if self.market_watch is not None:
+            with contextlib.suppress(ValueError, OSError):
+                catalog = self.market_watch._catalog()
+                found = {i: catalog.by_id[i].name for i in ids if i in catalog.by_id}
+        # Ships newer than the item catalog: the names ESI gave before (type_names).
+        if self.names is not None:
+            found.update(self.names.known(set(ids) - found.keys()))
+        return found
+
+    async def type_names(self, ids) -> dict[int, str]:
+        """Ship and item names; a type the catalog does not have yet (a ship from a new
+        EVE patch showed as #95630) is asked from ESI once and kept in names.json."""
+        ids = {i for i in ids if type(i) is int and i > 0}
+        found = await asyncio.to_thread(self._type_names, ids)
+        if self.names is not None and ids - found.keys():
+            found.update(await self.names.resolve(ids - found.keys()))
+        return found
 
     async def kills(self, request: web.Request) -> web.Response:
         """The Pochven killboard; `?view=ours` keeps the watched alliances' kills and losses."""
@@ -4487,7 +4498,7 @@ class Panel:
         if request.query.get("view") == "ours":
             data = [kill for kill in data if kill["side"]]
         types, others = panel_data.kill_ids(data)
-        names = await asyncio.to_thread(self._type_names, types)
+        names = await self.type_names(types)
         others |= set(ours)
         if self.names is not None:
             names.update(await self.names.resolve(others))
@@ -4582,6 +4593,19 @@ class Panel:
                 "kills": entry.get("kills") or 0,
             }
         return profiles
+
+    async def named_profiles(self) -> dict:
+        """roster_profiles, after asking ESI for ships the item catalog does not know yet."""
+        raw = (self.roster_watch().get("profiles") or {}).values()
+        await self.type_names(
+            {
+                ship
+                for v in raw
+                if isinstance(v, dict) and isinstance(v.get("ships"), list)
+                for ship, _ in v["ships"]
+            }
+        )
+        return await asyncio.to_thread(self.roster_profiles)
 
     def roster_extra(self) -> dict:
         """Everything on the list that is not on the forum: added by the bot or by hand."""
@@ -4698,10 +4722,8 @@ class Panel:
         }
         packs = watch.get("packs") or {}
         corp_names = watch.get("corp_names") or {}
-        ships = await asyncio.to_thread(
-            self._type_names, {p.get("ship") for p in pilots.values() if p.get("ship")}
-        )
-        profiles = await asyncio.to_thread(self.roster_profiles)
+        ships = await self.type_names({p.get("ship") for p in pilots.values()})
+        profiles = await self.named_profiles()
         extra_ids = {str(e.get("name", "")).casefold(): k for k, e in self.roster_extra().items()}
         for row in rows:
             row["id"] = ids.get(row["name"])
@@ -4786,7 +4808,7 @@ class Panel:
             for key, entry in waiting.items()
             if key not in done
         ]
-        profiles = await asyncio.to_thread(self.roster_profiles)
+        profiles = await self.named_profiles()
         rows = await asyncio.to_thread(self.list_rows)  # audit 6, 6A-5
         pack_peaks = {f"{row['pack']} ({row['owner']})": row["peak"] for row in rows if row["peak"]}
         for item in new:
@@ -5746,6 +5768,31 @@ def create_app(panel: Panel) -> web.Application:
             await panel.market_watch.close()
 
     app.on_cleanup.append(close_market)
+
+    async def item_catalog(app):
+        stop = asyncio.Event()
+
+        async def run():
+            wait = 120  # not right at start: the panel is busy then
+            while True:
+                with contextlib.suppress(TimeoutError):
+                    await asyncio.wait_for(stop.wait(), wait)
+                if stop.is_set():
+                    return
+                try:
+                    if await asyncio.to_thread(panel.market_watch.refresh_catalog):
+                        LOG.info("Item catalog updated from CCP")
+                except Exception as exc:  # tomorrow tries again
+                    LOG.warning("Item catalog update failed: %s", type(exc).__name__)
+                wait = 86400
+
+        task = asyncio.create_task(run())
+        yield
+        stop.set()
+        await task
+
+    if panel.market_watch is not None:
+        app.cleanup_ctx.append(item_catalog)
 
     async def discord_chat(app):
         stop = asyncio.Event()
