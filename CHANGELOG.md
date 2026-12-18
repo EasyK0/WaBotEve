@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+- The page's scripts are ES modules: each file imports what it uses from the others, and `index.html` loads `main.js` only. They run in the same order as before, and the page looks and works the same (checked on the 48 screenshots and by clicking through the tabs).
+- The server writes an import map into the page that gives every module the build in its address, so browsers keep the modules until the next update. The page's security policy allows this one inline script by its hash.
+- ESLint checks the page's scripts in CI (`eslint.config.js`, the recommended rules). Its findings are fixed: unused variables and catch parameters, and errors thrown without the error that caused them. Node is still not needed to run the bot or the panel.
+- New decision record: `docs/adr/0004-es-modules-and-import-map.md`.
+
 ## [1.29.0] - 2026-12-18
 
 Kills on the Pochven map.
