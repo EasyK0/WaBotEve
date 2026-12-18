@@ -148,7 +148,11 @@ class AlertsPanel(ttk.Frame):
     def save(self):
         try:
             config = copy.deepcopy(self.launcher.config)
-            config["alerts"] = {"admin_user_id": self.admin.get().strip() or None}
+            # The alert channels set on the web panel stay as they are.
+            config["alerts"] = {
+                **(config.get("alerts") or {}),
+                "admin_user_id": self.admin.get().strip() or None,
+            }
             self.launcher._save_config(config)
         except Exception as exc:
             self.launcher._error(exc)

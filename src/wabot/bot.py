@@ -83,7 +83,13 @@ class Wabot(discord.Client):
         # Each server gets only the commands of its enabled features. Commands are
         # registered remotely only by the explicit `sync` CLI command.
         self.sender.board_channels = dict(buttons_only)
-        self.alerts = AdminAlerts(self, settings.alerts_admin_id, self.sender)
+        self.alerts = AdminAlerts(
+            self,
+            settings.alerts_admin_id,
+            self.sender,
+            log_channel_id=settings.alerts_log_channel_id,
+            list_channel_id=settings.alerts_list_channel_id,
+        )
         if self.market is not None:
             self.market.alerts = self.alerts
         if self.pvp is not None:

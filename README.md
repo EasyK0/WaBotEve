@@ -48,7 +48,7 @@ A Discord bot for EVE Online groups that run sites in Pochven. It schedules site
 <sub>All panel screenshots use made-up pilots, accounts and chat.</sub>
 
 **Operations**
-- Admin alerts as direct messages to one admin: a start after a crash, a stopped background task, skipped or uncertain reminders, market or killfeed outages and recovery, failed backups, setup problems and a broken site board or unpingable roles. The same alert is sent at most once per 30 minutes.
+- Admin alerts as direct messages to one admin and, if set, to a log channel: a start after a crash, a stopped background task, skipped or uncertain reminders, market or killfeed outages and recovery, failed backups, setup problems and a broken site board or unpingable roles. The same alert is sent at most once per 30 minutes.
 - One bot serves many Discord servers, and each feature can be switched on per server.
 - Every message text is editable, with a live preview.
 - Desktop launcher (Tkinter) with start/stop, logs, settings, statistics corrections and one-click data transfer to another PC.

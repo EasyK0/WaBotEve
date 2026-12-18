@@ -401,10 +401,13 @@
   <section data-panel="settings" class="hidden">
     <div id="servers"></div>
     <div class="card">
-      <p class="label">Admin alerts · direct message</p>
-      <p class="muted small">The bot sends problems to this Discord user in a private message. Empty = alerts off. In Discord: Settings → Advanced → Developer Mode, then right-click your name → Copy User ID.</p>
-      <label for="admin">Admin user ID</label>
-      <input id="admin" type="text" inputmode="numeric">
+      <p class="label">Admin alerts · direct message and channels</p>
+      <p class="muted small">The bot sends problems to this Discord user in a private message and, if set, to the log channel. The 7.62 list alerts go to their own channel if set, otherwise to the log channel. Empty = off. In Discord: Settings → Advanced → Developer Mode, then right-click a name or channel → Copy ID.</p>
+      <div class="fields">
+        <div><label for="admin">Admin user ID</label><input id="admin" type="text" inputmode="numeric"></div>
+        <div><label for="alertLogChannel">Log channel ID (admin alerts)</label><input id="alertLogChannel" type="text" inputmode="numeric"></div>
+        <div><label for="alertListChannel">7.62 list alerts channel ID</label><input id="alertListChannel" type="text" inputmode="numeric"></div>
+      </div>
       <div class="row" style="margin-top:12px"><button class="btn" id="saveAdmin">Save</button></div>
     </div>
     <div class="card">

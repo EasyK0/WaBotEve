@@ -76,12 +76,16 @@ class FakeApi:
 
 class FakeAlerts:
     enabled = True
+    list_channel_id = "88"
 
     def __init__(self):
         self.sent = []
+        self.channels = []
 
-    async def send(self, key, text, *, prefix=""):
+    async def send(self, key, text, *, prefix="", channel_id=None):
         self.sent.append((key, prefix, text))
+        # The 7.62 list alerts go to their own channel (2.3.0).
+        self.channels.append(channel_id)
 
 
 def setup(tmp_path):
@@ -118,6 +122,7 @@ async def test_daily_check_tracks_pilots_new_characters_and_packs(tmp_path):
     # The first check only sets the starting point.
     assert state["changes"] == []
     assert len(alerts.sent) == 1 and alerts.sent[0][1] == "📋 **7.62 list** —"
+    assert alerts.channels == ["88"]
     assert "First check done: 3 pilots" in alerts.sent[0][2]
 
     # Asking on the panel runs it again before tomorrow.
