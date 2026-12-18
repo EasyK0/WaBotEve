@@ -7,7 +7,9 @@ from panel_accounts import store_at
 
 from wabot import panel_map
 from wabot.desktop_support import json_bytes
-from wabot.panel import LOCKOUT_SECONDS, Panel, create_app, load_users, save_users, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import load_users, save_users, set_user
+from wabot.panel_routes_auth import LOCKOUT_SECONDS
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"

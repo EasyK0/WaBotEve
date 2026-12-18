@@ -25,7 +25,8 @@ from test_roster_watch import (
 )
 
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import set_user
 from wabot.roster_watch import new_pack
 
 PASSWORD = "long enough password"

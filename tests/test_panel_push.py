@@ -13,7 +13,8 @@ from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
-from wabot.panel import PUSH_QUIET_SECONDS, Panel, create_app, load_users, save_users, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import PUSH_QUIET_SECONDS, load_users, save_users, set_user
 from wabot.panel_push import VAPID_FILE, PushCenter, endpoint_ok
 from wabot.panel_store import STORE_NAME, PanelStore
 

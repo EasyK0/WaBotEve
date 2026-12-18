@@ -7,7 +7,8 @@ from test_panel_link import GUILD, HEADERS, login
 
 from wabot import panel_map
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, load_users, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import load_users, set_user
 
 
 def test_the_map_has_27_systems_joined_in_one_piece():

@@ -10,17 +10,17 @@ from test_panel_audit3_accounts import PASSWORD, login, start
 from test_panel_link import login as link_login
 from test_panel_link import panel_client
 
-from wabot import panel as panel_module
-from wabot.panel import (
-    LINK_CODES_PER_MINUTE,
+from wabot import panel_routes_bot
+from wabot.panel_core import load_users
+from wabot.panel_link import ALERTS_DIR
+from wabot.panel_routes_auth import (
     LOGIN_FAILURES,
     LOGIN_STEPS,
     MAX_LIMIT_ENTRIES,
     SIGNUPS_PER_HOUR,
     WRONG_CODES_PER_HOUR,
-    load_users,
 )
-from wabot.panel_link import ALERTS_DIR
+from wabot.panel_routes_site import LINK_CODES_PER_MINUTE
 
 HEADERS = {"X-Wabot-Panel": "1"}
 
@@ -116,9 +116,9 @@ async def test_a_hung_systemctl_is_killed(monkeypatch):
     async def spawn(*args, **kwargs):
         return Hung()
 
-    monkeypatch.setattr(panel_module.asyncio, "create_subprocess_exec", spawn)
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spawn)
     with pytest.raises(TimeoutError):
-        await panel_module.systemctl_show("wabot")
+        await panel_routes_bot.systemctl_show("wabot")
     assert killed == [True]
 
 

@@ -5,7 +5,7 @@ import time
 from panel_accounts import store_at
 from test_panel import client, files, login  # noqa: F401  (fixtures)
 
-from wabot.panel import set_user
+from wabot.panel_core import set_user
 from wabot.panel_ops import Ops
 
 

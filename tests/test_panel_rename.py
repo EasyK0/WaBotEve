@@ -7,7 +7,7 @@ from test_panel_chat import give_role
 from test_panel_link import HEADERS, login, panel_client
 
 from wabot import panel_link
-from wabot.panel import load_users
+from wabot.panel_core import load_users
 
 
 async def test_admin_renames_an_account_and_everything_moves(tmp_path):

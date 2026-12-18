@@ -9,18 +9,11 @@ from aiohttp.test_utils import TestClient, TestServer
 from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
-from wabot.panel import (
-    AUTO_AVATARS,
-    Panel,
-    auto_avatar_number,
-    create_app,
-    image_size,
-    load_users,
-    save_users,
-    set_user,
-)
+from wabot.panel import Panel, create_app
 from wabot.panel_bridge import PanelBridge
+from wabot.panel_core import AUTO_AVATARS, auto_avatar_number, load_users, save_users, set_user
 from wabot.panel_link import DISCORD_AVATARS_DIR, LINKS_FILE
+from wabot.panel_routes_media import image_size
 
 HEADERS = {"X-Wabot-Panel": "1"}
 UPLOAD = {**HEADERS, "Content-Type": "application/octet-stream"}

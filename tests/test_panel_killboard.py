@@ -6,7 +6,8 @@ from panel_accounts import store_at
 
 from wabot import panel_data
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import set_user
 from wabot.panel_names import NameCache
 from wabot.repository import Repository
 

@@ -2,7 +2,10 @@ from aiohttp.test_utils import TestClient, TestServer
 from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
-from wabot.panel import INVITE_SECONDS, LOCKOUT_SECONDS, Panel, create_app, load_users, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import load_users, set_user
+from wabot.panel_routes_auth import LOCKOUT_SECONDS
+from wabot.panel_routes_users import INVITE_SECONDS
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"

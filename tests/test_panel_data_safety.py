@@ -1,5 +1,6 @@
 """Audit 2, package 10: files that cannot be read do not wipe data; payouts merge."""
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -10,10 +11,12 @@ from aiohttp.test_utils import TestClient, TestServer
 from page_source import script_names
 from panel_accounts import store_at
 
-from wabot import panel as panel_module
+from wabot import panel_routes_page
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, load_users, parse_amount, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import load_users, set_user
 from wabot.panel_link import read_json, write_json
+from wabot.panel_routes_stats import parse_amount
 from wabot.panel_store import STORE_NAME, PanelStore
 
 HEADERS = {"X-Wabot-Panel": "1"}
@@ -41,7 +44,7 @@ async def start(tmp_path, monkeypatch):
     async def no_wait(_):
         return None
 
-    monkeypatch.setattr(panel_module.asyncio, "sleep", no_wait)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
     if not load_users(store_at(tmp_path / "auth.json")):
         set_user(store_at(tmp_path / "auth.json"), "boss", PASSWORD, admin=True)
@@ -153,7 +156,7 @@ async def test_every_answer_has_the_safety_headers(tmp_path, monkeypatch):
         login = await client.post("/api/login", data=deep, headers=HEADERS)
         assert login.status in (400, 401)
         page = await (await client.get("/")).text()
-        build = panel_module.page_build()
+        build = panel_routes_page.page_build()
         assert "<script>" not in page and f'<script type="module" src="/main.js?v={build}"' in page
         assert f'<link rel="stylesheet" href="/core/base.css?v={build}">' in page
         for name in ("main.js", "core/dom.js", "tabs/map/map.css"):
@@ -172,7 +175,7 @@ async def test_the_import_map_gives_every_module_the_build(tmp_path, monkeypatch
     try:
         response = await client.get("/")
         page = await response.text()
-        build = panel_module.page_build()
+        build = panel_routes_page.page_build()
         found = re.findall(r'<script type="importmap">(.*?)</script>', page)
         assert len(found) == 1
         assert page.index('<script type="importmap">') < page.index('<script type="module"')
@@ -205,7 +208,7 @@ async def test_a_crash_in_a_handler_is_a_plain_500(tmp_path, monkeypatch):
 
 
 def test_a_rotated_log_starts_over_even_when_the_new_one_is_bigger(tmp_path):
-    from wabot.panel import read_log
+    from wabot.panel_routes_bot import read_log
 
     log = tmp_path / "wabot.log"
     log.write_text("old line\n")

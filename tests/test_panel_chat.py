@@ -9,19 +9,13 @@ from aiohttp.test_utils import TestClient, TestServer
 from panel_accounts import store_at
 from test_panel_link import GUILD, HEADERS, login, make_bridge, panel_client
 
-from wabot import panel_link
+from wabot import panel_link, panel_routes_media
 from wabot.desktop_support import json_bytes
 from wabot.formatting import rank_message
-from wabot.panel import (
-    CHAT_MAX_TEXT,
-    Panel,
-    create_app,
-    load_users,
-    save_users,
-    set_user,
-    strip_metadata,
-)
+from wabot.panel import Panel, create_app
 from wabot.panel_bridge import WebMember
+from wabot.panel_core import CHAT_MAX_TEXT, load_users, save_users, set_user
+from wabot.panel_routes_media import strip_metadata
 from wabot.repository import Repository
 
 
@@ -382,9 +376,8 @@ async def test_chat_photos_are_checked_kept_and_removed(tmp_path):
 
 
 def test_chat_photo_folder_keeps_under_its_cap(tmp_path, monkeypatch):
-    import wabot.panel as panel_module
 
-    monkeypatch.setattr(panel_module, "CHAT_IMAGES_MAX_BYTES", len(PNG) * 5 // 2)
+    monkeypatch.setattr(panel_routes_media, "CHAT_IMAGES_MAX_BYTES", len(PNG) * 5 // 2)
     panel = Panel(
         config_path=tmp_path / "c.json",
         log_path=tmp_path / "l",

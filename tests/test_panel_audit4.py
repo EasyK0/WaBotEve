@@ -13,16 +13,9 @@ from test_panel_push import login as push_login
 from test_panel_push import start as push_start
 
 from wabot import panel_bridge, panel_link
-from wabot.panel import (
-    ADMIN_PATHS,
-    TAB_PATHS,
-    TAKEN_NAMES_PER_ADDRESS,
-    Panel,
-    create_app,
-    load_users,
-    save_users,
-    set_user,
-)
+from wabot.panel import ADMIN_PATHS, TAB_PATHS, Panel, create_app
+from wabot.panel_core import load_users, save_users, set_user
+from wabot.panel_routes_auth import TAKEN_NAMES_PER_ADDRESS
 
 HEADERS = {"X-Wabot-Panel": "1"}
 

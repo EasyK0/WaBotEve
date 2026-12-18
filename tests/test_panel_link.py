@@ -9,8 +9,10 @@ from panel_accounts import store_at
 
 from wabot import panel_link
 from wabot.desktop_support import json_bytes
-from wabot.panel import ACTIONS_PER_MINUTE, Panel, create_app, set_user
+from wabot.panel import Panel, create_app
 from wabot.panel_bridge import LINK_TRIES, PanelBridge
+from wabot.panel_core import set_user
+from wabot.panel_routes_site import ACTIONS_PER_MINUTE
 from wabot.repository import Repository
 
 GUILD = "111111111111111111"
@@ -563,7 +565,7 @@ def test_page_has_a_separate_confirmed_bug_button_and_translations():
 
 
 async def test_only_trusted_and_higher_mark_a_site_bugged(tmp_path, monkeypatch):
-    from wabot.panel import ROLE_TABS, load_users, save_users
+    from wabot.panel_core import ROLE_TABS, load_users, save_users
 
     # A role that sees Live but not every tab, like User with Live added: not Trusted.
     real_roles = Panel.roles

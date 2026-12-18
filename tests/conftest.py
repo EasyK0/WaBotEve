@@ -43,6 +43,6 @@ def quick_scrypt(request, monkeypatch):
     ones unless they are about the settings themselves (marked real_scrypt)."""
     if request.node.get_closest_marker("real_scrypt"):
         return
-    from wabot import panel
+    from wabot import panel_core
 
-    monkeypatch.setattr(panel, "SCRYPT", {"n": 2**10, "r": 8, "p": 1})
+    monkeypatch.setattr(panel_core, "SCRYPT", {"n": 2**10, "r": 8, "p": 1})

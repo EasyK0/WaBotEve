@@ -7,15 +7,11 @@ import zlib
 from panel_accounts import store_at
 from test_panel_audit3_accounts import login, start
 
-from wabot.panel import (
-    CLEARS_PER_MINUTE,
-    MENTION_PUSHES_PER_MINUTE,
-    REACTIONS_PER_MINUTE,
-    _strip_jpeg,
-    load_users,
-    save_users,
-)
+from wabot.panel_core import CLEARS_PER_MINUTE, load_users, save_users
 from wabot.panel_push import REFUSALS_BEFORE_GONE, PushCenter
+from wabot.panel_routes_chat import REACTIONS_PER_MINUTE
+from wabot.panel_routes_media import _strip_jpeg
+from wabot.panel_routes_push import MENTION_PUSHES_PER_MINUTE
 from wabot.panel_store import STORE_NAME, PanelStore
 
 HEADERS = {"X-Wabot-Panel": "1"}

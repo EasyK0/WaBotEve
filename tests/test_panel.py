@@ -1,3 +1,4 @@
+import asyncio
 import json
 
 import pytest
@@ -5,26 +6,19 @@ import pytest_asyncio
 from aiohttp.test_utils import TestClient, TestServer
 from panel_accounts import store_at
 
-from wabot import panel as panel_module
+from wabot import panel_core, panel_routes_auth
 from wabot.desktop_support import json_bytes
-from wabot.panel import (
-    LOCKOUT_SECONDS,
-    LOGIN_FAILURES,
+from wabot.panel import Panel, allowed_address, create_app
+from wabot.panel_core import (
     REMEMBER_SECONDS,
-    SESSION_SECONDS,
-    Panel,
-    allowed_address,
-    apply_admin,
-    apply_server,
     check_password,
-    create_app,
     hash_password,
     load_users,
-    read_log,
     save_password,
     set_user,
-    settings_view,
 )
+from wabot.panel_routes_auth import LOCKOUT_SECONDS, LOGIN_FAILURES, SESSION_SECONDS
+from wabot.panel_routes_bot import apply_admin, apply_server, read_log, settings_view
 from wabot.panel_store import STORE_NAME, PanelStore
 
 GUILD = "111111111111111111"
@@ -199,7 +193,7 @@ async def test_wrong_passwords_lock_the_address_out(client, monkeypatch):
     async def no_wait(_):
         return None
 
-    monkeypatch.setattr(panel_module.asyncio, "sleep", no_wait)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
     for _ in range(LOGIN_FAILURES):
         assert (await login(client, "wrong password!")).status == 401
     locked = await login(client)
@@ -429,9 +423,9 @@ async def test_wrong_passwords_lock_one_account_from_many_addresses(client, monk
     async def no_wait(_):
         return None
 
-    monkeypatch.setattr(panel_module.asyncio, "sleep", no_wait)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
     client.panel.public = True
-    for number in range(panel_module.USER_LOGIN_FAILURES):
+    for number in range(panel_routes_auth.USER_LOGIN_FAILURES):
         headers = {**HEADERS, "X-Forwarded-For": f"203.0.113.{number}"}
         body = {"username": "admin", "password": "wrong password!"}
         assert (await client.post("/api/login", json=body, headers=headers)).status == 401
@@ -451,7 +445,7 @@ async def test_public_mode_accepts_any_address_with_a_secure_cookie(client):
 
 @pytest.mark.real_scrypt
 def test_passwords_use_the_owasp_scrypt_settings():
-    from wabot.panel import SCRYPT, check_password, hash_password, needs_rehash
+    from wabot.panel_core import SCRYPT, check_password, hash_password, needs_rehash
 
     stored = hash_password("long enough password")
     assert stored["scrypt"]["n"] * stored["scrypt"]["p"] >= 2**17 and SCRYPT["r"] == 8
@@ -463,9 +457,9 @@ def test_passwords_use_the_owasp_scrypt_settings():
 
 async def test_an_old_hash_is_replaced_at_the_next_good_login(tmp_path, monkeypatch):
     auth = tmp_path / "auth.json"
-    monkeypatch.setattr(panel_module, "SCRYPT", {"n": 2**8, "r": 8, "p": 1})
+    monkeypatch.setattr(panel_core, "SCRYPT", {"n": 2**8, "r": 8, "p": 1})
     set_user(store_at(auth), "boss", "long enough password", admin=True)
-    monkeypatch.setattr(panel_module, "SCRYPT", {"n": 2**10, "r": 8, "p": 1})
+    monkeypatch.setattr(panel_core, "SCRYPT", {"n": 2**10, "r": 8, "p": 1})
     panel = Panel(
         config_path=tmp_path / "config.json",
         log_path=tmp_path / "wabot.log",
