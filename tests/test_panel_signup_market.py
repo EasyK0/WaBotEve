@@ -9,7 +9,8 @@ from wabot.desktop_support import json_bytes
 from wabot.item_catalog import CatalogItem, ItemCatalog
 from wabot.market_config import MarketSettings
 from wabot.market_esi import FetchedOrders, HistoryDay
-from wabot.panel import Panel, create_app, load_users, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import load_users, set_user
 from wabot.panel_market import MarketWatch
 
 HEADERS = {"X-Wabot-Panel": "1"}

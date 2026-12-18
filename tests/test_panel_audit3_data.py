@@ -13,10 +13,10 @@ from test_panel_audit3_accounts import login, start
 
 from wabot import panel_bridge
 from wabot.market_config import MarketSettings
-from wabot.panel import parse_amount
 from wabot.panel_bridge import PanelBridge
 from wabot.panel_link import HEARTBEAT_FILE
 from wabot.panel_market import MarketWatch
+from wabot.panel_routes_stats import parse_amount
 
 HEADERS = {"X-Wabot-Panel": "1"}
 SAMPLES = [

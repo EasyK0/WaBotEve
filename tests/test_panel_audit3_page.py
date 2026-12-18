@@ -11,7 +11,9 @@ from page_source import page_script
 from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, page_build, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import set_user
+from wabot.panel_routes_page import page_build
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "wabot"
 STATIC = SRC / "panel_static"
@@ -67,6 +69,7 @@ def _server_messages() -> set[str]:
     found = set()
     # servers.py: the panel answers its ValueErrors (apply_server) with error(str(exc)).
     names = ("panel.py", "panel_push.py", "panel_market.py", "panel_link.py", "panel_map.py", "servers.py")
+    names += ("panel_core.py", *sorted(p.name for p in SRC.glob("panel_routes_*.py")))
     for name in names:
         for node in ast.walk(ast.parse((SRC / name).read_text(encoding="utf-8"))):
             if not isinstance(node, ast.Call) or not node.args:

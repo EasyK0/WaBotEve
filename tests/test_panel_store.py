@@ -11,7 +11,8 @@ import pytest
 from wabot import panel as panel_module
 from wabot.desktop_support import json_bytes
 from wabot.market_config import MarketSettings
-from wabot.panel import Panel, check_password, hash_password, load_users, save_users, set_user
+from wabot.panel import Panel
+from wabot.panel_core import check_password, hash_password, load_users, save_users, set_user
 from wabot.panel_market import MarketWatch
 from wabot.panel_ops import Ops
 from wabot.panel_store import STORE_NAME, PanelStore

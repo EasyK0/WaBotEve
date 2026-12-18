@@ -12,7 +12,8 @@ from panel_accounts import store_at
 from wabot.desktop_support import json_bytes
 from wabot.item_catalog import CatalogItem, ItemCatalog
 from wabot.market_config import MarketSettings
-from wabot.panel import Panel, create_app, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import set_user
 from wabot.panel_market import MarketWatch
 from wabot.panel_names import NameCache, NamesNotFound
 from wabot.panel_push import PushCenter, b64url, http_post, keys_ok

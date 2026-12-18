@@ -3,7 +3,8 @@ from panel_accounts import store_at
 
 from wabot import __version__
 from wabot.desktop_support import json_bytes
-from wabot.panel import DEFAULT_TABS, ROLE_TABS, Panel, create_app, load_users, save_users, set_user
+from wabot.panel import DEFAULT_TABS, Panel, create_app
+from wabot.panel_core import ROLE_TABS, load_users, save_users, set_user
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"

@@ -11,9 +11,10 @@ from panel_accounts import store_at
 from test_panel_chat import GPS, PNG
 from test_panel_link import GUILD, HEADERS, login
 
-from wabot import panel_chat, panel_link
+from wabot import panel_chat, panel_link, panel_routes_media
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, load_users, save_users, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import load_users, save_users, set_user
 from wabot.servers import SiteBoardSettings
 
 CHAT = "444444444444444444"
@@ -646,7 +647,6 @@ async def test_bot_passes_reactions(tmp_path):
 
 
 async def test_the_gif_picker_searches_sends_and_keeps_favourites(tmp_path, monkeypatch):
-    from wabot import panel as panel_module
 
     base = "https://static2.klipy.com/ii/abc/57/3e/"
     row = {
@@ -659,7 +659,7 @@ async def test_the_gif_picker_searches_sends_and_keeps_favourites(tmp_path, monk
     advert = {"type": "ad", "file": {"md": {"gif": {"url": "https://evil.example/x.gif"}}}}
     answer = {"result": True, "data": {"data": [row, advert, "junk"], "has_next": True}}
     asked = AsyncMock(return_value=answer)
-    monkeypatch.setattr(panel_module, "klipy_search", asked)
+    monkeypatch.setattr(panel_routes_media, "klipy_search", asked)
     monkeypatch.setattr(panel_chat, "fetch_gif", AsyncMock(return_value=GIF))
     client, panel, folder = await chat_client(tmp_path)
     panel.options_path = tmp_path / "options.json"

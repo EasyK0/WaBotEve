@@ -1,13 +1,15 @@
 """Fix plan 2026-12-01, package 1: removed accounts, broken sign-ups, View as."""
 
+import asyncio
 import json
 
 from aiohttp.test_utils import TestClient, TestServer
 from panel_accounts import store_at
 
-from wabot import panel as panel_module
+from wabot import panel_core, panel_routes_chat, panel_routes_page, panel_routes_users
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, load_users, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import load_users, set_user
 from wabot.panel_link import CODES_FILE, LINKS_FILE
 
 HEADERS = {"X-Wabot-Panel": "1"}
@@ -18,7 +20,7 @@ async def start(tmp_path, monkeypatch):
     async def no_wait(_):
         return None
 
-    monkeypatch.setattr(panel_module.asyncio, "sleep", no_wait)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
     set_user(store_at(tmp_path / "auth.json"), "boss", PASSWORD, admin=True)
     set_user(store_at(tmp_path / "auth.json"), "bob", PASSWORD, admin=False)
@@ -85,7 +87,7 @@ async def test_a_removed_account_leaves_nothing_to_a_new_one(tmp_path, monkeypat
         # After 30 days the login is free again for sign-ups.
         await login(client, "boss")
         await client.delete("/api/users/bob", headers=HEADERS)
-        client.clock[0] += panel_module.RETIRED_NAME_SECONDS + 1
+        client.clock[0] += panel_routes_users.RETIRED_NAME_SECONDS + 1
         client.session.cookie_jar.clear()
         assert (await client.post("/api/register", json=body, headers=HEADERS)).status == 200
     finally:
@@ -161,7 +163,7 @@ async def test_quick_answers_under_a_ping(tmp_path, monkeypatch):
     try:
         users = load_users(store_at(tmp_path / "auth.json"))
         users["bob"]["role"] = "trusted"
-        panel_module.save_users(store_at(tmp_path / "auth.json"), users)
+        panel_core.save_users(store_at(tmp_path / "auth.json"), users)
         await login(client, "boss")
         ping = {"ping": {"kind": "hostiles", "system": "Kino", "count": 3}}
         data = await (await client.post("/api/map-chat", json=ping, headers=HEADERS)).json()
@@ -212,7 +214,7 @@ async def test_open_pages_learn_about_an_update(tmp_path, monkeypatch):
     try:
         await login(client, "bob")
         status = await (await client.get("/api/status")).json()
-        assert len(status["page"]) == 12 and status["page"] == panel_module.page_build()
+        assert len(status["page"]) == 12 and status["page"] == panel_routes_page.page_build()
     finally:
         await client.close()
 
@@ -226,7 +228,7 @@ async def test_chat_limits_and_mute_cover_every_action(tmp_path, monkeypatch):
     try:
         users = load_users(store_at(tmp_path / "auth.json"))
         users["bob"]["role"] = "trusted"
-        panel_module.save_users(store_at(tmp_path / "auth.json"), users)
+        panel_core.save_users(store_at(tmp_path / "auth.json"), users)
         center = client.panel.push_center()
         monkeypatch.setattr(type(center), "enabled", property(lambda self: True))
         monkeypatch.setattr(type(center), "subscribed", lambda self: {"boss", "bob"})
@@ -243,7 +245,7 @@ async def test_chat_limits_and_mute_cover_every_action(tmp_path, monkeypatch):
             f"/api/map-chat/{ping_id}/answer", json={"answer": a}, headers=HEADERS
         )
         statuses = [(await answer(a)).status for a in ["omw", "checking"] * 8]
-        assert statuses.count(200) == panel_module.ANSWERS_PER_MINUTE and 429 in statuses
+        assert statuses.count(200) == panel_routes_chat.ANSWERS_PER_MINUTE and 429 in statuses
         assert len([i for i in sent if i.get("answer")]) == 1  # one a minute per answerer
         bad = await client.post(f"/api/map-chat/{ping_id}/answer", data="[]", headers=HEADERS)
         assert bad.status == 400
@@ -255,7 +257,7 @@ async def test_chat_limits_and_mute_cover_every_action(tmp_path, monkeypatch):
             b"\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82"
         )
         codes = []
-        for _ in range(panel_module.CHAT_PER_MINUTE + 2):
+        for _ in range(panel_routes_chat.CHAT_PER_MINUTE + 2):
             response = await client.post("/api/chat/image", data=png, headers=HEADERS)
             codes.append(response.status)
         assert 429 in codes

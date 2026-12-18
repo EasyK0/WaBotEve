@@ -5,7 +5,8 @@ from aiohttp.test_utils import TestClient, TestServer
 from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import set_user
 from wabot.roster_watch import REVIEW_FILE, SCORING, WATCH_FILE, RosterWatch, summary
 
 NOW = int(datetime(2026, 11, 11, 12, 0, tzinfo=UTC).timestamp())
