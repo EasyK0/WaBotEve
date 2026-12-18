@@ -1,5 +1,5 @@
 """Audit 3, package 13: what the page loads (translations with the build, every server
-message translated) and the phone map limits in app.js."""
+message translated) and the phone map limits in the page script."""
 
 import ast
 import json
@@ -7,9 +7,13 @@ import re
 from pathlib import Path
 
 from aiohttp.test_utils import TestClient, TestServer
+from page_source import page_script
+from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, page_build, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import set_user
+from wabot.panel_routes_page import page_build
 
 SRC = Path(__file__).resolve().parents[1] / "src" / "wabot"
 STATIC = SRC / "panel_static"
@@ -19,7 +23,7 @@ NOT_FOR_PEOPLE = {"not an object", "Missing panel header.", "Invalid panel accou
 
 async def start(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
     panel = Panel(
         config_path=tmp_path / "config.json",
         log_path=tmp_path / "wabot.log",
@@ -35,7 +39,7 @@ async def start(tmp_path):
 async def test_translations_carry_the_page_build(tmp_path):
     client = await start(tmp_path)
     try:
-        script = await (await client.get("/app.js")).text()
+        script = await (await client.get("/core/i18n.js")).text()
         assert "__PAGE_BUILD__" not in script
         assert f"const I18N_BUILD = '{page_build()}'" in script
         fresh = await client.get(f"/i18n/ru.json?v={page_build()}")
@@ -65,6 +69,7 @@ def _server_messages() -> set[str]:
     found = set()
     # servers.py: the panel answers its ValueErrors (apply_server) with error(str(exc)).
     names = ("panel.py", "panel_push.py", "panel_market.py", "panel_link.py", "panel_map.py", "servers.py")
+    names += ("panel_core.py", *sorted(p.name for p in SRC.glob("panel_routes_*.py")))
     for name in names:
         for node in ast.walk(ast.parse((SRC / name).read_text(encoding="utf-8"))):
             if not isinstance(node, ast.Call) or not node.args:
@@ -102,6 +107,6 @@ def test_every_server_message_has_a_translation():
 
 
 def test_the_map_zooms_out_far_enough_for_a_small_phone():
-    script = (STATIC / "app.js").read_text(encoding="utf-8")
+    script = page_script()
     assert "MAP_MIN_K = 0.1" in script
     assert "Math.max(0.2, " not in script  # every zoom path uses the same limit

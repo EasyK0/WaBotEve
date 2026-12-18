@@ -1,0 +1,358 @@
+/* Kills on the Pochven map (1.29.0): marks on the systems, the Kills menu, the card in the */
+/* System window and the kill card in the map chat. */
+
+@layer tabs {
+  /* Kills on the map */
+
+  .mkmenu {
+    left: 0;
+    right: auto;
+    min-width: 300px;
+  }
+
+  .mkmenu .mkh {
+    font-size: 11px;
+    color: var(--muted);
+    margin: 6px 8px 2px;
+  }
+
+  .mkmenu .mkrow {
+    display: flex;
+    gap: 6px;
+    padding: 4px 8px;
+  }
+
+  .mkmenu .mkrow button {
+    flex: 1;
+    justify-content: center;
+    border: 1px solid var(--line2);
+    border-radius: 10px;
+    padding: 5px 6px;
+    font-size: 12px;
+  }
+
+  .mkmenu .mkrow button.on {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  .mkmenu .mknote {
+    font-size: 11.5px;
+    color: var(--muted);
+    margin: 4px 8px;
+    line-height: 1.4;
+  }
+
+  .mkc {
+    margin: 14px 0 0;
+    border: 1px solid var(--line2);
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--card2);
+  }
+
+  .mkc.gang {
+    border-color: color-mix(in srgb, var(--amber) 55%, transparent);
+  }
+
+  .mkc .mkhd {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 12px;
+    background: linear-gradient(90deg, color-mix(in srgb, var(--k) 18%, transparent), transparent);
+    border-left: 3px solid var(--k);
+  }
+
+  .mkc .mkhd .t {
+    font-weight: 700;
+    color: var(--k);
+    font-size: 13px;
+  }
+
+  .mkc .mkhd .ago {
+    color: var(--muted);
+    font-size: 12px;
+  }
+
+  .mkc .mkhd .sh {
+    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    border: 1px solid var(--line2);
+    background: var(--card);
+    color: var(--text);
+    border-radius: 10px;
+    padding: 5px 10px;
+    font: inherit;
+    font-size: 12.5px;
+    cursor: pointer;
+  }
+
+  .mkc .mkhd .sh:hover,
+  .mkc .mkhd .sh.on {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  .mkc .mkk {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    border-top: 1px solid var(--row);
+    border-bottom: 1px solid var(--row);
+  }
+
+  .mkc .mkk div {
+    padding: 8px 10px;
+    border-left: 1px solid var(--row);
+    min-width: 0;
+  }
+
+  .mkc .mkk div:first-child {
+    border-left: 0;
+  }
+
+  .mkc .mkk b {
+    display: block;
+    font-size: 17px;
+    line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  .mkc .mkk span {
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+
+  .mkc .mktl {
+    position: relative;
+    height: 34px;
+    margin: 12px 18px 2px;
+  }
+
+  .mkc .mktl:before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 14px;
+    height: 2px;
+    background: var(--line2);
+    border-radius: 2px;
+  }
+
+  .mkc .mktl i {
+    position: absolute;
+    top: 14px;
+    width: 10px;
+    height: 10px;
+    margin: -4px 0 0 -5px;
+    border-radius: 50%;
+    background: var(--danger);
+    box-shadow: 0 0 0 3px var(--card2);
+  }
+
+  .mkc .mktl i.mkbig {
+    width: 14px;
+    height: 14px;
+    margin: -6px 0 0 -7px;
+    background: var(--amber);
+  }
+
+  .mkc .mktl em {
+    position: absolute;
+    top: 22px;
+    font-style: normal;
+    font-size: 10.5px;
+    color: var(--dim);
+  }
+
+  .mkc .mktl em.l {
+    left: 0;
+  }
+
+  .mkc .mktl em.r {
+    right: 0;
+  }
+
+  .mkc .mks {
+    padding: 8px 12px 10px;
+    border-top: 1px solid var(--row);
+  }
+
+  .mkc .mks.mkrows {
+    padding-bottom: 0;
+  }
+
+  .mkc .mks > p {
+    margin: 0 0 6px;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+
+  .mkc .mkbar {
+    display: grid;
+    grid-template-columns: 86px 1fr 22px;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    margin: 3px 0;
+  }
+
+  .mkc .mkbar .n {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mkc .mkbar .b {
+    height: 8px;
+    border-radius: 5px;
+    background: var(--row);
+    overflow: hidden;
+  }
+
+  .mkc .mkbar .b i {
+    display: block;
+    height: 100%;
+    border-radius: 5px;
+    background: linear-gradient(90deg, var(--amber), color-mix(in srgb, var(--amber) 55%, var(--danger)));
+  }
+
+  .mkc .mkbar .c {
+    text-align: right;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mkc .mkwho {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+
+  .mkc .mkwho span {
+    font-size: 12px;
+    border: 1px solid var(--line2);
+    border-radius: 999px;
+    padding: 2px 9px;
+  }
+
+  .mkc .mkwho span b {
+    color: var(--amber);
+    margin-left: 4px;
+  }
+
+  .mkc .mkrow {
+    display: grid;
+    grid-template-columns: 3px 1fr auto 12px;
+    gap: 0 10px;
+    align-items: center;
+    padding: 7px 12px;
+    border-top: 1px solid var(--row);
+    cursor: pointer;
+    font-size: 13px;
+  }
+
+  .mkc .mkrow:hover,
+  .mkc .mkrow:focus-visible {
+    background: var(--raised);
+    outline: none;
+  }
+
+  .mkc .mkrow .s {
+    align-self: stretch;
+    border-radius: 2px;
+    background: var(--danger);
+  }
+
+  .mkc .mkrow b {
+    color: var(--danger);
+  }
+
+  .mkc .mkrow.mktop .s {
+    background: var(--amber);
+  }
+
+  .mkc .mkrow.mktop b {
+    color: var(--amber);
+  }
+
+  .mkc .mkrow .g {
+    font-size: 11.5px;
+    color: var(--muted);
+  }
+
+  .mkc .mkrow .r {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .mkc .mkrow .ch {
+    color: var(--dim);
+  }
+
+  .mkc .mkft {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    border-top: 1px solid var(--row);
+    font-size: 12.5px;
+    color: var(--muted);
+  }
+
+  .mkc .mkft button {
+    background: none;
+    border: 0;
+    border-bottom: 1px dotted var(--line2);
+    color: var(--text);
+    font: inherit;
+    padding: 0;
+    cursor: pointer;
+  }
+
+  .mkc .mkft button:hover {
+    color: var(--amber);
+  }
+
+  .mkc .mkshare {
+    padding: 10px 12px;
+    border-top: 1px solid var(--row);
+    background: color-mix(in srgb, var(--amber) 7%, transparent);
+  }
+
+  .mkc .mkshare > p {
+    margin: 0 0 6px;
+    font-size: 10.5px;
+    color: var(--muted);
+  }
+
+  .mkc .mkpv {
+    font-size: 13px;
+    border-left: 3px solid var(--amber);
+    padding: 6px 9px;
+    background: var(--card);
+    border-radius: 8px;
+    line-height: 1.45;
+  }
+
+  .mkc .mkpv b {
+    color: var(--amber);
+  }
+
+  .mkc .mkshare input {
+    width: 100%;
+    margin: 8px 0;
+    font-size: 13px;
+    padding: 7px 9px;
+    box-sizing: border-box;
+  }
+
+  .mkc .mkshare .row {
+    display: flex;
+    gap: 6px;
+  }
+}

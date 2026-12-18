@@ -10,6 +10,7 @@ from unittest.mock import AsyncMock, Mock
 import discord
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 from test_audit6_frontend import SCRIPT, _function, _translate, needs_node
 from test_roster_watch import (
     CORP_ONE,
@@ -24,7 +25,8 @@ from test_roster_watch import (
 )
 
 from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import set_user
 from wabot.roster_watch import new_pack
 
 PASSWORD = "long enough password"
@@ -43,8 +45,8 @@ def crew_kills(world, first=200, count=6, ship=17918):
 
 async def panel_client(tmp_path, folder, clock):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", PASSWORD, admin=True)
-    set_user(tmp_path / "auth.json", "viewer", PASSWORD, admin=False)
+    set_user(store_at(tmp_path / "auth.json"), "boss", PASSWORD, admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "viewer", PASSWORD, admin=False)
     panel = Panel(
         config_path=tmp_path / "config.json",
         log_path=tmp_path / "wabot.log",

@@ -10,10 +10,13 @@ from aiohttp.test_utils import TestClient, TestServer
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
+from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
-from wabot.panel import PUSH_QUIET_SECONDS, Panel, create_app, load_users, save_users, set_user
-from wabot.panel_push import PUSH_FILE, VAPID_FILE, PushCenter, endpoint_ok
+from wabot.panel import Panel, create_app
+from wabot.panel_core import PUSH_QUIET_SECONDS, load_users, save_users, set_user
+from wabot.panel_push import VAPID_FILE, PushCenter, endpoint_ok
+from wabot.panel_store import STORE_NAME, PanelStore
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"
@@ -28,12 +31,12 @@ def unb64(text):
 async def start(tmp_path, clock, sent, status=201):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
     auth = tmp_path / "auth.json"
-    set_user(auth, "boss", PASSWORD, admin=True)
+    set_user(store_at(auth), "boss", PASSWORD, admin=True)
     for name in ("pilot", "other"):
-        set_user(auth, name, PASSWORD, admin=False)
-    users = load_users(auth)
+        set_user(store_at(auth), name, PASSWORD, admin=False)
+    users = load_users(store_at(auth))
     users["other"]["role"] = "user"  # the map but not the map chat
-    save_users(auth, users)
+    save_users(store_at(auth), users)
     (tmp_path / "panel").mkdir()
 
     async def post(endpoint, headers, body=b""):
@@ -193,7 +196,7 @@ async def test_mentions_and_fight_pings_wake_the_browsers(tmp_path):
         # Logging out of one browser takes it off the list.
         await login(client, "pilot")
         await client.post("/api/push/remove", json={"endpoint": PC}, headers=HEADERS)
-        saved = json.loads((tmp_path / "panel" / PUSH_FILE).read_text())
+        saved = PanelStore(tmp_path / "panel" / STORE_NAME).document("push")
         assert [s["endpoint"] for s in saved["users"]["pilot"]] == [PHONE]
     finally:
         await client.close()
@@ -209,14 +212,14 @@ async def test_dead_subscriptions_rename_and_removal(tmp_path):
         await client.post("/api/chat", json={"text": "@pilot"}, headers=HEADERS)
         await sent_out(client)
         assert len(sent) == 1
-        assert "pilot" not in json.loads((tmp_path / "panel" / PUSH_FILE).read_text())["users"]
+        assert "pilot" not in PanelStore(tmp_path / "panel" / STORE_NAME).document("push")["users"]
 
         # The same browser logs in as another account: it moves there.
         await login(client, "pilot")
         await client.post("/api/push", json={"endpoint": PHONE}, headers=HEADERS)
         await login(client, "boss")
         await client.post("/api/push", json={"endpoint": PHONE}, headers=HEADERS)
-        users = json.loads((tmp_path / "panel" / PUSH_FILE).read_text())["users"]
+        users = PanelStore(tmp_path / "panel" / STORE_NAME).document("push")["users"]
         assert list(users) == ["boss"]
 
         # Preview of another role cannot sign up a browser.

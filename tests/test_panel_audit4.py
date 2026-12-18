@@ -5,6 +5,7 @@ import base64
 import contextlib
 import re
 
+from panel_accounts import store_at
 from test_panel_audit3_accounts import PASSWORD, login, start
 from test_panel_link import GUILD, make_bridge, write_code
 from test_panel_push import PHONE
@@ -12,16 +13,9 @@ from test_panel_push import login as push_login
 from test_panel_push import start as push_start
 
 from wabot import panel_bridge, panel_link
-from wabot.panel import (
-    ADMIN_PATHS,
-    TAB_PATHS,
-    TAKEN_NAMES_PER_ADDRESS,
-    Panel,
-    create_app,
-    load_users,
-    save_users,
-    set_user,
-)
+from wabot.panel import ADMIN_PATHS, TAB_PATHS, Panel, create_app
+from wabot.panel_core import load_users, save_users, set_user
+from wabot.panel_routes_auth import TAKEN_NAMES_PER_ADDRESS
 
 HEADERS = {"X-Wabot-Panel": "1"}
 
@@ -36,19 +30,19 @@ def b64(data: bytes) -> str:
 async def test_a_moderator_cannot_make_or_remove_moderators(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     try:
-        set_user(client.auth, "mod2", PASSWORD, admin=False)
-        set_user(client.auth, "newbie", PASSWORD, admin=False)
-        users = load_users(client.auth)
+        set_user(store_at(client.auth), "mod2", PASSWORD, admin=False)
+        set_user(store_at(client.auth), "newbie", PASSWORD, admin=False)
+        users = load_users(store_at(client.auth))
         users["mod2"]["role"] = "editor"
         users["newbie"]["pending"] = True
-        save_users(client.auth, users)
+        save_users(store_at(client.auth), users)
         assert (await login(client, "mod")).status == 200
 
         # The way round PUT /api/roles: give a pending account the editor role, approve it,
         # and let that new moderator remove the others.
         give = await client.put("/api/users/newbie/role", json={"role": "editor"}, headers=HEADERS)
         assert give.status == 403
-        assert "role" not in load_users(client.auth)["newbie"]
+        assert "role" not in load_users(store_at(client.auth))["newbie"]
         assert (await client.post("/api/users/newbie/approve", headers=HEADERS)).status == 200
         for call in (
             client.delete("/api/users/mod2", headers=HEADERS),
@@ -60,7 +54,7 @@ async def test_a_moderator_cannot_make_or_remove_moderators(tmp_path, monkeypatc
             response = await call
             assert response.status == 403, response.status
             assert "Moderator right" in (await response.json())["error"]
-        users = load_users(client.auth)
+        users = load_users(store_at(client.auth))
         assert users["mod2"]["role"] == "editor" and "lang" not in users["mod2"]
         # Other accounts stay theirs to manage.
         ok = await client.put("/api/users/bob/role", json={"role": "user+"}, headers=HEADERS)
@@ -73,7 +67,7 @@ async def test_a_moderator_cannot_make_or_remove_moderators(tmp_path, monkeypatc
         )
         assert response.status == 200
         assert (await client.delete("/api/users/mod2", headers=HEADERS)).status == 200
-        assert "mod2" not in load_users(client.auth)
+        assert "mod2" not in load_users(store_at(client.auth))
     finally:
         await client.close()
 

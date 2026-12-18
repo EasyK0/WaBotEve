@@ -161,6 +161,59 @@ def drop_event(path: Path) -> None:
     path.with_suffix(".img").unlink(missing_ok=True)
 
 
+KILL_COLOUR = 0xF2A93B  # the panel's amber
+
+
+def short_isk(value) -> str:
+    value = float(value or 0)
+    for size, unit in ((1e9, "B"), (1e6, "M"), (1e3, "K")):
+        if value >= size:
+            return f"{value / size:.2f}".rstrip("0").rstrip(".") + unit
+    return f"{value:.0f}"
+
+
+def kill_embed(card: dict, map_url: str | None, now: float) -> discord.Embed:
+    """A kill card shared in the map chat (1.29.0), as it shows on Discord."""
+    ago = max(0, int((now - card["last"]) // 60))
+    fight = max(1, round((card["last"] - card["first"]) / 60))
+    line = (
+        f"{card['kills']} kill{'s' if card['kills'] != 1 else ''} · ~{card['pilots']} pilots · "
+        f"**{short_isk(card['value'])} ISK** lost · last kill "
+        + (f"{ago} min ago" if ago else "now")
+        + (f" · fight {fight} min" if card["kills"] > 1 else "")
+    )
+    embed = discord.Embed(
+        title=f"{'⚔️ GANG' if card.get('gang') else '☠️ KILLS'} · {card['system'].upper()}",
+        description=line,
+        colour=KILL_COLOUR,
+    )
+    if card["ships"]:
+        embed.add_field(
+            name="What they fly", value="\n".join(f"{n}× {s}" for s, n in card["ships"][:5])
+        )
+    if card["groups"]:
+        embed.add_field(name="Who", value="\n".join(f"{g} ({n})" for g, n in card["groups"]))
+    top = card.get("top") or {}
+    if top.get("ship"):
+        embed.add_field(
+            name="Biggest kill",
+            value=f"{top['ship']} · {top.get('victim') or '?'}\n"
+            f"{short_isk(top.get('value'))} · {top.get('group') or ''}".strip(" ·"),
+        )
+    links = []
+    if map_url:
+        links.append(f"[Show on the map]({map_url})")
+    if type(card.get("system_id")) is int:
+        hour = time.strftime("%Y%m%d%H00", time.gmtime(card["last"]))
+        links.append(
+            f"[Battle on zKillboard](https://zkillboard.com/related/{card['system_id']}/{hour}/)"
+        )
+    if links:
+        embed.add_field(name="\u200b", value=" · ".join(links), inline=False)
+    embed.set_footer(text="WaBotEve · from zKillboard")
+    return embed
+
+
 def webhook_name(name: str) -> str:
     """Discord refuses webhook names with "discord" or "clyde" in them. No "(web)" tag:
     Dawid wants the plain name for everyone (1.17.6, confirmed again 2026-12-16)."""
@@ -542,7 +595,12 @@ class DiscordChat:
                 if image.is_file():
                     kwargs["file"] = discord.File(image)
             text = self.content(event)
-            if not text and "file" not in kwargs:
+            if isinstance(event.get("kill"), dict) and room == "map":
+                try:
+                    kwargs["embed"] = kill_embed(event["kill"], event.get("map_url"), self.clock())
+                except (KeyError, TypeError, ValueError):
+                    pass  # an odd card goes as its text only
+            if not text and "file" not in kwargs and "embed" not in kwargs:
                 return
             message = await hook.send(
                 text,

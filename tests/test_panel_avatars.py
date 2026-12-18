@@ -6,20 +6,14 @@ import zlib
 from types import SimpleNamespace
 
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
-from wabot.panel import (
-    AUTO_AVATARS,
-    Panel,
-    auto_avatar_number,
-    create_app,
-    image_size,
-    load_users,
-    save_users,
-    set_user,
-)
+from wabot.panel import Panel, create_app
 from wabot.panel_bridge import PanelBridge
+from wabot.panel_core import AUTO_AVATARS, auto_avatar_number, load_users, save_users, set_user
 from wabot.panel_link import DISCORD_AVATARS_DIR, LINKS_FILE
+from wabot.panel_routes_media import image_size
 
 HEADERS = {"X-Wabot-Panel": "1"}
 UPLOAD = {**HEADERS, "Content-Type": "application/octet-stream"}
@@ -45,13 +39,13 @@ def png(width=256, height=256, extra=b"") -> bytes:
 async def start(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
     auth = tmp_path / "auth.json"
-    set_user(auth, "boss", PASSWORD, admin=True)
+    set_user(store_at(auth), "boss", PASSWORD, admin=True)
     for name in ("mod", "pilot", "other"):
-        set_user(auth, name, PASSWORD, admin=False)
-    users = load_users(auth)
+        set_user(store_at(auth), name, PASSWORD, admin=False)
+    users = load_users(store_at(auth))
     users["mod"]["role"] = "editor"
     users["other"]["role"] = "user"
-    save_users(auth, users)
+    save_users(store_at(auth), users)
     (tmp_path / "panel").mkdir()
     panel = Panel(
         config_path=tmp_path / "config.json",

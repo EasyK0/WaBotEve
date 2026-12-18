@@ -1,0 +1,692 @@
+/* 7.62 list: the pilots table, packs, the forum post view and the daily check. */
+
+@layer tabs {
+  /* 7.62 list */
+
+  .plist th {
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .plist th.on {
+    color: var(--text);
+  }
+
+  .plist td {
+    font-size: 13px;
+    overflow-wrap: break-word;
+  }
+
+  .plist .who2 {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .plist img {
+    display: block;
+    border: 1px solid var(--line);
+  }
+
+  .plist a {
+    color: inherit;
+  }
+
+  .lgrid {
+    display: grid;
+    grid-template-columns: 270px minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+
+  .lside {
+    position: sticky;
+    top: 12px;
+    max-height: calc(100vh - 24px);
+    overflow: auto;
+  }
+
+  .plinks {
+    display: flex;
+    flex-direction: column;
+    margin-top: 10px;
+  }
+
+  .plinks button {
+    display: flex;
+    justify-content: space-between;
+    gap: 8px;
+    text-align: left;
+    background: none;
+    border: 0;
+    border-left: 2px solid transparent;
+    color: var(--muted);
+    padding: 7px 8px;
+    font: inherit;
+    font-size: 13px;
+    cursor: pointer;
+    border-radius: 0 12px 12px 0;
+  }
+
+  .plinks button:hover {
+    color: var(--text);
+    background: var(--accent-subtle);
+  }
+
+  .plinks button.active {
+    color: var(--text);
+    border-left-color: var(--accent);
+    background: var(--accent-hover);
+  }
+
+  .plinks .cnt {
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .plinks .sep {
+    border-top: 1px solid var(--row);
+    margin: 6px 0;
+  }
+
+  .pv h3 {
+    font-size: 22px;
+    margin: 0 0 8px;
+  }
+
+  .pv h4 {
+    font-size: 15px;
+    margin: 22px 0 6px;
+    padding-top: 14px;
+    border-top: 1px solid var(--row);
+    color: var(--amber);
+  }
+
+  .pv p {
+    margin: 4px 0;
+    line-height: 1.5;
+  }
+
+  .pv .li {
+    display: flex;
+    gap: 8px;
+    margin: 5px 0;
+    line-height: 1.5;
+  }
+
+  .pv .li:before {
+    content: "•";
+    color: var(--dim);
+  }
+
+  .pv .gap {
+    height: 8px;
+  }
+
+  .pv a {
+    color: inherit;
+  }
+
+  .pv .mention {
+    color: var(--discord);
+    cursor: pointer;
+    background: var(--discord-soft);
+    padding: 0 3px;
+  }
+
+  .pv .names {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+    margin: 4px 0 2px;
+  }
+
+  .pv .pilot {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    border: 1px solid var(--row);
+    padding: 2px 6px 2px 2px;
+    font-size: 12px;
+    text-decoration: none;
+    border-radius: 99px;
+  }
+
+  .pv .pilot img {
+    display: block;
+    border-radius: 50%;
+  }
+
+  .pv .pilot.hit {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  .pv .pilot.drag {
+    cursor: grab;
+  }
+
+  .pv .pilot.site {
+    border-style: dashed;
+    border-color: var(--line2);
+  }
+
+  .pv .packbox {
+    border: 1px dashed transparent;
+    margin: 0 -8px;
+    padding: 0 8px 6px;
+  }
+
+  #postView.dragging .packbox {
+    border-color: var(--line2);
+  }
+
+  #postView.dragging .packbox.over {
+    border-color: var(--amber);
+    background: var(--amber-faint);
+  }
+
+  .plist .own {
+    cursor: pointer;
+    text-decoration: underline dotted;
+  }
+
+  .oban {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding: 18px 20px;
+    margin-bottom: 16px;
+    border: 1px solid var(--line2);
+    position: relative;
+    clip-path: none;
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+    background: var(--card);
+  }
+
+  .oban:before {
+    content: "";
+    position: absolute;
+    inset: 0 0 auto 0;
+    height: 2px;
+    background: var(--ok);
+  }
+
+  .oban.st-inactive:before {
+    background: var(--muted);
+  }
+
+  .oban.st-banned:before {
+    background: var(--accent);
+  }
+
+  .oban h2 {
+    margin: 0 0 4px;
+    font-size: 22px;
+    color: var(--text);
+    overflow-wrap: anywhere;
+  }
+
+  .okpi {
+    display: flex;
+    gap: 22px;
+  }
+
+  .okpi div {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .okpi b {
+    color: var(--amber);
+    white-space: nowrap;
+    font: 700 20px "Segoe UI", system-ui, sans-serif;
+  }
+
+  .okpi b.ok {
+    color: var(--ok);
+  }
+
+  .okpi span {
+    font-size: 10px;
+    color: var(--muted);
+  }
+
+  .ppack {
+    margin: 0 -8px 16px;
+  }
+
+  .phead {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin: 4px 0 6px;
+  }
+
+  .phead b {
+    font-size: 14px;
+  }
+
+  .shiptag {
+    font-size: 10px;
+    background: var(--accent-strong);
+    color: var(--on-accent);
+    padding: 2px 9px;
+    white-space: nowrap;
+    clip-path: none;
+    border-radius: 99px;
+  }
+
+  .ptab {
+    table-layout: fixed;
+  }
+
+  .ptab th:nth-child(1) {
+    width: 34%;
+  }
+
+  .ptab th:nth-child(2) {
+    width: 26%;
+  }
+
+  .ptab th:nth-child(3) {
+    width: 14%;
+  }
+
+  .ptab th:nth-child(4) {
+    width: 10%;
+  }
+
+  .ptab th:nth-child(5) {
+    width: 16%;
+  }
+
+  .ptab .mono {
+    font-family: ui-monospace, Consolas, monospace;
+  }
+
+  .ptab tr.hit td {
+    background: var(--amber-soft);
+  }
+
+  .ptab tr.drag {
+    cursor: grab;
+  }
+
+  .ptab .tag {
+    margin-left: 2px;
+  }
+
+  .fpost {
+    border-top: 1px solid var(--line2);
+    margin-top: 8px;
+    padding-top: 10px;
+  }
+
+  .fpost summary {
+    cursor: pointer;
+    font-size: 11px;
+    color: var(--muted);
+    padding: 4px 0;
+  }
+
+  .fpost summary:hover {
+    color: var(--text);
+  }
+
+  .plist {
+    width: 100%;
+  }
+
+  .plist .nw {
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+
+  .plist .sub {
+    color: var(--muted);
+    font-size: 11px;
+  }
+
+  .plist .pick {
+    width: 100%;
+    min-width: 140px;
+    max-width: 340px;
+  }
+
+  .plist .newpack {
+    display: flex;
+    gap: 6px;
+    margin-top: 6px;
+    flex-wrap: wrap;
+  }
+
+  .plist .newpack input {
+    min-width: 110px;
+    flex: 1;
+  }
+
+  .npack {
+    border: 1px solid var(--line);
+    padding: 10px;
+    margin: 10px 0;
+    border-radius: 12px;
+  }
+
+  .npack .row input {
+    min-width: 140px;
+  }
+
+  .pv .packbox .rm {
+    margin-left: 8px;
+    font-size: 12px;
+    padding: 2px 8px;
+  }
+
+  .plist .btn:disabled {
+    background: var(--row);
+    color: var(--muted);
+    border-color: var(--line);
+    cursor: not-allowed;
+  }
+
+  .plist .sub.bad {
+    color: var(--danger);
+  }
+
+  .plist .left {
+    font-size: 11px;
+    margin-left: 4px;
+    color: var(--danger);
+  }
+
+  .chg {
+    display: flex;
+    gap: 8px;
+    font-size: 13px;
+    padding: 3px 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .chg .t {
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  #listTable {
+    table-layout: fixed;
+  }
+
+  #listTable td {
+    vertical-align: middle;
+    padding: 7px 8px;
+    line-height: 1.3;
+    overflow-wrap: normal;
+    overflow: hidden;
+  }
+
+  #listTable th:nth-child(1) {
+    width: 19%;
+  }
+
+  #listTable th:nth-child(2),
+  #listTable th:nth-child(3) {
+    width: 8%;
+  }
+
+  #listTable th:nth-child(4) {
+    width: 11%;
+  }
+
+  #listTable th:nth-child(5) {
+    width: 23%;
+  }
+
+  #listTable th:nth-child(6) {
+    width: 17%;
+  }
+
+  #listTable th:nth-child(7) {
+    width: 14%;
+  }
+
+  #listTable th {
+    padding: 0 8px 8px;
+  }
+
+  #listTable tr:not(:first-child):hover td {
+    background: var(--row);
+  }
+
+  #listTable a {
+    text-decoration: none;
+  }
+
+  #listTable a:hover {
+    text-decoration: underline;
+    color: var(--text);
+  }
+
+  #listTable .who2 {
+    min-width: 0;
+    line-height: 1.3;
+  }
+
+  #listTable .who2 > a,
+  #listTable .who2 > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  #listTable .sub {
+    margin-top: 2px;
+    min-height: 0;
+  }
+
+  #listTable .c-ship .sub {
+    margin: 0;
+  }
+
+  #listTable .opk {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 6px;
+    align-items: baseline;
+    line-height: 1.3;
+    min-width: 0;
+  }
+
+  #listTable .opk > span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  #listTable .c-corp .who2 > a,
+  #listTable .c-corp .who2 > span {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #listTable .c-corp img {
+    flex: none;
+  }
+
+  #listTable .c-corp .sub {
+    display: flex;
+    gap: 4px;
+    align-items: baseline;
+    white-space: nowrap;
+  }
+
+  #listTable .c-corp .sub > span:first-child {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  #listTable .own {
+    text-decoration: none;
+    color: var(--text);
+  }
+
+  #listTable .c-own:hover .own {
+    text-decoration: underline;
+  }
+
+  #listTable .pk {
+    font-size: 11px;
+  }
+
+  #listTable .pk:before {
+    content: "// ";
+    color: var(--accent);
+  }
+
+  #listOwner {
+    max-width: 100%;
+  }
+
+  .ptab td {
+    overflow: hidden;
+  }
+
+  .ptab .who2 a {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .chg > * {
+    min-width: 0;
+  }
+
+  .chg > :not(.t) {
+    overflow-wrap: anywhere;
+  }
+
+  @media (min-width: 861px) and (max-width: 1400px) {
+    .lgrid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .lside {
+      position: static;
+      max-height: 280px;
+    }
+  }
+
+  @media (max-width: 860px) {
+    .lgrid.haspost .lside {
+      display: none;
+    }
+
+    .oban {
+      padding: 14px;
+    }
+
+    .okpi {
+      gap: 14px;
+    }
+
+    .lgrid {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    #listTable {
+      display: block;
+      overflow: visible;
+    }
+
+    .lside {
+      position: static;
+      max-height: 280px;
+    }
+
+    #listTable th:nth-child(n) {
+      width: auto;
+    }
+
+    #listTable tr:first-child {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      padding-bottom: 10px;
+    }
+
+    #listTable th {
+      padding: 5px 8px;
+      border: 1px solid var(--line);
+      font-size: 10px;
+      border-radius: 99px;
+    }
+
+    #listTable th.on {
+      border-color: var(--accent);
+    }
+
+    #listTable tr:not(:first-child) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "p s" "o l" "h t" "c c";
+      gap: 4px 12px;
+      padding: 10px 4px;
+      border-top: 1px solid var(--row);
+    }
+
+    #listTable td {
+      border: 0;
+      padding: 0;
+      min-width: 0;
+    }
+
+    #listTable tr:not(:first-child):hover td {
+      background: none;
+    }
+
+    #listTable .c-pilot {
+      grid-area: p;
+    }
+
+    #listTable .c-st {
+      grid-area: s;
+      text-align: right;
+    }
+
+    #listTable .c-own {
+      grid-area: o;
+    }
+
+    #listTable .c-seen {
+      grid-area: l;
+      text-align: right;
+    }
+
+    #listTable .c-corp {
+      grid-area: c;
+    }
+
+    #listTable .c-ship {
+      grid-area: h;
+      white-space: nowrap;
+    }
+
+    #listTable .c-tz {
+      grid-area: t;
+      text-align: right;
+      color: var(--muted);
+    }
+  }
+}

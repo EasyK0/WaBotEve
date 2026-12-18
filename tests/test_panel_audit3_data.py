@@ -5,20 +5,20 @@ import asyncio
 import json
 import shutil
 import subprocess
-from pathlib import Path
 
 import pytest
+from page_source import page_script
+from panel_accounts import store_at
 from test_panel_audit3_accounts import login, start
 
 from wabot import panel_bridge
 from wabot.market_config import MarketSettings
-from wabot.panel import parse_amount
 from wabot.panel_bridge import PanelBridge
 from wabot.panel_link import HEARTBEAT_FILE
 from wabot.panel_market import MarketWatch
+from wabot.panel_routes_stats import parse_amount
 
 HEADERS = {"X-Wabot-Panel": "1"}
-APP_JS = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static" / "app.js"
 SAMPLES = [
     "1.500",
     "1.5",
@@ -52,7 +52,7 @@ def test_amounts_as_people_type_them():
 
 @pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
 def test_the_page_reads_amounts_like_the_server():
-    script = APP_JS.read_text(encoding="utf-8")
+    script = page_script()
     start_at = script.index("function amount(text) {")
     end_at = script.index("\n}\n", start_at) + 3
     program = (
@@ -75,12 +75,12 @@ async def test_an_isk_form_without_isk_or_lp_changes_nothing(tmp_path, monkeypat
         for body in ({}, {"anything": 1}, {"kino": 5, "x": 1}):
             response = await client.put("/api/isk", json=body, headers=HEADERS)
             assert response.status == 400, body
-        options = json.loads((tmp_path / "panel" / "options.json").read_text())
+        options = store_at(tmp_path / "auth.json").document("options")
         assert options["isk_per_site"] == {"kino": 100000000}
         # The older form {system: isk} still works.
         old = await client.put("/api/isk", json={"kino": "2.500"}, headers=HEADERS)
         assert old.status == 200
-        options = json.loads((tmp_path / "panel" / "options.json").read_text())
+        options = store_at(tmp_path / "auth.json").document("options")
         assert options["isk_per_site"] == {"kino": 2500}
     finally:
         await client.close()

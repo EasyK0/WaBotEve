@@ -239,6 +239,52 @@ def test_caddy_failure_is_a_warning_not_a_rollback():
 
 def test_runs_without_a_terminal_neither_roll_back_nor_loop():
     assert '[y/N] " answer || answer=n\n' in TEXT
-    block = piece('if [ ! -f "$SETTINGS/panel-auth.json" ]; then\n', "\nfi\nsystemctl restart")
+    block = piece('elif [ -z "$panel_users" ]; then\n', "\nfi\nsystemctl restart")
     assert block.index("if [ -t 0 ]; then") < block.index("until wabot-cli panel-password")
     assert "later: wabot-cli panel-password" in block
+
+
+def test_the_first_admin_is_asked_for_only_when_the_panel_has_no_account():
+    # 2.0.0: the accounts are in the panel database. Listing them reads an older
+    # panel-auth.json in first, so an update that still has the file is not asked again.
+    check = piece("if ! panel_users=", "\nfi\nsystemctl restart")
+    assert '"$(wabot-cli panel-users </dev/null)"' in check
+    assert check.index("cannot read its accounts") < check.index('elif [ -z "$panel_users" ]')
+
+
+def run_first_admin(tmp_path, listed: str, status: int = 0, old_file: bool = False):
+    shell = bash()
+    if shell is None:
+        pytest.skip("no bash")
+    settings = tmp_path / "bot"
+    settings.mkdir(exist_ok=True)
+    if old_file:
+        (settings / "panel-auth.json").write_text("{damaged")
+    log = tmp_path / "log"
+    block = piece("if ! panel_users=", "\nfi\n")
+    script = (
+        f'SETTINGS="{settings}"\n'
+        f'wabot-cli() {{ echo "$*" >> "{log}"; [ "$1" = panel-users ] && printf %s "{listed}";'
+        f" return {status}; }}\n" + block + "echo went-on\n"
+    )
+    done = subprocess.run(
+        [shell, "-c", "set -euo pipefail\n" + script], capture_output=True, text=True
+    )
+    return done.returncode, done.stdout, log.read_text() if log.exists() else ""
+
+
+def test_an_accounts_file_that_could_not_be_read_stops_the_update(tmp_path):
+    """A damaged panel-auth.json: never a new `admin`, which would keep its accounts out
+    for good. exit 1 lets finish() put the previous version back."""
+    code, out, calls = run_first_admin(tmp_path, "", old_file=True)
+    assert code == 1 and "went-on" not in out
+    assert "panel-auth.json holds the panel accounts" in out
+    assert "panel-password" not in calls
+    # A panel database the new code cannot open (a newer one, say) stops it too.
+    code, out, calls = run_first_admin(tmp_path, "", status=1)
+    assert code == 1 and "cannot read its accounts" in out and "panel-password" not in calls
+    # Accounts read in, or a fresh install without the file: the update goes on.
+    assert run_first_admin(tmp_path, "boss  (admin)", old_file=True)[0] == 0
+    (tmp_path / "fresh").mkdir()
+    code, out, _ = run_first_admin(tmp_path / "fresh", "")
+    assert code == 0 and "no admin account yet" in out and "went-on" in out

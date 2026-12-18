@@ -1,6 +1,5 @@
 """Audit 4 (B-1, B-3, B-4, B-5): push keys, market file mode, killboard names, redirects."""
 
-import json
 import os
 import stat
 import threading
@@ -8,14 +7,17 @@ import threading
 from aiohttp.test_utils import TestClient, TestServer
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
+from panel_accounts import store_at
 
 from wabot.desktop_support import json_bytes
 from wabot.item_catalog import CatalogItem, ItemCatalog
 from wabot.market_config import MarketSettings
-from wabot.panel import Panel, create_app, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import set_user
 from wabot.panel_market import MarketWatch
 from wabot.panel_names import NameCache, NamesNotFound
-from wabot.panel_push import PUSH_FILE, PushCenter, b64url, http_post, keys_ok
+from wabot.panel_push import PushCenter, b64url, http_post, keys_ok
+from wabot.panel_store import STORE_NAME, PanelStore
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"
@@ -49,10 +51,10 @@ async def test_one_broken_key_does_not_stop_the_other_pushes(tmp_path):
     center = PushCenter(tmp_path, post=post)
     center.subscribe("alice", ALICE, None, {"p256dh": GOOD, "auth": AUTH})
     center.subscribe("mallory", MALLORY, None, {"p256dh": GOOD, "auth": AUTH})
-    # A file written before the check (or by hand) still holds a broken key.
-    data = json.loads((tmp_path / PUSH_FILE).read_text())
+    # Subscriptions saved before the check (or by hand) still hold a broken key.
+    data = center.store.document("push")
     data["users"]["mallory"][0]["p256dh"] = OFF_CURVE
-    (tmp_path / PUSH_FILE).write_text(json.dumps(data))
+    PanelStore(tmp_path / STORE_NAME).save_document("push", data)
 
     await center.send(["alice", "mallory"], urgent=True, item=PING)
     assert [e for e, _ in sent] == [ALICE]
@@ -61,7 +63,7 @@ async def test_one_broken_key_does_not_stop_the_other_pushes(tmp_path):
 
 async def test_the_panel_does_not_keep_a_key_off_the_curve(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "pilot", PASSWORD, admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "pilot", PASSWORD, admin=True)
     (tmp_path / "panel").mkdir()
     sent = []
 
@@ -87,9 +89,7 @@ async def test_the_panel_does_not_keep_a_key_off_the_curve(tmp_path):
         body = {"endpoint": ALICE, "keys": {"p256dh": OFF_CURVE, "auth": AUTH}}
         # The panel refuses the subscription outright (push_subscribe checks keys_ok).
         assert (await client.post("/api/push", json=body, headers=HEADERS)).status == 400
-        push_file = tmp_path / "panel" / PUSH_FILE
-        saved = json.loads(push_file.read_text())["users"].get("pilot", []) if push_file.exists() else []
-        assert saved == []
+        assert panel.push._read()["users"].get("pilot", []) == []
         await panel.push.send(["pilot"], urgent=True, item=PING)
         assert sent == []
     finally:
@@ -139,9 +139,10 @@ def test_saving_a_watchlist_leaves_the_umask_alone(tmp_path, monkeypatch):
     )
     watch.save("pilot", [1], 30)
     assert changes == []
-    assert json.loads((tmp_path / "watchlists.json").read_text())["pilot"]["items"] == [1]
+    saved = PanelStore(tmp_path / STORE_NAME).document("watchlists")
+    assert saved["pilot"]["items"] == [1]
     if os.name != "nt":
-        mode = stat.S_IMODE((tmp_path / "watchlists.json").stat().st_mode)
+        mode = stat.S_IMODE((tmp_path / STORE_NAME).stat().st_mode)
         assert mode == 0o600
 
 

@@ -18,7 +18,7 @@ async function systems(lang) {
     try {
       const response = await fetch('/i18n/systems.json', {credentials: 'same-origin'});
       systemNames = response.ok ? await response.json() : {};
-    } catch (e) { systemNames = {}; }
+    } catch { systemNames = {}; }
   }
   const names = systemNames[lang] || {};
   return name => names[name] || name;
@@ -29,7 +29,7 @@ async function words(lang) {
   try {
     const response = await fetch('/i18n/' + encodeURIComponent(lang) + '.json', {credentials: 'same-origin'});
     return response.ok ? await response.json() : {};
-  } catch (e) { return {}; }
+  } catch { return {}; }
 }
 
 async function fetchPending() {
@@ -41,7 +41,7 @@ async function fetchPending() {
       body: JSON.stringify({endpoint: subscription ? subscription.endpoint : ''}),
     });
     if (response.ok) return await response.json();
-  } catch (e) { /* offline */ }
+  } catch { /* offline */ }
   return null;
 }
 
@@ -85,8 +85,8 @@ async function show(data) {
 }
 
 async function onPush(event) {
-  let data = null;
-  try { data = event.data ? event.data.json() : null; } catch (e) { data = null; }
+  let data;
+  try { data = event.data ? event.data.json() : null; } catch { data = null; }
   if (!data) data = await fetchPending();  // a browser that signed up before sends no keys
   if (await show(data)) return;
   // A push must always show something, or the browser may take the permission away.

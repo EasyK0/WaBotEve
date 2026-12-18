@@ -1,0 +1,52 @@
+/* Live: the site card and its actions. */
+
+@layer tabs {
+  /* Live */
+
+  .siteacts {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    margin-top: 14px;
+  }
+
+  .siteacts input {
+    width: 90px;
+  }
+
+  .siteacts .hint {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  .sitebug {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    margin-top: 18px;
+    padding-top: 10px;
+    border-top: 1px dashed var(--line2);
+  }
+
+  .sitebug .bugbtn {
+    font-size: 11px;
+    padding: 6px 12px;
+    opacity: 0.85;
+  }
+
+  .sitebug .bugask {
+    flex-basis: 100%;
+    margin: 0;
+    color: var(--amber);
+    font-size: 13px;
+    text-align: right;
+  }
+
+  #liveHistory td,
+  #liveKills td {
+    overflow-wrap: anywhere;
+  }
+}

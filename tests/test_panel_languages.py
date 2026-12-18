@@ -3,10 +3,13 @@
 import json
 
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
 from wabot import panel_map
 from wabot.desktop_support import json_bytes
-from wabot.panel import LOCKOUT_SECONDS, Panel, create_app, load_users, save_users, set_user
+from wabot.panel import Panel, create_app
+from wabot.panel_core import load_users, save_users, set_user
+from wabot.panel_routes_auth import LOCKOUT_SECONDS
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"
@@ -14,7 +17,7 @@ PASSWORD = "long enough password"
 
 async def start(tmp_path, clock):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    set_user(tmp_path / "auth.json", "boss", PASSWORD, admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "boss", PASSWORD, admin=True)
     (tmp_path / "panel").mkdir()
     panel = Panel(
         config_path=tmp_path / "config.json",
@@ -50,7 +53,7 @@ async def register(client, name, code="", lang=None):
 
 
 def lang_of(tmp_path, name):
-    return load_users(tmp_path / "auth.json")[name].get("lang", "en")
+    return load_users(store_at(tmp_path / "auth.json"))[name].get("lang", "en")
 
 
 async def test_invite_codes_and_the_shared_code_set_the_page_language(tmp_path):
@@ -134,14 +137,14 @@ def test_every_ping_has_a_translation_and_placeholders_match():
 async def test_map_chat_carries_intel_pings_for_map_note_roles(tmp_path):
     client = await start(tmp_path, [1000.0])
     try:
-        set_user(tmp_path / "auth.json", "Scout1", PASSWORD, admin=False)
-        set_user(tmp_path / "auth.json", "viewer", PASSWORD, admin=False)
-        set_user(tmp_path / "auth.json", "Scout2", PASSWORD, admin=False)
-        users = load_users(tmp_path / "auth.json")
+        set_user(store_at(tmp_path / "auth.json"), "Scout1", PASSWORD, admin=False)
+        set_user(store_at(tmp_path / "auth.json"), "viewer", PASSWORD, admin=False)
+        set_user(store_at(tmp_path / "auth.json"), "Scout2", PASSWORD, admin=False)
+        users = load_users(store_at(tmp_path / "auth.json"))
         users["Scout1"]["role"] = "user+"
         users["Scout2"]["role"] = "user+"
         users["viewer"]["role"] = "user"  # sees the map, not its notes or chat
-        save_users(tmp_path / "auth.json", users)
+        save_users(store_at(tmp_path / "auth.json"), users)
 
         await login(client, "viewer")
         assert (await client.get("/api/map-chat")).status == 403
@@ -178,7 +181,7 @@ async def test_map_chat_carries_intel_pings_for_map_note_roles(tmp_path):
             assert (
                 await client.put(f"/api/users/{old}/name", json=body, headers=HEADERS)
             ).status == 200
-        saved = json.loads((tmp_path / "panel" / "map-chat.json").read_text("utf-8"))
+        saved = store_at(tmp_path / "auth.json").chat("map")
         assert {m["user"] for m in saved["messages"]} == {"Scout10"}
 
         # The Live chat is a different room and takes no pings.
@@ -189,7 +192,7 @@ async def test_map_chat_carries_intel_pings_for_map_note_roles(tmp_path):
         assert live.status in (200, 400)
         live_chat = await (await client.get("/api/chat")).json()
         assert all(m.get("ping") is None for m in live_chat["messages"])
-        assert json.loads((tmp_path / "panel" / "map-chat.json").read_text("utf-8"))["messages"]
+        assert store_at(tmp_path / "auth.json").chat("map")["messages"]
     finally:
         await client.close()
 
@@ -244,7 +247,7 @@ async def test_logins_keep_capitals_and_digits_but_are_unique_ignoring_case(tmp_
         await login(client, "boss")
         await client.put("/api/users-signup", json={"mode": "open", "code": ""}, headers=HEADERS)
         assert (await register(client, "Kowal2")).status == 200
-        assert "Kowal2" in load_users(tmp_path / "auth.json")
+        assert "Kowal2" in load_users(store_at(tmp_path / "auth.json"))
         assert (await register(client, "kowal2")).status == 409  # same name, other case
         # Logging in works with any case and lands on the same account.
         client.session.cookie_jar.clear()
@@ -259,11 +262,11 @@ async def test_logins_keep_capitals_and_digits_but_are_unique_ignoring_case(tmp_
 async def test_anyone_on_the_map_clears_every_ping_about_one_system(tmp_path):
     client = await start(tmp_path, [1000.0])
     try:
-        set_user(tmp_path / "auth.json", "Scout1", PASSWORD, admin=False)
-        set_user(tmp_path / "auth.json", "Scout2", PASSWORD, admin=False)
-        users = load_users(tmp_path / "auth.json")
+        set_user(store_at(tmp_path / "auth.json"), "Scout1", PASSWORD, admin=False)
+        set_user(store_at(tmp_path / "auth.json"), "Scout2", PASSWORD, admin=False)
+        users = load_users(store_at(tmp_path / "auth.json"))
         users["Scout1"]["role"] = users["Scout2"]["role"] = "user+"
-        save_users(tmp_path / "auth.json", users)
+        save_users(store_at(tmp_path / "auth.json"), users)
         await login(client, "Scout1")
         for ping in (
             {"kind": "fight", "system": "Kino", "count": 7},

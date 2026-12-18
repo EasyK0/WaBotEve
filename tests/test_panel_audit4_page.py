@@ -8,18 +8,17 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from page_source import function_source, page_script
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
-SCRIPT = (STATIC / "app.js").read_text(encoding="utf-8")
+SCRIPT = page_script()
 NODE = shutil.which("node")
 needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 
 
 def _function(name: str) -> str:
-    """The source of one top-level function of app.js (it ends at the first "}" in column 0)."""
-    match = re.search(rf"^(?:async )?function {name}\(.*?^\}}$", SCRIPT, re.S | re.M)
-    assert match, name
-    return match.group(0)
+    """The source of one function or class method of the page script."""
+    return function_source(SCRIPT, name)
 
 
 def _node(code: str):
@@ -34,26 +33,26 @@ def _node(code: str):
 def test_chat_answers_are_not_drawn_into_the_other_room():
     assert "renderChat(await api(" not in SCRIPT  # every answer goes through chatAnswer
     submit = SCRIPT[SCRIPT.index("$('#chatForm').addEventListener('submit'") :]
-    submit = submit[: submit.index("\n});")]
-    assert "const room = chatRoom;" in submit
+    submit = submit[: submit.index("\n  });")]
+    assert "const room = chat.room;" in submit
     assert "roomApi()" not in submit
     # The input is cleared only in the room the message was sent from.
-    assert re.search(r"if \(room === chatRoom\) \{[^}]*input\.value = ''", submit)
+    assert re.search(r"if \(room === chat\.room\) \{[^}]*input\.value = ''", submit)
     render = _function("renderChat")
-    assert "const room = chatRoom;" in render
+    assert "const room = chat.room;" in render
     assert "roomApi()" not in render and render.count(", room)") >= 3
 
 
 @needs_node
 def test_chat_answer_keeps_the_other_rooms_data_without_drawing_it():
     code = (
-        "let chatRoom = 'live', drawn = [];"
-        "const chatRooms = {live: {version: null, data: null}, map: {version: null, data: null}};"
-        "function renderChat(d) { drawn.push(d.version); chatRooms[chatRoom].data = d; chatRooms[chatRoom].version = d.version; }"
+        "const drawn = [];"
+        "const chat = {room: 'live', rooms: {live: {version: null, data: null}, map: {version: null, data: null}}};"
+        "function renderChat(d) { drawn.push(d.version); chat.rooms[chat.room].data = d; chat.rooms[chat.room].version = d.version; }"
         + _function("chatAnswer")
         + ";const a = chatAnswer('map', {version: 7});"  # sent in map, the person is on live now
         "const b = chatAnswer('live', {version: 3});"
-        "console.log(JSON.stringify({a, b, drawn, map: chatRooms.map.version, live: chatRooms.live.version}));"
+        "console.log(JSON.stringify({a, b, drawn, map: chat.rooms.map.version, live: chat.rooms.live.version}));"
     )
     assert _node(code) == {"a": False, "b": True, "drawn": [3], "map": 7, "live": 3}
 
@@ -62,7 +61,7 @@ def test_chat_answer_keeps_the_other_rooms_data_without_drawing_it():
 
 
 def test_logout_reloads_the_page():
-    line = next(x for x in SCRIPT.splitlines() if x.startswith("$('#logout').onclick"))
+    line = next(x for x in SCRIPT.splitlines() if x.lstrip().startswith("$('#logout').onclick"))
     assert "location.reload()" in line and "showLogin()" not in line
 
 
@@ -72,8 +71,9 @@ def test_login_screen_clears_the_admin_views_of_the_last_account():
         assert f"'{name}'" in show, name
         assert f'id="{name[1:]}"' in (STATIC / "index.html").read_text(encoding="utf-8"), name
     assert "$('#signupCode')" in show
-    for reset in ("roles = null", "logOffset = null", "logFile = null", "logGen++"):
-        assert reset in show, reset
+    assert "setRoles(null)" in show and "tabs.log.resetLog?.();" in show
+    for reset in ("logOffset = null", "logFile = null", "logGen++"):
+        assert reset in _function("resetLog"), reset
 
 
 def test_start_up_retries_stop_after_a_logout():
@@ -94,12 +94,13 @@ def test_a_log_answer_from_before_the_tab_was_reopened_is_dropped():
         "const log = {textContent: '', scrollTop: 0, scrollHeight: 0};"
         "const $ = s => s === '#follow' ? {checked: false} : log;"
         "const api = () => { calls++; return new Promise(r => answers.push(r)); };"
+        + _function("resetLog")
         + _function("refreshLog")
         + ";(async () => {"
         "  const first = refreshLog();"
         "  await refreshLog();"  # still running: skipped, no second request
         "  const skipped = calls;"
-        "  logGen++; logBusy = false; logOffset = null; log.textContent = '';"  # openTab('bot')
+        "  resetLog(); log.textContent = '';"  # openTab('bot')
         "  const second = refreshLog();"
         "  answers[0]({text: 'old\\n', offset: 999, file: 'a'});"
         "  answers[1]({text: 'new\\n', offset: 4, file: 'b'});"
@@ -111,7 +112,7 @@ def test_a_log_answer_from_before_the_tab_was_reopened_is_dropped():
 
 
 def test_opening_the_bot_tab_starts_a_new_log_generation():
-    assert "if (name === 'bot') { logGen++; logBusy = false;" in _function("openTab")
+    assert "if (name === 'bot') { tabs.log.resetLog?.();" in _function("openTab")
 
 
 # F-3: translations of glued texts ------------------------------------------------------------

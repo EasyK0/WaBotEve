@@ -10,9 +10,10 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from page_source import function_source, page_script
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
-SCRIPT = (STATIC / "app.js").read_text(encoding="utf-8")
+SCRIPT = page_script()
 HTML = (STATIC / "index.html").read_text(encoding="utf-8")
 WORKER = (STATIC / "sw.js").read_text(encoding="utf-8")
 NODE = shutil.which("node")
@@ -20,10 +21,8 @@ needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 
 
 def _function(name: str) -> str:
-    """The source of one top-level function of app.js (it ends at the first "}" in column 0)."""
-    match = re.search(rf"^(?:async )?function {name}\(.*?^\}}$", SCRIPT, re.S | re.M)
-    assert match, name
-    return match.group(0)
+    """The source of one function or class method of the page script."""
+    return function_source(SCRIPT, name)
 
 
 def _node(code: str):
@@ -95,7 +94,7 @@ def test_the_account_language_waits_for_the_page_dictionary():
     show = _function("showApp")
     assert "await i18nReady;" in show
     assert (
-        show.index("me = await api('/api/me')")
+        show.index("setMe(await api('/api/me'))")
         < show.index("await i18nReady;")
         < show.index("useLang(me.lang)")
     )
@@ -115,10 +114,11 @@ def test_a_second_dictionary_is_not_loaded_while_the_first_is_on_its_way():
 
 
 def test_system_names_that_arrive_late_draw_the_map_again():
-    assert "if (typeof onSystemNames === 'function') onSystemNames();" in SCRIPT
+    loaded = SCRIPT[SCRIPT.index("fetch('/i18n/systems.json'") :]
+    assert "SYSNAMES.re = " in loaded[: loaded.index("map.onSystemNames();")]
     hook = _function("onSystemNames")
-    assert "buildMap(); drawNotes();" in hook
-    assert "fillPingSystems()" in hook and "renderChat(chatData)" in hook
+    assert "this.build(); this.drawNotes();" in hook
+    assert "fillPingSystems()" in hook and "renderChat(chat.data)" in hook
 
 
 # 6B-4: kinds a newer server sends -------------------------------------------------------------
@@ -190,7 +190,7 @@ def test_the_left_over_words_are_translated(lang):
 
 def test_an_older_item_search_answer_does_not_replace_a_newer_one():
     start = SCRIPT.index("$('#itemSearch').addEventListener('input'")
-    search = SCRIPT[start : SCRIPT.index("\n});", start)]
+    search = SCRIPT[start : SCRIPT.index("\n  });", start)]
     assert "const asked = ++searchGen;" in search
     assert (
         search.index("await api('/api/items")
@@ -220,9 +220,10 @@ def test_every_new_tab_link_has_noopener_and_no_inline_code():
         for match in re.finditer(r"target[=:]\s*['\"]_blank['\"]", source):
             around = source[max(0, match.start() - 300) : match.end() + 200]
             assert "noopener" in around, around
-    # The CSP allows scripts only from the page's own files: no inline handlers or scripts.
+    # The CSP allows scripts only from the page's own files (and the import map the server
+    # writes, by its hash): no inline handlers or scripts.
     assert not re.search(r"\son[a-z]+\s*=", HTML)
-    assert re.findall(r"<script[^>]*>", HTML) == ['<script src="/app.js">']
+    assert re.findall(r"<script[^>]*>", HTML) == ['<script type="module" src="/main.js">']
     assert "javascript:" not in SCRIPT and "javascript:" not in HTML
 
 

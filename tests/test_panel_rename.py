@@ -2,11 +2,12 @@
 
 import json
 
+from panel_accounts import store_at
 from test_panel_chat import give_role
 from test_panel_link import HEADERS, login, panel_client
 
 from wabot import panel_link
-from wabot.panel import load_users
+from wabot.panel_core import load_users
 
 
 async def test_admin_renames_an_account_and_everything_moves(tmp_path):
@@ -38,7 +39,7 @@ async def test_admin_renames_an_account_and_everything_moves(tmp_path):
         names = [u["username"] for u in (await response.json())["users"]]
         assert "kowal2" in names and "kowal" not in names
         await client.put(rename, json={"username": "mirav"}, headers=HEADERS)
-        users = load_users(tmp_path / "auth.json")
+        users = load_users(store_at(tmp_path / "auth.json"))
         assert users["mirav"]["role"] == "trusted+" and users["mirav"]["web_id"] == "mira"
         assert users["kowal2"]["web_id"] == "kowal"
         # The old names stay reserved for the board IDs.
@@ -66,7 +67,7 @@ async def test_admin_renames_an_account_and_everything_moves(tmp_path):
         message = chat["messages"][0]
         assert message["can_edit"] is True and message["name"] == "mirav"
         assert message["reactions"][0]["count"] == 1
-        stored = json.dumps(load_users(tmp_path / "auth.json"))
+        stored = json.dumps(load_users(store_at(tmp_path / "auth.json")))
         assert '"mira"' in stored  # only as web_id
         # The board still knows the pilot as web:mira.
         body = {"action": "report", "system": "niarja"}

@@ -2,22 +2,18 @@
 time of the answer or by the waits), a look-alike login cannot be signed up, and a
 request with an unknown charset is a 400, not a server error."""
 
+import asyncio
 import json
 
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
-from wabot import panel as panel_module
+from wabot import panel_core, panel_routes_auth
 from wabot.desktop_support import json_bytes
-from wabot.panel import (
-    USER_LOGIN_FAILURES,
-    Panel,
-    create_app,
-    load_users,
-    name_in_use,
-    save_users,
-    set_user,
-)
+from wabot.panel import Panel, create_app
+from wabot.panel_core import load_users, name_in_use, save_users, set_user
 from wabot.panel_link import ALERTS_DIR
+from wabot.panel_routes_auth import USER_LOGIN_FAILURES
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"
@@ -28,11 +24,11 @@ async def start(tmp_path, monkeypatch, signup="open"):
     async def no_wait(_):
         return None
 
-    monkeypatch.setattr(panel_module.asyncio, "sleep", no_wait)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
     auth = tmp_path / "auth.json"
-    set_user(auth, "boss", PASSWORD, admin=True)
-    set_user(auth, "pilot", PASSWORD, admin=False)
+    set_user(store_at(auth), "boss", PASSWORD, admin=True)
+    set_user(store_at(auth), "pilot", PASSWORD, admin=False)
     (tmp_path / "panel").mkdir()
     (tmp_path / "panel" / "options.json").write_text(json.dumps({"signup": signup}))
     clock = [1000.0]
@@ -70,13 +66,13 @@ async def test_an_unknown_login_runs_scrypt_like_a_known_one(tmp_path, monkeypat
     time told which logins exist."""
     client = await start(tmp_path, monkeypatch)
     checked = []
-    real = panel_module.check_password
+    real = panel_core.check_password
 
     def counting(stored, password):
         checked.append(stored)
         return real(stored, password)
 
-    monkeypatch.setattr(panel_module, "check_password", counting)
+    monkeypatch.setattr(panel_routes_auth, "check_password", counting)  # read there
     try:
         assert (await login(client, "pilot", WRONG)).status == 401
         assert (await login(client, "nobody", WRONG, "10.0.0.2")).status == 401
@@ -149,11 +145,11 @@ async def test_a_look_alike_login_cannot_sign_up_or_be_renamed_to(tmp_path, monk
             headers = {**HEADERS, "X-Test-Address": "10.5.5.5"}
             response = await client.post("/api/register", json=body, headers=headers)
             assert response.status == 409, copy
-        assert "P.i.l.o.t" not in load_users(client.auth)
+        assert "P.i.l.o.t" not in load_users(store_at(client.auth))
         assert (await login(client, "boss")).status == 200
-        users = load_users(client.auth)
+        users = load_users(store_at(client.auth))
         users["mate"] = dict(users["pilot"], admin=False)
-        save_users(client.auth, users)
+        save_users(store_at(client.auth), users)
         renamed = await client.put(
             "/api/users/mate/name", json={"username": "Pi.lot"}, headers=HEADERS
         )

@@ -204,6 +204,7 @@ PING_TEXT = {
     "reship": "🔧 Reship",
     "standdown": "🛑 Stand down",
     "pingfc": "⭐ FC ping",
+    "zkill": "⚔️ Kills",
 }
 
 
@@ -251,8 +252,34 @@ ANSWERS_BY_KIND = {
     "reship": ("reshipping",),
     "standdown": ("ok",),
     "pingfc": ("ok",),
+    "zkill": ("omw", "tackle", "checking", "cant"),
 }
 ALL_ANSWERS = tuple(dict.fromkeys(a for answers in ANSWERS_BY_KIND.values() for a in answers))
+
+
+# The same answers as reactions on Discord (1.29.0): a reaction there is an answer here.
+ANSWER_EMOJI = {
+    "omw": "🚀",
+    "checking": "👀",
+    "cant": "❌",
+    "tackle": "🎯",
+    "taking": "🏴",
+    "helping": "🛡️",
+    "scouting": "🔭",
+    "avoiding": "↩️",
+    "joining": "➕",
+    "oncomms": "🎧",
+    "reshipping": "🔧",
+    "ok": "👍",
+}
+
+
+def answer_for_emoji(ping: dict | None, emoji: str) -> str | None:
+    """The quick answer this emoji stands for under this ping, if any."""
+    plain = emoji.replace("\ufe0f", "")
+    return next(
+        (a for a in answers_for(ping) if ANSWER_EMOJI[a].replace("\ufe0f", "") == plain), None
+    )
 
 
 def answers_for(ping: dict | None) -> tuple:

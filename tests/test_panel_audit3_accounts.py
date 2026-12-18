@@ -1,22 +1,17 @@
 """Audit 3, package 12: accounts that change while a request waits for scrypt, look-alike
 names and the moderator's rights."""
 
+import asyncio
 import json
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import store_at
 
-from wabot import panel as panel_module
+from wabot import panel_core
 from wabot.desktop_support import json_bytes
-from wabot.panel import (
-    Panel,
-    create_app,
-    load_users,
-    name_in_use,
-    save_users,
-    set_user,
-    squash_name,
-)
+from wabot.panel import Panel, create_app
+from wabot.panel_core import load_users, name_in_use, save_users, set_user, squash_name
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"
@@ -26,15 +21,15 @@ async def start(tmp_path, monkeypatch, signup="open"):
     async def no_wait(_):
         return None
 
-    monkeypatch.setattr(panel_module.asyncio, "sleep", no_wait)
+    monkeypatch.setattr(asyncio, "sleep", no_wait)
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
     auth = tmp_path / "auth.json"
-    set_user(auth, "boss", PASSWORD, admin=True)
+    set_user(store_at(auth), "boss", PASSWORD, admin=True)
     for name in ("bob", "mod"):
-        set_user(auth, name, PASSWORD, admin=False)
-    users = load_users(auth)
+        set_user(store_at(auth), name, PASSWORD, admin=False)
+    users = load_users(store_at(auth))
     users["mod"]["role"] = "editor"
-    save_users(auth, users)
+    save_users(store_at(auth), users)
     (tmp_path / "panel").mkdir()
     (tmp_path / "panel" / "options.json").write_text(json.dumps({"signup": signup}))
     clock = [1000.0]
@@ -65,41 +60,41 @@ async def login(client, name, password=PASSWORD):
 
 
 def remove(auth, name):
-    users = load_users(auth)
+    users = load_users(store_at(auth))
     users.pop(name, None)
-    save_users(auth, users)
+    save_users(store_at(auth), users)
 
 
 def test_set_user_create_flags(tmp_path):
     auth = tmp_path / "auth.json"
-    set_user(auth, "boss", PASSWORD, admin=True)
+    set_user(store_at(auth), "boss", PASSWORD, admin=True)
     with pytest.raises(ValueError, match="No such account"):
-        set_user(auth, "ghost", PASSWORD, create=False)
-    assert "ghost" not in load_users(auth)
+        set_user(store_at(auth), "ghost", PASSWORD, create=False)
+    assert "ghost" not in load_users(store_at(auth))
     with pytest.raises(ValueError, match="taken"):
-        set_user(auth, "boss", PASSWORD, create=True)
+        set_user(store_at(auth), "boss", PASSWORD, create=True)
     with pytest.raises(ValueError, match="taken"):
-        set_user(auth, "BOSS", PASSWORD, create=True)
-    set_user(auth, "pilot", PASSWORD, create=True)
-    set_user(auth, "pilot", "another long password", create=False)
-    set_user(auth, "pilot", PASSWORD)  # the command line still does either
+        set_user(store_at(auth), "BOSS", PASSWORD, create=True)
+    set_user(store_at(auth), "pilot", PASSWORD, create=True)
+    set_user(store_at(auth), "pilot", "another long password", create=False)
+    set_user(store_at(auth), "pilot", PASSWORD)  # the command line still does either
 
 
 async def test_a_password_change_never_brings_back_a_removed_account(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     try:
         assert (await login(client, "bob")).status == 200
-        real = panel_module.hash_password
+        real = panel_core.hash_password
 
         def slow_hash(password):  # the admin removes bob while scrypt runs
             remove(client.auth, "bob")
             return real(password)
 
-        monkeypatch.setattr(panel_module, "hash_password", slow_hash)
+        monkeypatch.setattr(panel_core, "hash_password", slow_hash)
         body = {"old_password": PASSWORD, "new_password": "a brand new password"}
         response = await client.put("/api/me/password", json=body, headers=HEADERS)
         assert response.status == 400
-        assert "bob" not in load_users(client.auth)
+        assert "bob" not in load_users(store_at(client.auth))
     finally:
         await client.close()
 
@@ -121,7 +116,7 @@ async def test_a_login_during_removal_or_password_change_gets_no_session(tmp_pat
 
         async def changed_meanwhile(self, stored, password):
             ok = await real(self, stored, password)
-            set_user(client.auth, "mod", "the new password here")
+            set_user(store_at(client.auth), "mod", "the new password here")
             return ok
 
         monkeypatch.setattr(Panel, "password_ok", changed_meanwhile)
@@ -133,18 +128,18 @@ async def test_a_login_during_removal_or_password_change_gets_no_session(tmp_pat
 async def test_two_sign_ups_with_one_login_make_one_account(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     try:
-        real = panel_module.hash_password
+        real = panel_core.hash_password
 
         def other_sign_up_first(password):
             first = real("the first person's password")
-            set_user(client.auth, "newbie", "", admin=False, hashed=first)
+            set_user(store_at(client.auth), "newbie", "", admin=False, hashed=first)
             return real(password)
 
-        monkeypatch.setattr(panel_module, "hash_password", other_sign_up_first)
+        monkeypatch.setattr(panel_core, "hash_password", other_sign_up_first)
         body = {"username": "newbie", "password": PASSWORD}
         response = await client.post("/api/register", json=body, headers=HEADERS)
         assert response.status == 409
-        monkeypatch.setattr(panel_module, "hash_password", real)
+        monkeypatch.setattr(panel_core, "hash_password", real)
         # The first person keeps their password.
         assert (await login(client, "newbie", "the first person's password")).status == 200
     finally:
