@@ -290,7 +290,8 @@ class StatsRoutes:
         return found
 
     async def kills(self, request: web.Request) -> web.Response:
-        """The Pochven killboard; `?view=ours` keeps the watched alliances' kills and losses."""
+        """The Pochven killboard; `?view=ours` keeps the watched alliances' kills and losses,
+        `?view=iseeu` (or another ISK_GROUPS key) that group's."""
         try:
             data = await self._query(panel_data.killfeed)
         except (FileNotFoundError, sqlite3.Error):
@@ -310,10 +311,19 @@ class StatsRoutes:
                 if isinstance(p, dict) and p.get("character") in pilots
             )
         isk = None
-        if request.query.get("view") == "ours":
+        view = request.query.get("view")
+        group = panel_data.ISK_GROUPS.get(view)
+        if group is not None:
+            # ISEEU, ARK: KILL and LOSS are theirs, and only their killmails are listed.
+            ours = set(group[1])
+            for kill in data:
+                kill["side"] = panel_data.kill_side(kill, ours)
+                kill["ours"] = []
+        if view == "ours" or group is not None:
             data = [kill for kill in data if kill["side"]]
+            key = "isk762" if group is None else "isk_" + view
             try:
-                store = await self._query(panel_data.isk_store)
+                store = await self._query(panel_data.isk_store, key)
             except (FileNotFoundError, sqlite3.Error):
                 store = {}
             isk = panel_data.isk_summary(store, time.time(), request.query.get("month"))

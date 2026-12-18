@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-18
+
+- Killboard: two new buttons next to 7.62, **ISEEU** (Observatory Great Bear) and **ARK** (Texas.), with the same view: their kills and losses in Pochven, marked KILL or LOSS for them, and the same ISK card (today, this week, last week, any month; Pochven, the rest of EVE and the whole of EVE).
+- The bot keeps their ISK sums apart from 7.62's, with the same rules, and loads their last 12 months from zKillboard after the update, the same way as for 7.62. The two alliances are set in the code (`ISK_GROUPS` in `panel_data.py`).
+
 ## [2.1.1] - 2026-12-18
 
 - 7.62 ISK card: the history from zKillboard now loads newest month first, so today and this week show within a minute or two instead of at the end. A history load already running after 2.1.0 switches order by itself.

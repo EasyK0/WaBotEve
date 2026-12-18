@@ -11,15 +11,15 @@ function finalBlow(kill) { return (kill.party || []).find(p => p.final) || (kill
 
 async function refreshKills(selector, limit) {
   const big = selector === '#kills';
-  const ours = big && killView === 'ours';
-  const data = await viewApi('/api/kills' + (ours ? '?view=ours' + (iskMonth ? '&month=' + iskMonth : '') : ''));
+  const ours = big && killView !== 'all';
+  const data = await viewApi('/api/kills' + (ours ? '?view=' + killView + (iskMonth ? '&month=' + iskMonth : '') : ''));
   const names = data.names || {}, root = $(selector); root.textContent = '';
   const kills = data.kills.slice(0, limit);
   if (big) { renderKillStats(data); renderIsk(ours ? data.isk : null); renderRoster().catch(() => {}); }
   if (!kills.length) {
     root.append(el('p', {class: 'empty', text: big && killView === 'ours'
       ? (data.alliances.length ? 'No kills or losses of the 7.62 alliances in Pochven lately.' : 'No alliances chosen yet. An admin picks them for the Discord alliance feed.')
-      : 'No recent Pochven kills, or the killfeed is off.'}));
+      : ours ? 'No kills or losses of ' + groupLabel() + ' in Pochven lately.' : 'No recent Pochven kills, or the killfeed is off.'}));
     return;
   }
   const table = el('table', {class: 'kb'});
@@ -83,6 +83,8 @@ function renderKillStats(data) {
 // ISK killed and lost by the 7.62 alliances anywhere in EVE (2.1.0). Days and weeks are
 // EVE time (UTC), weeks Monday to Sunday; the server sums them, this only draws them.
 let iskPeriod = 'today', iskMonth = '';
+// The killboard button's text: 7.62, ISEEU, ARK.
+const groupLabel = () => ($(`#killViews button[data-view="${killView}"]`) || {}).textContent || killView;
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const utcDate = (stamp, options) => new Date(stamp * 1000).toLocaleDateString('en-GB', {timeZone: 'UTC', ...options});
 const iskSign = v => (v < 0 ? '−' : '+') + isk(Math.abs(v));
@@ -116,7 +118,7 @@ function renderIsk(data) {
     b.onclick = () => { iskPeriod = value; renderIsk(data); };
     chips.append(b);
   }
-  const top = el('div', {class: 'top'}, el('p', {class: 'label', text: 'ISK · 7.62 · ' + title}), chips);
+  const top = el('div', {class: 'top'}, el('p', {class: 'label', text: 'ISK · ' + groupLabel() + ' · ' + title}), chips);
   if (iskPeriod === 'month') {
     const current = utcDate(data.now, {year: 'numeric'}) + '-' + String(new Date(data.now * 1000).getUTCMonth() + 1).padStart(2, '0');
     const prev = el('button', {type: 'button', class: 'btn secondary', title: 'Month before', text: '‹'});
@@ -168,7 +170,7 @@ function renderIsk(data) {
     (loading.length === 1 ? ' month' : ' months') + ' left (' + loading[0] + (loading.length > 1 ? ' – ' + loading[loading.length - 1] : '') + '). Numbers still grow until it is done.'}) : null;
   box.append(top, ...(wait ? [wait] : []), kpis,
     el('div', {class: 'isksplit'}, table, el('div', {}, el('p', {class: 'label', text: month ? 'Day by day' : 'This week day by day'}), chart, legend)),
-    el('p', {class: 'isknote', text: 'Kills and losses of the 7.62 alliances anywhere in EVE. Days and weeks in EVE time (UTC), week Monday–Sunday. Full killmail value as on zKillboard. Pods count only when worth over 10k ISK (implants).'}));
+    el('p', {class: 'isknote', text: 'Kills and losses of ' + (killView === 'ours' ? 'the 7.62 alliances' : groupLabel()) + ' anywhere in EVE. Days and weeks in EVE time (UTC), week Monday–Sunday. Full killmail value as on zKillboard. Pods count only when worth over 10k ISK (implants).'}));
 }
 
 function closeKill() {
@@ -233,7 +235,7 @@ function initKills() {
   $('#killShade').onclick = closeKill;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && killOpen && !$('#killDetail').classList.contains('hidden')) closeKill(); });
   $$('#killViews button').forEach(b => b.onclick = () => {
-    killView = b.dataset.view; killOpen = null; viewChanged();
+    killView = b.dataset.view; killOpen = null; viewChanged(); iskMonth = '';
     $$('#killViews button').forEach(x => x.classList.toggle('active', x === b));
     refreshKills('#kills', 150).catch(e => { if (!isStale(e)) notice(e.message, 'error'); });
   });
