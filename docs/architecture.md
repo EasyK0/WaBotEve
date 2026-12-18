@@ -71,14 +71,16 @@ No framework and no build step: the browser loads the files as they are in the r
 ```
 src/wabot/panel_static/
   index.html            the page's HTML; links the styles in layer order and loads main.js
-  main.js               the module the page loads; starts the others in order, then asks who is
-                        logged in and draws the page
+  main.js               the module the page loads; loads the tabs, starts every module in order,
+                        then asks who is logged in and draws the page
   core/                 shared by every tab
     tokens.css          colour names of both themes; declares the cascade layers
     base.css, layout.css, components.css
     i18n.js             page languages (EN/ZH/RU) and dates
     dom.js              $(), el(), api(), notice()
     login.js, roles.js, refresh.js, status.js, tab-errors.js, page.js
+    tabs.js             loads the tab modules one by one with import(): a tab that fails to
+                        load is left out and the rest of the page still starts
   tabs/<tab>/           one folder per tab, its scripts and styles (<tab>.css) together
     home/ live/ map/ chat/ kills/ ranking/ list762/ intel/ market/ watchlist/
     bot/ settings/ account/ skillplans/

@@ -349,7 +349,7 @@ class PochvenMap {
     const here = pingHere && !me.preview ? pingsIn(s.name) : 0;
     const clearHere = here ? el('button', {class: 'chatbell', type: 'button', text: '🧹 ' + here, title: 'Clear the pings here'}) : null;
     if (clearHere) clearHere.onclick = () => clearPings(s.name);
-    box.append(el('h3', {}, el('span', {text: sysName(s.name), title: s.name, translate: 'no'}), pingHere, clearHere, close), el('p', {class: 'sub', text: sysName(this.layout.krai[s.krai]) + (s.home ? ' · home system' : '')}), gates, tabs.mapKills.mkSysCard?.(s.name) ?? null,
+    box.append(el('h3', {}, el('span', {text: sysName(s.name), title: s.name, translate: 'no'}), pingHere, clearHere, close), el('p', {class: 'sub', text: sysName(this.layout.krai[s.krai]) + (s.home ? ' · home system' : '')}), gates, tabs.mapKills.mkSysCard?.(s.name) || '',
       ...(this.hidden ? [] : [el('div', {class: 'notes', id: 'mapSysNotes'})]));
     if (this.hidden) return;
     if (this.canWrite) {
