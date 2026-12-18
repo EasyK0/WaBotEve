@@ -34,7 +34,6 @@ from wabot.panel_core import (
     save_users,
     shown_name,
 )
-from wabot.panel_store import import_json
 
 # Chat on Live (2026-11-30): kept on the server, so a refresh or another device shows it.
 CHAT_KEEP = 500
@@ -95,21 +94,19 @@ class ChatRoutes:
 
     def chat(self, room: str = "live") -> dict:
         """{"version", "next_id", "messages"}; read once from the database, then kept here.
-        A chat file of an older version is moved into the database the first time."""
+        The chat file of 1.29.0 or older is read in the first time. A database error is
+        raised and nothing is kept: an empty room would be saved over the stored one."""
         if room not in self._chats:
             path = self._chat_file(room)
-            try:
-                stored = self.store.chat(room)
-            except sqlite3.Error as exc:
-                LOG.warning("%s chat not read: %s", room, exc)
-                stored = None
+            stored = self.store.chat(room)
             if stored is not None:
                 self._chats[room] = stored
                 self._chat_saved[room] = {
                     m["id"]: json.dumps(m, ensure_ascii=False) for m in stored["messages"]
                 }
                 return stored
-            data = panel_link.read_json(path) if path and path.exists() else {}
+            old = self.store.old_file(path, backup=True)
+            data = old if isinstance(old, dict) else {}
             messages = [
                 m
                 for m in data.get("messages") or []
@@ -124,11 +121,8 @@ class ChatRoutes:
                 "next_id": next_id if type(next_id) is int and next_id > last else last + 1,
                 "messages": messages[-CHAT_KEEP:],
             }
-            if data:
-                self._save_chat_rows(room)
-                if room in self._chat_saved:  # in the database now: the file is set aside
-                    _, imported = import_json(path)
-                    imported()
+            if old is not None:
+                self._save_chat_rows(room, imported=path)
         return self._chats[room]
 
     def _save_chat(self, room: str = "live") -> None:
@@ -141,10 +135,10 @@ class ChatRoutes:
             pass
         self._save_chat_rows(room)
 
-    def _save_chat_rows(self, room: str) -> None:
+    def _save_chat_rows(self, room: str, imported: Path | None = None) -> None:
         saved = self._chat_saved.get(room, {})
         try:
-            self.store.save_chat(room, self.chat(room), saved)
+            self.store.save_chat(room, self.chat(room), saved, imported)
         except (sqlite3.Error, OSError) as exc:
             LOG.warning("%s chat not saved: %s", room, exc)
             return

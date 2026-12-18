@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import calendar
 import contextlib
+import logging
 import os
 import re
 import shutil
@@ -23,6 +24,7 @@ from pathlib import Path
 
 from wabot import __version__
 
+LOG = logging.getLogger("wabot.panel")
 SAMPLE_SECONDS = 5  # CPU, RAM
 SLOW_SECONDS = 30  # response time, people online, saving the day counters
 POINTS = 60
@@ -119,14 +121,19 @@ class Ops:
         self._cert: tuple[float, int | None] = (-1e9, None)
         self._dirty = False
         folder = panel.link_folder
-        # The day counters live in the panel database (ops-stats.json before 1.30.0).
+        # The day counters live in the panel database (ops-stats.json before 2.0.0).
         self.stats_path = Path(folder) / "ops-stats.json" if folder else None
         self.days: dict = {}
         if self.stats_path is not None:
-            with contextlib.suppress(sqlite3.Error):
+            try:
                 data = panel.store.document("ops-stats", self.stats_path)
-                if isinstance(data, dict) and isinstance(data.get("days"), dict):
-                    self.days = data["days"]
+            except sqlite3.Error as exc:
+                # Counted but not saved this time, never over the stored days.
+                LOG.warning("Ops day counters not read: %s", exc)
+                self.stats_path = None
+                data = None
+            if isinstance(data, dict) and isinstance(data.get("days"), dict):
+                self.days = data["days"]
 
     # Counters the panel feeds
 

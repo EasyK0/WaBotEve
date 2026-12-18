@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 from aiohttp import web
 
 from wabot import panel_link
-from wabot.panel_store import PanelStore, import_json
+from wabot.panel_store import PanelStore
 
 if TYPE_CHECKING:
     from wabot.panel import Panel
@@ -132,19 +132,21 @@ def needs_rehash(stored: dict) -> bool:
 
 def load_users(store: PanelStore) -> dict:
     """Panel accounts: {name: {"scrypt": ..., "admin": bool}}, in the panel database since
-    1.30.0. The result is the caller's own copy."""
+    2.0.0. The result is the caller's own copy."""
     return store.accounts()
 
 
-def save_users(store: PanelStore, users: dict) -> None:
-    store.save_accounts(users)
+def save_users(store: PanelStore, users: dict, imported: Path | None = None) -> None:
+    """Writes only what the caller changed in what load_users gave it (save_accounts)."""
+    store.save_accounts(users, imported)
 
 
 def import_users(store: PanelStore, path: Path) -> None:
-    """panel-auth.json (before 1.30.0) moves into the database once and is set aside. A
+    """panel-auth.json (before 2.0.0) is read into the database once and left as it is. A
     single-password file from the first 1.13.0 beta becomes the admin account `admin`.
-    Never into a database that has accounts: an old file would bring removed ones back."""
-    data, imported = import_json(path)
+    Never into a database that has accounts: an old file would bring removed ones back.
+    A file that cannot be read is not marked as read: install.sh stops on it."""
+    data = store.old_file(path)
     if data is None:
         return
     if isinstance(data, dict) and "scrypt" in data:
@@ -156,8 +158,7 @@ def import_users(store: PanelStore, path: Path) -> None:
     elif load_users(store):
         LOG.warning("%s not imported: the panel database has accounts already", path)
     else:
-        save_users(store, users)
-        imported()
+        save_users(store, users, imported=path)
 
 
 def valid_username(name) -> bool:
@@ -235,6 +236,8 @@ def set_user(
         raise ValueError(
             "A login name has 2-32 characters: letters, digits, dot, dash or underscore."
         )
+    # scrypt before the accounts are read: the read and the save stay a moment apart.
+    hashed = hashed or hash_password(password)
     users = load_users(store)
     if create is False and name not in users:
         raise ValueError("No such account.")
@@ -244,7 +247,7 @@ def set_user(
         raise ValueError(f"The panel can have at most {MAX_USERS} accounts.")
     if name not in users and name_in_use(users, name):
         raise ValueError("That login name is taken.")
-    entry = {**users.get(name, {}), **(hashed or hash_password(password))}
+    entry = {**users.get(name, {}), **hashed}
     if forget_devices:  # a new password: browsers that knew the old one start over
         entry.pop("devices", None)
         entry.pop("places", None)

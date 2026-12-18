@@ -179,13 +179,10 @@ class AuthRoutes:
 
     def login_blocks(self) -> dict:
         """{"ip:…" or "user:…": {"at", "wrong"}}; kept in the database, so a restart keeps
-        them (login-blocks.json before 1.30.0)."""
+        them (login-blocks.json before 2.0.0). A database error is raised, nothing kept."""
         if not hasattr(self, "_blocks"):
             path = self._blocks_path()
-            try:
-                data = self.store.document("login-blocks", path) if path is not None else None
-            except sqlite3.Error:
-                data = None
+            data = self.store.document("login-blocks", path, backup=True) if path else None
             data = data if isinstance(data, dict) else {}
             self._blocks = {k: v for k, v in data.items() if isinstance(v, dict)}
         return self._blocks

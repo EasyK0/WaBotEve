@@ -30,7 +30,7 @@ from wabot.panel_store import STORE_NAME, PanelStore
 
 log = logging.getLogger(__name__)
 
-PUSH_FILE = "push.json"  # the subscriptions before 1.30.0, now in the panel database
+PUSH_FILE = "push.json"  # the subscriptions before 2.0.0, now in the panel database
 VAPID_FILE = "push-vapid.pem"
 # Chrome/Edge/Brave, Firefox, Edge's old service and Safari.
 PUSH_HOSTS = (
@@ -233,14 +233,18 @@ class PushCenter:
             self.store = PanelStore(self.folder / STORE_NAME)
         return self.store
 
-    def _read(self) -> dict:
+    def _read(self, quiet: bool = True) -> dict:
         """The subscriptions: the store keeps them parsed (audit 3: one chat message read
-        them once per subscribed account), each caller gets its own copy."""
+        them once per subscribed account), each caller gets its own copy. Only to look at
+        is a database error "none"; before a change (quiet False) it is raised, so nobody's
+        subscriptions are saved over."""
         if self.folder is None:
             return {"users": {}}
         try:
             data = self._store().document("push", self.folder / PUSH_FILE)
         except sqlite3.Error:
+            if not quiet:
+                raise
             return {"users": {}}
         if not isinstance(data, dict) or not isinstance(data.get("users"), dict):
             return {"users": {}}
@@ -262,7 +266,7 @@ class PushCenter:
         keys: dict | None = None,
         session: str | None = None,
     ) -> None:
-        data = self._read()
+        data = self._read(quiet=False)
         # One browser belongs to one account: a new login there takes it over.
         for subs in data["users"].values():
             subs[:] = [s for s in subs if s.get("endpoint") != endpoint]
@@ -284,7 +288,7 @@ class PushCenter:
     def unsubscribe(self, user: str, endpoint: str | None = None) -> None:
         if self.folder is None:
             return
-        data = self._read()
+        data = self._read(quiet=False)
         subs = data["users"].get(user) or []
         kept = [s for s in subs if endpoint is not None and s.get("endpoint") != endpoint]
         if len(kept) != len(subs):
@@ -302,7 +306,7 @@ class PushCenter:
     def rename(self, old: str, new: str) -> None:
         if self.folder is None:
             return
-        data = self._read()
+        data = self._read(quiet=False)
         if old in data["users"]:
             data["users"][new] = data["users"].pop(old)
             self._write(data)

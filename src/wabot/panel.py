@@ -61,7 +61,7 @@ from wabot.panel_routes_roster import RosterRoutes
 from wabot.panel_routes_site import SiteRoutes
 from wabot.panel_routes_stats import StatsRoutes
 from wabot.panel_routes_users import UsersRoutes
-from wabot.panel_store import STORE_NAME, PanelStore, import_json
+from wabot.panel_store import STORE_NAME, NewerDatabase, PanelStore
 
 # A remembered login (REMEMBER_SECONDS) is renewed once less than this is left.
 RENEW_BELOW_SECONDS = 15 * 24 * 60 * 60
@@ -210,8 +210,8 @@ class Panel(
     gif_cache: dict = field(default_factory=dict)  # (words, page) -> (time, answer)
     ops: Ops | None = field(default=None, repr=False)  # admin Ops dashboard, made by create_app
 
-    # The panel's own database (1.30.0, ADR 0002): data/panel/panel.sqlite3 on a server.
-    # The accounts file older versions kept moves in when it is first opened.
+    # The panel's own database (2.0.0, ADR 0002): data/panel/panel.sqlite3 on a server.
+    # The accounts file older versions kept is read in when it is first opened.
 
     @property
     def store(self) -> PanelStore:
@@ -225,15 +225,13 @@ class Panel(
 
     def _sessions(self) -> dict:
         if not self._sessions_loaded:
-            self._sessions_loaded = True
+            # A database error fails the request and nothing is kept: an empty list saved
+            # by the next login would log everyone out.
             now = self.clock()
-            try:
-                stored = self.store.sessions()
-            except sqlite3.Error as exc:
-                LOG.warning("Logins not read: %s", exc)
-                stored = {}
+            stored = self.store.sessions()
+            data = self.store.old_file(self.sessions_path)  # sessions.json before 2.0.0
             self.sessions.update((key, value) for key, value in stored.items() if value[1] > now)
-            data, imported = import_json(self.sessions_path)  # sessions.json before 1.30.0
+            self._sessions_loaded = True
             if isinstance(data, dict):
                 for key, value in data.items():
                     try:
@@ -242,17 +240,17 @@ class Panel(
                             self.sessions.setdefault(key, (name, float(expires), bool(remember)))
                     except (ValueError, TypeError):
                         pass
-                self._save_sessions()
-                imported()
+            if data is not None:
+                self._save_sessions(imported=self.sessions_path)
         return self.sessions
 
-    def _save_sessions(self) -> None:
+    def _save_sessions(self, imported: Path | None = None) -> None:
         now = self.clock()
         for key, (_, expires, _) in list(self.sessions.items()):
             if expires < now:
                 del self.sessions[key]
         try:
-            self.store.save_sessions(self.sessions, now)
+            self.store.save_sessions(self.sessions, now, imported)
         except sqlite3.Error as exc:
             LOG.warning("Logins not saved: %s", exc)
 
@@ -429,13 +427,11 @@ class Panel(
 
     def options(self) -> dict:
         """Panel-only settings the bot does not use, such as ISK per site. In the panel
-        database since 1.30.0; `options_path` is the file they were kept in before."""
+        database since 2.0.0; `options_path` is the file they were kept in before. A
+        database error is raised, never {}: the caller may change one setting and save."""
         if self.options_path is None:
             return {}
-        try:
-            data = self.store.document("options", self.options_path)
-        except sqlite3.Error:
-            return {}
+        data = self.store.document("options", self.options_path)
         return data if isinstance(data, dict) else {}
 
 
@@ -454,6 +450,16 @@ def allowed_address(address: str | None) -> bool:
     if ip.version == 6 and ip.ipv4_mapped is not None:
         ip = ip.ipv4_mapped
     return any(ip in network for network in ALLOWED_NETWORKS)
+
+
+@web.middleware
+async def unreadable(request: web.Request, handler):
+    """The panel database failed in the login check, before `guard` handles errors."""
+    try:
+        return await handler(request)
+    except sqlite3.Error:
+        LOG.exception("panel request %s %s failed", request.method, request.path)
+        return error("Server error. Try again in a moment.", 503)
 
 
 @web.middleware
@@ -545,7 +551,7 @@ async def secure_headers(request: web.Request, response: web.StreamResponse) -> 
 
 
 def create_app(panel: Panel) -> web.Application:
-    app = web.Application(middlewares=[guard], client_max_size=64 * 1024)
+    app = web.Application(middlewares=[unreadable, guard], client_max_size=64 * 1024)
     app[PANEL] = panel
     app.on_response_prepare.append(secure_headers)
     app.on_cleanup.append(close_market)
@@ -721,8 +727,19 @@ def main(argv=None) -> None:
     commands.add_parser("users", help="List panel accounts")
     args = parser.parse_args(argv)
     panel = panel_from_env()
+    folder = panel.store_path.parent
+    if getattr(os, "geteuid", lambda: -1)() == 0 and folder.is_dir() and folder.stat().st_uid != 0:
+        # The database (and its -wal and -shm files) root would make there are root's own,
+        # and the panel service could no longer open them.
+        sys.exit(f"Do not run this as root: {folder} belongs to another user. Use wabot-cli.")
+    try:
+        store = panel.store  # opens the database, and updates it when needed
+    except NewerDatabase as exc:
+        sys.exit(str(exc))
+    except (sqlite3.Error, OSError) as exc:
+        sys.exit(f"The panel database {panel.store_path} cannot be opened: {exc}")
     if args.command == "users":
-        users = load_users(panel.store)
+        users = load_users(store)
         for name, entry in sorted(users.items()):
             print(f"{name}{'  (admin)' if entry.get('admin') else ''}")
         return
@@ -731,7 +748,7 @@ def main(argv=None) -> None:
         if first != getpass.getpass("Repeat the password: "):
             sys.exit("The passwords are different. Nothing was changed.")
         try:
-            set_user(panel.store, args.name, first, admin=True if args.admin else None)
+            set_user(store, args.name, first, admin=True if args.admin else None)
         except ValueError as exc:
             sys.exit(str(exc))
         print(f"Panel account {args.name} saved.")

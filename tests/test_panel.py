@@ -352,8 +352,8 @@ def test_old_single_password_file_becomes_the_admin_account(tmp_path):
         control_path=tmp_path / "request",
         show_status=lambda service: None,
     )
-    store = panel.store  # 1.30.0: the file moves into the panel database
-    assert not path.exists() and (tmp_path / "panel-auth.json.migrated").exists()
+    store = panel.store  # 2.0.0: the file is read into the panel database once
+    assert path.exists() and not (tmp_path / "panel-auth.json.migrated").exists()
     users = load_users(store)
     assert list(users) == ["admin"] and users["admin"]["admin"] is True
     assert check_password(users["admin"], "the old password")

@@ -1,4 +1,4 @@
-"""Panel accounts in tests (1.30.0: they moved from panel-auth.json into panel.sqlite3)."""
+"""Panel accounts in tests (2.0.0: they are read from panel-auth.json into panel.sqlite3)."""
 
 from functools import lru_cache
 from pathlib import Path

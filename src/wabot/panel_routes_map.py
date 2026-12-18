@@ -31,13 +31,10 @@ class MapRoutes:
 
     def map_notes(self) -> dict:
         """{"version", "next_id", "notes"}; read once from the database (`map-notes.json`
-        before 1.30.0), then kept here."""
+        before 2.0.0), then kept here. A database error is raised and nothing is kept."""
         if self._map is None:
-            try:
-                data = self.store.document("map-notes", self.map_path) if self.map_path else None
-            except sqlite3.Error as exc:
-                LOG.warning("map notes not read: %s", exc)
-                data = None
+            path = self.map_path
+            data = self.store.document("map-notes", path, backup=True) if path else None
             data = data if isinstance(data, dict) else {}
             notes = panel_map.valid_notes(data)
             version, next_id = data.get("version"), data.get("next_id")

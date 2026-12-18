@@ -743,8 +743,9 @@ class MediaRoutes:
         return web.json_response(self._chat_view(request))
 
     def _all_gif_favourites(self) -> dict:
-        """{login: [GIF]}, in the database since 1.30.0 (gif-favourites.json before)."""
-        found = self.store.document("gif-favourites", self.link_folder / GIF_FAVOURITES_FILE)
+        """{login: [GIF]}, in the database since 2.0.0 (gif-favourites.json before)."""
+        path = self.link_folder / GIF_FAVOURITES_FILE
+        found = self.store.document("gif-favourites", path, backup=True)
         return found if isinstance(found, dict) else {}
 
     def _gif_favourites(self, name: str) -> list:
