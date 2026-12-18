@@ -11,6 +11,8 @@ import discord
 
 from wabot.panel_data import (
     ISK_GROUPS,
+    POD_MIN_VALUE,
+    POD_TYPES,
     RECENT_KILLS,
     isk_add,
     isk_prune,
@@ -71,6 +73,21 @@ def _marker(channel_id, status, at, kill_time):
     return entry
 
 
+def empty_pod(packet):
+    """An empty capsule (10k ISK or less): no Discord alert, not on the killboard (2.2.3)."""
+    data = packet.get("esi", packet)
+    victim = data.get("victim") if isinstance(data, dict) else None
+    zkb = packet.get("zkb") if isinstance(packet.get("zkb"), dict) else {}
+    value = zkb.get("totalValue")
+    if not isinstance(value, (int, float)) or isinstance(value, bool):
+        value = 0
+    return (
+        isinstance(victim, dict)
+        and victim.get("ship_type_id") in POD_TYPES
+        and (value <= POD_MIN_VALUE)
+    )
+
+
 def parse_kill(packet, systems, now):
     if not isinstance(packet, dict):
         raise ValueError("Invalid killmail envelope")
@@ -81,7 +98,7 @@ def parse_kill(packet, systems, now):
     kill_id = data["killmail_id"]
     if any(type(value) is not int or value <= 0 for value in (system, kill_id)):
         raise ValueError("Invalid killmail ID or system")
-    if system not in systems:
+    if system not in systems or empty_pod(packet):
         return None
     stamp = datetime.fromisoformat(data["killmail_time"].replace("Z", "+00:00"))
     if stamp.tzinfo is None:
@@ -117,6 +134,8 @@ def parse_alliance_kill(packet, alliances, now):
     elif any(attacker.get("alliance_id") in alliances for attacker in attackers):
         side = "kill"
     else:
+        return None
+    if empty_pod(packet):
         return None
     stamp = datetime.fromisoformat(data["killmail_time"].replace("Z", "+00:00"))
     if stamp.tzinfo is None:

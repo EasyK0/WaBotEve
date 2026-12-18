@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.2.3] - 2026-12-18
+
+- Discord: empty capsules (10k ISK or less) no longer get a kill alert, neither in the Pochven system channels nor in the alliance feed. A pod with implants in it is still posted.
+
 ## [2.2.2] - 2026-12-18
 
 - Empty capsules (worth 10k ISK or less) are left off the killboard, the Pochven map, its kill markers and gang alerts, and the "Share" kill card. A pod with implants in it still shows, the same rule as the ISK stats. Discord kill alerts are unchanged.
