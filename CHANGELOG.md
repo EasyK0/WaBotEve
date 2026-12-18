@@ -4,6 +4,14 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [1.28.0] - 2026-12-18
+
+Code clean-up, first part. The page looks and works exactly as before (checked on 48 screenshots: every tab, light and dark, desktop and phone).
+
+- The page's one 4,000-line script and 600 lines of styles are split into files: shared code in `core/`, one folder per tab in `tabs/` (map, chat, 7.62 list, ...), each with its scripts and styles.
+- A test fails when a name is defined twice in the page's scripts or a script asks for an element the page does not have.
+- New `docs/architecture.md` (how the bot, the panel and the page fit together) and `docs/adr/` with the first three recorded decisions.
+
 ## [1.27.1] - 2026-12-18
 
 - Ships from a new EVE patch showed as a number (#95630) on the Killboard and the 7.62 list. A ship or item the item list does not know yet is now named by ESI once and kept.
