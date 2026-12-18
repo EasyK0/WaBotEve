@@ -353,7 +353,7 @@
       <div class="card"><p class="label">Busiest hours · EVE time</p><div id="hours"></div></div>
     </div>
     <div class="card"><p class="label">Pilots</p><div id="intelPilots" style="overflow-x:auto"></div></div>
-    <p class="muted small">Run time = from "I'm running it" to the payout time. Pickup = from the respawn to the next report. ISK uses the values an admin sets under Settings.</p>
+    <p class="muted small">Run time = from "I'm running it" to the payout time. Pickup = from the respawn to the next report. ISK uses the fixed payout per site shown under Settings.</p>
   </section>
 
   <section data-panel="market" class="hidden">
@@ -429,27 +429,13 @@
     </div>
     <div class="card">
       <p class="label">Payout per site · for Intel</p>
-      <p class="muted small">The bot cannot see payouts. Enter what one finished site pays (ISK and LP) in each system; Statistics multiplies it by the sites done. Empty = not counted. Commas are fine: 1,608,750,000.</p>
+      <p class="muted small">What one finished site pays, the same in every system. Statistics multiplies it by the sites done. It is fixed and cannot be changed here.</p>
       <table>
         <tr><th></th><th>ISK per site</th><th>LP per site</th></tr>
-        <tr><td><span class="tag kino">Kino</span></td><td><input id="iskKino" type="text" inputmode="decimal"></td><td><input id="lpKino" type="text" inputmode="decimal"></td></tr>
-        <tr><td><span class="tag niarja">Niarja</span></td><td><input id="iskNiarja" type="text" inputmode="decimal"></td><td><input id="lpNiarja" type="text" inputmode="decimal"></td></tr>
-        <tr><td><span class="tag archee">Archee</span></td><td><input id="iskArchee" type="text" inputmode="decimal"></td><td><input id="lpArchee" type="text" inputmode="decimal"></td></tr>
+        <tr><td><span class="tag kino">Kino</span></td><td class="mono" id="iskKino">–</td><td class="mono" id="lpKino">–</td></tr>
+        <tr><td><span class="tag niarja">Niarja</span></td><td class="mono" id="iskNiarja">–</td><td class="mono" id="lpNiarja">–</td></tr>
+        <tr><td><span class="tag archee">Archee</span></td><td class="mono" id="iskArchee">–</td><td class="mono" id="lpArchee">–</td></tr>
       </table>
-      <div class="row" style="margin-top:12px"><button class="btn" id="saveIsk">Save</button></div>
-      <p class="label" style="margin-top:18px">Payout calculator · wallet before and after one site</p>
-      <div class="fields">
-        <div><label for="calcIskBefore">ISK before</label><input id="calcIskBefore" type="text" inputmode="decimal"></div>
-        <div><label for="calcIskAfter">ISK after</label><input id="calcIskAfter" type="text" inputmode="decimal"></div>
-        <div><label for="calcLpBefore">LP before</label><input id="calcLpBefore" type="text" inputmode="decimal"></div>
-        <div><label for="calcLpAfter">LP after</label><input id="calcLpAfter" type="text" inputmode="decimal"></div>
-      </div>
-      <p id="calcResult" class="mono" style="margin:12px 0 6px;font-size:16px;color:var(--amber)">–</p>
-      <div class="row">
-        <button class="btn secondary" data-calc="kino">Use for Kino</button>
-        <button class="btn secondary" data-calc="niarja">Use for Niarja</button>
-        <button class="btn secondary" data-calc="archee">Use for Archee</button>
-      </div>
     </div>
   </section>
 

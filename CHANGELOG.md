@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.4.1] - 2026-12-18
+
+- The payout per site is fixed: 1,608,750,000 ISK and 128,704 LP for one finished site, the same in Kino, Niarja and Archee. Settings shows it but nobody can change it any more; the ISK form and the wallet calculator are gone, and `PUT /api/isk` no longer exists. Values saved by an older version are ignored. Statistics (Intel) always count with the fixed payout.
+
 ## [2.4.0] - 2026-12-18
 
 - New alert: when a pilot from the 7.62 list is on a Pochven killmail, the bot posts one short message in the 7.62 list alerts channel: owner and pack, system, KILL or LOSS for them, which listed pilots in which ships, EVE time and the zKillboard link. At most one post per pack and system per 30 minutes, so a fight does not flood the channel. No pings, no direct message.

@@ -1,4 +1,4 @@
-import { $, $$, NAMES, SYSTEMS, tr } from '/core/i18n.js';
+import { $, NAMES, SYSTEMS, tr } from '/core/i18n.js';
 import { api, el, notice, when } from '/core/dom.js';
 import { tabs } from '/core/tabs.js';
 export { initSettings, loadSettings };
@@ -82,8 +82,8 @@ async function loadSettings() {
     api('/api/admin-gifs').then(g => { $('#gifKey').placeholder = tr(g.set ? 'A key is saved' : 'No key yet'); }, () => {});
     const payout = await api('/api/isk');
     for (const n of SYSTEMS) {
-      $('#isk' + NAMES[n]).value = payout.isk_per_site[n] !== undefined ? payout.isk_per_site[n].toLocaleString('en-US') : '';
-      $('#lp' + NAMES[n]).value = payout.lp_per_site[n] !== undefined ? payout.lp_per_site[n].toLocaleString('en-US') : '';
+      $('#isk' + NAMES[n]).textContent = payout.isk_per_site[n].toLocaleString('en-US');
+      $('#lp' + NAMES[n]).textContent = payout.lp_per_site[n].toLocaleString('en-US');
     }
     const settings = await api('/api/settings');
     renderServers(settings);
@@ -92,28 +92,6 @@ async function loadSettings() {
     $('#alertListChannel').value = settings.list_channel_id || '';
     $('#alertListPochven').checked = !!settings.list_pochven;
   } catch (e) { notice(e.message, 'error'); }
-}
-
-// Same reading as the server (parse_amount): commas, spaces or dots separate thousands;
-// "1.500" is 1500 like on the server, "1.5e9" stays 1.5e9 (audit 3, M10).
-function amount(text) {
-  text = String(text).replace(/[\s_\u00a0]|isk|lp/gi, '');
-  if (!text) return null;
-  if ((text.match(/,/g) || []).length > 1 || (text.includes(',') && text.includes('.'))) text = text.replace(/,/g, '');
-  else if ((text.match(/\./g) || []).length > 1) text = text.replace(/\./g, '');
-  else if (/^-?[1-9][0-9]{0,2}\.[0-9]{3}$/.test(text)) text = text.replace('.', '');
-  else if (text.includes(',')) { const [w, r] = text.split(','); text = /^[0-9]{3}$/.test(r) && /^-?[1-9][0-9]{0,2}$/.test(w) ? w + r : w + '.' + r; }
-  const n = Number(text);
-  return Number.isFinite(n) ? n : null;
-}
-let calc = null;
-function updateCalc() {
-  const ib = amount($('#calcIskBefore').value), ia = amount($('#calcIskAfter').value);
-  const lb = amount($('#calcLpBefore').value), la = amount($('#calcLpAfter').value);
-  const iskGain = ib !== null && ia !== null ? ia - ib : null, lpGain = lb !== null && la !== null ? la - lb : null;
-  calc = {isk: iskGain, lp: lpGain};
-  $('#calcResult').textContent = (iskGain === null && lpGain === null) ? '–' :
-    'This site paid ' + (iskGain === null ? '?' : iskGain.toLocaleString('en-US')) + ' ISK and ' + (lpGain === null ? '?' : lpGain.toLocaleString('en-US')) + ' LP';
 }
 
 function initSettings() {
@@ -132,22 +110,6 @@ function initSettings() {
       notice('7.62 list saved: ' + result.count + ' pilots.');
     } catch (e) { notice(e.message, 'error'); }
   };
-  $('#saveIsk').onclick = async () => {
-    const body = {isk: {}, lp: {}};
-    for (const n of SYSTEMS) { body.isk[n] = $('#isk' + NAMES[n]).value; body.lp[n] = $('#lp' + NAMES[n]).value; }
-    try {
-      await api('/api/isk', {method: 'PUT', body});
-      notice('Payout per site saved. Statistics uses it right away.');
-    } catch (e) { notice(e.message, 'error'); }
-  };
-  ['#calcIskBefore', '#calcIskAfter', '#calcLpBefore', '#calcLpAfter'].forEach(id => $(id).addEventListener('input', updateCalc));
-  $$('[data-calc]').forEach(b => b.onclick = () => {
-    if (!calc || (calc.isk === null && calc.lp === null)) { notice('Fill in the wallet before and after first.', 'error'); return; }
-    const name = NAMES[b.dataset.calc];
-    if (calc.isk !== null) $('#isk' + name).value = calc.isk.toLocaleString('en-US');
-    if (calc.lp !== null) $('#lp' + name).value = calc.lp.toLocaleString('en-US');
-    notice(name + ' filled in. Press Save to keep it.');
-  });
   $('#saveAdmin').onclick = async () => {
     try {
       const data = await api('/api/admin', {method: 'PUT', body: {

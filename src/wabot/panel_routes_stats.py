@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import re
 import sqlite3
 import time
 
@@ -13,55 +12,13 @@ from aiohttp import web
 
 from wabot import panel_data
 from wabot.desktop_support import read_config
-from wabot.panel_core import PANEL_ACCESS, PANEL_USER, WEB_ID_PREFIX, error, json_body
+from wabot.panel_core import PANEL_ACCESS, PANEL_USER, WEB_ID_PREFIX, error
 
 SHARED_DATA_SECONDS = 5  # Ranking and History answers are shared this long
 INTEL_CACHE_SECONDS = 60
-MAX_ISK_PER_SITE = 10_000_000_000
-# One finished site, measured from a wallet before and after (2026-11-12).
-DEFAULT_PAYOUT = {"isk_per_site": 1_608_750_000, "lp_per_site": 128_704}
-
-
-THOUSANDS = re.compile(r"[0-9]{3}")
-LEAD = re.compile(r"-?[1-9][0-9]{0,2}")  # the first group of 1,608,750,000
-
-
-def parse_amount(value) -> float | None:
-    """A number as people type it in EVE: `1,608,750,000`, `1 608 750 000` or `1.5e9`."""
-    if value is None or value == "":
-        return None
-    if isinstance(value, bool):
-        raise ValueError("Not a number.")
-    if isinstance(value, (int, float)):
-        return float(value)
-    if not isinstance(value, str):
-        raise ValueError("Not a number.")
-    text = value.strip().replace(" ", "").replace("\u00a0", "").replace("_", "")
-    text = text.removesuffix("ISK").removesuffix("isk").removesuffix("LP").removesuffix("lp")
-    if not text:
-        return None
-    # EVE writes thousands with commas (or dots in some locales: 1.608.750.000).
-    if text.count(",") > 1 or ("," in text and "." in text):
-        text = text.replace(",", "")
-    elif text.count(".") > 1:
-        text = text.replace(".", "")
-    elif (
-        "." in text
-        and THOUSANDS.fullmatch(text.partition(".")[2])
-        and LEAD.fullmatch(text.partition(".")[0])
-    ):
-        # 1.500 = 1500 like 1,500: a payout is never 1.5 ISK. Only three plain digits after
-        # the dot: "1.5e9" stays 1.5e9, not 15e9 (audit 3, M10).
-        text = text.replace(".", "")
-    elif "," in text:
-        whole, _, rest = text.partition(",")
-        # 1,500 is 1500, but 0,125 is 0.125: thousands never start with 0.
-        thousands = THOUSANDS.fullmatch(rest) and LEAD.fullmatch(whole)
-        text = whole + rest if thousands else whole + "." + rest
-    number = float(text)
-    if number != number or number in (float("inf"), float("-inf")):
-        raise ValueError("Not a number.")
-    return number
+# What one finished site pays, the same in Kino, Niarja and Archee, measured from a wallet
+# before and after (2026-11-12). Fixed: it cannot be changed from the page.
+PAYOUT = {"isk_per_site": 1_608_750_000, "lp_per_site": 128_704}
 
 
 class StatsRoutes:
@@ -174,17 +131,7 @@ class StatsRoutes:
         return web.json_response(data, status=status)
 
     def isk_per_site(self, key: str = "isk_per_site") -> dict:
-        values = self.options().get(key)
-        if not isinstance(values, dict):
-            # Until an admin saves their own: one site's payout measured in game.
-            default = DEFAULT_PAYOUT[key]
-            return dict.fromkeys(panel_data.SYSTEMS, default)
-        return {
-            system: values[system]
-            for system in panel_data.SYSTEMS
-            if isinstance(values.get(system), (int, float))
-            and not isinstance(values.get(system), bool)
-        }
+        return dict.fromkeys(panel_data.SYSTEMS, PAYOUT[key])
 
     async def intel(self, request: web.Request) -> web.Response:
         period = request.query.get("period", "30d")
@@ -206,43 +153,6 @@ class StatsRoutes:
             }
             self._intel_cache[key] = (self.clock(), json.loads(response.body))
         return response
-
-    async def save_isk(self, request: web.Request) -> web.Response:
-        """ISK and LP one finished site pays, per system: {"isk": {...}, "lp": {...}}."""
-        body = await json_body(request)
-        if "isk" not in body and "lp" not in body:
-            # Older form {system: isk}; anything else (an empty body) changes nothing, it
-            # used to wipe the saved ISK (audit 3).
-            if not body or not set(body) <= set(panel_data.SYSTEMS):
-                return error("Send the ISK or LP per site.", 400)
-            body = {"isk": body}
-        saved = {}
-        for kind, label in (("isk", "ISK"), ("lp", "LP")):
-            if kind not in body:
-                continue  # only what was sent changes (audit 2): LP stays when ISK is saved
-            given = body.get(kind) or {}
-            if not isinstance(given, dict):
-                return error("Invalid payout values.", 400)
-            values = {}
-            for system in panel_data.SYSTEMS:
-                try:
-                    value = parse_amount(given.get(system))
-                except ValueError:
-                    return error(f"{label} per site must be a number.", 400)
-                if value is None:
-                    continue
-                if not 0 <= value <= MAX_ISK_PER_SITE:
-                    return error(f"{label} per site must be between 0 and 10 billion.", 400)
-                values[system] = value
-            saved[kind] = values
-        if self.options_path is None:
-            return error("Panel settings cannot be saved here.", 500)
-        options = self.options()
-        for kind in saved:
-            options[f"{kind}_per_site"] = saved[kind]
-        self.store.save_document("options", options)
-        self.audit(request, "saved payout per site")
-        return await self.get_isk(request)
 
     async def get_isk(self, request: web.Request) -> web.Response:
         return web.json_response(

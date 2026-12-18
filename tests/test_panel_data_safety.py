@@ -16,7 +16,6 @@ from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
 from wabot.panel_core import load_users, set_user
 from wabot.panel_link import read_json, write_json
-from wabot.panel_routes_stats import parse_amount
 from wabot.panel_store import STORE_NAME, PanelStore
 
 HEADERS = {"X-Wabot-Panel": "1"}
@@ -32,12 +31,6 @@ def test_read_json_uses_the_last_good_copy(tmp_path):
     write_json(path, {"a": 3})  # the broken one is kept aside, not lost
     assert (tmp_path / "x.json.broken").read_text() == "{broken"
     assert read_json(tmp_path / "missing.json") == {}
-
-
-def test_amounts_with_a_dot_for_thousands():
-    assert parse_amount("1.500") == 1500
-    assert parse_amount("1.5") == 1.5
-    assert parse_amount("1,608,750,000") == 1608750000
 
 
 async def start(tmp_path, monkeypatch):
@@ -86,19 +79,6 @@ async def test_map_notes_survive_a_damaged_old_file(tmp_path, monkeypatch, damag
         client = await start(tmp_path, monkeypatch)
         response = await client.get("/api/map")
         assert sorted(n["text"] for n in (await response.json())["notes"]) == ["one", "two"]
-    finally:
-        await client.close()
-
-
-async def test_saving_isk_keeps_lp(tmp_path, monkeypatch):
-    client = await start(tmp_path, monkeypatch)
-    try:
-        both = {"isk": {"kino": "1,000"}, "lp": {"kino": "500"}}
-        assert (await client.put("/api/isk", json=both, headers=HEADERS)).status == 200
-        only = {"isk": {"kino": "2,000"}}
-        assert (await client.put("/api/isk", json=only, headers=HEADERS)).status == 200
-        options = store_at(tmp_path / "auth.json").document("options")
-        assert options["isk_per_site"]["kino"] == 2000 and options["lp_per_site"]["kino"] == 500
     finally:
         await client.close()
 

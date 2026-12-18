@@ -286,17 +286,23 @@ async def test_viewers_asking_at_once_share_one_ranking_read(viewer, monkeypatch
     assert viewer.panel._shared_running == {}
 
 
-async def test_admin_sets_isk_per_site_for_intel(viewer, tmp_path):
+async def test_payout_per_site_is_fixed(viewer):
+    """One site pays the same everywhere and nobody can change it (Dawid, 2026-12-18)."""
+    viewer.panel.store.save_document(
+        "options", {"isk_per_site": {"kino": 5}, "lp_per_site": {"kino": 1}}
+    )  # saved by an older version: ignored
     body = {"username": "admin", "password": "admin password 1"}
     await viewer.post("/api/login", json=body, headers=HEADERS)
-    bad = await viewer.put("/api/isk", json={"kino": "lots"}, headers=HEADERS)
-    assert bad.status == 400
-    saved = await viewer.put(
-        "/api/isk", json={"kino": "120 000 000", "niarja": 9e7, "archee": ""}, headers=HEADERS
-    )
-    assert (await saved.json())["isk_per_site"] == {"kino": 120_000_000, "niarja": 9e7}
-    intel = await (await viewer.get("/api/intel?period=7d")).json()
-    assert intel["data"]["systems"]["kino"]["isk_total"] == 120_000_000
+    put = await viewer.put("/api/isk", json={"isk": {"kino": "1"}}, headers=HEADERS)
+    assert put.status == 405
+    payout = await (await viewer.get("/api/isk")).json()
+    assert payout["isk_per_site"] == dict.fromkeys(panel_data.SYSTEMS, 1_608_750_000)
+    assert payout["lp_per_site"] == dict.fromkeys(panel_data.SYSTEMS, 128_704)
+    intel = (await (await viewer.get("/api/intel?period=7d")).json())["data"]
+    assert intel["systems"]["kino"]["lp_total"] == 128_704
+    assert intel["systems"]["all"]["lp_per_day"] == pytest.approx(2 * 128_704 / 7)
+    kowal = next(row for row in intel["pilots"] if row["pilot"] == "Kowal")
+    assert kowal["lp"] == 128_704 and kowal["isk"] == 1_608_750_000
 
 
 def test_market_snapshot_for_the_panel():
@@ -348,25 +354,6 @@ async def test_reset_statistics_keeps_waiting_reminders_and_open_sites(database)
         assert [site.system for site in await repo.active_board_sites(GUILD)] == ["archee"]
     finally:
         await repo.close()
-
-
-async def test_payout_per_site_takes_isk_and_lp_as_eve_writes_them(viewer):
-    body = {"username": "admin", "password": "admin password 1"}
-    await viewer.post("/api/login", json=body, headers=HEADERS)
-    payout = {
-        "isk": {"kino": "1,608,750,000", "niarja": "", "archee": "1 500 000 000"},
-        "lp": {"kino": "128,704"},
-    }
-    saved = await (await viewer.put("/api/isk", json=payout, headers=HEADERS)).json()
-    assert saved["isk_per_site"] == {"kino": 1_608_750_000, "archee": 1_500_000_000}
-    assert saved["lp_per_site"] == {"kino": 128_704}
-    bad = await viewer.put("/api/isk", json={"lp": {"kino": "a lot"}}, headers=HEADERS)
-    assert bad.status == 400
-    intel = (await (await viewer.get("/api/intel?period=7d")).json())["data"]
-    assert intel["systems"]["kino"]["lp_total"] == 128_704
-    assert intel["systems"]["all"]["lp_per_day"] == pytest.approx(128_704 / 7)
-    kowal = next(row for row in intel["pilots"] if row["pilot"] == "Kowal")
-    assert kowal["lp"] == 128_704 and kowal["isk"] == 1_608_750_000
 
 
 async def test_payout_defaults_to_the_measured_site(viewer):

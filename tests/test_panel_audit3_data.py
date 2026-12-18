@@ -1,89 +1,17 @@
-"""Audit 3, package 16: amounts, the ISK form, the bot heartbeat and remembered market
-failures."""
+"""Audit 3, package 16: the bot heartbeat and remembered market failures."""
 
 import asyncio
 import json
-import shutil
-import subprocess
 
 import pytest
-from page_source import page_script
-from panel_accounts import store_at
-from test_panel_audit3_accounts import login, start
 
 from wabot import panel_bridge
 from wabot.market_config import MarketSettings
 from wabot.panel_bridge import PanelBridge
 from wabot.panel_link import HEARTBEAT_FILE
 from wabot.panel_market import MarketWatch
-from wabot.panel_routes_stats import parse_amount
 
 HEADERS = {"X-Wabot-Panel": "1"}
-SAMPLES = [
-    "1.500",
-    "1.5",
-    "1.5e9",
-    "1,5e9",
-    "1,608,750,000",
-    "1 608 750 000",
-    "1.608.750.000",
-    "1,500",
-    "1,5",
-    "12.345",
-    "0.125",
-    "0,125",
-    "1234.567",
-    "-1.500",
-    "2500000 ISK",
-    "300 lp",
-]
-
-
-def test_amounts_as_people_type_them():
-    assert parse_amount("1.500") == 1500
-    assert parse_amount("1.5e9") == 1.5e9  # was 15e9: the dot was taken for thousands
-    assert parse_amount("1,5e9") == 1.5e9
-    assert parse_amount("12.345") == 12345
-    assert parse_amount("0.125") == 0.125  # thousands never start with 0
-    assert parse_amount("0,125") == 0.125
-    assert parse_amount("1234.567") == 1234.567  # 1234 is no thousands group
-    assert parse_amount("1,608,750,000") == 1608750000
-
-
-@pytest.mark.skipif(shutil.which("node") is None, reason="needs node")
-def test_the_page_reads_amounts_like_the_server():
-    script = page_script()
-    start_at = script.index("function amount(text) {")
-    end_at = script.index("\n}\n", start_at) + 3
-    program = (
-        script[start_at:end_at] + f"console.log(JSON.stringify({json.dumps(SAMPLES)}.map(amount)));"
-    )
-    out = subprocess.run(
-        ["node", "-e", program], capture_output=True, text=True, timeout=30, check=True
-    )
-    page = json.loads(out.stdout)
-    server = [parse_amount(text) for text in SAMPLES]
-    assert page == server, list(zip(SAMPLES, page, server, strict=True))
-
-
-async def test_an_isk_form_without_isk_or_lp_changes_nothing(tmp_path, monkeypatch):
-    client = await start(tmp_path, monkeypatch)
-    try:
-        await login(client, "boss")
-        saved = await client.put("/api/isk", json={"isk": {"kino": "100,000,000"}}, headers=HEADERS)
-        assert saved.status == 200
-        for body in ({}, {"anything": 1}, {"kino": 5, "x": 1}):
-            response = await client.put("/api/isk", json=body, headers=HEADERS)
-            assert response.status == 400, body
-        options = store_at(tmp_path / "auth.json").document("options")
-        assert options["isk_per_site"] == {"kino": 100000000}
-        # The older form {system: isk} still works.
-        old = await client.put("/api/isk", json={"kino": "2.500"}, headers=HEADERS)
-        assert old.status == 200
-        options = store_at(tmp_path / "auth.json").document("options")
-        assert options["isk_per_site"] == {"kino": 2500}
-    finally:
-        await client.close()
 
 
 async def test_the_heartbeat_goes_on_while_the_bridge_is_busy(tmp_path, monkeypatch):
