@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.2.1] - 2026-12-18
+
+- Killboard: the ARK button is now called Texas (the alliance Texas., ticker ARK). Nothing else changes; its stats keep loading where they were.
+
 ## [2.2.0] - 2026-12-18
 
 - Killboard: two new buttons next to 7.62, **ISEEU** (Observatory Great Bear) and **ARK** (Texas.), with the same view: their kills and losses in Pochven, marked KILL or LOSS for them, and the same ISK card (today, this week, last week, any month; Pochven, the rest of EVE and the whole of EVE).
