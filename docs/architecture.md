@@ -26,8 +26,9 @@ Wabot is two processes on one Linux server (or one Windows PC), sharing a data f
   ([ADR 0002](adr/0002-separate-database-for-the-panel.md), `panel_store.py`, migrations in
   `src/wabot/panel_migrations/`): accounts, logins, both chats, and one row per small panel-only document
   (settings, login blocks, GIF favourites, map notes, push subscriptions, watchlists, Ops day counters).
-  Each older JSON file is moved in once and kept next to it as `*.migrated`. `wabot-cli panel-user`
-  writes the same database from another process.
+  Each JSON file of 1.29.0 and older is read in once (recorded in the table `imports`) and left as it
+  was, so a downgrade still finds it. `wabot-cli panel-user` writes the same database from another
+  process; an account save writes only the accounts the caller changed.
 - **Panel ↔ bot**: small JSON files in `data/panel/` (`panel_link.py` lists them): the panel writes a request
   (for example a site-board button pressed on the page), the bot answers in another file. Each file has one
   writer.
