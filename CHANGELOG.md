@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.4.3] - 2026-12-18
+
+- A **Fight** ping on the site map now pings **@everyone** in the Discord map chat channel. Other pings stay quiet, and typing @everyone in a chat message still pings nobody.
+- If the channel does not let its webhook ping @everyone (most servers forbid it for the @everyone role), the bot answers the fight ping with a short @everyone of its own, and removes it when the ping is cleared. The bot needs **Mention @everyone, @here and All Roles** in that channel; without it the log says so.
+
 ## [2.4.2] - 2026-12-18
 
 - Live and the Home tile show **Bugged** as the site status after a site was marked bugged (system, who marked it and when), instead of "Up somewhere". It stays until the next site is reported or finished, at most 3 hours, like the old "Last site marked bugged" line it replaces.

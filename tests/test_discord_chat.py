@@ -175,6 +175,22 @@ async def test_map_chat_pings_go_out_as_a_line_and_discord_comes_in(tmp_path):
         await client.close()
 
 
+async def test_a_fight_ping_asks_for_everyone_and_typed_everyone_does_not(tmp_path):
+    client, _, folder = await chat_client(tmp_path, map_channel=str(MAP))
+    try:
+        await login(client, "kowal")
+        ping = {"kind": "fight", "system": "Kino"}
+        sent = await client.post("/api/map-chat", json={"text": "", "ping": ping}, headers=HEADERS)
+        assert sent.status == 200, await sent.text()
+        sent = await client.post("/api/map-chat", json={"text": "@everyone hi"}, headers=HEADERS)
+        assert sent.status == 200, await sent.text()
+        fight, typed = out_events(folder)
+        assert fight["text"] == "@everyone **⚔️ Fight** · Kino" and fight["everyone"] is True
+        assert "everyone" not in typed
+    finally:
+        await client.close()
+
+
 async def test_bot_sends_map_events_to_the_map_channel_only(tmp_path):
     chat, hook, channel = make_chat(tmp_path)
     panel_chat.write_event(
@@ -726,3 +742,37 @@ async def test_the_gif_picker_searches_sends_and_keeps_favourites(tmp_path, monk
         ]
     finally:
         await client.close()
+
+
+async def test_bot_pings_everyone_only_for_a_fight_and_answers_when_the_hook_cannot(tmp_path):
+    chat, hook, channel = make_chat(tmp_path)
+    hook.send = AsyncMock(
+        side_effect=[
+            SimpleNamespace(id=1001, mention_everyone=False),
+            SimpleNamespace(id=1002, mention_everyone=True),
+        ]
+    )
+    channel.permissions_for.return_value = SimpleNamespace(mention_everyone=True)
+    channel.send = AsyncMock(return_value=SimpleNamespace(id=5001))
+    out = tmp_path / panel_chat.OUT_DIR
+    fight = {"op": "send", "room": "map", "user": "x", "name": "X", "everyone": True}
+    panel_chat.write_event(out, fight | {"id": 3, "text": "@everyone **⚔️ Fight**"})
+    panel_chat.write_event(out, fight | {"id": 4, "text": "@everyone **⚔️ Fight**"})
+    await chat.send_out()
+    first, second = hook.send.await_args_list
+    assert first.kwargs["allowed_mentions"].everyone is True
+    # The first hook message did not ping, so the bot answered it once with its own @everyone.
+    assert channel.send.await_count == 1
+    assert channel.send.await_args.kwargs["reference"].id == 1001
+    assert chat.map["map:3"] == {str(MAP): 1001, f"everyone:{MAP}": 5001}
+    assert chat.panel_id(MAP, 1001) == 3
+
+    panel_chat.write_event(out, {"op": "delete", "room": "map", "id": 3})
+    await chat.send_out()
+    channel.get_partial_message.assert_called_with(5001)
+
+    # The flag means nothing in the Live chat.
+    hook.send = AsyncMock(return_value=SimpleNamespace(id=1003, mention_everyone=False))
+    panel_chat.write_event(out, fight | {"id": 5, "room": "live", "text": "@everyone"})
+    await chat.send_out()
+    assert all(c.kwargs["allowed_mentions"].everyone is False for c in hook.send.await_args_list)
