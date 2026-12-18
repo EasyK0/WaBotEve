@@ -21,7 +21,7 @@ Wabot is two processes on one Linux server (or one Windows PC), sharing a data f
 ```
 
 - **Bot** (`src/wabot/bot.py`, `wabot run`): owns `bot.sqlite3` and its migrations (`src/wabot/migrations/`).
-- **Panel** (`src/wabot/panel.py`, `python -m wabot.panel serve`): the web page and its JSON API. It reads the
+- **Panel** (`python -m wabot.panel serve`): the web page and its JSON API. It reads the
   bot's database read-only and keeps its own state in `data/panel/panel.sqlite3`
   ([ADR 0002](adr/0002-separate-database-for-the-panel.md), `panel_store.py`, migrations in
   `src/wabot/panel_migrations/`): accounts, logins, both chats, and one row per small panel-only document
@@ -31,6 +31,34 @@ Wabot is two processes on one Linux server (or one Windows PC), sharing a data f
 - **Panel ↔ bot**: small JSON files in `data/panel/` (`panel_link.py` lists them): the panel writes a request
   (for example a site-board button pressed on the page), the bot answers in another file. Each file has one
   writer.
+
+## The panel's server code
+
+One module per feature ([ADR 0005](adr/0005-panel-modules.md)); the route table is in one place.
+
+```
+src/wabot/
+  panel.py              the Panel class (state, sessions, access, audit, rate budgets), the guard
+                        middleware and security headers, create_app() with every route, the command line
+  panel_core.py         constants and helpers the modules share: error(), json_body(), accounts, passwords
+  panel_routes_auth.py      login, logout, sign-up, waits after wrong passwords, own password
+  panel_routes_users.py     accounts, roles, invites, renames, page languages (admins, moderators)
+  panel_routes_bot.py       bot status, start/stop/restart, log, settings
+  panel_routes_stats.py     Live overview, Ranking, History, Intel, ISK per site, Killboard
+  panel_routes_site.py      site board buttons on the page, Discord link
+  panel_routes_chat.py      Live chat and map chat, the bridge to Discord
+  panel_routes_media.py     avatars, chat photos, GIFs
+  panel_routes_push.py      web push
+  panel_routes_map.py       notes on the Pochven map
+  panel_routes_market.py    Market report, watchlists, the item list update
+  panel_routes_roster.py    the 7.62 list and its daily check
+  panel_routes_page.py      index.html, the page's files, i18n, sw.js, the Ops dashboard
+  panel_store.py, panel_data.py, panel_chat.py, panel_map.py, ...   logic and storage the handlers use
+```
+
+Each `panel_routes_*` module holds one class of handlers (`ChatRoutes`, ...) that `Panel` mixes in, so a
+handler is a method like before and uses the panel's state through `self`. `create_app()` keeps the panel
+under the typed key `app[PANEL]` for the middleware and the background work.
 
 ## The web page
 
