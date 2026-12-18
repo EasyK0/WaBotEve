@@ -2,8 +2,7 @@ import { $, $$, NAMES, SYSTEMS, me, tr } from '/core/i18n.js';
 import { api, dateLang, el, isStale, isk, notice, pad, qp, viewApi } from '/core/dom.js';
 import { canSee } from '/core/roles.js';
 import { tabFailed, tabOk } from '/core/tab-errors.js';
-import { img } from '/tabs/kills/kills.js';
-import { bars, duration, kpi, perDay } from '/tabs/intel/intel.js';
+import { bars, duration, img, kpi, perDay } from '/tabs/intel/intel.js';
 export { initList762, refreshIntel, refreshList };
 
 // 7.62 list: every pilot of the multibox forum, searchable.

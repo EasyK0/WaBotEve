@@ -8,7 +8,7 @@ import {
 import { renderChat } from '/tabs/chat/chat-view.js';
 import { duration } from '/tabs/intel/intel.js';
 import { applyWidgets, mwFloat, mwState, sizeMapToPage } from '/tabs/map/map-windows.js';
-import { mkLegend, mkRefresh, mkSysCard } from '/tabs/map/kills.js';
+import { tabs } from '/core/tabs.js';
 export { UI, applyUi, cutBox, initUi, map, pageZoom, saveUi, svgEl };
 
 // Pochven map -----------------------------------------------------------------
@@ -172,7 +172,7 @@ class PochvenMap {
     this.notes = this.notes.filter(n => !n.until || n.until > now());
     this.drawNotes();
     if (first) { this.renderSide(); requestAnimationFrame(() => this.fit(false)); }
-    mkRefresh().catch(() => {});
+    tabs.mapKills.mkRefresh?.().catch(() => {});
   }
   build() {
     const view = $('#mapView'); view.textContent = '';
@@ -218,7 +218,7 @@ class PochvenMap {
       legend.append(el('span', {translate: 'no'}, el('i', {class: 'k', style: 'background:' + KRAI_COLOURS[key]}), sysName(label)));
     for (const kind of MAP_KIND_ORDER)
       legend.append(el('span', {class: 'nk'}, el('i', {class: 'n', style: 'background:' + MAP_KINDS[kind][1]}), MAP_KINDS[kind][0]));
-    mkLegend(legend);
+    tabs.mapKills.mkLegend?.(legend);
     if (this.sel) this.selectSystem(this.sel, false);
   }
   // The system names came after the map was drawn (a slow line, the map's own window): the
@@ -349,7 +349,7 @@ class PochvenMap {
     const here = pingHere && !me.preview ? pingsIn(s.name) : 0;
     const clearHere = here ? el('button', {class: 'chatbell', type: 'button', text: '🧹 ' + here, title: 'Clear the pings here'}) : null;
     if (clearHere) clearHere.onclick = () => clearPings(s.name);
-    box.append(el('h3', {}, el('span', {text: sysName(s.name), title: s.name, translate: 'no'}), pingHere, clearHere, close), el('p', {class: 'sub', text: sysName(this.layout.krai[s.krai]) + (s.home ? ' · home system' : '')}), gates, mkSysCard(s.name),
+    box.append(el('h3', {}, el('span', {text: sysName(s.name), title: s.name, translate: 'no'}), pingHere, clearHere, close), el('p', {class: 'sub', text: sysName(this.layout.krai[s.krai]) + (s.home ? ' · home system' : '')}), gates, tabs.mapKills.mkSysCard?.(s.name) ?? null,
       ...(this.hidden ? [] : [el('div', {class: 'notes', id: 'mapSysNotes'})]));
     if (this.hidden) return;
     if (this.canWrite) {

@@ -71,7 +71,7 @@ def test_login_screen_clears_the_admin_views_of_the_last_account():
         assert f"'{name}'" in show, name
         assert f'id="{name[1:]}"' in (STATIC / "index.html").read_text(encoding="utf-8"), name
     assert "$('#signupCode')" in show
-    assert "setRoles(null)" in show and "resetLog();" in show
+    assert "setRoles(null)" in show and "tabs.log.resetLog?.();" in show
     for reset in ("logOffset = null", "logFile = null", "logGen++"):
         assert reset in _function("resetLog"), reset
 
@@ -112,7 +112,7 @@ def test_a_log_answer_from_before_the_tab_was_reopened_is_dropped():
 
 
 def test_opening_the_bot_tab_starts_a_new_log_generation():
-    assert "if (name === 'bot') { resetLog();" in _function("openTab")
+    assert "if (name === 'bot') { tabs.log.resetLog?.();" in _function("openTab")
 
 
 # F-3: translations of glued texts ------------------------------------------------------------

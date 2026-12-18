@@ -1,7 +1,6 @@
 import { $, $$, NAMES, SYSTEMS, tr } from '/core/i18n.js';
 import { api, el, notice, when } from '/core/dom.js';
-import { loadGuilds } from '/tabs/skillplans/skillplans.js';
-import { setRosterLoaded } from '/tabs/kills/kills.js';
+import { tabs } from '/core/tabs.js';
 export { initSettings, loadSettings };
 
 // Settings (admin) ------------------------------------------------------------
@@ -62,7 +61,7 @@ function renderServers(settings) {
         const data = await api('/api/servers/' + encodeURIComponent(server.id), {method: 'PUT', body});
         renderServers(data.settings);
         notice('Saved. The bot uses the new settings after a restart.', 'info', true);
-        loadGuilds();
+        tabs.skillplans.loadGuilds?.();
       } catch (e) { notice(e.message, 'error'); }
       finally { save.disabled = false; }
     };
@@ -118,7 +117,7 @@ function initSettings() {
   $('#saveRosterForum').onclick = async () => {
     try {
       await api('/api/admin-roster-forum', {method: 'PUT', body: {channel_id: $('#rosterForum').value}});
-      setRosterLoaded(null);
+      tabs.kills.setRosterLoaded?.(null);
       notice('Saved. The bot reads the forum within a few seconds; open Settings again to see the result.');
     } catch (e) { notice(e.message, 'error'); }
   };
@@ -126,7 +125,7 @@ function initSettings() {
     try {
       const result = await api('/api/admin-roster', {method: 'PUT', body: {text: $('#rosterText').value}});
       $('#rosterCount').textContent = ' ' + result.count + ' pilots';
-      setRosterLoaded(null);
+      tabs.kills.setRosterLoaded?.(null);
       notice('7.62 list saved: ' + result.count + ' pilots.');
     } catch (e) { notice(e.message, 'error'); }
   };

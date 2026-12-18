@@ -76,7 +76,7 @@ def test_the_reload_after_an_expired_session_happens_at_most_once_a_minute():
 
 
 def test_the_link_check_stops_on_the_login_screen():
-    assert "clearInterval(discordTimer); setDiscordTimer(null);" in _function("showLogin")
+    assert "clearInterval(tabs.discord.discordTimer); tabs.discord.setDiscordTimer?.(null);" in _function("showLogin")
     get = SCRIPT[SCRIPT.index("$('#discordGet').onclick") :]
     get = get[: get.index("\n  };")]
     assert "if (!me || tab !== 'account'" in get

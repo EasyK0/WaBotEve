@@ -1,24 +1,12 @@
 import { $, $$ } from '/core/i18n.js';
 import { api, el, isStale, isk, notice, now, viewApi, viewChanged, when } from '/core/dom.js';
 import { openTab } from '/core/roles.js';
-import { kpi } from '/tabs/intel/intel.js';
-export { groupText, img, initKills, killName, refreshKills, setKillOpen, setRosterLoaded, systemName };
+import { groupText, img, killName, kpi, systemName } from '/tabs/intel/intel.js';
+export { initKills, refreshKills, setKillOpen, setRosterLoaded };
 
 // Killboard: our own zKillboard for Pochven. Names come from the server.
 let killView = 'all', killOpen = null;
 function setKillOpen(value) { killOpen = value; }
-const IMG = 'https://images.evetech.net/';
-function img(kind, id, size, px) {
-  if (!id) return el('span', {style: 'display:inline-block;width:' + px + 'px;height:' + px + 'px'});
-  const path = kind === 'char' ? 'characters/' + id + '/portrait' : kind === 'corp' ? 'corporations/' + id + '/logo' :
-    kind === 'alli' ? 'alliances/' + id + '/logo' : kind === 'render' ? 'types/' + id + '/render' : 'types/' + id + '/icon';
-  return el('img', {src: IMG + path + '?size=' + size, width: px, height: px, alt: '', loading: 'lazy'});
-}
-function killName(names, id, fallback) { return id ? (names[id] || '#' + id) : (fallback || '–'); }
-function groupText(names, p) {
-  return [p.corporation ? killName(names, p.corporation) : null, p.alliance ? killName(names, p.alliance) : null].filter(Boolean).join(' / ');
-}
-function systemName(kill, names) { return kill.system || killName(names, kill.system_id, '?'); }
 function finalBlow(kill) { return (kill.party || []).find(p => p.final) || (kill.party || [])[0] || null; }
 
 async function refreshKills(selector, limit) {

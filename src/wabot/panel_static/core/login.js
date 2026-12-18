@@ -5,14 +5,11 @@ import {
 import { api, el, notice, viewChanged } from '/core/dom.js';
 import { renderAvatar, renderSignupSwitch, setSigningUp, setSignupMode } from '/tabs/account/avatar.js';
 import { canSee, loadRoles, openTab } from '/core/roles.js';
-import { loadGuilds } from '/tabs/skillplans/skillplans.js';
 import { refreshTab } from '/core/refresh.js';
 import { refreshStatus, restoreDraft } from '/core/status.js';
-import { resetLog } from '/tabs/bot/log.js';
-import { tick } from '/tabs/live/live.js';
+import { tabs } from '/core/tabs.js';
 import { chat } from '/tabs/chat/chat.js';
 import { dropPhoto, setChatMode } from '/tabs/chat/chat-view.js';
-import { discordTimer, setDiscordTimer } from '/tabs/account/discord.js';
 export { initLogin, langOptions, showApp, showLogin };
 
 // Login ---------------------------------------------------------------------
@@ -24,12 +21,12 @@ let timers = [];
 function showLogin(expired) {
   const wasIn = me !== null;
   timers.forEach(clearInterval); timers = []; setPreviewRole(null); chat.pushChecked = false; chat.pushOn = false;
-  clearInterval(discordTimer); setDiscordTimer(null);  // audit 5, 5C-2
+  clearInterval(tabs.discord.discordTimer); tabs.discord.setDiscordTimer?.(null);  // audit 5, 5C-2
   viewChanged();
   // Nothing of the last account stays in the page for the next one (audit 3).
   setMe(null); chat.reset(); setRoles(null); setRealAdmin(false);
   // ... and none of its admin views either (audit 4, C-2): logs, audit, users, invites.
-  resetLog();
+  tabs.log.resetLog?.();
   for (const id of ['#log', '#audit', '#users', '#inviteList', '#blocks']) { const box = $(id); if (box) box.textContent = ''; }
   const shared = $('#signupCode'); if (shared) shared.value = '';
   $('#chatList').textContent = ''; $('#chatOnline').classList.add('hidden'); $('#chatText').value = '';
@@ -81,12 +78,12 @@ async function showApp() {
   setRealAdmin(me.admin || !!me.preview);
   renderAvatar({});
   timers = [setInterval(() => { if (!document.hidden) refreshStatus(); }, 10000),
-            setInterval(refreshTab, 5000), setInterval(tick, 1000)];
+            setInterval(refreshTab, 5000), setInterval(() => tabs.live.tick?.(), 1000)];
   // Only for this login (audit 4, C-3): after a logout or a 401 (showLogin clears me) it stops.
   const who = me;
   const retry = step => step().catch(() => { if (me === who) setTimeout(() => { if (me === who) retry(step); }, 5000); });
   if (realAdmin || me.moderator) await retry(loadRoles);
-  await retry(async () => { await loadGuilds(); });
+  await retry(async () => { await tabs.skillplans.loadGuilds?.(); });
   if (me !== who) return;
   refreshStatus();
   const wanted = location.hash.slice(1);
