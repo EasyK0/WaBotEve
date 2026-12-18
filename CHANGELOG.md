@@ -12,6 +12,9 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 - The server writes an import map into the page that gives every module the build in its address, so browsers keep the modules until the next update. The page's security policy allows this one inline script by its hash.
 - ESLint checks the page's scripts in CI (`eslint.config.js`, the recommended rules). Its findings are fixed: unused variables and catch parameters, and errors thrown without the error that caused them. Node is still not needed to run the bot or the panel.
 - New decision record: `docs/adr/0004-es-modules-and-import-map.md`.
+- The page's modules no longer do anything when they load: each one's start-up (its buttons, its saved settings) is an `init` that `main.js` calls in the same order as before, so the order of the imports no longer matters. A test checks that every module is started once and that none does work at load.
+- The chat, the Pochven map and the chat sounds are each one object (`Chat`, `PochvenMap`, `SoundPlayer`) that keeps their state, instead of variables spread over several files and changed through setters. The page looks and works the same (48 screenshots and a click-through of the chat, sounds, GIFs, map pings, notes, kill marks and windows).
+- New decision record: `docs/adr/0005-start-up-from-main-and-classes-for-state.md`.
 
 ## [1.29.0] - 2026-12-18
 
