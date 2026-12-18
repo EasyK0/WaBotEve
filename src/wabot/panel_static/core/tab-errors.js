@@ -1,3 +1,8 @@
+import '/tabs/skillplans/skillplans.js';  // runs before this file (load order, ADR 0004)
+import { $, tab, tr } from '/core/i18n.js';
+import { isStale } from '/core/dom.js';
+export { tabFailed, tabLoaded, tabOk };
+
 // A tab whose data cannot be loaded says so, with the time of the data it still shows
 // (audit 3, M5); before, errors were swallowed and old numbers looked current.
 const tabLoaded = {};

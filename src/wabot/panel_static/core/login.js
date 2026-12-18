@@ -1,17 +1,37 @@
+import '/core/dom.js';  // runs before this file (load order, ADR 0004)
+import {
+  $, I18N, LANGS, i18nReady, me, realAdmin, setMe, setPreviewRole, setRealAdmin, setRoles, setTab,
+  tab, useLang
+} from '/core/i18n.js';
+import { api, el, notice, viewChanged } from '/core/dom.js';
+import { renderAvatar, renderSignupSwitch, setSigningUp, setSignupMode } from '/tabs/account/avatar.js';
+import { canSee, loadRoles, openTab } from '/core/roles.js';
+import { loadGuilds } from '/tabs/skillplans/skillplans.js';
+import { refreshTab } from '/core/refresh.js';
+import { refreshStatus, restoreDraft } from '/core/status.js';
+import { resetLog } from '/tabs/bot/log.js';
+import { tick } from '/tabs/live/live.js';
+import { resetChats } from '/tabs/chat/chat.js';
+import { setPushChecked, setPushOn } from '/tabs/chat/pings.js';
+import { dropPhoto, setChatMode } from '/tabs/chat/chat-view.js';
+import { discordTimer, setDiscordTimer } from '/tabs/account/discord.js';
+export { langOptions, showApp, showLogin };
+
 // Login ---------------------------------------------------------------------
 
+let timers = [];
 // expired: a request got 401 (api). When someone was logged in on this page, the session
 // ended while it was in use, and a fresh page keeps nothing of the account (audit 5, 5C-1):
 // the photo waiting in the chat, the /link code, typed passwords, the roster text...
 function showLogin(expired) {
   const wasIn = me !== null;
-  timers.forEach(clearInterval); timers = []; previewRole = null; pushChecked = false; pushOn = false;
-  clearInterval(discordTimer); discordTimer = null;  // audit 5, 5C-2
-  viewGen++;
+  timers.forEach(clearInterval); timers = []; setPreviewRole(null); setPushChecked(false); setPushOn(false);
+  clearInterval(discordTimer); setDiscordTimer(null);  // audit 5, 5C-2
+  viewChanged();
   // Nothing of the last account stays in the page for the next one (audit 3).
-  me = null; resetChats(); roles = null; realAdmin = false;
+  setMe(null); resetChats(); setRoles(null); setRealAdmin(false);
   // ... and none of its admin views either (audit 4, C-2): logs, audit, users, invites.
-  logGen++; logBusy = false; logOffset = null; logFile = null;
+  resetLog();
   for (const id of ['#log', '#audit', '#users', '#inviteList', '#blocks']) { const box = $(id); if (box) box.textContent = ''; }
   const shared = $('#signupCode'); if (shared) shared.value = '';
   $('#chatList').textContent = ''; $('#chatOnline').classList.add('hidden'); $('#chatText').value = '';
@@ -25,10 +45,10 @@ function showLogin(expired) {
   $('#inviteNew').classList.add('hidden');
   if (wasIn && expired === true && reloadAfterExpiry()) return;
   api('/api/signup').then(d => {
-    signupMode = d.signup;
+    setSignupMode(d.signup);
     // A link like https://…/#invite=ABCD-2345 opens sign-up with the code filled in.
     const m = location.hash.match(/invite=([A-Za-z0-9-]{8,9})/);
-    if (m) { signingUp = true; $('#inviteCode').value = m[1].toUpperCase(); history.replaceState(null, '', location.pathname); }
+    if (m) { setSigningUp(true); $('#inviteCode').value = m[1].toUpperCase(); history.replaceState(null, '', location.pathname); }
     renderSignupSwitch();
   }).catch(() => {});
   langOptions($('#loginLang'), I18N.lang);
@@ -39,8 +59,8 @@ function showLogin(expired) {
 // without end; then the login form is shown in place, already emptied by showLogin.
 function reloadAfterExpiry() {
   const key = 'wabotExpiredReload';
-  let last = 0;
-  try { last = +sessionStorage.getItem(key) || 0; sessionStorage.setItem(key, String(Date.now())); } catch (e) { return false; }
+  let last;
+  try { last = +sessionStorage.getItem(key) || 0; sessionStorage.setItem(key, String(Date.now())); } catch { return false; }
   if (Date.now() - last < 60000) return false;
   location.reload();
   return true;
@@ -51,7 +71,7 @@ function reloadAfterExpiry() {
 async function showApp() {
   timers.forEach(clearInterval); timers = [];
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
-  try { me = await api('/api/me'); }
+  try { setMe(await api('/api/me')); }
   catch (e) { if ($('#login').classList.contains('hidden')) { notice(e.message, 'error'); setTimeout(showApp, 5000); } return; }
   // The page's own language first (audit 6, 6B-2): an account answer that came before the
   // dictionary reloaded the page for the language that was still loading.
@@ -60,7 +80,7 @@ async function showApp() {
   if (me.lang && me.lang !== I18N.lang) useLang(me.lang);
   langOptions($('#myLang'), me.lang || 'en');
   resetChats(); setChatMode(null);
-  realAdmin = me.admin || !!me.preview;
+  setRealAdmin(me.admin || !!me.preview);
   renderAvatar({});
   timers = [setInterval(() => { if (!document.hidden) refreshStatus(); }, 10000),
             setInterval(refreshTab, 5000), setInterval(tick, 1000)];
@@ -72,8 +92,8 @@ async function showApp() {
   if (me !== who) return;
   refreshStatus();
   const wanted = location.hash.slice(1);
-  if (wanted === 'map') tab = 'map';  // also the map's own window (second monitor)
-  else if (/^[a-z0-9]+$/.test(wanted) && canSee(wanted)) tab = wanted;  // F5 keeps the tab
+  if (wanted === 'map') setTab('map');  // also the map's own window (second monitor)
+  else if (/^[a-z0-9]+$/.test(wanted) && canSee(wanted)) setTab(wanted);  // F5 keeps the tab
   openTab(tab);
   restoreDraft();
 }

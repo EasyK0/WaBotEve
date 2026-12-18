@@ -1,3 +1,19 @@
+import '/tabs/chat/pings.js';  // runs before this file (load order, ADR 0004)
+import { $, $$, me, previewRole, tr } from '/core/i18n.js';
+import { api, dateLang, el, isStale, notice, when } from '/core/dom.js';
+import {
+  avatarImg, chatData, chatRoom, chatRooms, chatSending, pingMentions, refreshChat, renderOnline,
+  roomApi, setChatData, setChatSending, updateUnread
+} from '/tabs/chat/chat.js';
+import {
+  answersView, bodyWithMentions, myChatName, noticeAnswers, pingLine, pingView, renderBell,
+  setMyChatName
+} from '/tabs/chat/pings.js';
+import { closeGifs, gifStar, loadFavs } from '/tabs/chat/gifs.js';
+import { drawPings, svgEl } from '/tabs/map/map.js';
+import { mkChatCard } from '/tabs/map/kills.js';
+export { chatAnswer, chatCall, chatFollow, chatMode, dropPhoto, placeChat, renderChat, setChatMode };
+
 // A chat answer goes to the room it was asked from: when the person moved to the other room
 // in the meantime, it is only kept for that room (audit 4, C-1). True when it was drawn.
 function chatAnswer(room, data) {
@@ -8,6 +24,7 @@ function chatAnswer(room, data) {
 async function chatCall(path, method, body, room = chatRoom) {
   try { chatAnswer(room, await api(path, {method, body})); } catch (e) { notice(e.message, 'error'); }
 }
+let chatMode = null;  // {kind: reply|edit, message}
 function setChatMode(mode) {
   chatMode = mode;
   const bar = $('#chatBar'), input = $('#chatText');
@@ -59,7 +76,7 @@ function crabBadge(place) {
 
 function renderChat(data) {
   const room = chatRoom;  // the buttons below act on this room, even after a switch
-  chatRooms[chatRoom].version = data.version; chatRooms[chatRoom].data = data; chatData = data;
+  chatRooms[chatRoom].version = data.version; chatRooms[chatRoom].data = data; setChatData(data);
   const list = $('#chatList');
   const first = !list.querySelector('.chatmsg');
   // A hidden list (other tab) has no size: keep what the person last did there.
@@ -71,7 +88,7 @@ function renderChat(data) {
   const menuId = menuRow ? menuRow.dataset.id : null;
   list.textContent = '';
   if (!data.messages.length) list.append(el('p', {class: 'empty', text: 'No messages yet. Say hello.'}));
-  const mine = data.messages.find(m => m.mine); if (mine) myChatName = mine.name;
+  const mine = data.messages.find(m => m.mine); if (mine) setMyChatName(mine.name);
   for (const m of data.messages) {
     const row = el('div', {class: 'chatmsg' + (m.mine ? ' mine' : '') + (m.mentions_me ? ' mention' : '') + (String(m.id) === openId ? ' open' : ''), 'data-id': String(m.id)});
     const head = el('div', {class: 'head'},
@@ -168,10 +185,10 @@ function renderChat(data) {
 document.addEventListener('visibilitychange', () => { if (!document.hidden) updateUnread(); });
 // Which reactions this person uses most, kept in this browser per account.
 const REACT_USE_KEY = 'wabotReactUse';
-function reactionUse() { try { return JSON.parse(localStorage.getItem(REACT_USE_KEY + ':' + me.username)) || {}; } catch (e) { return {}; } }
+function reactionUse() { try { return JSON.parse(localStorage.getItem(REACT_USE_KEY + ':' + me.username)) || {}; } catch { return {}; } }
 function useReaction(emoji) {
   const use = reactionUse(); use[emoji] = (use[emoji] || 0) + 1;
-  try { localStorage.setItem(REACT_USE_KEY + ':' + me.username, JSON.stringify(use)); } catch (e) { /* private window */ }
+  try { localStorage.setItem(REACT_USE_KEY + ':' + me.username, JSON.stringify(use)); } catch { /* private window */ }
 }
 function topReactions(all) {
   const use = reactionUse();
@@ -194,7 +211,7 @@ async function shrinkPhoto(file) {
   if (!file.type.startsWith('image/')) throw new Error('Only photos can be sent.');
   let bitmap;
   try { bitmap = await createImageBitmap(file); }
-  catch (e) { throw new Error('This photo cannot be read. Try a JPEG or PNG.'); }
+  catch (e) { throw new Error('This photo cannot be read. Try a JPEG or PNG.', {cause: e}); }
   const scale = Math.min(1, PHOTO_SIDE / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(1, Math.round(bitmap.width * scale)); canvas.height = Math.max(1, Math.round(bitmap.height * scale));
@@ -331,7 +348,7 @@ $('#chatForm').addEventListener('submit', async (event) => {
   event.preventDefault();
   const input = $('#chatText'), text = input.value.trim();
   if ((!text && !chatPhoto && !(chatMode && chatMode.kind === 'edit')) || chatSending) return;
-  chatSending = true; $('#chatSend').disabled = true;
+  setChatSending(true); $('#chatSend').disabled = true;
   const room = chatRoom;  // the answer and the cleared input belong to this room (audit 4, C-1)
   try {
     if (chatPhoto) {
@@ -354,5 +371,5 @@ $('#chatForm').addEventListener('submit', async (event) => {
       input.value = ''; $('#chatEmoji').classList.add('hidden'); $('#chatEmojiOpen').classList.remove('on');
     }
   } catch (e) { notice(e.message, 'error'); }
-  chatSending = false; $('#chatSend').disabled = false; input.focus();
+  setChatSending(false); $('#chatSend').disabled = false; input.focus();
 });

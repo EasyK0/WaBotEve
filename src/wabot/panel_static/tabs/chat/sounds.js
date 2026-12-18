@@ -1,3 +1,7 @@
+import '/tabs/chat/chat.js';  // runs before this file (load order, ADR 0004)
+import { UI } from '/tabs/map/map.js';
+export { alarm, audio, beep, chime, showNote, softTick, sound };
+
 // Sounds. A browser plays them only after the first click or key on the page, so one sound
 // player is made then and kept (a new one each time stayed silent).
 let audioCtx = null;
@@ -5,7 +9,7 @@ function audio() {
   try {
     audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
-  } catch (e) { audioCtx = null; }
+  } catch { audioCtx = null; }
   return audioCtx;
 }
 for (const kind of ['pointerdown', 'keydown', 'touchend']) document.addEventListener(kind, audio, {capture: true, passive: true});
@@ -44,5 +48,5 @@ async function showNote(title, options) {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
     if (reg) await reg.showNotification(title, options);  // phones only allow this way
     else new Notification(title, options);
-  } catch (e) { /* no notification here */ }
+  } catch { /* no notification here */ }
 }

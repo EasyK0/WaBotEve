@@ -1,6 +1,9 @@
+import '/tabs/account/discord.js';  // runs before this file (load order, ADR 0004)
+import { el, pad } from '/core/dom.js';
+export { bars, duration, kpi, perDay };
+
 // Intel -----------------------------------------------------------------------
 
-let intelPeriod = 'month', intelMonth = new Date().toISOString().slice(0, 7);  // months follow EVE time
 function duration(seconds) {
   if (seconds === null || seconds === undefined) return '–';
   seconds = Math.round(seconds);

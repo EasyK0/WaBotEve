@@ -1,16 +1,32 @@
+import '/tabs/home/home.js';  // runs before this file (load order, ADR 0004)
+import { $, me, setClockSkew, tab } from '/core/i18n.js';
+import { isStale, q, viewApi } from '/core/dom.js';
+import { canSee } from '/core/roles.js';
+import { tabFailed, tabLoaded, tabOk } from '/core/tab-errors.js';
+import { homeKpis } from '/tabs/home/home.js';
+import { refreshLog } from '/tabs/bot/log.js';
+import { refreshLive, siteView } from '/tabs/live/live.js';
+import { refreshHistory, refreshRanking } from '/tabs/ranking/ranking.js';
+import { refreshKills } from '/tabs/kills/kills.js';
+import { refreshChat } from '/tabs/chat/chat.js';
+import { refreshIntel, refreshList } from '/tabs/list762/list762.js';
+import { refreshMarket } from '/tabs/market/market.js';
+import { refreshMap } from '/tabs/map/map.js';
+export { refreshTab };
+
 async function refreshTab() {
   const which = tab;
   if (tabLoaded[which] === undefined) $('#tabError').classList.add('hidden');
   // A browser tab in the background only keeps the chat (its pings ring) and does not
   // reload the page's tables every 5 s; it catches up the moment it is shown again.
   if (document.hidden && tabLoaded[which] !== undefined) {
-    try { if (me) await refreshChat(); } catch (e) { /* next time */ }
+    try { if (me) await refreshChat(); } catch { /* next time */ }
     return;
   }
   try {
     if (tab === 'home' && canSee('live')) {  // the Live tile says where the site is
       const overview = (await viewApi('/api/overview' + q())).data;
-      clockSkew = Date.now() / 1000 - overview.now;
+      setClockSkew(Date.now() / 1000 - overview.now);
       const view = siteView(overview.site);
       $('#homeLive').replaceChildren(view.state, view.cls ? '' : ' · ' + view.big);
       await homeKpis(overview);
@@ -29,5 +45,5 @@ async function refreshTab() {
     tabOk(which);
   } catch (e) { if (!isStale(e)) tabFailed(e, which); }  // the next refresh tries again
   // Chat pings (@name, Fight) ring on every tab, even when this tab's data failed to load.
-  try { if (me) await refreshChat(); } catch (e) { /* next time */ }
+  try { if (me) await refreshChat(); } catch { /* next time */ }
 }

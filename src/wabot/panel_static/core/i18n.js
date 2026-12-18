@@ -1,3 +1,13 @@
+import { el } from '/core/dom.js';
+import { canSee, openTab } from '/core/roles.js';
+import { onSystemNames, selectSystem } from '/tabs/map/map.js';
+export {
+  $, $$, I18N, LANGS, NAMES, ROLE_CHOICES, ROLE_TABS, SYSNAMES, SYSTEMS, TAB_NAMES, THEME_KEY,
+  applyTheme, clockSkew, guild, i18nReady, live, me, previewRole, realAdmin, roles, setClockSkew,
+  setGuild, setLive, setMe, setPreviewRole, setRealAdmin, setRoles, setTab, sysName, tab, tr,
+  useLang, withSystemNames
+};
+
 // Page languages (2026-12-01). The page is written in English; for 中文 and Русский the
 // words are swapped in from /i18n/<lang>.json while the page draws them. What people write
 // (chat, names, notes, forum posts) carries translate="no" and is never changed.
@@ -5,7 +15,7 @@
 const THEME_KEY = 'wabot.theme';
 function applyTheme() {
   let light = false;
-  try { light = localStorage.getItem(THEME_KEY) === 'light'; } catch (e) { /* private window */ }
+  try { light = localStorage.getItem(THEME_KEY) === 'light'; } catch { /* private window */ }
   document.documentElement.classList.toggle('light', light);
   const button = document.getElementById('themeBtn');
   if (button) button.textContent = light ? '☾' : '☀';
@@ -19,15 +29,15 @@ const I18N_ATTRS = ['placeholder', 'title', 'aria-label', 'label', 'alt'];
 const I18N_INLINE = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'A', 'CODE', 'BR', 'KBD', 'SMALL']);
 const LANG_KEY = 'wabotLang';
 const I18N_BUILD = '__PAGE_BUILD__';  // the server writes the page build here (audit 3)
-function storedLang() { try { return localStorage.getItem(LANG_KEY) || ''; } catch (e) { return ''; } }
-function rememberLang(lang) { try { localStorage.setItem(LANG_KEY, lang); } catch (e) { /* private window */ } }
+function storedLang() { try { return localStorage.getItem(LANG_KEY) || ''; } catch { return ''; } }
+function rememberLang(lang) { try { localStorage.setItem(LANG_KEY, lang); } catch { /* private window */ } }
 function guessLang() {
   const link = location.hash.match(/(?:^#|&)lang=(en|zh|ru)\b/);  // invite links carry the code's language
   if (link) {
     // Read once and taken out of the address (audit 3, M3): left there it beat the account's
     // own language after every reload, and the page reloaded itself without end.
     const rest = location.hash.slice(1).split('&').filter(p => !/^lang=/.test(p)).join('&');
-    try { history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : '')); } catch (e) { /* old browser */ }
+    try { history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : '')); } catch { /* old browser */ }
     rememberLang(link[1]);
     return link[1];
   }
@@ -150,7 +160,7 @@ async function loadLang(lang) {
 // loop (audit 3, M3), so the page stays as it is.
 function langReload(lang) {
   const key = 'wabotLangReload', mark = lang + '@' + Math.floor(Date.now() / 60000);
-  try { if (sessionStorage.getItem(key) === mark) return; sessionStorage.setItem(key, mark); } catch (e) { /* private window */ }
+  try { if (sessionStorage.getItem(key) === mark) return; sessionStorage.setItem(key, mark); } catch { /* private window */ }
   location.reload();
 }
 function useLang(lang) {
@@ -180,7 +190,7 @@ fetch('/i18n/systems.json', {credentials: 'same-origin'}).then(r => r.ok ? r.jso
   // Latin and Cyrillic names only as whole words; Chinese has no spaces between words.
   const han = words.filter(w => /\p{Script=Han}/u.test(w));
   SYSNAMES.re = words.length ? new RegExp('(?<![\\p{L}\\p{N}])(?:' + words.join('|') + ')(?![\\p{L}\\p{N}])' + (han.length ? '|' + han.join('|') : ''), 'giu') : null;
-  if (typeof onSystemNames === 'function') onSystemNames();
+  onSystemNames();
 }).catch(() => {});
 // Free text (chat, notes) with every system name, written in any language, in the reader's language.
 // Returns DOM nodes; a name is a link to the system on the map.
@@ -194,7 +204,7 @@ function withSystemNames(text) {
     out.push(document.createTextNode(text.slice(last, match.index)));
     const shown = sysName(en);
     const ref = el('span', {class: 'sysref', text: shown, translate: 'no', title: shown === word ? en : word});
-    ref.onclick = ev => { ev.stopPropagation(); if (typeof openTab === 'function' && canSee('map')) { if (tab !== 'map') openTab('map'); selectSystem(en, true); } };
+    ref.onclick = ev => { ev.stopPropagation(); if (canSee('map')) { if (tab !== 'map') openTab('map'); selectSystem(en, true); } };
     out.push(ref);
     last = match.index + word.length;
   }
@@ -209,4 +219,13 @@ const ROLE_TABS = ['live', 'map', 'ranking', 'history', 'kills', 'list762', 'int
 const ROLE_RIGHTS = ['roster', 'nolink', 'mapnotes', 'users'], ROLE_CHOICES = [...ROLE_TABS, ...ROLE_RIGHTS];
 const TAB_NAMES = {live: 'Live', map: 'Map', ranking: 'Ranking', history: 'History', kills: 'Killboard', list762: '7.62 list', intel: 'Statistics', market: 'Market', roster: 'Edit 7.62 list', nolink: 'Site buttons without Discord', mapnotes: 'Map notes, chat and pings', users: 'Moderator: accounts and roles'};
 let previewRole = null, realAdmin = false, roles = null;
-let me = null, guild = null, tab = 'home', period = 'week', logOffset = null, logFile = null, logGen = 0, logBusy = false, timers = [], live = null, clockSkew = 0;
+let me = null, guild = null, tab = 'home', live = null, clockSkew = 0;
+// Other files change these through the setters: an imported name cannot be assigned.
+function setPreviewRole(value) { previewRole = value; }
+function setRealAdmin(value) { realAdmin = value; }
+function setRoles(value) { roles = value; }
+function setMe(value) { me = value; }
+function setGuild(value) { guild = value; }
+function setTab(value) { tab = value; }
+function setLive(value) { live = value; }
+function setClockSkew(value) { clockSkew = value; }

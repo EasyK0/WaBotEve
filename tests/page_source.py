@@ -1,8 +1,9 @@
 """The panel page's own scripts and styles, read as the tests need them (1.28.0).
 
 Since 1.28.0 the page is split into files: shared code in core/, one folder per tab in
-tabs/, and main.js last. index.html loads them in a fixed order; the helpers here read
-them in that order, so a check on "the page's script" sees all of it.
+tabs/, and main.js last. Since the ES modules (ADR 0004) index.html loads main.js only and
+the browser runs the others in the order their imports give; the helpers here read them in
+that order, so a check on "the page's script" sees all of it.
 """
 
 import re
@@ -15,9 +16,31 @@ def html() -> str:
     return (STATIC / "index.html").read_text(encoding="utf-8")
 
 
+IMPORT = re.compile(r"^import\b[^;]*?'/([^']+)'", re.M)
+
+
+def imports(name: str) -> list[str]:
+    """What one module imports, as addresses without the leading "/", in its order."""
+    return IMPORT.findall((STATIC / name).read_text(encoding="utf-8"))
+
+
 def script_names() -> list[str]:
-    """The page's scripts in the order index.html loads them."""
-    return re.findall(r'<script src="/([^"]+)"', html())
+    """The page's modules in the order the browser runs them: a module runs after the ones
+    it imports, taken depth first in the order of its imports (one already started is skipped)."""
+    order: list[str] = []
+    started: set[str] = set()
+
+    def visit(name: str) -> None:
+        if name in started:
+            return
+        started.add(name)
+        for wanted in imports(name):
+            visit(wanted)
+        order.append(name)
+
+    for name in re.findall(r'<script type="module" src="/([^"]+)"', html()):
+        visit(name)
+    return order
 
 
 def style_names() -> list[str]:
