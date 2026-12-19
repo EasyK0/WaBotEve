@@ -1,5 +1,5 @@
 import { $, $$, NAMES, SYSTEMS, me, tr } from '/core/i18n.js';
-import { api, dateLang, el, isStale, isk, notice, pad, qp, viewApi } from '/core/dom.js';
+import { api, dateLang, dateOnly, el, hm, isStale, isk, notice, pad, qp, stamp, viewApi } from '/core/dom.js';
 import { canSee } from '/core/roles.js';
 import { tabFailed, tabOk } from '/core/tab-errors.js';
 import { bars, duration, img, kpi, perDay } from '/tabs/intel/intel.js';
@@ -44,8 +44,8 @@ async function refreshList() {
   select.textContent = '';
   select.append(el('option', {value: '', text: 'Every owner'}), ...owners.map(o => el('option', {value: o, text: o})));
   select.value = owners.includes(keep) ? keep : '';
-  $('#listSource').textContent = (data.fetched_at ? 'From the Discord forum, read ' + new Date(data.fetched_at * 1000).toLocaleString(dateLang()) + '. The bot reads it again every 15 minutes.' : 'The bot has not read the forum yet. An admin sets it under Settings.')
-    + (data.checked_at ? ' Killmails checked ' + new Date(data.checked_at * 1000).toLocaleString(dateLang()) + ' (every day).' : '');
+  $('#listSource').textContent = (data.fetched_at ? 'From the Discord forum, read ' + stamp(data.fetched_at) + ' EVE. The bot reads it again every 15 minutes.' : 'The bot has not read the forum yet. An admin sets it under Settings.')
+    + (data.checked_at ? ' Killmails checked ' + stamp(data.checked_at) + ' EVE (every day).' : '');
   renderChanges(data.changes || []);
   renderList();
   showListView(list.view || 'list');
@@ -56,7 +56,7 @@ function renderChanges(changes) {
   $('#listViews button[data-view=changes]').textContent = 'Changes' + (changes.length ? ' · ' + changes.length : '');
   if (!changes.length) root.append(el('p', {class: 'muted small', text: 'No changes in the last 7 days.'}));
   for (const c of changes.slice(0, 50)) {
-    root.append(el('div', {class: 'chg'}, el('span', {class: 't', text: new Date(c.at * 1000).toLocaleDateString()}), el('span', {text: c.text || c.kind})));
+    root.append(el('div', {class: 'chg'}, el('span', {class: 't', text: dateOnly(c.at)}), el('span', {text: c.text || c.kind})));
   }
 }
 let rosterData = null;
@@ -144,9 +144,9 @@ function renderNewPacks(fresh, packs, owners) {
 }
 async function refreshRosterNew(data) {
   data = rosterData = data || await api('/api/roster-new');
-  const state = data.running_since ? 'Checking now, started ' + new Date(data.running_since * 1000).toLocaleTimeString() + ' (a full check can take 10-20 minutes)'
+  const state = data.running_since ? 'Checking now, started ' + hm(data.running_since) + ' EVE (a full check can take 10-20 minutes)'
     : data.error ? 'Last check failed: ' + data.error
-    : data.checked_at ? 'Last check ' + new Date(data.checked_at * 1000).toLocaleString(dateLang()) : 'Not checked yet. The first check runs after 12:00 UTC.';
+    : data.checked_at ? 'Last check ' + stamp(data.checked_at) + ' EVE' : 'Not checked yet. The first check runs after 12:00 UTC.';
   const asked = !data.running_since && data.requested_at && data.requested_at > (data.checked_at || 0);
   const run = data.last_run || {};
   const analysed = run.profiles || run.profiles_waiting ? ' · ' + (run.profiles || 0) + ' characters analysed' + (run.profiles_waiting ? ', ' + run.profiles_waiting + ' wait for the next check' : '') : '';
@@ -174,7 +174,7 @@ async function refreshRosterNew(data) {
     autoTable.append(el('tr', {},
       el('td', {}, el('div', {class: 'who2'}, img('char', c.id, 64, 22), el('a', {href: 'https://zkillboard.com/character/' + encodeURIComponent(c.id) + '/', target: '_blank', rel: 'noopener noreferrer', text: c.name || c.id}))),
       el('td', {text: c.corp || '–'}), el('td', {text: c.owner + ' · ' + c.pack}), el('td', {text: String(c.kills || 0)}),
-      el('td', {class: 'nw', text: c.at ? new Date(c.at * 1000).toLocaleDateString() : '–'}), el('td', {}, el('div', {class: 'row', style: 'gap:6px;flex-wrap:nowrap'}, undo, remove))));
+      el('td', {class: 'nw', text: dateOnly(c.at)}), el('td', {}, el('div', {class: 'row', style: 'gap:6px;flex-wrap:nowrap'}, undo, remove))));
   }
   if (!auto.length) autoTable.append(el('tr', {}, el('td', {colspan: 6, class: 'muted', text: 'Nobody yet.'})));
   // Added by hand: a wrong pack is taken back with Undo (2026-12-04).
@@ -187,7 +187,7 @@ async function refreshRosterNew(data) {
     addedTable.append(el('tr', {},
       el('td', {}, el('div', {class: 'who2'}, img('char', c.id, 64, 22), el('a', {href: 'https://zkillboard.com/character/' + encodeURIComponent(c.id) + '/', target: '_blank', rel: 'noopener noreferrer', text: c.name || c.id}))),
       el('td', {text: c.corp || '–'}), el('td', {text: c.owner + ' · ' + c.pack}),
-      el('td', {class: 'nw', text: c.at ? new Date(c.at * 1000).toLocaleDateString() : '–'}), el('td', {}, undo)));
+      el('td', {class: 'nw', text: dateOnly(c.at)}), el('td', {}, undo)));
   }
   if (!added.length) addedTable.append(el('tr', {}, el('td', {colspan: 5, class: 'muted', text: 'Nobody yet.'})));
   $('#rosterOtherLabel').textContent = 'Others in the same corporations · ' + other.length + (data.total > all.length ? ' of ' + (data.total - likely.length) : '');
@@ -597,7 +597,7 @@ let intelPeriod = 'month', intelMonth = new Date().toISOString().slice(0, 7);  /
 async function refreshIntel() {
   const {data} = await viewApi('/api/intel' + qp('period=' + (intelPeriod === 'month' ? intelMonth : intelPeriod)));
   $('#intelMonthNav').classList.toggle('hidden', intelPeriod !== 'month');
-  $('#intelMonthName').textContent = new Date(intelMonth + '-01T00:00:00Z').toLocaleDateString(document.documentElement.lang || undefined, {month: 'long', year: 'numeric', timeZone: 'UTC'});
+  $('#intelMonthName').textContent = new Date(intelMonth + '-01T00:00:00Z').toLocaleDateString(dateLang(), {month: 'long', year: 'numeric', timeZone: 'UTC'});
   $('#intelNext').disabled = intelMonth >= new Date().toISOString().slice(0, 7);
   const all = data.systems.all;
   const k = $('#kpis'); k.textContent = '';

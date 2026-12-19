@@ -154,6 +154,7 @@ async def systemctl_show(service: str) -> dict:
         "show",
         service,
         "--property=" + ",".join(STATUS_PROPERTIES),
+        "--timestamp=utc",  # "Running since" in EVE time, not the server's zone
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
     )
