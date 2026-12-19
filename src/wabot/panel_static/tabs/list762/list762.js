@@ -210,7 +210,9 @@ function renderList() {
   const key = list.sort, dir = list.desc ? -1 : 1;
   rows.sort((a, b) => (key === 'last_seen' ? dir * ((a.last_seen || 0) - (b.last_seen || 0))
     : dir * String(a[key] || '').localeCompare(String(b[key] || ''))) || a.name.localeCompare(b.name));
-  $('#listCount').textContent = rows.length + ' of ' + list.pilots.length + ' pilots';
+  // Names ESI does not know are listed here but left out of the Killboard's and Settings' count.
+  const unknown = list.pilots.filter(p => !p.id).length;
+  $('#listCount').textContent = rows.length + ' of ' + list.pilots.length + ' pilots' + (unknown ? ' · ' + unknown + ' not found in EVE' : '');
   const table = $('#listTable'); table.textContent = '';
   const head = el('tr');
   for (const [k, label] of LIST_COLUMNS) {

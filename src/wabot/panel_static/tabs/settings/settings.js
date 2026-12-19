@@ -73,7 +73,7 @@ function renderServers(settings) {
 async function loadSettings() {
   api('/api/roster').then(data => {
     $('#rosterText').value = data.manual.join('\n');
-    $('#rosterCount').textContent = ' ' + data.pilots.length + ' pilots in total';
+    $('#rosterCount').textContent = ' ' + data.pilots.length + ' pilots in total' + (data.unknown ? ' · ' + data.unknown + ' not found in EVE' : '');
     $('#rosterForum').value = data.forum.channel_id || '';
     const f = data.forum, state = $('#rosterForumState');
     state.style.color = f.error ? 'var(--danger)' : 'var(--muted)';

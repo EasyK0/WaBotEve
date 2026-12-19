@@ -16,7 +16,7 @@ import discord
 from wabot.config import Settings
 from wabot.market_analysis import PriceAnalysis, analysis_view, analyze
 from wabot.market_config import MarketItem
-from wabot.market_esi import ESIClient, FetchedOrders, HistoryDay
+from wabot.market_esi import ESIClient, FetchedOrders, HistoryDay, structure_name
 from wabot.market_report import (
     ItemSnapshot,
     analyze_orders,
@@ -322,7 +322,7 @@ class MarketMonitor:
                             type(exc).__name__,
                         )
                         names[location_id] = (
-                            f"Structure {location_id}"
+                            structure_name(location_id)
                             if location_id >= 10**12
                             else f"Station {location_id}"
                         )

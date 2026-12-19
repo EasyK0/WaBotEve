@@ -452,3 +452,13 @@ async def test_short_killboard_is_backfilled_once_from_zkillboard(monitor):
     assert [kill["id"] for kill in recent] == [901] and recent[0]["value"] == 1e9
     await worker.run_once()
     assert HistoryFeed.calls == 1
+    assert worker.state["kills24"] == {}  # two days old: not in the 24 h totals
+
+
+async def test_the_day_totals_start_from_the_board_and_keep_every_kill(monitor):
+    worker, _, _ = monitor
+    fresh = worker.clock() - 10
+    worker.state = {"recent": [{"id": 1, "time": fresh, "value": 5.0, "victim": {"ship": 587}}]}
+    worker._remember_day([{"id": 2, "time": fresh, "value": 7.0, "victim": {"ship": 587}}])
+    worker._remember_day([{"id": 3, "time": fresh, "value": 9.0, "victim": {"ship": 587}}])
+    assert worker.state["kills24"] == {"1": [fresh, 5.0], "2": [fresh, 7.0], "3": [fresh, 9.0]}

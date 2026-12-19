@@ -210,7 +210,7 @@ async def test_exact_type_names_validated_and_disabled_types_skipped():
 async def test_station_lookup_and_structure_fallback_require_no_sso():
     client, session = client_with(Response({"name": "Jita IV - Moon 4"}))
     assert await client.location_name(60003760) == "Jita IV - Moon 4"
-    assert await client.location_name(1030000000000) == "Structure 1030000000000"
+    assert await client.location_name(1030000000000) == "Perimeter structure …0000"
     assert session.get.call_count == 1
     assert "Authorization" not in session.get.call_args.kwargs["headers"]
     await client.close()

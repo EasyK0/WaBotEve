@@ -198,6 +198,8 @@ class RosterRoutes:
         return web.json_response(
             {
                 "pilots": [p for p in pilots if p["id"]] + [p for p in pilots if not p["id"]],
+                # Forum names ESI does not know: the 7.62 list shows them, this count does not.
+                "unknown": len(names) - len(pilots),
                 "manual": manual,
                 "forum": {
                     "channel_id": source.get("channel_id") or "",
