@@ -137,3 +137,18 @@ async def test_the_settings_test_box_translates_without_posting(tmp_path, monkey
         assert refused.status == 403
     finally:
         await client.close()
+
+
+def test_the_source_language_comes_from_the_letters():
+    assert panel_translate.source_lang("o7 gf all") == "en"
+    assert panel_translate.source_lang("brb 5 min, afk") == "en"
+    assert panel_translate.source_lang("о7 гф всем") == "ru"
+    assert panel_translate.source_lang("o7 打得好") == "zh"
+
+
+async def test_a_message_in_the_readers_language_needs_no_call(monkeypatch):
+    def refuse(*args, **kwargs):
+        raise AssertionError("no call expected")
+
+    monkeypatch.setattr(panel_translate.aiohttp, "ClientSession", refuse)
+    assert await panel_translate.translate(KEY, "o7 gf all", "en", "g") == "o7 gf all"
