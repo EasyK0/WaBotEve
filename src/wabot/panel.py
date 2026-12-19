@@ -378,6 +378,8 @@ class Panel(
                     tabs |= {"map"} if name == "user" else {"map", "mapnotes"}
                 if version < 3 and name == "editor":
                     tabs.add("users")
+                if version < 4 and name == "editor":
+                    tabs.add("nolink")
                 roles[name] = {"tabs": [tab for tab in ROLE_CHOICES if tab in tabs]}
         for name, tabs in STARTER_ROLES.items():
             roles.setdefault(name, {"tabs": [tab for tab in ROLE_CHOICES if tab in tabs]})
@@ -498,9 +500,11 @@ async def guard(request: web.Request, handler):
                 panel.public_base = "https://" + request.host  # no PANEL_ORIGIN set
             role, tabs = request[PANEL_ACCESS] = panel.access(request, name)
             if path.startswith(ADMIN_PATHS) and role is not None:
-                if request.get(PANEL_PREVIEW):
+                moderator = "users" in tabs and moderator_path(request.method, path)
+                # A preview of a moderator role reads the accounts as that role would.
+                if request.get(PANEL_PREVIEW) and not (moderator and request.method == "GET"):
                     return error("Preview: this role cannot do this.", 403)
-                if not ("users" in tabs and moderator_path(request.method, path)):
+                if not moderator:
                     return error("Only a panel admin can do this.", 403)
             if (
                 request.get(PANEL_PREVIEW)

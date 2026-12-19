@@ -71,11 +71,12 @@ DEFAULT_ROLE = "trusted"
 # Built-in roles an admin can change but not delete (2026-11-12: "user" sees the killboards).
 # "editor" (2026-11-14): everything trusted sees, plus editing the 7.62 list.
 # "trusted+" (2026-11-30): everything trusted sees, plus the site buttons without Discord.
+# "editor" got the site buttons without Discord too (2026-12-19).
 # "user+" (2026-12-01): everything "user" sees, plus the notes on the map.
 STARTER_ROLES = {
     "user": ("kills", "list762", "map"),
     "user+": ("kills", "list762", "map", "mapnotes"),
-    "editor": ROLE_TABS + ("roster", "mapnotes", "users"),
+    "editor": ROLE_TABS + ("roster", "nolink", "mapnotes", "users"),
     "trusted+": ROLE_TABS + ("nolink", "mapnotes"),
 }
 
