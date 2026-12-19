@@ -1,0 +1,68 @@
+"""EVE apps: the public /apps page and its show/hide card in Settings (2.6.0)."""
+
+from test_discord_chat import chat_client
+from test_panel_link import HEADERS, login
+
+from wabot import panel_apps
+
+
+async def test_the_apps_page_is_open_to_everyone_in_three_languages(tmp_path):
+    client, panel, _ = await chat_client(tmp_path)
+    try:
+        page = await client.get("/apps")  # no login
+        assert page.status == 200
+        html = await page.text()
+        assert "EVE Remap Planner" in html and "LivePreviewSwitcher" in html
+        assert "EVE-X-Preview-Ultimate.exe" in html
+        assert "PochvenFleetMaker" not in html  # hidden until it has a release
+        assert "<script" not in html
+        assert 'lang="en"' in html
+        assert "frame-src" not in page.headers["Content-Security-Policy"]
+        ru = await (await client.get("/apps?lang=ru")).text()
+        assert 'lang="ru"' in ru and "Как это работает" in ru
+        zh = await (await client.get("/apps", headers={"Accept-Language": "zh-CN,zh;q=0.9"})).text()
+        assert 'lang="zh"' in zh and "使用说明" in zh
+        picture = await client.get("/apps/img/liveswitcher.jpg")
+        assert picture.status == 200 and picture.content_type == "image/jpeg"
+        assert (await client.get("/apps/img/..%2Fpanel.py")).status == 404
+        assert (await client.get("/api/admin-apps")).status == 401
+    finally:
+        await client.close()
+
+
+async def test_an_admin_hides_and_shows_apps(tmp_path):
+    client, panel, _ = await chat_client(tmp_path)
+    panel.options_path = tmp_path / "options.json"
+    try:
+        await login(client, "kowal")
+        refused = await client.put("/api/admin-apps", json={"hidden": []}, headers=HEADERS)
+        assert refused.status == 403  # only an admin
+
+        await login(client, "boss")
+        view = await (await client.get("/api/admin-apps")).json()
+        assert [a["id"] for a in view["apps"]] == list(panel_apps.APP_IDS)
+        assert [a["id"] for a in view["apps"] if a["hidden"]] == ["fleetmaker"]
+        bad = await client.put("/api/admin-apps", json={"hidden": ["nope"]}, headers=HEADERS)
+        assert bad.status == 400
+        saved = await client.put(
+            "/api/admin-apps", json={"hidden": ["liveswitcher"]}, headers=HEADERS
+        )
+        assert [a["id"] for a in (await saved.json())["apps"] if a["hidden"]] == ["liveswitcher"]
+        html = await (await client.get("/apps")).text()
+        assert "PochvenFleetMaker" in html and "LivePreviewSwitcher" not in html
+
+        await client.put(
+            "/api/admin-apps", json={"hidden": list(panel_apps.APP_IDS)}, headers=HEADERS
+        )
+        assert "No apps here right now." in await (await client.get("/apps")).text()
+    finally:
+        await client.close()
+
+
+def test_every_app_has_every_text_in_every_language():
+    for app in panel_apps.APPS:
+        assert (panel_apps.PICTURES / app["picture"]).is_file()
+        keys = {"tagline", "how", "note"} | {key for key, _ in app["links"]}
+        for lang in ("en", "ru", "zh"):
+            assert set(app["text"][lang]) == keys, (app["id"], lang)
+            assert len(app["text"][lang]["how"]) == len(app["text"]["en"]["how"])

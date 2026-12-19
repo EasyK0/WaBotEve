@@ -16,7 +16,6 @@ const TAB_MODULES = {
   market: '/tabs/market/market.js',
   ranking: '/tabs/ranking/ranking.js',
   settings: '/tabs/settings/settings.js',
-  skillplans: '/tabs/skillplans/skillplans.js',
   watchlist: '/tabs/watchlist/watchlist.js',
 };
 const tabs = {};

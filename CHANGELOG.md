@@ -4,6 +4,13 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.6.0] - 2026-12-19
+
+- New public page **EVE apps** at `/apps`, open without a login: EVE Remap Planner, LivePreviewSwitcher and PochvenFleetMaker, each with a screenshot, a short "how it works" and download links to the latest GitHub release. In English, Russian and Chinese (from `?lang=` or the browser's language). The page is built on the server and runs no script.
+- The list of apps is fixed; a new Settings card **EVE apps page** hides an app and shows it again. PochvenFleetMaker starts hidden until it has a release.
+- Links to the page on the login screen, in the sidebar and as a Home tile.
+- The **Skill plans** tab is gone: the Remap Planner is on the EVE apps page instead, and the page no longer allows frames from GitHub Pages.
+
 ## [2.5.1] - 2026-12-19
 
 - Translate: short chat lines no longer fail with "No dictionary found". DeepL guessed lines like "o7 gf all" as Welsh; the panel now tells DeepL the language itself (Chinese characters = Chinese, Cyrillic = Russian, otherwise English). A message already in the reader's language is shown as it is, without using characters.

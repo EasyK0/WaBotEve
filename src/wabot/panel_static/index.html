@@ -45,6 +45,7 @@
     <p id="loginInfo" class="small" style="color:var(--ok)"></p>
     <p class="small muted" id="signupSwitch"></p>
     <div class="langpick"><label for="loginLang">Language</label><select id="loginLang" translate="no"></select></div>
+    <p class="small"><a href="/apps">EVE apps: our tools to download →</a></p>
   </form>
 </section>
 
@@ -61,7 +62,7 @@
     <button type="button" data-tab="history"><i>📜</i>History</button>
     <button type="button" data-tab="intel"><i>📊</i>Statistics</button>
     <button type="button" data-tab="market"><i>💰</i>Market</button>
-    <button type="button" data-tab="skillplans"><i>🧠</i>Skill plans</button>
+    <a href="/apps"><i>🧩</i>EVE apps</a>
     <button type="button" data-tab="bot" class="admin-only hidden"><i>🤖</i>Bot</button>
     <button type="button" data-tab="settings" class="admin-only hidden"><i>⚙️</i>Settings</button>
     <a href="/ops/" class="admin-only hidden"><i>🖥️</i>Ops</a>
@@ -99,7 +100,7 @@
       <button type="button" data-tab="list762" data-ic="📋" class="tile"><b>7.62 list</b><span class="d">Multibox pilots, changes and the daily check</span></button>
       <button type="button" data-tab="intel" data-ic="📊" class="tile"><b>Statistics</b><span class="d">Sites per day, busiest hours, pilots</span></button>
       <button type="button" data-tab="market" data-ic="💰" class="tile"><b>Market</b><span class="d">Your watchlist and the Jita report</span></button>
-      <button type="button" data-tab="skillplans" data-ic="🧠" class="tile"><b>Skill plans</b><span class="d">EVE Remap Planner inside the panel</span></button>
+      <a href="/apps" data-ic="🧩" class="tile"><b>EVE apps</b><span class="d">Our EVE tools to download, open to everyone</span></a>
       <button type="button" data-tab="account" data-ic="👤" class="tile"><b>Account</b><span class="d">Avatar, Discord, language, password</span></button>
     </div>
     <p class="label admin-only hidden">Admin</p>
@@ -423,6 +424,12 @@
       <div class="row" style="margin-top:12px"><button class="btn" id="saveRoster">Save list</button><span class="muted small" id="rosterCount"></span></div>
     </div>
     <div class="card">
+      <p class="label">EVE apps page</p>
+      <p class="muted small">The public page /apps lists our EVE tools and is open without a login. Untick an app to hide it there; tick it to show it again.</p>
+      <div id="appsList"></div>
+      <div class="row" style="margin-top:12px"><button class="btn" id="saveApps">Save</button></div>
+    </div>
+    <div class="card">
       <p class="label">GIFs in the chats</p>
       <p class="muted small">The GIF button in the chats searches KLIPY. It needs a free API key from partner.klipy.com. The key stays on the server. Empty = the button only shows favourites.</p>
       <div class="row"><input id="gifKey" type="text" autocomplete="off" spellcheck="false" aria-label="KLIPY API key" style="flex:1;min-width:200px"><button class="btn" id="saveGifKey">Save</button></div>
@@ -449,13 +456,6 @@
         <tr><td><span class="tag niarja">Niarja</span></td><td class="mono" id="iskNiarja">–</td><td class="mono" id="lpNiarja">–</td></tr>
         <tr><td><span class="tag archee">Archee</span></td><td class="mono" id="iskArchee">–</td><td class="mono" id="lpArchee">–</td></tr>
       </table>
-    </div>
-  </section>
-
-  <section data-panel="skillplans" class="hidden">
-    <div class="card" style="padding:10px">
-      <p class="muted small" style="margin:0 0 8px">EVE Remap Planner: paste a skill plan or a ship fit to get the fastest remap and training order. It runs in your browser, not on this server. <a href="https://easyk0.github.io/EveRemapPlanner/" target="_blank" rel="noopener noreferrer">Open in a new tab ↗</a></p>
-      <div id="plannerBox" style="height:calc(100vh - 190px);min-height:480px;border-radius:6px;overflow:hidden;background:var(--bg)"></div>
     </div>
   </section>
 

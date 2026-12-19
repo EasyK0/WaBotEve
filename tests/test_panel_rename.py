@@ -107,15 +107,16 @@ async def test_bridge_keeps_the_first_login_as_the_board_id(tmp_path):
     ]
 
 
-async def test_skill_plans_tab_frames_only_the_remap_planner(tmp_path):
+async def test_skill_plans_tab_is_gone_and_eve_apps_link_instead(tmp_path):
+    # 2.6.0: the Remap Planner is on the public EVE apps page, no longer framed in a tab.
     client, _, _ = await panel_client(tmp_path)
     try:
         page = await client.get("/")
         html = await page.text()
-        assert 'data-tab="skillplans"' in html and ">Statistics<" in html
-        assert "https://easyk0.github.io/EveRemapPlanner/" in html
+        assert 'data-tab="skillplans"' not in html and ">Statistics<" in html
+        assert 'href="/apps"' in html
         policy = page.headers["Content-Security-Policy"]
-        assert "frame-src https://easyk0.github.io" in policy
+        assert "frame-src" not in policy
         assert "frame-ancestors 'none'" in policy
     finally:
         await client.close()

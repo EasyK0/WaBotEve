@@ -1,6 +1,7 @@
 import { $, NAMES, SYSTEMS, tr } from '/core/i18n.js';
 import { api, el, notice, when } from '/core/dom.js';
 import { tabs } from '/core/tabs.js';
+import { loadGuilds } from '/core/guilds.js';
 export { initSettings, loadSettings };
 
 // Settings (admin) ------------------------------------------------------------
@@ -61,7 +62,7 @@ function renderServers(settings) {
         const data = await api('/api/servers/' + encodeURIComponent(server.id), {method: 'PUT', body});
         renderServers(data.settings);
         notice('Saved. The bot uses the new settings after a restart.', 'info', true);
-        tabs.skillplans.loadGuilds?.();
+        loadGuilds().catch(() => {});
       } catch (e) { notice(e.message, 'error'); }
       finally { save.disabled = false; }
     };
@@ -80,6 +81,7 @@ async function loadSettings() {
   }).catch(() => {});
   try {
     api('/api/admin-translate').then(showTranslate, () => {});
+    api('/api/admin-apps').then(showApps, () => {});
     api('/api/admin-gifs').then(g => { $('#gifKey').placeholder = tr(g.set ? 'A key is saved' : 'No key yet'); }, () => {});
     const payout = await api('/api/isk');
     for (const n of SYSTEMS) {
@@ -93,6 +95,16 @@ async function loadSettings() {
     $('#alertListChannel').value = settings.list_channel_id || '';
     $('#alertListPochven').checked = !!settings.list_pochven;
   } catch (e) { notice(e.message, 'error'); }
+}
+
+// EVE apps page: one tick per app, ticked = shown on /apps.
+function showApps(data) {
+  const list = $('#appsList'); list.textContent = '';
+  for (const app of data.apps) {
+    const box = el('input', {type: 'checkbox', 'data-app': app.id});
+    box.checked = !app.hidden;
+    list.append(el('label', {class: 'check'}, box, ' ', el('span', {text: app.name, translate: 'no'})));
+  }
 }
 
 function showTranslate(t) {
@@ -109,6 +121,11 @@ async function saveTranslate(body, done) {
 }
 
 function initSettings() {
+  $('#saveApps').onclick = async () => {
+    const hidden = [...$('#appsList').querySelectorAll('input[data-app]')].filter(b => !b.checked).map(b => b.dataset.app);
+    try { showApps(await api('/api/admin-apps', {method: 'PUT', body: {hidden}})); notice('EVE apps page saved.'); }
+    catch (e) { notice(e.message, 'error'); }
+  };
   $('#saveDeeplKey').onclick = async () => {
     const key = $('#deeplKey').value;
     await saveTranslate({key}, key.trim() ? 'Translation key saved.' : 'Translation is off.');
