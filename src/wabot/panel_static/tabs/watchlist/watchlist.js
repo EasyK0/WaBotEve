@@ -64,7 +64,7 @@ function fillWatch(box, data, remove) {
     add('Avg ' + data.window + 'd', isk(a.average)); add('Avg 7d', isk(a.avg7));
     add('Low', isk(a.low)); add('High', isk(a.high));
     add('Position', a.position.toFixed(0) + ' %'); add('Trend', (a.trend >= 0 ? '+' : '') + a.trend.toFixed(1) + ' %');
-    add('Volume / day', a.volume < 100 ? a.volume.toFixed(1) : Math.round(a.volume).toLocaleString());
+    add('Volume / day', a.volume < 100 ? a.volume.toFixed(1) : Math.round(a.volume).toLocaleString('en-US'));
     add('Best day', a.best_weekday || '–');
     add('Instant sell', isk(a.instant_net)); add('Listing', isk(a.listing_net));
   }
