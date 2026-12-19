@@ -150,7 +150,7 @@ async function refreshRosterNew(data) {
     : data.checked_at ? 'Last check ' + stamp(data.checked_at) + ' EVE' : 'Not checked yet. The first check runs after 12:00 UTC.';
   const asked = !data.running_since && data.requested_at && data.requested_at > (data.checked_at || 0);
   const run = data.last_run || {};
-  const analysed = run.profiles || run.profiles_waiting ? ' · ' + (run.profiles || 0) + ' characters analysed' + (run.profiles_waiting ? ', ' + run.profiles_waiting + ' wait for the next check' : '') : '';
+  const analysed = run.profiles || run.profiles_waiting ? ' · ' + (run.profiles || 0) + " characters' killmails read this check" + (run.profiles_waiting ? ', ' + run.profiles_waiting + ' wait for the next check' : '') : '';
   // Separate text nodes: each part is translated on its own (audit 4, F-3).
   $('#rosterState').replaceChildren(...[asked ? 'Check asked, the bot starts it within 5 minutes. Before that: ' : '', state, analysed].filter(Boolean));
   $('#rosterIntro').textContent = 'Every day the bot reads the killmails of the packs\' corporations and counts how often a character that is not on the list attacks together with a pack, in the same ship as the pack. '

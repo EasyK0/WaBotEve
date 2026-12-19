@@ -25,7 +25,10 @@ function mwPlace(w) {
   if (y == null) y = d.below && mwOf(d.below).offsetParent ? mwOf(d.below).offsetTop + mwOf(d.below).offsetHeight + 6 : mwTop0();
   let x = st.x ?? (d.r != null ? W - width - d.r : d.x);
   x = Math.max(0, Math.min(x, W - 80)); y = Math.max(0, Math.min(y, H - 34));
-  const height = Math.max(120, Math.min(st.h || d.h, H - y - 6));
+  // The System window grows for the note form only where "What's happening" still fits under it
+  // above the bottom row of systems; without map notes it shows gates and help, so it stays short.
+  const fallback = w !== 'sys' ? d.h : map.hidden ? 330 : Math.max(330, Math.min(d.h, H - y - MW_DEFAULT.notes.h - 130));
+  const height = Math.max(120, Math.min(st.h || fallback, H - y - 6));
   Object.assign(box.style, {left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px'});
 }
 function applyWidgets() {
@@ -41,6 +44,9 @@ function applyWidgets() {
     box.querySelector('.mwmin').textContent = st.min ? '▢' : '–';
     box.querySelector('.mwmin').title = st.min ? 'Unfold' : 'Fold';
   }
+  // A System window saved before it grew (2.7.0) is too short for the note form: once, it takes the new size.
+  const sys = mwState('sys');
+  if (!sys.tall) { if (sys.h < MW_DEFAULT.sys.h) delete sys.h; sys.tall = true; saveUi(); }
   // Placed in order, so a window that sits below another by default finds it already placed.
   if (float) for (const w of ['sys', 'chat', 'notes']) mwPlace(w);
   else for (const box of $$('#mapWrap .mw')) box.removeAttribute('style');

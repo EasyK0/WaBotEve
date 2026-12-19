@@ -1,9 +1,12 @@
 import logging
+import time
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 
 class RedactingFormatter(logging.Formatter):
+    converter = time.gmtime  # log times in EVE time (UTC), like the rest of the panel
+
     def __init__(self, token: str):
         super().__init__("%(asctime)s %(levelname)s %(name)s %(message)s")
         self.token = token

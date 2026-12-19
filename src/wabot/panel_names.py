@@ -211,6 +211,10 @@ class NameCache:
         found.update(await self._fetch_split(ids[half:]))
         return found
 
+    def is_unknown(self, name: str) -> bool:
+        """ESI answered that no character has this name (not just: it could not be asked)."""
+        return name.casefold() in self._unknown
+
     async def character_ids(self, names) -> dict[str, int]:
         """IDs of character names; asks ESI once per unknown name (again after an hour)."""
         async with self._lock:

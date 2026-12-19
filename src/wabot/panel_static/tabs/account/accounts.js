@@ -157,7 +157,9 @@ function copyText(text, button) {
   };
   if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(text).then(done, fallback); else fallback();
 }
-async function loadAudit() { if (!me || !me.admin) return; try { $('#audit').textContent = (await api('/api/audit')).lines.join('\n'); } catch { /* admins only */ } }
+// An audit line starts with "2026-12-19 16:28:45Z" (UTC); it is shown like every other time on the page.
+const auditLine = line => line.replace(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d\d)Z/, (_, y, mo, d, h, mi, s) => stamp(Date.UTC(+y, mo - 1, +d, +h, +mi) / 1000) + ':' + s);
+async function loadAudit() { if (!me || !me.admin) return; try { $('#audit').textContent = (await api('/api/audit')).lines.map(auditLine).join('\n'); } catch { /* admins only */ } }
 
 function initAccounts() {
   $('#makeInvite').onclick = async () => {

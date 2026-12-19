@@ -199,7 +199,15 @@ class RosterRoutes:
             {
                 "pilots": [p for p in pilots if p["id"]] + [p for p in pilots if not p["id"]],
                 # Forum names ESI does not know: the 7.62 list shows them, this count does not.
-                "unknown": len(names) - len(pilots),
+                # Only names ESI answered for: while it is down, uncached pilots are not "unknown".
+                "unknown": sum(
+                    1
+                    for name in names
+                    if not ids.get(name)
+                    and name.casefold() not in typed
+                    and self.names is not None
+                    and self.names.is_unknown(name)
+                ),
                 "manual": manual,
                 "forum": {
                     "channel_id": source.get("channel_id") or "",
