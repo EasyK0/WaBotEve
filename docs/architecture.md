@@ -83,7 +83,7 @@ src/wabot/panel_static/
                         load is left out and the rest of the page still starts
   tabs/<tab>/           one folder per tab, its scripts and styles (<tab>.css) together
     home/ live/ map/ chat/ kills/ ranking/ list762/ intel/ market/ watchlist/
-    bot/ settings/ account/
+    bot/ settings/ account/ apps/
   apps.html             the public EVE apps page (/apps, no login); panel_apps.py fills it in
   i18n/                 words for 中文 and Русский
   sw.js                 service worker (push notifications)

@@ -208,6 +208,7 @@ PERSONAL_ROUTES = {
     "/api/avatars/{kind}/{name}",
     "/api/status",
     "/api/guilds",
+    "/api/apps",  # the same texts as the public page /apps (2.6.0)
 }
 
 

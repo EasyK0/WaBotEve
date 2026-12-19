@@ -23,13 +23,22 @@ class AppsRoutes:
             return list(panel_apps.DEFAULT_HIDDEN)
 
     async def apps_page(self, request: web.Request) -> web.Response:
-        """Open to everyone, no login: only the fixed texts and links, no data of the bot."""
+        """Open to everyone, no login: only the fixed texts and links, no data of the bot.
+        Someone logged in gets the EVE apps tab of the panel instead."""
+        if self.user(request) is not None:
+            raise web.HTTPFound("/#apps")
         lang = panel_apps.page_lang(
             request.query.get("lang"), request.headers.get("Accept-Language", "")
         )
         return web.Response(
             text=panel_apps.render(lang, self._hidden_apps()), content_type="text/html"
         )
+
+    async def apps_tab(self, request: web.Request) -> web.Response:
+        """The shown apps for the EVE apps tab, in the page's language (?lang=)."""
+        lang = request.query.get("lang")
+        lang = lang if lang in panel_apps.PAGE_TEXT else panel_apps.DEFAULT_LANG
+        return web.json_response(panel_apps.tab_data(lang, self._hidden_apps()))
 
     async def apps_picture(self, request: web.Request) -> web.Response:
         name = request.match_info["name"]

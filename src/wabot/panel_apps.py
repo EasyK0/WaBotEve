@@ -249,10 +249,12 @@ def hidden_apps(options: dict) -> list[str]:
     return list(DEFAULT_HIDDEN)
 
 
-def render(lang: str, hidden: list[str]) -> str:
+def cards(lang: str, hidden: list[str]) -> str:
+    """The intro and one card per shown app, for the public page. Built from the fixed
+    texts above, escaped. tab_data() gives the panel tab the same cards as data."""
     esc = html.escape
     words = PAGE_TEXT[lang]
-    cards = []
+    out = [f'<p class="muted apps-intro">{esc(words["intro"])}</p>']
     for app in APPS:
         if app["id"] in hidden:
             continue
@@ -263,31 +265,63 @@ def render(lang: str, hidden: list[str]) -> str:
             for i, (key, url) in enumerate(app["links"])
         )
         how = "".join(f"<li>{esc(line)}</li>" for line in text["how"])
-        cards.append(
-            f'<article class="app" id="{app["id"]}">'
+        out.append(
+            f'<article class="card app" id="app-{app["id"]}">'
             f'<img src="/apps/img/{app["picture"]}" alt="{esc(app["name"])}" loading="lazy">'
-            f'<div class="body"><h2 translate="no">{esc(app["name"])}</h2>'
+            f'<div class="body"><h3 translate="no">{esc(app["name"])}</h3>'
             f'<p class="tagline">{esc(text["tagline"])}</p>'
             f'<p class="label">{esc(words["how"])}</p><ul>{how}</ul>'
             f'<div class="links">{buttons}</div>'
-            f'<p class="note">{esc(text["note"])}'
+            f'<p class="muted small">{esc(text["note"])}'
             f' · <a href="{esc(app["source"])}" rel="noopener noreferrer">{esc(words["source"])}</a></p>'
             f"</div></article>"
         )
+    if len(out) == 1:
+        out.append(f'<p class="muted">{esc(words["empty"])}</p>')
+    out.append(f'<p class="muted small apps-footer">{esc(words["footer"])}</p>')
+    return "".join(out)
+
+
+def tab_data(lang: str, hidden: list[str]) -> dict:
+    """The same cards as data, for the EVE apps tab inside the panel (built there with el())."""
+    words = PAGE_TEXT[lang]
+    return {
+        "words": {key: words[key] for key in ("intro", "how", "source", "empty", "footer")},
+        "apps": [
+            {
+                "id": app["id"],
+                "name": app["name"],
+                "picture": "/apps/img/" + app["picture"],
+                "source": app["source"],
+                "tagline": app["text"][lang]["tagline"],
+                "how": list(app["text"][lang]["how"]),
+                "note": app["text"][lang]["note"],
+                "links": [
+                    {"label": app["text"][lang][key], "url": url} for key, url in app["links"]
+                ],
+            }
+            for app in APPS
+            if app["id"] not in hidden
+        ],
+    }
+
+
+def render(lang: str, hidden: list[str]) -> str:
+    """The public page for visitors: the site's frame, with only this page and Log in."""
+    esc = html.escape
+    words = PAGE_TEXT[lang]
     langs = " · ".join(
         f"<b>{esc(name)}</b>" if code == lang else f'<a href="/apps?lang={code}">{esc(name)}</a>'
         for code, name in LANGUAGES.items()
     )
-    body = "".join(cards) or f'<p class="muted">{esc(words["empty"])}</p>'
     page = TEMPLATE.read_text(encoding="utf-8")
     for key, value in {
         "LANG": lang,
         "TITLE": esc(words["title"]),
         "INTRO": esc(words["intro"]),
         "LOGIN": esc(words["login"]),
-        "FOOTER": esc(words["footer"]),
         "LANGS": langs,
-        "APPS": body,
+        "APPS": cards(lang, hidden),
     }.items():
         page = page.replace("{{" + key + "}}", value)
     return page

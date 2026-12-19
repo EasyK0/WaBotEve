@@ -96,6 +96,7 @@ function openTab(name) {
   if (name === 'account' && me.admin) { tabs.accounts.loadUsers?.(); tabs.accounts.loadAudit?.(); }
   else if (name === 'account' && me.moderator) tabs.accounts.loadUsers?.();
   if (name === 'market') tabs.watchlist.loadWatch?.().catch(e => notice(e.message, 'error'));
+  if (name === 'apps') tabs.apps.loadApps?.();
   document.body.classList.toggle('widemain', name === 'map');
   if (name === 'map') sizeMapToPage();
   if (name === 'map') requestAnimationFrame(() => { if (!map.moved) map.fit(false); });
