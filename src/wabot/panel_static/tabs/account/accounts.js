@@ -1,5 +1,5 @@
 import { $, LANGS, me, roles, tr, useLang } from '/core/i18n.js';
-import { api, dateLang, el, notice } from '/core/dom.js';
+import { api, el, hm, notice, stamp } from '/core/dom.js';
 import { langOptions } from '/core/login.js';
 import { avatarImg } from '/tabs/chat/chat.js';
 export { initAccounts, loadAudit, loadUsers };
@@ -87,13 +87,13 @@ function renderBlocks(blocks) {
     // (audit 6, 6B-5); a function, so a "$" in the name is not read as a replace pattern.
     const what = tr(b.key.startsWith('ip:') ? 'address {0}' : b.key.startsWith('pw:') ? 'account {0} (changing its password)' : 'account {0}')
       .replace('{0}', () => who);
-    const when = b.at ? new Date(b.at * 1000).toLocaleString(dateLang()) : '';
+    const when = b.at ? stamp(b.at) : '';
     const lift = el('button', {class: 'btn', text: b.until ? 'End the wait' : 'Unblock'});
     lift.onclick = async () => {
       try { renderBlocks((await api('/api/users-blocks/' + encodeURIComponent(b.key), {method: 'DELETE'})).blocks); loadAudit(); notice('Unblocked.'); }
       catch (e) { notice(e.message, 'error'); }
     };
-    table.append(el('tr', {}, el('td', {text: what, translate: 'no'}), el('td', {class: 'muted', text: when}), el('td', {class: 'muted', text: (b.until ? tr('new browsers wait until {0}').replace('{0}', new Date(b.until * 1000).toLocaleTimeString()) + ' · ' : '') + tr('{0} wrong passwords').replace('{0}', b.wrong || '?')}), el('td', {class: 'n'}, lift)));
+    table.append(el('tr', {}, el('td', {text: what, translate: 'no'}), el('td', {class: 'muted', text: when}), el('td', {class: 'muted', text: (b.until ? tr('new browsers wait until {0}').replace('{0}', hm(b.until)) + ' · ' : '') + tr('{0} wrong passwords').replace('{0}', b.wrong || '?')}), el('td', {class: 'n'}, lift)));
   }
   box.append(table);
 }
@@ -142,7 +142,7 @@ function renderInvites(invites) {
       catch (e) { notice(e.message, 'error'); }
     };
     table.append(el('tr', {}, codeCell, el('td', {text: inv.role}), el('td', {text: LANGS[inv.lang] || 'English', translate: 'no'}), el('td', {class: 'mono', text: inv.used + ' / ' + (inv.uses ? inv.uses : '∞')}),
-      el('td', {text: inv.note || '–'}), el('td', {text: new Date(inv.expires * 1000).toLocaleString(dateLang())}), el('td', {}, del)));
+      el('td', {text: inv.note || '–'}), el('td', {text: stamp(inv.expires)}), el('td', {}, del)));
   }
   root.append(table);
 }
