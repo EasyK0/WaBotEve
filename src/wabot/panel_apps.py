@@ -160,7 +160,8 @@ APPS: tuple[dict, ...] = (
                     "Official ESI only, it never touches the client. Each alt still clicks Accept itself.",
                 ),
                 "download": "Download (GitHub)",
-                "note": "Windows. Only the boss toons need an ESI login.",
+                "note": "Windows. On the release page: the Setup .exe installer or the portable zip."
+                " Only the boss toons need an ESI login.",
             },
             "ru": {
                 "tagline": "Тулза для босса флота с мультибокс-паками: кик и реинвайт альтов в один клик.",
@@ -176,7 +177,8 @@ APPS: tuple[dict, ...] = (
                     "Только официальный ESI, клиент не трогает. Accept каждый альт жмёт сам.",
                 ),
                 "download": "Скачать (GitHub)",
-                "note": "Windows. ESI-логин нужен только боссам.",
+                "note": "Windows. На странице релиза: установщик Setup .exe или portable zip."
+                " ESI-логин нужен только боссам.",
             },
             "zh": {
                 "tagline": "多开舰队的舰队老板工具：一键踢出、一键重新邀请小号。",
@@ -189,14 +191,14 @@ APPS: tuple[dict, ...] = (
                     "只用官方 ESI，不碰客户端。每个小号仍需自己点接受。",
                 ),
                 "download": "下载（GitHub）",
-                "note": "Windows。只有老板角色需要 ESI 登录。",
+                "note": "Windows。发布页面上有 Setup .exe 安装版和便携版 zip。只有老板角色需要 ESI 登录。",
             },
         },
     },
 )
 APP_IDS = tuple(app["id"] for app in APPS)
-# Hidden until Dawid shows it in Settings: no release on GitHub yet (2026-12-19).
-DEFAULT_HIDDEN = ("fleetmaker",)
+# Apps a new install leaves hidden until Dawid ticks them in Settings.
+DEFAULT_HIDDEN: tuple[str, ...] = ()
 
 PAGE_TEXT = {
     "en": {
