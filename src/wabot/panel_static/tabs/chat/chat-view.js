@@ -87,7 +87,7 @@ function renderChat(data) {
     if (m.kill) row.append(tabs.mapKills.mkChatCard?.(m.kill, m.text) || '');
     else if (m.ping) row.append(pingView(m.ping));
     if (m.ping && chat.room === 'map') { const a = answersView(m, data.muted); if (a) row.append(a); }
-    if (m.text && !m.kill) row.append(bodyWithMentions(m.text));
+    if (m.text && !m.kill) row.append(...messageBody(m, room));
     else if (m.image_gone) row.append(el('div', {class: 'body gone', text: 'Photo removed after 30 days'}));
     if (m.image) {
       const img = el('img', {src: m.image, alt: 'Photo from ' + m.name, loading: 'lazy'});
@@ -137,6 +137,7 @@ function renderChat(data) {
       if (m.can_edit) act('✎', 'Edit (first 5 minutes)', () => setChatMode({kind: 'edit', message: m}));
       acts.append(picker);
     }
+    if (data.translate && m.text && !m.ping && !m.kill) act('文A', 'Translate', () => translateMessage(m, room));
     if (m.can_delete) act('✕', m.mine ? 'Remove your message' : 'Remove this message', () => {
       if (confirm('Remove this message from the chat for everyone?')) chatCall(roomApi(room) + '/' + m.id, 'DELETE', undefined, room);
     });
@@ -162,6 +163,38 @@ function renderChat(data) {
   if (data.online) renderOnline(data.online, data.online_avatars);
   chat.pingMentions(); chat.updateUnread(); renderBell();
   if (chat.room === 'map') { map.drawPings(); noticeAnswers(data); }
+}
+// The Translate button (2.5.0): the server asks DeepL once per message and language.
+// What was translated stays in this page, also when the list is drawn again.
+const translations = new Map();  // "room:id" -> {src, text, show} or {src, pending}
+function messageBody(m, room) {
+  const t = translations.get(room + ':' + m.id);
+  if (!t || t.src !== m.text) return [bodyWithMentions(m.text)];
+  const toggle = (label, show) => {
+    const b = el('button', {type: 'button', class: 'link', text: label});
+    b.onclick = ev => { ev.stopPropagation(); t.show = show; renderChat(chat.data); };
+    return b;
+  };
+  if (t.pending) return [bodyWithMentions(m.text), el('div', {class: 'trnote', text: 'Translating…'})];
+  if (!t.show) return [bodyWithMentions(m.text), el('div', {class: 'trnote'}, toggle('Show translation', true))];
+  return [bodyWithMentions(t.text), el('div', {class: 'trnote'}, el('span', {text: 'Translated'}), document.createTextNode(' · '), toggle('Show original', false))];
+}
+async function translateMessage(m, room) {
+  const key = room + ':' + m.id, known = translations.get(key);
+  if (known && known.src === m.text) {
+    if (!known.pending) { known.show = !known.show; renderChat(chat.data); }
+    return;
+  }
+  translations.set(key, {src: m.text, pending: true});
+  renderChat(chat.data);
+  try {
+    const done = await api(roomApi(room) + '/' + m.id + '/translate', {method: 'POST'});
+    translations.set(key, {src: m.text, text: done.text, show: true});
+  } catch (e) {
+    translations.delete(key);
+    notice(e.message, 'error');
+  }
+  if (room === chat.room) renderChat(chat.data);
 }
 // Which reactions this person uses most, kept in this browser per account.
 const REACT_USE_KEY = 'wabotReactUse';

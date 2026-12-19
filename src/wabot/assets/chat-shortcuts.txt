@@ -1,0 +1,151 @@
+shortcut | EN | ZH | RU
+gf | good fight | 打得好 | хороший бой
+gg | good game | 打得好 (gg) | хорошая игра (gg)
+gj | good job | 干得好 | хорошая работа
+gl | good luck | 祝好运 | удачи
+o7 | o7 (salute) | o7（敬礼） | o7 (салют)
+ty | thank you | 谢谢 | спасибо
+thx | thanks | 谢谢 | спасибо
+tyvm | thank you very much | 非常感谢 | большое спасибо
+np | no problem | 没问题 | без проблем
+pls | please | 请 | пожалуйста
+plz | please | 请 | пожалуйста
+sry | sorry | 抱歉 | извини
+kk | okay | 好的 | ок
+idk | I don't know | 我不知道 | не знаю
+idc | I don't care | 我无所谓 | мне всё равно
+imo | in my opinion | 在我看来 | по-моему
+imho | in my humble opinion | 依我拙见 | по моему скромному мнению
+tbh | to be honest | 说实话 | честно говоря
+tbf | to be fair | 公平地说 | справедливости ради
+ngl | not gonna lie | 说真的 | если честно
+iirc | if I remember correctly | 如果我没记错 | если я правильно помню
+afaik | as far as I know | 据我所知 | насколько я знаю
+afk | away from keyboard | 暂时离开（AFK） | отошёл (AFK)
+brb | be right back | 马上回来 | скоро вернусь
+btw | by the way | 顺便说一下 | кстати
+rn | right now | 现在 | прямо сейчас
+atm | at the moment | 目前 | на данный момент
+asap | as soon as possible | 尽快 | как можно скорее
+irl | in real life | 现实生活中 | в реальной жизни
+nvm | never mind | 算了 | неважно
+ofc | of course | 当然 | конечно
+lmk | let me know | 告诉我一声 | дай знать
+wdym | what do you mean | 你什么意思 | что ты имеешь в виду
+ikr | I know, right | 就是说啊 | вот именно
+smh | shaking my head | 无语 | facepalm
+ffs | for fuck's sake | 我的天 | да ёлки-палки
+wtf | what the fuck | 搞什么鬼 | что за хрень
+tf | the hell | 到底 | какого чёрта
+gtfo | get the fuck out | 滚开 | вали отсюда
+lol | lol | 哈哈 | лол
+lmao | lmao | 笑死 | ржу
+ppl | people | 人们 | люди
+cuz | because | 因为 | потому что
+u | you | 你 | ты
+ur | your | 你的 | твой
+tho | though | 不过 | хотя
+prob | probably | 可能 | наверное
+dw | don't worry | 别担心 | не волнуйся
+ez | easy | 简单 | легко
+rip | RIP | 安息（RIP） | RIP
+ded | dead | 死了 | мёртв
+1v1 | one-on-one | 一对一 | один на один
+dc | disconnect | 掉线 | дисконнект
+wts | want to sell | 出售 | продам
+wtb | want to buy | 收购 | куплю
+wtt | want to trade | 想交换 | обменяю
+obo | or best offer | 或最高出价 | или лучшее предложение
+obs | Observatory Flashpoint | 天文台闪点（Observatory） | Обсерватория (Observatory Flashpoint)
+wa | World Ark | 世界方舟（World Ark） | World Ark (Мировой ковчег)
+vp | Vigilance Point | 警戒点（Vigilance Point） | Vigilance Point (пост бдительности)
+poch | Pochven | 波赫文（Pochven） | Почвен
+trig | Triglavian | 三神裔（Trig） | триглав
+trigs | Triglavians | 三神裔（Trig） | триглавы
+kiki | Kikimora | Kikimora 驱逐舰（kiki） | Кикимора
+drek | Drekavac | Drekavac 战列巡洋舰（drek） | Дрекавац
+iki | Ikitursa | Ikitursa 重型突击巡洋舰（iki） | Икитурса
+zirn | Zirnitra | Zirnitra 无畏舰（zirn） | Зирнитра
+mach | Machariel | Machariel 战列舰（mach） | Махариэль
+ess | Encounter Surveillance System | 遭遇监视系统（ESS） | ESS (система наблюдения)
+cyno | cynosural field | 诱导力场（cyno） | цино (цинозуральное поле)
+dscan | directional scanner | 定向扫描（dscan） | д-скан
+neut | energy neutralizer | 能量中和器（neut） | нейтрализатор (нейт)
+neuts | energy neutralizers | 能量中和器（neut） | нейтрализаторы (нейты)
+scram | warp scrambler | 跃迁扰频器（scram） | варп-скрамблер (скрам)
+mwd | microwarpdrive | 微型跃迁推进器（MWD） | микроварпдрайв (МВД)
+ab | afterburner | 加力燃烧器（AB） | форсаж (АБ)
+mjd | micro jump drive | 微型跳跃引擎（MJD） | микроджамп-драйв (MJD)
+boosh | Micro Jump Field Generator (boosh) | 微型跳跃力场发生器（boosh） | генератор микропрыжкового поля (буш)
+sb | smartbomb | 智能炸弹 | смартбомба
+dd | doomsday | 末日武器 | думсдей
+ewar | electronic warfare | 电子战（ewar） | РЭБ (ewar)
+ecm | ECM jammer | ECM 干扰器 | глушилка (ECM)
+td | tracking disruptor | 索敌扰断器（TD） | дизраптор наведения (TD)
+tp | target painter | 目标标记装置（TP） | пейнтер (TP)
+rr | remote repair | 远程维修（RR） | ремонт с другого корабля (RR)
+logi | logistics ships | 后勤（logi） | логисты (ремонт)
+fc | fleet commander | 舰队指挥（FC） | командир флота (ФК)
+cta | call to arms | 紧急集结（CTA） | общий сбор (CTA)
+hic | heavy interdictor | 重型拦截舰（HIC） | тяжёлый интердиктор (хик)
+dictor | interdictor | 拦截舰（dictor） | интердиктор (диктор)
+covops | covert ops | 隐秘行动舰（covops） | ковопс
+cloaky | cloaked ship | 隐形舰 | невидимка (клоки)
+blops | black ops | 黑隐特勤舰（blops） | блопс (Black Ops)
+bs | battleship | 战列舰 | линкор
+bc | battlecruiser | 战列巡洋舰 | линейный крейсер
+frig | frigate | 护卫舰 | фрегат
+dessie | destroyer | 驱逐舰 | эсминец
+hac | heavy assault cruiser | 重型突击巡洋舰（HAC） | тяжёлый штурмовой крейсер (ХАК)
+t1 | Tech 1 | T1 | Т1
+t2 | Tech 2 | T2 | Т2
+t3 | Tech 3 | T3 | Т3
+t3c | Tech 3 strategic cruiser | T3 战略巡洋舰 | стратегический крейсер Т3
+t3d | Tech 3 tactical destroyer | T3 战术驱逐舰 | тактический эсминец Т3
+dread | dreadnought | 无畏舰 | дредноут (дред)
+fax | force auxiliary (FAX) | 战力辅助舰（FAX） | FAX (капитальный логист)
+caps | capital ships | 旗舰（caps） | капиталы
+rorq | Rorqual | 长须鲸级（Rorqual） | Рорквал (рорка)
+jf | jump freighter | 跳跃货舰（JF） | джамп-фрейтер (JF)
+mtu | mobile tractor unit | 移动牵引装置（MTU） | мобильный тягач (MTU)
+hs | highsec | 高安 | хайсек
+ls | lowsec | 低安 | лоусек
+ns | nullsec | 00区 | нули
+wh | wormhole | 虫洞 | червоточина (ВХ)
+sig | signature | 信号 | сигнатура
+sigs | signatures | 信号 | сигнатуры
+anom | anomaly | 异常空间 | аномалия
+anoms | anomalies | 异常空间 | аномалии
+bm | bookmark | 书签（BM） | букмарк
+tidi | time dilation | 时间膨胀（TiDi） | замедление времени (TiDi)
+ehp | effective hit points | 有效血量（EHP） | эффективное HP (EHP)
+dmg | damage | 伤害 | урон
+dcu | damage control | 损伤控制（DCU） | дамаг-контроль (DCU)
+bcu | ballistic control system | 弹道控制系统（BCU） | баллистик-контроль (BCU)
+lse | large shield extender | 大型护盾扩展装置（LSE） | большой расширитель щита (LSE)
+dda | drone damage amplifier | 无人机伤害放大器（DDA） | усилитель урона дронов (DDA)
+hg | high-grade | 高级（HG） | high-grade (HG)
+lp | loyalty points | 忠诚点（LP） | ЛП (очки лояльности)
+sp | skill points | 技能点（SP） | скиллпоинты (СП)
+lsi | large skill injector | 大型技能注入器（LSI） | большой инжектор навыков (LSI)
+bpc | blueprint copy | 蓝图拷贝（BPC） | копия чертежа (БПК)
+bpo | blueprint original | 蓝图原件（BPO） | оригинал чертежа (БПО)
+fw | faction warfare | 势力战争（FW） | фракционные войны (ФВ)
+srp | ship replacement program | 舰船补损（SRP） | компенсация потерь (SRP)
+zkill | zKillboard | zKillboard 击毁记录 | zKillboard (зкилл)
+kb | killboard | 击毁记录 | киллборд
+tq | Tranquility (main server) | 宁静服（TQ） | основной сервер (TQ)
+sisi | Singularity (test server) | 测试服（sisi） | тестовый сервер (Сиси)
+alt | alt character | 小号 | твинк
+alts | alt characters | 小号 | твинки
+toon | character | 角色 | персонаж
+toons | characters | 角色 | персонажи
+krab | PvE farming | 刷怪 | крабить (PvE)
+crab | PvE farming | 刷怪 | крабить (PvE)
+gank | gank | 偷袭击杀（gank） | ганк
+awox | awox (attacking own corp members) | 内鬼攻击（awox） | авокс (атака своих)
+nerf | nerf | 削弱 | нерф
+tz | timezone | 时区 | часовой пояс
+eutz | EU timezone | 欧洲时区 | EU-таймзона
+ustz | US timezone | 美洲时区 | US-таймзона
+autz | AU timezone | 澳洲时区 | AU-таймзона

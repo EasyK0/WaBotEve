@@ -79,6 +79,7 @@ async function loadSettings() {
     state.textContent = ' ' + (f.error ? f.error : f.fetched_at ? 'Last read ' + when(f.fetched_at) + ': ' + f.posts.length + ' posts.' : f.channel_id ? 'Waiting for the bot…' : 'No forum set.');
   }).catch(() => {});
   try {
+    api('/api/admin-translate').then(showTranslate, () => {});
     api('/api/admin-gifs').then(g => { $('#gifKey').placeholder = tr(g.set ? 'A key is saved' : 'No key yet'); }, () => {});
     const payout = await api('/api/isk');
     for (const n of SYSTEMS) {
@@ -94,7 +95,34 @@ async function loadSettings() {
   } catch (e) { notice(e.message, 'error'); }
 }
 
+function showTranslate(t) {
+  $('#deeplKey').placeholder = tr(t.set ? 'A key is saved' : 'No key yet');
+  $('#deeplUsage').textContent = t.usage ? t.usage.used.toLocaleString('en-US') + ' / ' + t.usage.limit.toLocaleString('en-US') + ' ' + tr('characters used') : '';
+  $('#deeplGlossary').value = t.glossary;
+  const state = $('#deeplGlossaryState');
+  state.style.color = t.glossary_error ? 'var(--danger)' : 'var(--muted)';
+  state.textContent = ' ' + (t.glossary_error ? t.glossary_error : t.rows + ' ' + tr(t.glossary_on ? 'shortcuts sent to DeepL' : 'shortcuts'));
+}
+async function saveTranslate(body, done) {
+  try { showTranslate(await api('/api/admin-translate', {method: 'PUT', body})); notice(done); }
+  catch (e) { notice(e.message, 'error'); }
+}
+
 function initSettings() {
+  $('#saveDeeplKey').onclick = async () => {
+    const key = $('#deeplKey').value;
+    await saveTranslate({key}, key.trim() ? 'Translation key saved.' : 'Translation is off.');
+    $('#deeplKey').value = '';
+  };
+  $('#deeplTestGo').onclick = async () => {
+    const lines = $('#deeplTest').value.split('\n').filter(l => l.trim()).slice(0, 30), out = [];
+    for (const line of lines) {
+      try { out.push(line + '\n→ ' + (await api('/api/admin-translate/test', {method: 'POST', body: {text: line, lang: $('#deeplTestLang').value}})).text); }
+      catch (e) { out.push(line + '\n→ ' + e.message); }
+    }
+    $('#deeplTestOut').textContent = out.join('\n\n');
+  };
+  $('#saveDeeplGlossary').onclick = () => saveTranslate({glossary: $('#deeplGlossary').value}, 'Shortcuts saved.');
   $('#saveRosterForum').onclick = async () => {
     try {
       await api('/api/admin-roster-forum', {method: 'PUT', body: {channel_id: $('#rosterForum').value}});

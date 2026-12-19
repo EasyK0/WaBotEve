@@ -318,6 +318,7 @@ class ChatRoutes:
             "admin": admin,
             "muted": self.chat_muted(name),
             "reactions": list(CHAT_REACTIONS),
+            "translate": bool(self.deepl_key()),
             "online": self._online(room),
             "online_avatars": self._online_avatars(room),
             "messages": messages,
