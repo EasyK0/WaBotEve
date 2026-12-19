@@ -1,5 +1,4 @@
 import json
-import time
 from datetime import UTC, datetime
 
 from aiohttp.test_utils import TestClient, TestServer
@@ -118,8 +117,8 @@ async def test_killboard_endpoint_names_and_alliance_view(tmp_path):
         {"id": 1, "system": "Kino", "time": NOW - 60, "value": 5e8, "attackers": 3, "victim": {}},
         {"id": 8, "system": "Kino", "time": NOW - 70, "value": 1e6, "attackers": 1},
     ]
-    # The 24 h totals count against the real clock; 77 is a kill past the board's limit.
-    fresh = int(time.time()) - 60
+    # The 24 h totals count against the panel's clock; 77 is a kill past the board's limit.
+    fresh = NOW - 60
     await repo.save_pvp_state(
         {"recent": recent, "kills24": {"2": [fresh, 5e8], "77": [fresh, 1e9]}}
     )
@@ -162,6 +161,7 @@ async def test_killboard_endpoint_names_and_alliance_view(tmp_path):
         market_watch=Watch(),
         names=NameCache(None, fetch=fetch),
         show_status=lambda service: None,
+        clock=lambda: float(NOW),
     )
     client = TestClient(TestServer(create_app(panel)))
     await client.start_server()
@@ -365,6 +365,54 @@ def test_pack_rows_give_owner_pack_corporation_and_status():
         [{"title": "Vantus", "text": PACK_POST.replace("🚫 One", "✅ One")}]
     )
     assert [row["status"] for row in other] == ["active", "active", "inactive"]
+
+
+async def test_not_found_in_eve_counts_the_names_the_762_list_shows(tmp_path):
+    (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
+    set_user(store_at(tmp_path / "auth.json"), "viewer", "long enough password", admin=False)
+    folder = tmp_path / "panel"
+    folder.mkdir()
+
+    def forum(text):
+        threads = [{"title": "Varek", "text": text}]
+        (folder / "roster-forum.json").write_text(
+            json.dumps({"fetched_at": NOW, "threads": threads})
+        )
+
+    async def fetch_ids(names):
+        return {"Alpha01": 7}
+
+    async def fetch(ids):
+        return {7: "Alpha01"}
+
+    panel = Panel(
+        config_path=tmp_path / "config.json",
+        log_path=tmp_path / "wabot.log",
+        auth_path=tmp_path / "auth.json",
+        control_path=tmp_path / "request",
+        names=NameCache(None, fetch=fetch, fetch_ids=fetch_ids),
+        show_status=lambda service: None,
+    )
+    panel.link_folder = folder
+    client = TestClient(TestServer(create_app(panel)))
+    await client.start_server()
+    try:
+        body = {"username": "viewer", "password": "long enough password"}
+        assert (await client.post("/api/login", json=body, headers=HEADERS)).status == 200
+        # A forum without pack lines: the 7.62 list is empty, so its heading and notes
+        # are not "not found in EVE" pilots.
+        forum("Our pilots\nAlpha01\nSee you in Kino")
+        assert (await (await client.get("/api/list762")).json())["pilots"] == []
+        roster = await (await client.get("/api/roster")).json()
+        assert roster["pilots"] == [{"name": "Alpha01", "id": 7}] and roster["unknown"] == 0
+        forum(PACK_POST)
+        listed = (await (await client.get("/api/list762")).json())["pilots"]
+        missing = [p["name"] for p in listed if not p["id"]]
+        assert missing == ["Alpha02", "Delta D13"]
+        assert (await (await client.get("/api/roster")).json())["unknown"] == len(missing)
+    finally:
+        await client.close()
 
 
 async def test_list762_endpoint(tmp_path):

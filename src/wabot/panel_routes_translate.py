@@ -127,7 +127,14 @@ class TranslateRoutes:
                 options["deepl_glossary_error"] = "DeepL does not answer right now."
         elif not rows:
             options.pop("deepl_glossary_id", None)
-        self.store.save_document("options", options)
+        # The DeepL call can take a while: keep other settings saved meanwhile.
+        fresh = self.options()
+        for name in ("deepl_key", "deepl_glossary", "deepl_glossary_id", "deepl_glossary_error"):
+            if name in options:
+                fresh[name] = options[name]
+            else:
+                fresh.pop(name, None)
+        self.store.save_document("options", fresh)
         self.audit(request, "saved the chat translation settings")
         return await self.translate_settings(request)
 

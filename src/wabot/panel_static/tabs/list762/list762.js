@@ -1,5 +1,5 @@
 import { $, $$, NAMES, SYSTEMS, me, tr } from '/core/i18n.js';
-import { api, dateLang, dateOnly, el, hm, isStale, isk, notice, pad, qp, stamp, viewApi } from '/core/dom.js';
+import { api, dateLang, dateOnly, el, hm, isStale, isk, notice, now, pad, qp, stamp, viewApi } from '/core/dom.js';
 import { canSee } from '/core/roles.js';
 import { tabFailed, tabOk } from '/core/tab-errors.js';
 import { bars, duration, img, kpi, perDay } from '/tabs/intel/intel.js';
@@ -8,9 +8,10 @@ export { initList762, refreshIntel, refreshList };
 // 7.62 list: every pilot of the multibox forum, searchable.
 const list = {pilots: [], at: 0, status: '', sort: 'owner', desc: false, shown: 200, posts: [], ids: {}, post: null};
 const LIST_COLUMNS = [['name', 'Pilot'], ['status', 'Status'], ['peak', 'TZ (EVE)'], ['last_seen', 'Last seen'], ['owner', 'Owner / pack'], ['corp', 'Corporation'], ['ship', 'Ship']];
+// EVE days (UTC calendar days), on the server's clock: seen at 23:50 is "1 day ago" ten minutes later.
 function agoText(ts) {
   if (!ts) return '–';
-  const d = Math.floor((Date.now() / 1000 - ts) / 86400);
+  const d = Math.floor(now() / 86400) - Math.floor(ts / 86400);
   return d <= 0 ? 'today' : d === 1 ? '1 day ago' : d + ' days ago';
 }
 async function refreshList() {
@@ -596,20 +597,26 @@ function showListView(view) {
   $$('#listViews button').forEach(b => b.classList.toggle('active', b.dataset.view === view));
 }
 
-let intelPeriod = 'month', intelMonth = new Date().toISOString().slice(0, 7);  // months follow EVE time
+// Months follow EVE time (UTC) on the server's clock, not the browser's: the first month is
+// picked when the tab first draws, after the page has learned the server's clock.
+const eveMonth = () => new Date(now() * 1000).toISOString().slice(0, 7);
+let intelPeriod = 'month', intelMonth = '';
 async function refreshIntel() {
+  intelMonth ||= eveMonth();
   const {data} = await viewApi('/api/intel' + qp('period=' + (intelPeriod === 'month' ? intelMonth : intelPeriod)));
   $('#intelMonthNav').classList.toggle('hidden', intelPeriod !== 'month');
   $('#intelMonthName').textContent = new Date(intelMonth + '-01T00:00:00Z').toLocaleDateString(dateLang(), {month: 'long', year: 'numeric', timeZone: 'UTC'});
-  $('#intelNext').disabled = intelMonth >= new Date().toISOString().slice(0, 7);
+  $('#intelNext').disabled = intelMonth >= eveMonth();
   const all = data.systems.all;
+  // A period without sites has no ISK or LP: '–', not 0.00 (the server sends 0).
+  const money = (s, v) => s.done ? isk(v) : '–';
   const k = $('#kpis'); k.textContent = '';
   k.append(
     kpi('Avg run time', duration(all.avg_run), 'median ' + duration(all.median_run)),
     kpi('Sites done / day', perDay(all.done_per_day), all.done + ' in total'),
     kpi('Sites reported / day', perDay(all.reported_per_day), all.reported + ' reported'),
-    kpi('ISK / day', isk(all.isk_per_day), isk(all.isk_total) + ' in total (fixed payout per site)'),
-    kpi('LP / day', isk(all.lp_per_day), isk(all.lp_total) + ' LP in total'),
+    kpi('ISK / day', money(all, all.isk_per_day), money(all, all.isk_total) + ' in total (fixed payout per site)'),
+    kpi('LP / day', money(all, all.lp_per_day), money(all, all.lp_total) + ' LP in total'),
     kpi('Respawn pickup', duration(all.avg_pickup), 'respawn → next report'));
 
   const rows = [
@@ -617,10 +624,10 @@ async function refreshIntel() {
     ['Reported per day', s => perDay(s.reported_per_day)], ['Avg run time', s => duration(s.avg_run)],
     ['Median run time', s => duration(s.median_run)], ['Fastest run', s => duration(s.fastest_run)],
     ['Respawn pickup', s => duration(s.avg_pickup)],
-    ['ISK per site', s => s.isk_per_site === null ? '–' : isk(s.isk_per_site)], ['ISK total', s => isk(s.isk_total)],
-    ['ISK per day', s => isk(s.isk_per_day)],
-    ['LP per site', s => s.lp_per_site === null ? '–' : isk(s.lp_per_site)], ['LP total', s => isk(s.lp_total)],
-    ['LP per day', s => isk(s.lp_per_day)]];
+    ['ISK per site', s => s.isk_per_site === null ? '–' : isk(s.isk_per_site)], ['ISK total', s => money(s, s.isk_total)],
+    ['ISK per day', s => money(s, s.isk_per_day)],
+    ['LP per site', s => s.lp_per_site === null ? '–' : isk(s.lp_per_site)], ['LP total', s => money(s, s.lp_total)],
+    ['LP per day', s => money(s, s.lp_per_day)]];
   const table = el('table');
   table.append(el('tr', {}, el('th'), ...SYSTEMS.map(n => el('th', {class: 'n'}, el('span', {class: 'tag ' + n, text: NAMES[n]}))), el('th', {class: 'n', text: 'All'})));
   for (const [label, value] of rows) {

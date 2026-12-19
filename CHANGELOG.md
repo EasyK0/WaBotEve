@@ -4,6 +4,23 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.7.2] - 2026-12-19
+
+- **Site reports:** Kino, Niarja and Archee share one site, so while a report is open or being run in one of them, a report in another is refused, on Discord and on the site, with a note to press Gone or Release there first.
+- **Chat:** a Discord mention typed by hand in the web chat (`<@id>`) no longer pings anyone on Discord; only @name of linked users does.
+- **Settings:** saving the DeepL key or shortcut list no longer undoes other settings changed at the same moment (an invite used, roles, sign-up mode).
+- **Site bugged:** removing a user or changing roles takes the Site bugged button on Discord away at once, not only after someone opens Live.
+- **Site buttons:** when the bot has not answered in time, the site no longer says the action failed; it asks to check Discord first.
+- **Map:** the System window no longer saves an automatic height as your own. Heights saved too short by mistake go back to the default once more, and "What's happening" moves below the System window if they overlap.
+- **7.62:** "Last seen" counts EVE days (UTC): a pilot seen at 23:50 shows "1 day ago" after the day changes. "Not found in EVE" on the Killboard and in Settings counts the same pilots the 7.62 list shows.
+- **Statistics and Home:** periods without sites show "–" instead of "0.00" for ISK and LP. The current month and the "next month" button follow EVE time on the server's clock, not the browser's.
+- **History:** "Show more" starts again at 30 sites when you switch server or "View as" role.
+- **Ranking:** Live's today and this-week tables line up on medium screens (601–860 px wide).
+- **Translations:** the killboard month buttons, the menu label, the DeepL "Translate into" choice and the 7.62 owner filter are translated in Chinese and Russian.
+- **EVE apps page:** follows the browser's language order (q-values), so "ru;q=0" no longer gives Russian. Its styles are cached like the panel's, and Chinese pages say `zh-CN`.
+- **404:** a wrong address shows a page in the site's look, in English, Russian or Chinese, with a link to the home page, instead of a bare "404: Not Found".
+- The Killboard's 24 h totals use the panel's clock like the rest of the site.
+
 ## [2.7.1] - 2026-12-19
 
 - **Map:** the map fills the whole area again; fitting it between the side windows made it too small, and wrong when the page was zoomed. A System window saved before 2.7.0 grows once to the new size, so the note form fits; without map notes the window stays short.

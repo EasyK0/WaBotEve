@@ -6,7 +6,6 @@ import asyncio
 import contextlib
 import json
 import sqlite3
-import time
 
 from aiohttp import web
 
@@ -246,7 +245,7 @@ class StatsRoutes:
                 store = await self._query(panel_data.isk_store, key)
             except (FileNotFoundError, sqlite3.Error):
                 store = {}
-            isk = panel_data.isk_summary(store, time.time(), request.query.get("month"))
+            isk = panel_data.isk_summary(store, self.clock(), request.query.get("month"))
         types, others = panel_data.kill_ids(data)
         names = await self.type_names(types)
         others |= set(ours)
@@ -259,6 +258,6 @@ class StatsRoutes:
                 "alliances": sorted(ours),
                 "isk": isk,
                 # Every Pochven kill of the last 24 h; the list above stops at RECENT_KILLS.
-                "day": panel_data.day_totals(day, time.time()),
+                "day": panel_data.day_totals(day, self.clock()),
             }
         )

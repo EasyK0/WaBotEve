@@ -30,7 +30,8 @@ async function homeKpis(overview) {
     const hours = el('span', {class: 'kbars'}, ...week.hours.map(v => el('i', {style: 'height:' + Math.max(8, v / Math.max(1, ...week.hours) * 100) + '%'})));
     cards.push(
       homeKpi('📈', 'Sites · last 7 days', String(all.done), perDay(all.done_per_day) + ' per day', kpiSpark(week.daily.map(d => d.done))),
-      homeKpi('💰', 'ISK · last 7 days', isk(all.isk_total), isk(all.isk_per_day) + ' per day'),
+      // No sites in the 7 days: '–' like the busiest hour, not 0.00.
+      homeKpi('💰', 'ISK · last 7 days', all.done ? isk(all.isk_total) : '–', (all.done ? isk(all.isk_per_day) : '–') + ' per day'),
       homeKpi('🕐', 'Busiest hour (EVE)', all.done ? String(busiest).padStart(2, '0') + ':00' : '–', 'sites done by hour, last 7 days', hours));
   }
   $('#homeKpis').replaceChildren(...cards);

@@ -113,6 +113,28 @@ async def test_a_refused_glossary_leaves_translation_on_without_it(tmp_path, mon
         await client.close()
 
 
+async def test_saving_the_key_keeps_settings_changed_while_deepl_answers(tmp_path, monkeypatch):
+    client, panel, _ = await chat_client(tmp_path)
+    panel.options_path = tmp_path / "options.json"
+
+    async def slow_glossary(*_args):
+        meanwhile = panel.options()
+        meanwhile["isk_per_site"] = 123  # another admin saves a setting during the call
+        panel.store.save_document("options", meanwhile)
+        return "g1"
+
+    monkeypatch.setattr(panel_translate, "make_glossary", slow_glossary)
+    monkeypatch.setattr(panel_translate, "usage", AsyncMock(side_effect=TimeoutError))
+    try:
+        await login(client, "boss")
+        await client.put("/api/admin-translate", json={"key": KEY}, headers=HEADERS)
+        options = panel.options()
+        assert options["isk_per_site"] == 123
+        assert options["deepl_key"] == KEY and options["deepl_glossary_id"] == "g1"
+    finally:
+        await client.close()
+
+
 async def test_the_settings_test_box_translates_without_posting(tmp_path, monkeypatch):
     asked = AsyncMock(return_value="good fight")
     monkeypatch.setattr(panel_translate, "translate", asked)

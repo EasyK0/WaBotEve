@@ -146,9 +146,9 @@ async def repository(tmp_path):
         await repo.close()
 
 
-async def report(repo, system="kino", now=1000, finder="1"):
+async def report(repo, system="kino", now=1000, finder="1", guild=GUILD):
     return await repo.report_board_site(
-        guild_id=GUILD,
+        guild_id=guild,
         channel_id=BOARD,
         system=system,
         finder_id=finder,
@@ -163,10 +163,28 @@ async def test_report_cooldown_per_system(repository):
     assert created and site.status == "open"
     again, created = await report(repository, now=1000 + REPORT_COOLDOWN_SECONDS - 1)
     assert not created and again.id == site.id
+    await repository.dismiss_board_site(site.id, "1", 1001)
     other, created = await report(repository, system="niarja", now=1001)
     assert created and other.id != site.id
+    await repository.dismiss_board_site(other.id, "1", 1002)
     later, created = await report(repository, now=1000 + REPORT_COOLDOWN_SECONDS)
     assert created and later.id != site.id
+
+
+async def test_one_open_report_holds_the_other_two_systems(repository):
+    """Kino, Niarja and Archee share one site: one open report in a server at a time."""
+    site, _ = await report(repository, "kino")
+    for system in ("niarja", "archee"):
+        held, created = await report(repository, system, now=1000 + REPORT_COOLDOWN_SECONDS + 1)
+        assert not created and held.id == site.id
+    elsewhere, created = await report(repository, "niarja", guild="999")
+    assert created  # another Discord server has its own site
+    await repository.claim_board_site(site.id, "7", "Runner", 1001)
+    held, created = await report(repository, "archee", now=1002)
+    assert not created and held.id == site.id and held.status == "claimed"
+    await repository.dismiss_board_site(site.id, "7", 1003)
+    archee, created = await report(repository, "archee", now=1004)
+    assert created and archee.system == "archee"
 
 
 async def test_first_claim_wins_and_only_claimer_releases(repository):
@@ -237,7 +255,7 @@ async def test_late_done_is_counted_without_a_reminder(repository):
 
 
 async def test_only_unclaimed_reports_expire(repository):
-    open_site, _ = await report(repository, now=1000)
+    open_site, _ = await report(repository, now=1000, guild="999")
     claimed, _ = await report(repository, system="niarja", now=1000)
     await repository.claim_board_site(claimed.id, "7", "Runner", 1001)
     assert await repository.expire_board_sites(1000 + HOUR - 1, HOUR) == []
@@ -841,9 +859,15 @@ async def test_payout_fix_is_refused_for_an_old_completion(board, repository):
 
 async def test_direct_done_closes_the_open_ping_of_that_system(board, repository):
     board._delete_ping = AsyncMock()
-    kino, _ = await report(repository, "kino", now=1000, finder="1")
-    mine, _ = await report(repository, "niarja", now=1000, finder="1")
-    other, _ = await report(repository, "archee", now=1000, finder="1")
+    # Three open sites at once, as a board from before the one-site rule may still hold.
+    async with repository._transaction() as db:
+        for system in ("kino", "niarja", "archee"):
+            await db.execute(
+                "INSERT INTO board_sites (guild_id, channel_id, system, finder_id, finder_name, "
+                "found_at) VALUES (?, ?, ?, '1', 'Finder', 1000)",
+                (GUILD, BOARD, system),
+            )
+    other = next(s for s in await repository.active_board_sites(GUILD) if s.system == "archee")
     await repository.claim_board_site(other.id, "9", "Other", 1001)
     await board.finish_direct(interaction(identity=950, user=7), "kino", "20:20")
     left = {site.system for site in await repository.active_board_sites(GUILD)}
@@ -935,6 +959,24 @@ def web_channel():
     channel.get_partial_message.return_value = ping
     channel.ping = ping
     return channel
+
+
+async def test_a_report_in_another_shared_system_is_refused_on_discord_and_web(board, repository):
+    board.client.get_channel.return_value = web_channel()
+    await board.button(interaction(user=1, name="Finder"), "find", "kino")
+    niarja = interaction(user=2, name="Other")
+    await board.button(niarja, "find", "niarja")
+    args, kwargs = niarja.response.send_message.call_args
+    assert args[0] == "A site is already reported in Kino – press Gone or Release there first."
+    assert kwargs["ephemeral"] is True
+    other = SimpleNamespace(id=2, display_name="Other")
+    ok, text = await board.web_action(GUILD, other, {"action": "report", "system": "archee"})
+    assert not ok and text == args[0]
+    site = (await repository.active_board_sites(GUILD))[0]
+    await board.web_action(GUILD, other, {"action": "claim", "site_id": site.id})
+    ok, text = await board.web_action(GUILD, other, {"action": "report", "system": "archee"})
+    assert text == "A site is already being run in Kino – finish it or press Gone there first."
+    assert [s.system for s in await repository.active_board_sites(GUILD)] == ["kino"]
 
 
 async def test_web_actions_do_what_the_buttons_do(board, repository):

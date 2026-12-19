@@ -124,6 +124,7 @@ class UsersRoutes:
         options["roles_version"] = ROLES_VERSION
         self.store.save_document("options", options)
         self.audit(request, "saved roles: " + ", ".join(sorted(roles)) if roles else "saved roles")
+        self.save_bug_rights()  # who may press Site bugged on Discord
         return await self.get_roles(request)
 
     def _moderator_role(self, role) -> bool:
@@ -166,6 +167,7 @@ class UsersRoutes:
             users[name]["role"] = role
         save_users(self.store, users)
         self.audit(request, f"gave {name} the role {role}")
+        self.save_bug_rights()  # who may press Site bugged on Discord
         return await self.users(request)
 
     async def rename_user(self, request: web.Request) -> web.Response:
@@ -213,6 +215,7 @@ class UsersRoutes:
         if request[PANEL_USER] == old:
             request[PANEL_USER] = new
         self.audit(request, f"renamed account {old} to {new}")
+        self.save_bug_rights()  # who may press Site bugged on Discord
         # Last: the only wait, after everything else has moved (audit 3, M1).
         if self.market_watch is not None:
             await asyncio.to_thread(self.market_watch.rename, old, new)
@@ -435,6 +438,7 @@ class UsersRoutes:
         users[name].pop("pending", None)
         save_users(self.store, users)
         self.audit(request, f"approved account {name}")
+        self.save_bug_rights()  # who may press Site bugged on Discord
         return await self.users(request)
 
     async def save_signup(self, request: web.Request) -> web.Response:
@@ -620,6 +624,7 @@ class UsersRoutes:
             self.end_sessions(name, keep=keep)
         role = "admin" if admin else "user"
         self.audit(request, f"{'reset' if existed else 'added'} account {name} ({role})")
+        self.save_bug_rights()  # who may press Site bugged on Discord
         return await self.users(request)
 
     async def delete_user(self, request: web.Request) -> web.Response:
@@ -647,6 +652,7 @@ class UsersRoutes:
         # Old chat messages and map notes stay, but belong to nobody who can log in.
         self._rename_in_chat(name, DELETED_PREFIX + name, keep_name=True)
         self.audit(request, f"removed account {name}")
+        self.save_bug_rights()  # who may press Site bugged on Discord
         if self.market_watch is not None:
             await asyncio.to_thread(self.market_watch.forget, name)
         return await self.users(request)

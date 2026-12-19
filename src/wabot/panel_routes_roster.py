@@ -179,6 +179,9 @@ class RosterRoutes:
 
     async def roster(self, request: web.Request) -> web.Response:
         names = await asyncio.to_thread(self.roster_names)  # audit 6, 6A-5
+        # The count of names not in EVE is over the 7.62 list's own rows: its parser skips
+        # free-form forum lines (headings, notes) that roster_names still reads as names.
+        listed = [row["name"] for row in await asyncio.to_thread(self.list_rows)]
         ids = await self.names.character_ids(names) if names and self.names is not None else {}
         forum = self.forum_roster()
         source = {}
@@ -202,7 +205,7 @@ class RosterRoutes:
                 # Only names ESI answered for: while it is down, uncached pilots are not "unknown".
                 "unknown": sum(
                     1
-                    for name in names
+                    for name in listed
                     if not ids.get(name)
                     and name.casefold() not in typed
                     and self.names is not None

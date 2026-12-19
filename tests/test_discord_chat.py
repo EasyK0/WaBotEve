@@ -78,6 +78,20 @@ def out_events(folder):
     return [e for _, e in panel_chat.waiting_events(folder / panel_chat.OUT_DIR, lambda: 1200.0)]
 
 
+async def test_a_hand_typed_discord_mention_from_the_web_pings_nobody(tmp_path):
+    client, panel, folder = await chat_client(tmp_path)
+    try:
+        await login(client, "kowal")
+        typed = "hi @mira and <@123> <@!456> <@&789>"
+        sent = await client.post("/api/chat", json={"text": typed}, headers=HEADERS)
+        assert (await sent.json())["messages"][-1]["text"] == typed  # the web shows it as typed
+        (event,) = out_events(folder)
+        assert event["text"] == "hi <@77> and <\u200b@123> <\u200b@!456> <\u200b@&789>"
+        assert panel_chat.USER_MENTION.findall(event["text"]) == ["77"]
+    finally:
+        await client.close()
+
+
 async def test_web_messages_go_out_and_discord_messages_come_in(tmp_path):
     client, panel, folder = await chat_client(tmp_path)
     try:

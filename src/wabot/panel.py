@@ -57,7 +57,7 @@ from wabot.panel_routes_chat import ChatRoutes, discord_chat
 from wabot.panel_routes_map import MapRoutes
 from wabot.panel_routes_market import MarketRoutes, close_market, item_catalog
 from wabot.panel_routes_media import MediaRoutes
-from wabot.panel_routes_page import PageRoutes, page_import_map
+from wabot.panel_routes_page import PageRoutes, not_found_page, page_import_map
 from wabot.panel_routes_push import PushRoutes
 from wabot.panel_routes_roster import RosterRoutes
 from wabot.panel_routes_site import SiteRoutes
@@ -526,6 +526,16 @@ async def guard(request: web.Request, handler):
                     return error("Your role cannot see this.", 403)
     try:
         response = await handler(request)
+    except web.HTTPNotFound:
+        # A person who opened a wrong address gets a page; scripts, pictures and the API
+        # keep the plain answer.
+        if (
+            request.method == "GET"
+            and not path.startswith("/api/")
+            and "text/html" in request.headers.get("Accept", "")
+        ):
+            return not_found_page(request)
+        raise
     except web.HTTPException:
         raise  # 404, 405, 413…: their headers come from secure_headers below
     except Exception:
