@@ -136,3 +136,42 @@ async def test_a_moderator_cannot_hand_out_the_admin_only_rights(tmp_path):
         assert response.status == 200
     finally:
         await client.close()
+
+
+async def test_a_saved_editor_role_gets_the_site_buttons_without_discord_once(tmp_path):
+    client = await start(tmp_path)
+    try:
+        options = tmp_path / "panel" / "options.json"
+        old = {
+            "roles": {"editor": {"tabs": ["live", "roster", "map", "mapnotes", "users"]}},
+            "roles_version": 3,
+        }
+        options.write_bytes(json_bytes(old))
+        await login(client, "boss")
+        roles = (await (await client.get("/api/roles")).json())["roles"]
+        assert "nolink" in roles["editor"]["tabs"] and "nolink" not in roles["user+"]["tabs"]
+        roles.pop("trusted")
+        roles["editor"]["tabs"].remove("nolink")  # an admin can take it away again
+        await client.put("/api/roles", json={"roles": roles}, headers=HEADERS)
+        roles = (await (await client.get("/api/roles")).json())["roles"]
+        assert "nolink" not in roles["editor"]["tabs"]
+    finally:
+        await client.close()
+
+
+async def test_an_admin_previewing_the_editor_reads_the_accounts_but_changes_nothing(tmp_path):
+    client = await start(tmp_path)
+    try:
+        await login(client, "boss")
+        view = {**HEADERS, "X-Wabot-View-As": "editor"}
+        data = await (await client.get("/api/users", headers=view)).json()
+        assert data["signup_code"] == "" and data["invites"] == []  # what an editor sees
+        assert any(u["username"] == "pilot" for u in data["users"])
+        assert (await client.get("/api/audit", headers=view)).status == 403
+        response = await client.put("/api/users/pilot/role", json={"role": "user+"}, headers=view)
+        assert response.status == 403
+        assert load_users(store_at(tmp_path / "auth.json"))["pilot"]["role"] == "user"
+        view = {**HEADERS, "X-Wabot-View-As": "user"}
+        assert (await client.get("/api/users", headers=view)).status == 403
+    finally:
+        await client.close()

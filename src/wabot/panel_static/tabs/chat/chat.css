@@ -110,6 +110,7 @@
     cursor: pointer;
   }
 
+  /* A long quote wraps to two lines at most, also in the narrow map chat window. */
   .chatmsg .quote {
     font-size: 12px;
     color: var(--muted);
@@ -118,8 +119,11 @@
     margin: 2px 0 3px;
     cursor: pointer;
     overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
+    overflow-wrap: anywhere;
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .chatmsg .quote b {

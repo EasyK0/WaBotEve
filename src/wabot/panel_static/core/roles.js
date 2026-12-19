@@ -29,6 +29,7 @@ function applyAccess() {
   $$('.admin-only').forEach(node => node.classList.toggle('hidden', !(me.admin || (me.moderator && node.classList.contains('mod-ok')))));
   $$('button[data-tab]').forEach(b => { if (ROLE_TABS.includes(b.dataset.tab)) b.classList.toggle('hidden', !canSee(b.dataset.tab)); });
   $$('[data-needs]').forEach(node => node.classList.toggle('hidden', !canSee(node.dataset.needs)));
+  $$('[data-lacks]').forEach(node => node.classList.toggle('hidden', canSee(node.dataset.lacks)));
   $('#previewBar').classList.toggle('hidden', !me.preview);
   $('#previewText').textContent = me.preview ? 'Preview: you see the page as the role "' + me.preview + '" sees it. Nothing you could not do as that role works here.' : '';
   $('#viewAs').classList.toggle('hidden', !realAdmin);

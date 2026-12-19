@@ -49,7 +49,7 @@ MAX_INVITES = 50
 ADMIN_ONLY_RIGHTS = ("nolink", "roster")  # a moderator cannot give or take these
 # Roles saved before the map (2026-12-01) get it once: the map for all, notes for all but "user".
 # Version 3 (2026-12-01): the saved "editor" role gets "users" (moderator) once.
-ROLES_VERSION = 3
+ROLES_VERSION = 4
 MAX_ROLES = 20
 ROLE_NAME = re.compile(r"[a-z0-9][a-z0-9 ._+-]{0,23}")
 

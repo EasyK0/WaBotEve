@@ -4,9 +4,11 @@
 @layer base, layout, components, tabs;
 
 @layer base {
-  /* Dark is the default. The map, the bot log and the site banner stay dark in the light theme too. */
+  /* Dark is the default. The map (with the windows floating over it), the bot log and the site
+     banner stay dark in the light theme too. */
   :root,
   .light .mapstage,
+  .light .mapwrap.float .mw,
   .light pre.log,
   .light .sys.site {
     color-scheme: dark;
