@@ -70,6 +70,22 @@
     border-radius: 12px;
   }
 
+  /* Chrome paints a filled-in password in its own flat colours: keep the field's look. */
+  input:-webkit-autofill,
+  input:-webkit-autofill:hover,
+  input:-webkit-autofill:focus {
+    -webkit-text-fill-color: var(--text);
+    caret-color: var(--text);
+    box-shadow: 0 0 0 1000px var(--card2) inset;
+    border: 1px solid var(--line2);
+    border-radius: 12px;
+    transition: background-color 9999s;
+  }
+
+  :root.light input:-webkit-autofill {
+    box-shadow: 0 0 0 1000px var(--field) inset;
+  }
+
   input:focus,
   textarea:focus,
   select:focus,

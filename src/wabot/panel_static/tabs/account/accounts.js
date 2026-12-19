@@ -41,7 +41,7 @@ function renderUsers(users) {
       };
       cell.prepend(reset);
     }
-    const rename = el('button', {class: 'btn', text: 'Rename', style: 'margin-right:6px', title: 'Change the login name'});
+    const rename = el('button', {class: 'btn secondary', text: 'Rename', style: 'margin-right:6px', title: 'Change the login name'});
     rename.onclick = async () => {
       const name = prompt('New login name for ' + user.username + ' (letters, digits, . - _). Their role, Discord link, watchlist and chat move along.', user.username);
       if (name === null || name.trim() === user.username) return;

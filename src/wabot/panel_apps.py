@@ -286,7 +286,9 @@ def tab_data(lang: str, hidden: list[str]) -> dict:
     """The same cards as data, for the EVE apps tab inside the panel (built there with el())."""
     words = PAGE_TEXT[lang]
     return {
-        "words": {key: words[key] for key in ("intro", "how", "source", "empty", "footer")},
+        "words": {
+            key: words[key] for key in ("title", "intro", "how", "source", "empty", "footer")
+        },
         "apps": [
             {
                 "id": app["id"],
