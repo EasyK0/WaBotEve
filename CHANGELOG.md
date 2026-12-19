@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.5.1] - 2026-12-19
+
+- Translate: short chat lines no longer fail with "No dictionary found". DeepL guessed lines like "o7 gf all" as Welsh; the panel now tells DeepL the language itself (Chinese characters = Chinese, Cyrillic = Russian, otherwise English). A message already in the reader's language is shown as it is, without using characters.
+
 ## [2.5.0] - 2026-12-19
 
 - Live chat and Map chat messages get a **Translate** button (文A). It shows the message in the reader's page language (English, Chinese or Russian), with **Show original** to switch back. Nothing is translated unless someone presses the button. Messages that came from Discord have it too.

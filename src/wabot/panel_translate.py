@@ -104,9 +104,28 @@ async def _answer(response: aiohttp.ClientResponse) -> dict:
     return await response.json(content_type=None)
 
 
+# Chinese characters and Cyrillic letters tell the chat's three languages apart. DeepL's own
+# guess fails on short chat lines ("o7 gf all" came back as Welsh, "brb 5 min, afk" as
+# Turkmen) and then finds no glossary dictionary for that language.
+CJK = re.compile(r"[\u3400-\u9fff\uf900-\ufaff]")
+CYRILLIC = re.compile(r"[\u0400-\u04ff]")
+
+
+def source_lang(text: str) -> str:
+    if CJK.search(text):
+        return "zh"
+    if CYRILLIC.search(text):
+        return "ru"
+    return "en"
+
+
 async def translate(key: str, text: str, lang: str, glossary_id: str | None) -> str:
-    """`text` in the page language `lang`; DeepL finds the language it is written in."""
-    body = {"text": [text], "target_lang": TARGETS[lang]}
+    """`text` in the page language `lang`. A message already in that language comes back
+    as it is, without a call."""
+    source = source_lang(text)
+    if source == lang:
+        return text
+    body = {"text": [text], "source_lang": source.upper(), "target_lang": TARGETS[lang]}
     if glossary_id:
         body["glossary_id"] = glossary_id
     async with aiohttp.ClientSession(timeout=TIMEOUT) as session:
