@@ -4,6 +4,21 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.7.0] - 2026-12-19
+
+- **Times:** every date and time on the site is EVE time (UTC), with month names in the page's language (English, Russian or Chinese) instead of the browser's. This covers Live, History, 7.62, Account, Killboard, chat, the Bot page ("Running since" in UTC) and `/ops`.
+- **Killboard:** the 24 h cards count every Pochven kill of the last 24 hours, no longer capped at the 150 on the board. On the 7.62, ISEEU and Texas filters the cards show Pochven today, and the title names the group. Kills on the board and in Live are newest first. "1 pilot" instead of "1 pilots".
+- **7.62 pilots:** Killboard and Settings say how many forum names are not found in EVE, so their count adds up to the 7.62 list's. The **New characters** tab counts characters, and the card shows packs and characters.
+- **Market:** the bot report names structures "Perimeter structure …5771" instead of showing the raw ID.
+- **History:** a **Show more** button loads older sites. The paid time is in the **Paid** column, and a new **Payout** column shows the fixed payout.
+- **Home:** the site and ISK cards say "last 7 days". Ranking's "This week" starts on Monday, which is why the numbers differ. The Map card only mentions notes, pings and the map chat to roles that have them.
+- **Statistics:** empty values show "–" instead of "0.00". The text says the payout is fixed. Live's two top pilot tables line up.
+- **Live:** under Kino, Niarja and Archee a line says "Maybe here", "Respawning", "Bugged here" or "No site here" instead of a lone dash.
+- **Roles:** editor gets the site buttons without a Discord link, like trusted+. "View as editor" shows the accounts list instead of an error. The roles are in the same order everywhere: user, user+, trusted, trusted+, editor.
+- **Map:** no more "null" in the System window for the user role. The map fits under the preview bar. The System window is tall enough for the note form. The map leaves room for open side windows. The GIF picker closes on a click outside. Long quotes wrap. The windows stay dark over the map in the light theme.
+- **/ops:** the sidebar matches the panel (EVE apps, no Skill plans). The page is named Cartel Pochven. The status and Errors card are green when all is fine. The traffic week runs Monday to Sunday.
+- **Look:** the EVE apps tab has a title. In Account, Rename is a secondary button and Remove the red one. Password fields filled in by Chrome keep the page's style. Settings says "for Statistics", and a server without a name says so instead of showing its ID.
+
 ## [2.6.1] - 2026-12-19
 
 - **EVE apps** now looks like the rest of the site. Logged in, it is a tab of the panel (sidebar, header, theme), and `/apps` opens that tab. Visitors get the public page in the site's frame: the sidebar with the logo, EVE apps and Log in, the language switch top right, and the same cards.
