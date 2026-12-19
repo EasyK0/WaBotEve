@@ -21,11 +21,49 @@ async def test_the_apps_page_is_open_to_everyone_in_three_languages(tmp_path):
         ru = await (await client.get("/apps?lang=ru")).text()
         assert 'lang="ru"' in ru and "Как это работает" in ru
         zh = await (await client.get("/apps", headers={"Accept-Language": "zh-CN,zh;q=0.9"})).text()
-        assert 'lang="zh"' in zh and "使用说明" in zh
+        assert 'lang="zh-CN"' in zh and "使用说明" in zh and 'aria-label="页面"' in zh
         picture = await client.get("/apps/img/liveswitcher.jpg")
         assert picture.status == 200 and picture.content_type == "image/jpeg"
         assert (await client.get("/apps/img/..%2Fpanel.py")).status == 404
         assert (await client.get("/api/admin-apps")).status == 401
+    finally:
+        await client.close()
+
+
+def test_the_page_language_follows_the_browsers_q_values():
+    assert panel_apps.page_lang(None, "en;q=0.1, ru") == "ru"
+    assert panel_apps.page_lang(None, "ru;q=0, en") == "en"
+    assert panel_apps.page_lang(None, "ru;q=0") == "en"
+    assert panel_apps.page_lang(None, "de, zh-CN;q=0.8, ru;q=0.5") == "zh"
+    assert panel_apps.page_lang(None, "ru;q=abc") == "en"
+    assert panel_apps.page_lang("zh", "ru") == "zh"
+
+
+async def test_the_apps_page_styles_carry_the_build(tmp_path):
+    client, panel, _ = await chat_client(tmp_path)
+    try:
+        page = await client.get("/apps")
+        html = await page.text()
+        assert 'href="/core/tokens.css?v=' in html and 'href="/tabs/apps/apps.css?v=' in html
+        assert 'href="/core/tokens.css"' not in html
+        assert "Accept-Language" in page.headers.get("Vary", "")
+    finally:
+        await client.close()
+
+
+async def test_a_wrong_address_gets_a_page_but_files_and_the_api_a_plain_404(tmp_path):
+    client, panel, _ = await chat_client(tmp_path)
+    try:
+        page = await client.get(
+            "/no-such-page", headers={"Accept": "text/html", "Accept-Language": "ru"}
+        )
+        assert page.status == 404 and page.content_type == "text/html"
+        html = await page.text()
+        assert "Страница не найдена" in html and 'lang="ru"' in html and "<script" not in html
+        assert 'href="/core/base.css?v=' in html and "{{" not in html
+        picture = await client.get("/apps/img/x.png", headers={"Accept": "image/*"})
+        assert picture.status == 404 and picture.content_type == "text/plain"
+        assert (await client.get("/api/nothing", headers={"Accept": "text/html"})).status == 401
     finally:
         await client.close()
 

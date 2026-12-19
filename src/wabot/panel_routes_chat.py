@@ -55,6 +55,9 @@ LOUD_WINDOW_SECONDS = 30
 REACTIONS_PER_MINUTE = 30  # reactions one account gives or takes back (audit 3)
 EDITS_PER_MINUTE = 10  # edits of one's own messages (audit 3)
 CHAT_QUOTE = 90
+# Only mentions the panel makes from @name ping on Discord: a hand-typed <@id>, <@!id>
+# or <@&id> gets a zero-width space and shows as plain text there.
+RAW_MENTION = re.compile(r"<(?=@[!&]?[0-9]{1,20}>)")
 
 
 # Background work for the app (create_app in wabot.panel adds it).
@@ -718,6 +721,7 @@ class ChatRoutes:
                 if message["ping"].get("kind") in panel_map.EVERYONE_PINGS:
                     text = f"@everyone {text}"
                     event["everyone"] = True
+            text = RAW_MENTION.sub("<\u200b", text)
             links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
             for user in message.get("mentions") or []:  # @name pings the linked person
                 link = links.get(user)

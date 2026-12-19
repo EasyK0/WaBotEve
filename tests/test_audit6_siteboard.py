@@ -82,6 +82,8 @@ async def test_take_back_limit_also_on_the_web_and_ends_after_the_window(board, 
     assert (await report_and_take_back(finder, "kino"))[0]
     ok, text = await report_and_take_back(finder, "niarja")
     assert not ok and "already took a report back" in text
+    site = (await repository.active_board_sites(GUILD))[-1]
+    assert (await board.web_action(GUILD, finder, {"action": "gone", "site_id": site.id}))[0]
     assert (await report_and_take_back(other, "archee"))[0]
     board.test_clock[0] += UNDO_LIMIT_SECONDS + 1
     assert (await report_and_take_back(finder, "kino"))[0]

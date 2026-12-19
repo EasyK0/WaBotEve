@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import html
 import json
 import re
 from pathlib import Path
 
 from aiohttp import web
 
-from wabot import panel_map
+from wabot import panel_apps, panel_map
 from wabot.panel_core import DEFAULT_LANG, LANGUAGES, PANEL_USER, error
 
 PANEL_STATIC = Path(__file__).with_name("panel_static")
@@ -71,6 +72,48 @@ def page_import_map() -> tuple[str, str]:
         digest = base64.b64encode(hashlib.sha256(text.encode()).digest()).decode()
         _PAGE_IMPORT_MAP.append((text, f"'sha256-{digest}'"))
     return _PAGE_IMPORT_MAP[0]
+
+
+# The page for an address that does not exist, in the visitor's language (2.7.2).
+NOT_FOUND_TEXT = {
+    "en": {
+        "title": "Page not found",
+        "text": "This page does not exist or has moved.",
+        "home": "To the home page",
+        "nav": "Home",
+        "apps": "EVE apps",
+        "pages": "Pages",
+    },
+    "ru": {
+        "title": "Страница не найдена",
+        "text": "Такой страницы нет или она переехала.",
+        "home": "На главную",
+        "nav": "Главная",
+        "apps": "Приложения для EVE",
+        "pages": "Страницы",
+    },
+    "zh": {
+        "title": "页面不存在",
+        "text": "此页面不存在或已移动。",
+        "home": "返回首页",
+        "nav": "首页",
+        "apps": "EVE 工具",
+        "pages": "页面",
+    },
+}
+
+
+def not_found_page(request: web.Request) -> web.Response:
+    """A page in the site's look instead of the framework's bare "404: Not Found"."""
+    lang = panel_apps.page_lang(
+        request.query.get("lang"), request.headers.get("Accept-Language", "")
+    )
+    words = NOT_FOUND_TEXT[lang]
+    page = (PANEL_STATIC / "404.html").read_text(encoding="utf-8")
+    page = PAGE_LINK.sub(lambda m: f'{m[1]}="/{m[2]}?v={page_build()}"', page)
+    for key, value in {"LANG": "zh-CN" if lang == "zh" else lang, **words}.items():
+        page = page.replace("{{" + key.upper() + "}}", html.escape(value))
+    return web.Response(status=404, text=page, content_type="text/html")
 
 
 class PageRoutes:

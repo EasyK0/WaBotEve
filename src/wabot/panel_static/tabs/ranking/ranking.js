@@ -1,4 +1,4 @@
-import { $, $$, NAMES, SYSTEMS } from '/core/i18n.js';
+import { $, $$, NAMES, SYSTEMS, guild, previewRole } from '/core/i18n.js';
 import { el, isk, q, qp, viewApi, when } from '/core/dom.js';
 import { tabFailed, tabOk } from '/core/tab-errors.js';
 export { initRanking, refreshHistory, refreshRanking, renderRanking };
@@ -29,9 +29,11 @@ async function refreshRanking() {
 
 // The History tab shows 30 sites and 30 more per Show more; Live shows the newest few.
 const HISTORY_STEP = 30, HISTORY_MAX = 600;
-let historyLimit = HISTORY_STEP;
+// Another server or "View as" role starts again at 30, like Home's numbers follow the view.
+let historyLimit = HISTORY_STEP, historyOf = '';
 async function refreshHistory(selector, limit) {
-  const full = limit > 5;
+  const full = limit > 5, of = guild + '|' + (previewRole || '');
+  if (full && of !== historyOf) { historyLimit = HISTORY_STEP; historyOf = of; }
   const data = await viewApi('/api/history' + (full ? qp('limit=' + historyLimit) : q()));
   const root = $(selector); root.textContent = '';
   const rows = full ? data.data : data.data.slice(0, limit);

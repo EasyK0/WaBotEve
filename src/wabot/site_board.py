@@ -95,6 +95,14 @@ def bugged_confirm_view(board, site_id: int) -> discord.ui.View:
     return view
 
 
+def busy_text(site: BoardSite) -> str:
+    """Kino, Niarja and Archee share one site: why a report in another of them waits."""
+    where = SYSTEMS[site.system]
+    if site.status == "claimed":
+        return f"A site is already being run in {where} – finish it or press Gone there first."
+    return f"A site is already reported in {where} – press Gone or Release there first."
+
+
 def bugged_text(site: BoardSite, name: str) -> str:
     """The notice in the board channel after a site was marked bugged."""
     return (
@@ -470,6 +478,9 @@ class SiteBoard:
             now=int(self.clock()),
             cooldown=REPORT_COOLDOWN_SECONDS,
         )
+        if not created and site.system != system:
+            await interaction.response.send_message(busy_text(site), ephemeral=True)
+            return
         if not created:
             finder = safe_name(site.finder_name) or f"User {site.finder_id}"
             await interaction.response.send_message(
@@ -978,6 +989,8 @@ class SiteBoard:
             now=int(self.clock()),
             cooldown=REPORT_COOLDOWN_SECONDS,
         )
+        if not created and site.system != system:
+            return False, busy_text(site)
         if not created:
             finder = safe_name(site.finder_name) or "someone"
             return False, f"{SYSTEMS[system]} was already reported by {finder}; nobody was pinged."

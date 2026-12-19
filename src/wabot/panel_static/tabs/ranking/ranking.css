@@ -22,6 +22,14 @@
     white-space: nowrap;
   }
 
+  /* Cards make their tables scroll sideways below 861 px (display: block), which drops the fixed
+     columns; between 601 and 860 px there is room for them, so the ranking stays a real table. */
+  @media (min-width: 601px) and (max-width: 860px) {
+    .ranktab {
+      display: table;
+    }
+  }
+
   /* On a phone fixed 15 % columns are too narrow for the headers: the table sizes itself again. */
   @media (max-width: 600px) {
     .ranktab {

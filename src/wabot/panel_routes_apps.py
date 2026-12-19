@@ -9,6 +9,7 @@ from aiohttp import web
 
 from wabot import panel_apps
 from wabot.panel_core import error, json_body
+from wabot.panel_routes_page import PAGE_LINK, page_build
 
 PICTURE = re.compile(r"[a-z]{1,30}\.jpg")
 
@@ -30,8 +31,13 @@ class AppsRoutes:
         lang = panel_apps.page_lang(
             request.query.get("lang"), request.headers.get("Accept-Language", "")
         )
+        # The styles carry the build like on the panel page, so a browser keeps them.
+        page = PAGE_LINK.sub(
+            lambda m: f'{m[1]}="/{m[2]}?v={page_build()}"',
+            panel_apps.render(lang, self._hidden_apps()),
+        )
         return web.Response(
-            text=panel_apps.render(lang, self._hidden_apps()), content_type="text/html"
+            text=page, content_type="text/html", headers={"Vary": "Accept-Language"}
         )
 
     async def apps_tab(self, request: web.Request) -> web.Response:

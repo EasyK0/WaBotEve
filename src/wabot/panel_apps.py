@@ -207,6 +207,7 @@ PAGE_TEXT = {
         "how": "How it works",
         "source": "Source on GitHub",
         "login": "Members: log in",
+        "pages": "Pages",
         "empty": "No apps here right now.",
         "footer": "Not made by or affiliated with CCP. EVE Online is a trademark of CCP hf.",
     },
@@ -216,6 +217,7 @@ PAGE_TEXT = {
         "how": "Как это работает",
         "source": "Код на GitHub",
         "login": "Для своих: вход",
+        "pages": "Страницы",
         "empty": "Пока здесь нет приложений.",
         "footer": "Не связано с CCP. EVE Online — товарный знак CCP hf.",
     },
@@ -225,6 +227,7 @@ PAGE_TEXT = {
         "how": "使用说明",
         "source": "GitHub 源码",
         "login": "成员登录",
+        "pages": "页面",
         "empty": "目前没有可用的工具。",
         "footer": "与 CCP 无关。EVE Online 是 CCP hf. 的商标。",
     },
@@ -232,14 +235,25 @@ PAGE_TEXT = {
 
 
 def page_lang(query: str | None, accept_language: str) -> str:
-    """?lang= first, then the browser's first language the page has, else English."""
+    """?lang= first, then the browser's most wanted language the page has (its q=), else
+    English. "ru;q=0" means "not Russian"."""
     if query in LANGUAGES:
         return query
+    best, best_q = DEFAULT_LANG, 0.0
     for part in accept_language.split(","):
-        code = part.split(";")[0].strip().lower()[:2]
-        if code in LANGUAGES:
-            return code
-    return DEFAULT_LANG
+        code, *params = part.split(";")
+        code = code.strip().lower()[:2]
+        weight = 1.0
+        for param in params:
+            name, _, value = param.strip().partition("=")
+            if name.strip().lower() == "q":
+                try:
+                    weight = float(value)
+                except ValueError:
+                    weight = 0.0
+        if code in LANGUAGES and weight > best_q:
+            best, best_q = code, weight
+    return best
 
 
 def hidden_apps(options: dict) -> list[str]:
@@ -318,10 +332,12 @@ def render(lang: str, hidden: list[str]) -> str:
     )
     page = TEMPLATE.read_text(encoding="utf-8")
     for key, value in {
-        "LANG": lang,
+        # Like the panel page (i18n.js): Chinese is zh-CN.
+        "LANG": "zh-CN" if lang == "zh" else lang,
         "TITLE": esc(words["title"]),
         "INTRO": esc(words["intro"]),
         "LOGIN": esc(words["login"]),
+        "PAGES": esc(words["pages"]),
         "LANGS": langs,
         "APPS": cards(lang, hidden),
     }.items():

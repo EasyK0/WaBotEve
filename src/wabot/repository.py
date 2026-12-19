@@ -350,7 +350,9 @@ class Repository:
         now: int,
         cooldown: int,
     ) -> tuple[BoardSite, bool]:
-        """A new open site, or (recent site, False) if the system was reported within `cooldown`."""
+        """A new open site, or (recent site, False) if the system was reported within `cooldown`,
+        or (open site, False) while Kino, Niarja or Archee has an open report: the three
+        share one site, so a report in another of them waits for Gone, Undo or Done."""
         if system not in SYSTEMS:
             raise ValueError("Unknown system.")
         async with self._transaction() as db:
@@ -365,6 +367,14 @@ class Repository:
                 recent = await cursor.fetchone()
             if recent is not None:
                 return self._site(recent), False
+            async with db.execute(
+                """SELECT * FROM board_sites WHERE guild_id = ? AND system != ?
+                AND status IN ('open', 'claimed') ORDER BY found_at DESC, id DESC LIMIT 1""",
+                (str(guild_id), system),
+            ) as cursor:
+                elsewhere = await cursor.fetchone()
+            if elsewhere is not None:
+                return self._site(elsewhere), False
             async with db.execute(
                 """INSERT INTO board_sites
                 (guild_id, channel_id, system, finder_id, finder_name, found_at)

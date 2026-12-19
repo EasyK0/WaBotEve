@@ -50,7 +50,8 @@
     margin-bottom: 10px;
   }
 
-  .app a.btn {
+  .app a.btn,
+  .notfound a.btn {
     display: inline-block;
     padding: 9px 14px;
     border-radius: 12px;
@@ -60,7 +61,8 @@
     text-decoration: none;
   }
 
-  .app a.btn:hover {
+  .app a.btn:hover,
+  .notfound a.btn:hover {
     background: var(--accent-strong);
   }
 

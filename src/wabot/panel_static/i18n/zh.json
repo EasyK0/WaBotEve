@@ -206,6 +206,8 @@
  "Recorded. The respawn reminder goes out 23 minutes after the payout.": "已记录。结算 23 分钟后发刷新提醒。",
  "Unknown action.": "未知操作。",
  "{0} was already reported by {1}; nobody was pinged.": "{0} 已经被 {1} 报过了，没有再发 ping。",
+ "A site is already reported in {0} – press Gone or Release there first.": "{0} 已经有人报了站点 – 请先在那里点“已没了”或“放弃”。",
+ "A site is already being run in {0} – finish it or press Gone there first.": "{0} 的站点正在被刷 – 请先完成，或在那里点“已没了”。",
  "The bot could not post the ping on Discord.": "机器人无法在 Discord 发 ping。",
  "Reported {0}. The role was pinged on Discord.": "已报点 {0}，Discord 上已 ping 对应角色。",
  "A report can be taken back only in the first 10 minutes. Press Gone if the site is not there.": "报点只能在 10 分钟内撤回。站点不在了就点“已没了”。",
@@ -1135,5 +1137,9 @@
  "EVE apps page": "EVE 工具页面",
  "The public page /apps lists our EVE tools and is open without a login. Untick an app to hide it there; tick it to show it again.": "公开页面 /apps 列出我们的 EVE 工具，无需登录即可访问。取消勾选可隐藏某个工具，重新勾选即可再次显示。",
  "EVE apps page saved.": "EVE 工具页面已保存。",
- "Unknown app.": "未知的工具。"
+ "Unknown app.": "未知的工具。",
+ "Month before": "上个月",
+ "Month after": "下个月",
+ "Pages": "页面",
+ "Translate into": "翻译成"
 }

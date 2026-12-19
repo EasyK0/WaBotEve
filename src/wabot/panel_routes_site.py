@@ -324,10 +324,11 @@ class SiteRoutes:
         result = panel_link.read_json(path)
         if not result:
             if self.clock() - owner[1] > panel_link.ACTION_SECONDS + 10:
+                # The bot may still be finishing a request it took just in time: the
+                # outcome is unknown, so this must not say that nothing happened.
                 del self.pending_actions[request_id]
-                return web.json_response(
-                    {"done": True, "ok": False, "message": "The bot did not answer. Is it running?"}
-                )
+                message = "The bot has not answered yet. Check Discord in a moment."
+                return web.json_response({"done": True, "ok": False, "message": message})
             return web.json_response({"done": False})
         path.unlink(missing_ok=True)
         del self.pending_actions[request_id]

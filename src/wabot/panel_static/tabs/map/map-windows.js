@@ -25,11 +25,17 @@ function mwPlace(w) {
   if (y == null) y = d.below && mwOf(d.below).offsetParent ? mwOf(d.below).offsetTop + mwOf(d.below).offsetHeight + 6 : mwTop0();
   let x = st.x ?? (d.r != null ? W - width - d.r : d.x);
   x = Math.max(0, Math.min(x, W - 80)); y = Math.max(0, Math.min(y, H - 34));
+  // "What's happening" saved before the System window grew may sit on it: then it goes just below.
+  const sys = mwOf('sys');
+  if (w === 'notes' && st.y != null && sys.offsetParent && x < sys.offsetLeft + sys.offsetWidth && x + width > sys.offsetLeft
+    && y < sys.offsetTop + sys.offsetHeight && y + (st.h || d.h) > sys.offsetTop) y = Math.min(sys.offsetTop + sys.offsetHeight + 6, H - 34);
   // The System window grows for the note form only where "What's happening" still fits under it
   // above the bottom row of systems; without map notes it shows gates and help, so it stays short.
   const fallback = w !== 'sys' ? d.h : map.hidden ? 330 : Math.max(330, Math.min(d.h, H - y - MW_DEFAULT.notes.h - 130));
   const height = Math.max(120, Math.min(st.h || fallback, H - y - 6));
   Object.assign(box.style, {left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px'});
+  // What was placed here is not the person's choice: the size observer saves only a size they changed.
+  box.dataset.placed = Math.round(width) + 'x' + Math.round(height);
 }
 function applyWidgets() {
   const float = mwFloat(), wrap = $('#mapWrap');
@@ -44,9 +50,10 @@ function applyWidgets() {
     box.querySelector('.mwmin').textContent = st.min ? '▢' : '–';
     box.querySelector('.mwmin').title = st.min ? 'Unfold' : 'Fold';
   }
-  // A System window saved before it grew (2.7.0) is too short for the note form: once, it takes the new size.
+  // A System window saved shorter than the note form needs (before 2.7.0, or an automatic height
+  // saved by mistake when the map tab came back) takes the default size once more.
   const sys = mwState('sys');
-  if (!sys.tall) { if (sys.h < MW_DEFAULT.sys.h) delete sys.h; sys.tall = true; saveUi(); }
+  if (sys.tall !== 2) { if (sys.h < MW_DEFAULT.sys.h) delete sys.h; sys.tall = 2; saveUi(); }
   // Placed in order, so a window that sits below another by default finds it already placed.
   if (float) for (const w of ['sys', 'chat', 'notes']) mwPlace(w);
   else for (const box of $$('#mapWrap .mw')) box.removeAttribute('style');
@@ -121,8 +128,11 @@ function initMapWindows() {
     // The corner handle (CSS resize) changes the size; keep it.
     let saveSoon = null;
     new ResizeObserver(() => {
-      if (map.windows.placing || !mwFloat() || box.classList.contains('min') || !box.offsetWidth || !box.style.width) return;
-      Object.assign(mwState(w), {w: Math.round(parseFloat(box.style.width)), h: Math.round(parseFloat(box.style.height))});
+      if (map.windows.placing || !mwFloat() || box.classList.contains('min') || !box.offsetWidth || !box.offsetHeight || !box.style.width) return;
+      const size = {w: Math.round(parseFloat(box.style.width)), h: Math.round(parseFloat(box.style.height))};
+      if (box.dataset.placed === size.w + 'x' + size.h) return;
+      box.dataset.placed = size.w + 'x' + size.h;
+      Object.assign(mwState(w), size);
       clearTimeout(saveSoon); saveSoon = setTimeout(saveUi, 300);
     }).observe(box);
   }

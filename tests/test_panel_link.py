@@ -11,7 +11,7 @@ from wabot import panel_link
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
 from wabot.panel_bridge import LINK_TRIES, PanelBridge
-from wabot.panel_core import set_user
+from wabot.panel_core import PANEL, set_user
 from wabot.panel_routes_site import ACTIONS_PER_MINUTE
 from wabot.repository import Repository
 
@@ -195,6 +195,29 @@ async def login(client, name):
     client.session.cookie_jar.clear()
     body = {"username": name, "password": "long enough password"}
     assert (await client.post("/api/login", json=body, headers=HEADERS)).status == 200
+
+
+async def test_a_late_bot_answer_is_not_reported_as_a_failure(tmp_path):
+    client, folder, site_id = await panel_client(tmp_path)
+    panel = client.server.app[PANEL]
+    clock = [1200.0]
+    panel.clock = lambda: clock[0]
+    panel_link.write_json(
+        folder / panel_link.LINKS_FILE, {"kowal": {"discord_id": "7", "name": "Kowal"}}
+    )
+    try:
+        await login(client, "kowal")
+        body = {"action": "gone", "site_id": site_id}
+        request_id = (await (await client.post("/api/site", json=body, headers=HEADERS)).json())[
+            "id"
+        ]
+        clock[0] += panel_link.ACTION_SECONDS + 11
+        result = await (await client.get(f"/api/site/{request_id}")).json()
+        # The bot may still finish an action it picked up just in time.
+        assert result["done"] and "did not answer" not in result["message"]
+        assert result["message"] == "The bot has not answered yet. Check Discord in a moment."
+    finally:
+        await client.close()
 
 
 async def test_panel_codes_actions_and_results(tmp_path):
@@ -603,6 +626,21 @@ async def test_only_trusted_and_higher_mark_a_site_bugged(tmp_path, monkeypatch)
         await client.close()
     assert Panel.trusted_up((None, ()))
     assert Panel.trusted_up(("trusted+", ROLE_TABS + ("nolink",)))
+
+
+async def test_the_bug_rights_follow_a_role_change_or_removal_at_once(tmp_path):
+    """Nobody needs to open Live first: a demoted or removed account loses Site bugged."""
+    client, folder, _ = await panel_client(tmp_path)
+    path = folder / panel_link.BUG_RIGHTS_FILE
+    try:
+        await login(client, "boss")
+        put = await client.put("/api/users/kowal/role", json={"role": "user"}, headers=HEADERS)
+        assert put.status == 200
+        assert panel_link.read_json(path) == {"users": ["boss", "mira"]}
+        assert (await client.delete("/api/users/mira", headers=HEADERS)).status == 200
+        assert panel_link.read_json(path) == {"users": ["boss"]}
+    finally:
+        await client.close()
 
 
 async def test_the_bug_rights_are_worked_out_again_only_after_a_change(tmp_path, monkeypatch):
