@@ -264,6 +264,24 @@ async def test_name_cache_finds_character_ids_once(tmp_path):
     assert NameCache(tmp_path / "names.json").known([7]) == {7: "Kowal"}
 
 
+async def test_a_name_is_unknown_only_after_esi_answered_for_it(tmp_path):
+    down = [True]
+
+    async def fetch_ids(names):
+        if down[0]:
+            raise OSError("ESI is down")
+        return {}
+
+    clock = [0.0]
+    cache = NameCache(None, fetch=None, fetch_ids=fetch_ids, clock=lambda: clock[0])
+    assert await cache.character_ids(["Real Pilot"]) == {}
+    assert not cache.is_unknown("Real Pilot")  # not asked: the 7.62 count stays clean
+    down[0] = False
+    clock[0] += 3600
+    await cache.character_ids(["Real Pilot"])
+    assert cache.is_unknown("real pilot")
+
+
 async def test_roster_endpoints(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
     set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)

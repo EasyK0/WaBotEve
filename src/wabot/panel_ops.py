@@ -257,8 +257,8 @@ class Ops:
             found = LOG_LINE.match(line)
             if not found:
                 continue
-            with contextlib.suppress(ValueError):
-                at = time.mktime(time.strptime(found.group(1), "%Y-%m-%d %H:%M:%S"))
+            with contextlib.suppress(ValueError):  # the bot log is in UTC
+                at = calendar.timegm(time.strptime(found.group(1), "%Y-%m-%d %H:%M:%S"))
                 if at >= since:
                     out.append((at, found.group(3), found.group(4)[:120]))
         return out

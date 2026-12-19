@@ -25,7 +25,15 @@ def test_the_map_leaves_room_for_the_preview_bar_and_the_windows():
     windows = read("tabs/map/map-windows.js")
     assert "#previewBar" in windows and "- barH" in windows
     assert "sys: {x: 10, w: 360, h: 480}" in windows
-    assert "#mapWrap.float .mw" in read("tabs/map/map.js")  # fit() keeps systems clear of them
+    # The map fits the whole stage again: fitting it between the windows made it too small.
+    assert "#mapWrap.float .mw" not in read("tabs/map/map.js")
+
+
+def test_a_saved_short_system_window_takes_the_new_size_once():
+    windows = read("tabs/map/map-windows.js")
+    assert "if (!sys.tall) { if (sys.h < MW_DEFAULT.sys.h) delete sys.h; sys.tall = true; saveUi(); }" in windows
+    # Short without map notes, and only as tall as leaves room for "What's happening" below it.
+    assert "map.hidden ? 330 : Math.max(330, Math.min(d.h, H - y - MW_DEFAULT.notes.h - 130))" in windows
 
 
 def test_the_floating_windows_stay_dark_on_the_dark_map_in_the_light_theme():

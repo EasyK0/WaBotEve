@@ -4,6 +4,13 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.7.1] - 2026-12-19
+
+- **Map:** the map fills the whole area again; fitting it between the side windows made it too small, and wrong when the page was zoomed. A System window saved before 2.7.0 grows once to the new size, so the note form fits; without map notes the window stays short.
+- **Times:** the bot log is written in EVE time (UTC), like the rest of the site. Account → Activity shows times like "19 Dec 16:28:45". The note under Live says all times are EVE time.
+- **7.62:** the daily check line says how many characters' killmails it read, so it no longer reads like a different count of new characters. "Not found in EVE" counts only names ESI answered for, so it stays right while ESI is down.
+- **Ranking:** on a phone the tables size their columns themselves again.
+
 ## [2.7.0] - 2026-12-19
 
 - **Times:** every date and time on the site is EVE time (UTC), with month names in the page's language (English, Russian or Chinese) instead of the browser's. This covers Live, History, 7.62, Account, Killboard, chat, the Bot page ("Running since" in UTC) and `/ops`.

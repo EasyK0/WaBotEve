@@ -68,6 +68,12 @@ def test_secrets_redacted_from_log_message_and_exception():
     assert token not in formatter.format(record)
 
 
+def test_log_times_are_eve_time():
+    record = logging.LogRecord("test", logging.INFO, "file.py", 1, "hello", (), None)
+    record.created = 0.0  # 1970-01-01 00:00:00 UTC, whatever the server's time zone
+    assert RedactingFormatter("").format(record).startswith("1970-01-01 00:00:00")
+
+
 async def test_shutdown_waits_for_inflight_queue_even_when_disconnected(tmp_path):
     repository = Repository(tmp_path / "db.sqlite3")
     settings = Settings("unused", ("1",), repository.path, tmp_path / "backups")

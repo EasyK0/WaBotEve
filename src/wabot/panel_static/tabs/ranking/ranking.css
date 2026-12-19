@@ -22,6 +22,17 @@
     white-space: nowrap;
   }
 
+  /* On a phone fixed 15 % columns are too narrow for the headers: the table sizes itself again. */
+  @media (max-width: 600px) {
+    .ranktab {
+      table-layout: auto;
+    }
+
+    .ranktab th:nth-child(n + 3) {
+      width: auto;
+    }
+  }
+
   .rk {
     display: inline-grid;
     place-items: center;
