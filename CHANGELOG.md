@@ -4,6 +4,12 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.5.0] - 2026-12-19
+
+- Live chat and Map chat messages get a **Translate** button (文A). It shows the message in the reader's page language (English, Chinese or Russian), with **Show original** to switch back. Nothing is translated unless someone presses the button. Messages that came from Discord have it too.
+- Translation uses the DeepL API. Each message is translated once per language and kept with the message, so the next reader gets it without a new call; an edit translates again. Only the message text goes to DeepL, never names.
+- New Settings card **Translation in the chats**: the DeepL API key (the free Developer plan has 1,000,000 characters in total), the characters used so far, and a list of chat shortcuts (`shortcut | English | Chinese | Russian`, about 150 EVE and chat shortcuts to start with). The list goes to DeepL as a glossary, so "gf", "o7", "scram" or "x up" come out the way players say them, and Pochven system names stay in Latin letters. Without a key there is no button.
+
 ## [2.4.3] - 2026-12-18
 
 - A **Fight** ping on the site map now pings **@everyone** in the Discord map chat channel. Other pings stay quiet, and typing @everyone in a chat message still pings nobody.

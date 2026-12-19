@@ -60,6 +60,7 @@ from wabot.panel_routes_push import PushRoutes
 from wabot.panel_routes_roster import RosterRoutes
 from wabot.panel_routes_site import SiteRoutes
 from wabot.panel_routes_stats import StatsRoutes
+from wabot.panel_routes_translate import TranslateRoutes
 from wabot.panel_routes_users import UsersRoutes
 from wabot.panel_store import STORE_NAME, NewerDatabase, PanelStore
 
@@ -149,6 +150,7 @@ class Panel(
     SiteRoutes,
     ChatRoutes,
     MediaRoutes,
+    TranslateRoutes,
     PushRoutes,
     MapRoutes,
     MarketRoutes,
@@ -640,6 +642,7 @@ def create_app(panel: Panel) -> web.Application:
             web.put("/api/map-chat/{message_id}", panel.chat_edit),
             web.post("/api/map-chat/{message_id}/react", panel.chat_react),
             web.post("/api/map-chat/{message_id}/answer", panel.chat_answer),
+            web.post("/api/map-chat/{message_id}/translate", panel.chat_translate),
             web.post("/api/map-chat/image", panel.chat_image_post),
             web.get("/api/map-chat/gifs", panel.gifs),
             web.post("/api/map-chat/gif", panel.chat_gif_post),
@@ -654,9 +657,13 @@ def create_app(panel: Panel) -> web.Application:
             web.post("/api/chat", panel.chat_post),
             web.get("/api/admin-gifs", panel.gif_key_get),
             web.put("/api/admin-gifs", panel.gif_key_put),
+            web.get("/api/admin-translate", panel.translate_settings),
+            web.put("/api/admin-translate", panel.translate_settings_put),
+            web.post("/api/admin-translate/test", panel.translate_test),
             web.delete("/api/chat/{message_id}", panel.chat_delete),
             web.put("/api/chat/{message_id}", panel.chat_edit),
             web.post("/api/chat/{message_id}/react", panel.chat_react),
+            web.post("/api/chat/{message_id}/translate", panel.chat_translate),
             web.put("/api/chat-mute/{username}", panel.chat_mute),
             web.post("/api/chat/image", panel.chat_image_post),
             web.get("/api/chat/gifs", panel.gifs),
