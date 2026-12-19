@@ -14,7 +14,7 @@ async def test_the_apps_page_is_open_to_everyone_in_three_languages(tmp_path):
         html = await page.text()
         assert "EVE Remap Planner" in html and "LivePreviewSwitcher" in html
         assert "EVE-X-Preview-Ultimate.exe" in html
-        assert "PochvenFleetMaker" not in html  # hidden until it has a release
+        assert "PochvenFleetMaker" in html and "/PochvenFleetMaker/releases/latest" in html
         assert "<script" not in html
         assert 'lang="en"' in html
         assert "frame-src" not in page.headers["Content-Security-Policy"]
@@ -41,7 +41,7 @@ async def test_an_admin_hides_and_shows_apps(tmp_path):
         await login(client, "boss")
         view = await (await client.get("/api/admin-apps")).json()
         assert [a["id"] for a in view["apps"]] == list(panel_apps.APP_IDS)
-        assert [a["id"] for a in view["apps"] if a["hidden"]] == ["fleetmaker"]
+        assert not any(a["hidden"] for a in view["apps"])
         bad = await client.put("/api/admin-apps", json={"hidden": ["nope"]}, headers=HEADERS)
         assert bad.status == 400
         saved = await client.put(
