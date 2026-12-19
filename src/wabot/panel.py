@@ -38,6 +38,7 @@ from wabot.panel_core import (
     PANEL_USER,
     REMEMBER_SECONDS,
     ROLE_CHOICES,
+    ROLE_ORDER,
     ROLE_TABS,
     SESSION_COOKIE,
     STARTER_ROLES,
@@ -381,7 +382,12 @@ class Panel(
                 roles[name] = {"tabs": [tab for tab in ROLE_CHOICES if tab in tabs]}
         for name, tabs in STARTER_ROLES.items():
             roles.setdefault(name, {"tabs": [tab for tab in ROLE_CHOICES if tab in tabs]})
-        return roles
+        # Lowest to highest, then the admin's own roles by name: every role list (View as,
+        # accounts, invites) shows them in this order, not in the order they were saved.
+        order = {name: number for number, name in enumerate(ROLE_ORDER)}
+        return dict(
+            sorted(roles.items(), key=lambda item: (order.get(item[0], len(order)), item[0]))
+        )
 
     def access(self, request: web.Request, name: str) -> tuple[str | None, tuple]:
         """(role, tabs) for this request; role None = full admin access."""

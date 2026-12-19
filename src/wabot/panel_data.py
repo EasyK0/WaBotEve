@@ -24,6 +24,7 @@ SYSTEMS = ("kino", "niarja", "archee")
 PERIODS = ("day", "week", "month", "all")
 RANKING_LIMIT = 50
 HISTORY_LIMIT = 30
+HISTORY_MAX = 600  # History's Show more adds 30 rows at a time, up to this many
 # A cancelled timer was spam or a mistake (migration 005): it is not a site anywhere on the
 # panel, the same as in completion_events and /rank.
 REAL = "AND status <> 'cancelled'"
@@ -192,7 +193,10 @@ def latest_names(db: sqlite3.Connection, guild_id: str) -> dict[str, str]:
     return {author_id: name for author_id, (_, name) in newest.items()}
 
 
-def history(db: sqlite3.Connection, guild_id: str, limit: int = HISTORY_LIMIT) -> list[dict]:
+def history(
+    db: sqlite3.Connection, guild_id: str, limit: int = HISTORY_LIMIT, payout: dict | None = None
+) -> list[dict]:
+    """The newest finished sites; with `payout` each row carries the fixed ISK and LP."""
     rows = db.execute(
         "SELECT system, author_name, payout_at, due_at FROM timers WHERE guild_id = ? "
         f"{REAL} ORDER BY payout_at DESC, id DESC LIMIT ?",
@@ -204,6 +208,7 @@ def history(db: sqlite3.Connection, guild_id: str, limit: int = HISTORY_LIMIT) -
             "pilot": row["author_name"],
             "payout_at": row["payout_at"],
             "respawn_at": row["due_at"],
+            **({"isk": payout["isk_per_site"], "lp": payout["lp_per_site"]} if payout else {}),
         }
         for row in rows
     ]

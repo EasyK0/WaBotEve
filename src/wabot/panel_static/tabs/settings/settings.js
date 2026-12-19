@@ -30,7 +30,7 @@ function settingsPart(card, title, hint, columns) {
 function renderServers(settings) {
   const root = $('#servers'); root.textContent = '';
   for (const server of settings.servers) {
-    const card = el('div', {class: 'card'}, el('p', {class: 'label', text: 'Discord server · ' + (server.name || server.id)}));
+    const card = el('div', {class: 'card'}, el('p', {class: 'label', text: 'Discord server · ' + (server.name || 'no name yet')}));
     const top = el('div', {class: 'fields c2'}); card.append(top);
     const name = field(top, 'Name on this page', server.name);
     name.removeAttribute('inputmode');

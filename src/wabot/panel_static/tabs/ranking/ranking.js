@@ -1,5 +1,5 @@
 import { $, $$, NAMES, SYSTEMS } from '/core/i18n.js';
-import { el, q, qp, viewApi, when } from '/core/dom.js';
+import { el, isk, q, qp, viewApi, when } from '/core/dom.js';
 import { tabFailed, tabOk } from '/core/tab-errors.js';
 export { initRanking, refreshHistory, refreshRanking, renderRanking };
 
@@ -8,7 +8,8 @@ export { initRanking, refreshHistory, refreshRanking, renderRanking };
 function renderRanking(root, rows) {
   root.textContent = '';
   if (!rows.length) { root.append(el('p', {class: 'empty', text: 'No finished sites in this period yet.'})); return; }
-  const table = el('table');
+  // Fixed column widths: Live's today and this-week tables line up one under the other.
+  const table = el('table', {class: 'ranktab'});
   table.append(el('tr', {}, el('th'), el('th', {text: 'Pilot'}), ...SYSTEMS.map(s => el('th', {class: 'n', text: NAMES[s]})), el('th', {class: 'n', text: 'Total'})));
   for (const row of rows) {
     table.append(el('tr', {},
@@ -26,21 +27,32 @@ async function refreshRanking() {
   renderRanking($('#ranking'), data.data);
 }
 
+// The History tab shows 30 sites and 30 more per Show more; Live shows the newest few.
+const HISTORY_STEP = 30, HISTORY_MAX = 600;
+let historyLimit = HISTORY_STEP;
 async function refreshHistory(selector, limit) {
-  const data = await viewApi('/api/history' + q());
+  const full = limit > 5;
+  const data = await viewApi('/api/history' + (full ? qp('limit=' + historyLimit) : q()));
   const root = $(selector); root.textContent = '';
-  const rows = data.data.slice(0, limit);
+  const rows = full ? data.data : data.data.slice(0, limit);
   if (!rows.length) { root.append(el('p', {class: 'empty', text: 'Nothing finished yet.'})); return; }
   const table = el('table');
-  if (limit > 5) table.append(el('tr', {}, el('th', {text: 'System'}), el('th', {text: 'Pilot'}), el('th', {class: 'n', text: 'Payout'}), el('th', {class: 'n', text: 'Respawn'})));
+  if (full) table.append(el('tr', {}, el('th', {text: 'System'}), el('th', {text: 'Pilot'}), el('th', {class: 'n', text: 'Paid'}), el('th', {class: 'n', text: 'Payout'}), el('th', {class: 'n', text: 'Respawn'})));
   for (const row of rows) {
     table.append(el('tr', {},
       el('td', {}, el('span', {class: 'tag ' + row.system, text: NAMES[row.system]})),
       el('td', {text: row.pilot}),
       el('td', {class: 'n muted', text: when(row.payout_at)}),
-      limit > 5 ? el('td', {class: 'n muted', text: when(row.respawn_at)}) : null));
+      // Separate text nodes: each part is translated on its own.
+      full ? el('td', {class: 'n'}, isk(row.isk), el('span', {class: 'muted'}, ' · ', isk(row.lp) + ' LP')) : null,
+      full ? el('td', {class: 'n muted', text: when(row.respawn_at)}) : null));
   }
   root.append(table);
+  if (full && rows.length >= historyLimit && historyLimit < HISTORY_MAX) {
+    const more = el('button', {class: 'btn secondary', text: 'Show more'});
+    more.onclick = () => { historyLimit += HISTORY_STEP; refreshHistory(selector, limit).then(() => tabOk('history'), e => tabFailed(e, 'history')); };
+    root.append(el('div', {class: 'row', style: 'margin-top:12px'}, more));
+  }
 }
 
 function initRanking() {
