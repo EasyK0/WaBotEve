@@ -119,7 +119,8 @@ function renderNewPacks(fresh, packs, owners) {
   const groups = new Map();
   for (const c of fresh) { const key = c.group || c.id; if (!groups.has(key)) groups.set(key, []); groups.get(key).push(c); }
   $('#rosterPacksCard').classList.toggle('hidden', !groups.size);
-  $('#rosterPacksLabel').textContent = 'Possible new packs · ' + groups.size;
+  // Separate text nodes: groups and characters are translated on their own.
+  $('#rosterPacksLabel').replaceChildren('Possible new packs · ' + groups.size, ' · ', fresh.length === 1 ? '1 character' : fresh.length + ' characters');
   const root = $('#rosterPacks'); root.textContent = '';
   for (const members of groups.values()) {
     const corps = [...new Set(members.map(c => c.corp).filter(Boolean))].join(', ');
@@ -157,7 +158,7 @@ async function refreshRosterNew(data) {
   $('#rosterAuto').checked = data.auto_on !== false;
   const all = data.new || [], fresh = all.filter(c => c.new_pack), likely = all.filter(c => c.likely && !c.new_pack), other = all.filter(c => !c.likely && !c.new_pack), auto = data.auto || [], packs = data.packs || [];
   renderNewPacks(fresh, packs, data.owners || []);
-  const waiting = likely.length + new Set(fresh.map(c => c.group || c.id)).size;
+  const waiting = likely.length + fresh.length;  // characters, not groups: the tab says "characters"
   $('#listViews button[data-view=new]').textContent = 'New characters' + (waiting ? ' · ' + waiting : '');
   const head = () => el('tr', {}, ...['Character', 'Corporation', 'Flies · TZ', 'With pack', 'Last seen', 'Pack', ''].map(t => el('th', {text: t})));
   $('#rosterLikelyLabel').textContent = 'Likely alts · ' + likely.length;
@@ -605,7 +606,7 @@ async function refreshIntel() {
     kpi('Avg run time', duration(all.avg_run), 'median ' + duration(all.median_run)),
     kpi('Sites done / day', perDay(all.done_per_day), all.done + ' in total'),
     kpi('Sites reported / day', perDay(all.reported_per_day), all.reported + ' reported'),
-    kpi('ISK / day', isk(all.isk_per_day), isk(all.isk_total) + ' in total (at today’s payout)'),
+    kpi('ISK / day', isk(all.isk_per_day), isk(all.isk_total) + ' in total (fixed payout per site)'),
     kpi('LP / day', isk(all.lp_per_day), isk(all.lp_total) + ' LP in total'),
     kpi('Respawn pickup', duration(all.avg_pickup), 'respawn → next report'));
 
@@ -637,7 +638,8 @@ async function refreshIntel() {
   for (const p of data.pilots) {
     pilots.append(el('tr', {}, el('td', {text: p.pilot}), el('td', {class: 'n', text: String(p.done)}), el('td', {class: 'n', text: String(p.reported)}),
       el('td', {class: 'n', text: perDay(p.per_day)}), el('td', {class: 'n', text: duration(p.avg_run)}), el('td', {class: 'n', text: duration(p.fastest_run)}),
-      el('td', {class: 'n total', text: isk(p.isk)}), el('td', {class: 'n', text: isk(p.lp)})));
+      // A pilot who only reported sites earned nothing: '–' like the other empty cells.
+      el('td', {class: 'n total', text: p.isk ? isk(p.isk) : '–'}), el('td', {class: 'n', text: p.lp ? isk(p.lp) : '–'})));
   }
   $('#intelPilots').textContent = '';
   $('#intelPilots').append(data.pilots.length ? pilots : el('p', {class: 'empty', text: 'No sites in this period yet.'}));
