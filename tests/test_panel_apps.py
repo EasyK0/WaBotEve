@@ -51,6 +51,7 @@ async def test_an_admin_hides_and_shows_apps(tmp_path):
         tab = await (await client.get("/api/apps?lang=ru")).json()
         assert [a["id"] for a in tab["apps"]] == ["remapplanner", "fleetmaker"]
         assert tab["words"]["how"] == "Как это работает"
+        assert tab["words"]["title"] == "Приложения для EVE"  # the tab's heading
         # Logged in, /apps opens the panel's own tab; visitors get the public page.
         moved = await client.get("/apps", allow_redirects=False)
         assert moved.status == 302 and moved.headers["Location"] == "/#apps"
