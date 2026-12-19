@@ -133,3 +133,16 @@ async def test_roles_limit_tabs_and_admins_preview_them(tmp_path):
         assert (await client.get("/api/kills")).status == 403
     finally:
         await client.close()
+
+
+async def test_role_lists_go_from_lowest_to_highest(tmp_path):
+    """View as, accounts and invites list the roles in one order, not as they were saved."""
+    client = await start(tmp_path)
+    try:
+        await login(client, "boss")
+        body = {"roles": {"scout": {"tabs": ["kills"]}, "editor": {"tabs": ["live"]}}}
+        assert (await client.put("/api/roles", json=body, headers=HEADERS)).status == 200
+        roles = (await (await client.get("/api/roles")).json())["roles"]
+        assert list(roles) == ["user", "user+", "trusted", "trusted+", "editor", "scout"]
+    finally:
+        await client.close()

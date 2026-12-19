@@ -99,7 +99,16 @@ class StatsRoutes:
         )
 
     async def history(self, request: web.Request) -> web.Response:
-        return await self._shared_data(request, ("history",), panel_data.history)
+        # History's Show more asks for 30 more rows each time (limit=60, 90, ...).
+        try:
+            limit = int(request.query.get("limit", panel_data.HISTORY_LIMIT))
+        except ValueError:
+            return error("Unknown limit.", 400)
+        if not 1 <= limit <= panel_data.HISTORY_MAX:
+            return error("Unknown limit.", 400)
+        return await self._shared_data(
+            request, ("history", limit), panel_data.history, limit, PAYOUT
+        )
 
     async def _shared_data(self, request: web.Request, key: tuple, function, *args):
         """Ranking and History are the same for everyone: one answer per guild every few

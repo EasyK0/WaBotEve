@@ -73,6 +73,8 @@ DEFAULT_ROLE = "trusted"
 # "trusted+" (2026-11-30): everything trusted sees, plus the site buttons without Discord.
 # "editor" got the site buttons without Discord too (2026-12-19).
 # "user+" (2026-12-01): everything "user" sees, plus the notes on the map.
+# How role lists are ordered on the page: lowest to highest (2026-12-19).
+ROLE_ORDER = ("user", "user+", "trusted", "trusted+", "editor")
 STARTER_ROLES = {
     "user": ("kills", "list762", "map"),
     "user+": ("kills", "list762", "map", "mapnotes"),
