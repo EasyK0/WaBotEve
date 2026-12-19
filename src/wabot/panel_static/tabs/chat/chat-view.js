@@ -1,5 +1,5 @@
 import { $, $$, me, previewRole, tr } from '/core/i18n.js';
-import { api, dateLang, el, isStale, notice, when } from '/core/dom.js';
+import { api, el, isStale, notice, stamp, when } from '/core/dom.js';
 import { avatarImg, chat, renderOnline, roomApi } from '/tabs/chat/chat.js';
 import {
   answersView, bodyWithMentions, noticeAnswers, pingLine, pingView, renderBell
@@ -74,7 +74,7 @@ function renderChat(data) {
     const row = el('div', {class: 'chatmsg' + (m.mine ? ' mine' : '') + (m.mentions_me ? ' mention' : '') + (String(m.id) === openId ? ' open' : ''), 'data-id': String(m.id)});
     const head = el('div', {class: 'head'},
       el('b', {text: m.name, translate: 'no'}), m.crab ? crabBadge(m.crab) : null, m.discord ? el('span', {class: 'src', text: 'Discord'}) : null,
-      el('time', {text: when(m.at), title: new Date(m.at * 1000).toLocaleString(dateLang())}),
+      el('time', {text: when(m.at), title: stamp(m.at) + ' EVE'}),
       m.edited ? el('span', {class: 'edited', text: '(edited)'}) : null);
     row.append(avatarImg(m.avatar), head);
     if (m.reply) {

@@ -2,8 +2,8 @@ import { $, I18N, clockSkew, guild, previewRole } from '/core/i18n.js';
 import { showLogin } from '/core/login.js';
 import { control } from '/core/status.js';
 export {
-  api, clearNotice, countdown, dateLang, el, hm, initDom, isStale, isk, notice, now, pad, q, qp,
-  viewApi, viewChanged, when
+  api, clearNotice, countdown, dateLang, dateOnly, el, hm, initDom, isStale, isk, notice, now, pad, q, qp,
+  stamp, viewApi, viewChanged, when
 };
 
 function el(tag, attrs={}, ...children) {
@@ -57,15 +57,19 @@ function notice(text, kind='info', withRestart=false) {
 function clearNotice() { $('#notice').className = 'notice'; }
 
 const pad = n => String(n).padStart(2, '0');
-function hm(ts) { if (!ts) return '–'; const d = new Date(ts * 1000); return pad(d.getHours()) + ':' + pad(d.getMinutes()); }
-// Dates in the page language, not the browser's (audit 2026-12-16: a Chinese page in an
-// English browser showed "Dec 15").
-const dateLang = () => ({zh: 'zh-CN', ru: 'ru-RU'})[I18N.lang];
+// Every time on the page is EVE time (UTC), with month names in the page language, never the
+// browser's (a Polish browser showed "18 gru" on the English page).
+function hm(ts) { if (!ts) return '–'; const d = new Date(ts * 1000); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
+const dateLang = () => ({zh: 'zh-CN', ru: 'ru-RU'})[I18N.lang] || 'en-GB';
+const day = (ts, year) => new Date(ts * 1000).toLocaleDateString(dateLang(), {day: 'numeric', month: 'short', timeZone: 'UTC', ...(year ? {year: 'numeric'} : {})});
+const ymd = ts => new Date(ts * 1000).toISOString().slice(0, 10);
 function when(ts) {
   if (!ts) return '–';
-  const d = new Date(ts * 1000), today = new Date();
-  return d.toDateString() === today.toDateString() ? hm(ts) : d.toLocaleDateString(dateLang(), {day: 'numeric', month: 'short'}) + ' ' + hm(ts);
+  return ymd(ts) === ymd(now()) ? hm(ts) : day(ts) + ' ' + hm(ts);
 }
+// A full stamp with the year, for things that can be months away (invites, checks).
+const stamp = ts => ts ? day(ts, true) + ' ' + hm(ts) : '–';
+const dateOnly = ts => ts ? day(ts, true) : '–';
 function countdown(seconds) { seconds = Math.max(0, Math.round(seconds)); return pad(Math.floor(seconds / 60)) + ':' + pad(seconds % 60); }
 function isk(value) {
   if (value === null || value === undefined) return '–';

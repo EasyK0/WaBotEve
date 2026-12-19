@@ -1,5 +1,5 @@
 import { $, $$ } from '/core/i18n.js';
-import { api, el, isStale, isk, notice, now, viewApi, viewChanged, when } from '/core/dom.js';
+import { api, dateLang, el, isStale, isk, notice, now, viewApi, viewChanged, when } from '/core/dom.js';
 import { openTab } from '/core/roles.js';
 import { groupText, img, killName, kpi, systemName } from '/tabs/intel/intel.js';
 export { initKills, refreshKills, setKillOpen, setRosterLoaded };
@@ -86,7 +86,7 @@ let iskPeriod = 'today', iskMonth = '';
 // The killboard button's text: 7.62, ISEEU, ARK.
 const groupLabel = () => ($(`#killViews button[data-view="${killView}"]`) || {}).textContent || killView;
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-const utcDate = (stamp, options) => new Date(stamp * 1000).toLocaleDateString('en-GB', {timeZone: 'UTC', ...options});
+const utcDate = (stamp, options) => new Date(stamp * 1000).toLocaleDateString(dateLang(), {timeZone: 'UTC', ...options});
 const iskSign = v => (v < 0 ? '−' : '+') + isk(Math.abs(v));
 const iskEff = (killed, lost) => killed + lost > 0 ? Math.round(100 * killed / (killed + lost)) : null;
 function iskTotal(part) {
@@ -120,7 +120,7 @@ function renderIsk(data) {
   }
   const top = el('div', {class: 'top'}, el('p', {class: 'label', text: 'ISK · ' + groupLabel() + ' · ' + title}), chips);
   if (iskPeriod === 'month') {
-    const current = utcDate(data.now, {year: 'numeric'}) + '-' + String(new Date(data.now * 1000).getUTCMonth() + 1).padStart(2, '0');
+    const current = new Date(data.now * 1000).getUTCFullYear() + '-' + String(new Date(data.now * 1000).getUTCMonth() + 1).padStart(2, '0');
     const prev = el('button', {type: 'button', class: 'btn secondary', title: 'Month before', text: '‹'});
     const next = el('button', {type: 'button', class: 'btn secondary', title: 'Month after', text: '›'});
     prev.disabled = !!data.first && part.key <= data.first;
