@@ -221,9 +221,11 @@ class Ops:
         return days
 
     def _week(self, audit: list[str]) -> dict:
+        # This EVE week, Monday to Sunday like the rest of the site; numbers stop at today.
         today = datetime.now(UTC).date()
-        days = [today - timedelta(days=n) for n in range(6, -1, -1)]
-        keys = [d.isoformat() for d in days]
+        monday = today - timedelta(days=today.weekday())
+        days = [monday + timedelta(days=n) for n in range(7)]
+        keys = [d.isoformat() for d in days if d <= today]
         logins = dict.fromkeys(keys, 0)
         for line in audit:
             found = AUDIT_LINE.match(line)

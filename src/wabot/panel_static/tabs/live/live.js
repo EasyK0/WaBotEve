@@ -51,15 +51,15 @@ function siteView(site) {
   // A site marked bugged is the news until the next one is reported or finished (the
   // server drops it then, or after 3 hours): not "Up somewhere" (2026-12-18).
   const bug = site.bugged;
-  if (bug) return {state: 'Site bugged · ' + NAMES[bug.system], big: 'Bugged', cls: 'calm', here: null,
+  if (bug) return {state: 'Site bugged · ' + NAMES[bug.system], big: 'Bugged', cls: 'calm', here: null, bugged: bug.system,
     sub: 'marked at ' + hm(bug.at) + ' by ' + bug.by + ' · report the next site when it spawns'};
   if (last && last.respawn_at > t) {
-    return {state: 'Respawn in', big: countdown(last.respawn_at - t), cls: '', here: null,
+    return {state: 'Respawn in', big: countdown(last.respawn_at - t), cls: '', here: null, spot: 'Respawning',
       sub: 'last site: ' + NAMES[last.system] + ' · payout ' + hm(last.payout_at) + ' · done by ' + last.pilot};
   }
-  if (last) return {state: 'Respawned · not reported yet', big: 'Up somewhere', cls: 'calm', here: null,
+  if (last) return {state: 'Respawned · not reported yet', big: 'Up somewhere', cls: 'calm', here: null, spot: 'Maybe here',
     sub: 'respawned at ' + when(last.respawn_at) + ' in Kino, Niarja or Archee · last site: ' + NAMES[last.system]};
-  return {state: 'No data yet', big: '—', cls: 'calm', here: null, sub: ''};
+  return {state: 'No data yet', big: '—', cls: 'calm', here: null, spot: 'No data yet', sub: ''};
 }
 
 function renderSystems() {
@@ -79,7 +79,8 @@ function renderSystems() {
     const here = view.here === name;
     root.append(el('div', {class: 'sys' + (here ? '' : ' quiet'), style: '--c:var(--' + name + ')'},
       el('h2', {text: NAMES[name]}),
-      el('div', {class: 'state', text: here ? 'The site is here' : (view.here ? 'No site here' : '—')}),
+      // Where the shared site is not known yet, each card says so instead of a bare dash.
+      el('div', {class: 'state', text: here ? 'The site is here' : view.bugged === name ? 'Bugged here' : view.spot || 'No site here'}),
       el('dl', {},
         el('dt', {text: 'Last done here'}), el('dd', {text: last ? last.pilot + ' · ' + when(last.payout_at) : '–'}),
         el('dt', {text: 'Done today'}), el('dd', {text: String(data.today)}))));

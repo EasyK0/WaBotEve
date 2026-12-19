@@ -5,6 +5,10 @@
     margin: 0 0 16px;
   }
 
+  .card > .apps-intro:last-child {
+    margin-bottom: 0;
+  }
+
   .app {
     display: grid;
     grid-template-columns: minmax(0, 46%) minmax(0, 1fr);
