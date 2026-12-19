@@ -1,4 +1,5 @@
 import json
+import time
 from datetime import UTC, datetime
 
 from aiohttp.test_utils import TestClient, TestServer
@@ -117,7 +118,11 @@ async def test_killboard_endpoint_names_and_alliance_view(tmp_path):
         {"id": 1, "system": "Kino", "time": NOW - 60, "value": 5e8, "attackers": 3, "victim": {}},
         {"id": 8, "system": "Kino", "time": NOW - 70, "value": 1e6, "attackers": 1},
     ]
-    await repo.save_pvp_state({"recent": recent})
+    # The 24 h totals count against the real clock; 77 is a kill past the board's limit.
+    fresh = int(time.time()) - 60
+    await repo.save_pvp_state(
+        {"recent": recent, "kills24": {"2": [fresh, 5e8], "77": [fresh, 1e9]}}
+    )
     await repo.close()
     config = {
         "servers": [
@@ -169,6 +174,7 @@ async def test_killboard_endpoint_names_and_alliance_view(tmp_path):
         assert data["names"]["670"] == "Capsule" and data["names"]["587"] == "Rifter"
         assert data["names"]["2001"] == "N2001" and data["names"][str(OURS)] == f"N{OURS}"
         assert data["alliances"] == [OURS]
+        assert data["day"] == {"kills": 2, "value": 1.5e9}
         ours = await (await client.get("/api/kills?view=ours")).json()
         assert [kill["id"] for kill in ours["kills"]] == [2]
         assert ours["isk"]["week"]["pochven"]["kills"] == 0
@@ -183,6 +189,35 @@ async def test_killboard_endpoint_names_and_alliance_view(tmp_path):
     finally:
         await client.close()
     json.dumps(data)
+
+
+def test_killfeed_is_newest_first_and_day_totals_count_past_the_board(tmp_path):
+    import sqlite3
+
+    def kill(kill_id, stamp, ship=587, value=1e8):
+        return {"id": kill_id, "time": stamp, "value": value, "victim": {"ship": ship}}
+
+    # zKillboard sends killmails out of time order; the board shows the newest first.
+    recent = [kill(1, NOW - 60), kill(2, NOW - 10), kill(3, NOW - 30)]
+    db = sqlite3.connect(tmp_path / "bot.sqlite3")
+    db.row_factory = sqlite3.Row
+    db.execute("CREATE TABLE pvp_state (id INTEGER PRIMARY KEY, payload TEXT)")
+    db.execute("INSERT INTO pvp_state VALUES (1, ?)", (json.dumps({"recent": recent}),))
+    assert [k["id"] for k in panel_data.killfeed(db)] == [2, 3, 1]
+
+    store = {}
+    for number in range(panel_data.RECENT_KILLS + 50):
+        store = panel_data.day_add(store, kill(number + 10, NOW - number), NOW)
+    store = panel_data.day_add(store, kill(10, NOW), NOW)  # the same killmail again
+    store = panel_data.day_add(store, kill(5, NOW - 5, ship=670, value=10_000), NOW)  # empty pod
+    store = panel_data.day_add(store, kill(6, NOW - 90_000), NOW)  # older than a day
+    totals = panel_data.day_totals(store, NOW)
+    assert totals == {
+        "kills": panel_data.RECENT_KILLS + 50,
+        "value": (panel_data.RECENT_KILLS + 50) * 1e8,
+    }
+    assert panel_data.day_totals(store, NOW + 86400)["kills"] == 0
+    assert panel_data.day_totals(None, NOW) == {"kills": 0, "value": 0}
 
 
 def test_roster_parsing():
@@ -267,6 +302,7 @@ async def test_roster_endpoints(tmp_path):
         await login("viewer")
         pilots = (await (await client.get("/api/roster")).json())["pilots"]
         assert pilots == [{"name": "Kowal", "id": 7}, {"name": "Mira", "id": None}]
+        assert (await (await client.get("/api/roster")).json())["unknown"] == 0
     finally:
         await client.close()
 

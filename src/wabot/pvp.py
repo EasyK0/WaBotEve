@@ -14,6 +14,7 @@ from wabot.panel_data import (
     POD_MIN_VALUE,
     POD_TYPES,
     RECENT_KILLS,
+    day_add,
     isk_add,
     isk_prune,
     isk_record,
@@ -354,6 +355,7 @@ class PvpMonitor:
         if added:
             merged = sorted([*recent, *added], key=lambda k: k.get("time") or 0, reverse=True)
             self.state["recent"] = merged[:RECENT_KILLS]
+            self._remember_day(added)
             log.info("Killboard backfilled with %s Pochven killmails", len(added))
 
     def _remember(self, packet):
@@ -370,6 +372,17 @@ class PvpMonitor:
             return
         recent = [k for k in self.state.get("recent", []) if k.get("id") != kill["id"]]
         self.state["recent"] = [entry, *recent][:RECENT_KILLS]
+        self._remember_day([entry])
+
+    def _remember_day(self, entries):
+        """The 24 h Pochven totals of the killboard (day_add); the first time from the board."""
+        if "kills24" not in self.state:
+            entries = [*self.state.get("recent", []), *entries]
+        store, now = self.state.get("kills24") or {}, self.clock()
+        for entry in entries:
+            if isinstance(entry, dict):
+                store = day_add(store, entry, now)
+        self.state["kills24"] = store
 
     def _watch_list(self, packet):
         """Hand a live Pochven killmail to the 7.62 list sightings; never raises."""

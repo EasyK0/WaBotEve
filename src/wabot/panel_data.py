@@ -225,11 +225,48 @@ def killfeed(db: sqlite3.Connection) -> list[dict]:
     if not isinstance(recent, list):
         return []
     # Kills saved by bots before 1.14 lack the victim and attackers; the bot refetches them.
-    return [
+    # The bot keeps them in the order zKillboard sent them: newest killmail time first here.
+    kills = [
         kill
         for kill in recent
         if isinstance(kill, dict) and "victim" in kill and not empty_pod(kill)
-    ][:RECENT_KILLS]
+    ]
+    kills.sort(
+        key=lambda k: k.get("time") if isinstance(k.get("time"), (int, float)) else 0, reverse=True
+    )
+    return kills[:RECENT_KILLS]
+
+
+DAY_SECONDS = 86400
+
+
+def day_add(store: dict, kill: dict, now: float) -> dict:
+    """Every Pochven killmail of the last 24 h, {id: [time, value]}: the board keeps only
+    RECENT_KILLS, so its "24 h" cards are counted from this. Empty pods are left out."""
+    kept = {
+        key: entry
+        for key, entry in (store if isinstance(store, dict) else {}).items()
+        if isinstance(entry, list) and len(entry) == 2 and now - entry[0] < DAY_SECONDS
+    }
+    stamp, value = kill.get("time"), kill.get("value")
+    if (
+        type(kill.get("id")) is int
+        and isinstance(stamp, (int, float))
+        and now - stamp < DAY_SECONDS
+    ):
+        if not empty_pod(kill):
+            kept[str(kill["id"])] = [stamp, value if isinstance(value, (int, float)) else 0]
+    return kept
+
+
+def day_totals(store: dict, now: float) -> dict:
+    """Kills and ISK destroyed in Pochven over the last 24 h, from day_add's store."""
+    entries = [
+        entry
+        for entry in (store if isinstance(store, dict) else {}).values()
+        if isinstance(entry, list) and len(entry) == 2 and now - entry[0] < DAY_SECONDS
+    ]
+    return {"kills": len(entries), "value": sum(entry[1] or 0 for entry in entries)}
 
 
 def empty_pod(kill: dict) -> bool:

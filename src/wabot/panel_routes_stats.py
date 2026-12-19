@@ -213,8 +213,9 @@ class StatsRoutes:
         `?view=iseeu` (or another ISK_GROUPS key) that group's."""
         try:
             data = await self._query(panel_data.killfeed)
+            day = await self._query(panel_data.isk_store, "kills24")
         except (FileNotFoundError, sqlite3.Error):
-            data = []
+            data, day = [], {}
         ours = set(self.watched_alliances())
         pilots = set()
         # Reading the forum's 2000 pilots takes tens of ms: off the event loop, like the
@@ -257,5 +258,7 @@ class StatsRoutes:
                 "names": {str(key): value for key, value in names.items()},
                 "alliances": sorted(ours),
                 "isk": isk,
+                # Every Pochven kill of the last 24 h; the list above stops at RECENT_KILLS.
+                "day": panel_data.day_totals(day, time.time()),
             }
         )
