@@ -78,12 +78,13 @@ src/wabot/panel_static/
     base.css, layout.css, components.css
     i18n.js             page languages (EN/ZH/RU) and dates
     dom.js              $(), el(), api(), notice()
-    login.js, roles.js, refresh.js, status.js, tab-errors.js, page.js
+    login.js, roles.js, refresh.js, status.js, tab-errors.js, page.js, guilds.js
     tabs.js             loads the tab modules one by one with import(): a tab that fails to
                         load is left out and the rest of the page still starts
   tabs/<tab>/           one folder per tab, its scripts and styles (<tab>.css) together
     home/ live/ map/ chat/ kills/ ranking/ list762/ intel/ market/ watchlist/
-    bot/ settings/ account/ skillplans/
+    bot/ settings/ account/
+  apps.html             the public EVE apps page (/apps, no login); panel_apps.py fills it in
   i18n/                 words for 中文 and Русский
   sw.js                 service worker (push notifications)
   ops/                  the Ops dashboard, a separate build (OpsBoard)

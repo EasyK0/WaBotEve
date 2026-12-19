@@ -49,6 +49,7 @@ from wabot.panel_core import (
 )
 from wabot.panel_names import NameCache
 from wabot.panel_ops import Ops
+from wabot.panel_routes_apps import AppsRoutes
 from wabot.panel_routes_auth import AuthRoutes
 from wabot.panel_routes_bot import BotRoutes, systemctl_show
 from wabot.panel_routes_chat import ChatRoutes, discord_chat
@@ -151,6 +152,7 @@ class Panel(
     ChatRoutes,
     MediaRoutes,
     TranslateRoutes,
+    AppsRoutes,
     PushRoutes,
     MapRoutes,
     MarketRoutes,
@@ -544,9 +546,7 @@ async def secure_headers(request: web.Request, response: web.StreamResponse) -> 
             "img-src 'self' blob: https://images.evetech.net https://*.klipy.com; "
             # The hash: the page's import map, its only inline script (ADR 0004).
             f"script-src 'self' {page_import_map()[1]}; object-src 'none'; base-uri 'none'; "
-            "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'; "
-            # Skill plans tab: the EVE Remap Planner page inside a frame.
-            "frame-src https://easyk0.github.io"
+            "style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; form-action 'self'"
         )
     if request.app[PANEL].public:
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
@@ -568,6 +568,8 @@ def create_app(panel: Panel) -> web.Application:
             web.get("/ops", panel.ops_page),
             web.get("/ops/{path:.*}", panel.ops_page),
             web.get("/api/ops", panel.ops_status),
+            web.get("/apps", panel.apps_page),
+            web.get("/apps/img/{name}", panel.apps_picture),
             web.get("/favicon.svg", panel.favicon),
             web.get("/favicon.ico", panel.favicon),
             web.get("/sw.js", panel.service_worker),
@@ -657,6 +659,8 @@ def create_app(panel: Panel) -> web.Application:
             web.post("/api/chat", panel.chat_post),
             web.get("/api/admin-gifs", panel.gif_key_get),
             web.put("/api/admin-gifs", panel.gif_key_put),
+            web.get("/api/admin-apps", panel.apps_settings),
+            web.put("/api/admin-apps", panel.apps_settings_put),
             web.get("/api/admin-translate", panel.translate_settings),
             web.put("/api/admin-translate", panel.translate_settings_put),
             web.post("/api/admin-translate/test", panel.translate_test),

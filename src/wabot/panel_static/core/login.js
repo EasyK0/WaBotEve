@@ -8,6 +8,7 @@ import { canSee, loadRoles, openTab } from '/core/roles.js';
 import { refreshTab } from '/core/refresh.js';
 import { refreshStatus, restoreDraft } from '/core/status.js';
 import { tabs } from '/core/tabs.js';
+import { loadGuilds } from '/core/guilds.js';
 import { chat } from '/tabs/chat/chat.js';
 import { dropPhoto, setChatMode } from '/tabs/chat/chat-view.js';
 export { initLogin, langOptions, showApp, showLogin };
@@ -83,7 +84,7 @@ async function showApp() {
   const who = me;
   const retry = step => step().catch(() => { if (me === who) setTimeout(() => { if (me === who) retry(step); }, 5000); });
   if (realAdmin || me.moderator) await retry(loadRoles);
-  await retry(async () => { await tabs.skillplans.loadGuilds?.(); });
+  await retry(loadGuilds);
   if (me !== who) return;
   refreshStatus();
   const wanted = location.hash.slice(1);

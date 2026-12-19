@@ -142,6 +142,8 @@ async function loadLang(lang) {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : lang;
   i18nTree(document.body);
   document.title = tr(document.title);
+  // The public EVE apps page is built on the server: it gets the language in its address.
+  for (const link of document.querySelectorAll('a[href="/apps"]')) link.href = '/apps?lang=' + lang;
   I18N.observer = new MutationObserver(records => {
     for (const r of records) {
       if (r.type === 'characterData') { if (!i18nSkip(r.target.parentElement)) i18nText(r.target); }
