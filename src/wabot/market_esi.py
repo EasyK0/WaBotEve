@@ -39,6 +39,12 @@ def _record_success(when: datetime) -> None:
     _last_success = when
 
 
+def structure_name(location_id: int) -> str:
+    """A player structure without SSO: the report keeps only Perimeter besides Jita 4-4,
+    so it is a Perimeter structure, told apart by the end of its ID."""
+    return f"Perimeter structure …{str(location_id)[-4:]}"
+
+
 class ESIError(RuntimeError):
     """The requested ESI snapshot could not be obtained safely."""
 
@@ -380,7 +386,7 @@ class ESIClient:
     async def location_name(self, location_id: int) -> str:
         # Player structures need SSO for their name endpoint; this client is public-only.
         if location_id >= 1_000_000_000_000:
-            return f"Structure {location_id}"
+            return structure_name(location_id)
         try:
             response = await self._request(f"/universe/stations/{location_id}/", {})
             if isinstance(response.payload, dict) and isinstance(response.payload.get("name"), str):

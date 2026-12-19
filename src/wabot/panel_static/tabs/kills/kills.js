@@ -41,7 +41,7 @@ async function refreshKills(selector, limit) {
         el('div', {class: 'grp', text: when(kill.time)})),
       el('td', {class: 'n'},
         el('div', {class: 'isk' + (kill.value >= 1e9 ? ' big1' : ''), text: kill.value !== null && kill.value !== undefined ? isk(kill.value) : '–'}),
-        el('div', {class: 'grp', text: kill.attackers ? (kill.solo ? 'solo' : kill.attackers + ' pilots') : ''})));
+        el('div', {class: 'grp', text: kill.attackers ? (kill.solo ? 'solo' : (kill.attackers === 1 ? '1 pilot' : kill.attackers + ' pilots')) : ''})));
     row.onclick = () => {
       if (!big) { killOpen = kill.id; openTab('kills'); return; }
       killOpen = killOpen === kill.id ? null : kill.id;
@@ -64,7 +64,7 @@ async function renderRoster() {
   if (rosterLoaded && Date.now() - rosterLoaded.at < 60000) return;
   const data = await api('/api/roster');
   rosterLoaded = {at: Date.now()};
-  $('#rosterTitle').textContent = '7.62 pilots · ' + data.pilots.length;
+  $('#rosterTitle').textContent = '7.62 pilots · ' + data.pilots.length + (data.unknown ? ' · ' + data.unknown + ' not found in EVE' : '');
   const root = $('#roster'); root.textContent = '';
   if (!data.pilots.length) { root.append(el('p', {class: 'empty', text: 'No pilots yet. An admin adds them under Settings.'})); return; }
   for (const pilot of data.pilots) root.append(el('div', {}, img('char', pilot.id, 64, 28), el('span', {text: pilot.now || pilot.name, class: pilot.id ? '' : 'muted', title: pilot.id ? (pilot.now ? 'Listed as ' + pilot.name : '') : 'Not found in EVE'})));
@@ -72,10 +72,19 @@ async function renderRoster() {
 
 function renderKillStats(data) {
   const root = $('#killStats'); root.textContent = '';
-  const day = data.kills.filter(k => now() - k.time < 86400);
-  const value = day.reduce((sum, k) => sum + (k.value || 0), 0);
+  $('#killTitle').textContent = killView === 'all' ? 'Killboard · Pochven only' : 'Killboard · ' + groupLabel() + ' in Pochven';
   const top = data.kills.reduce((best, k) => (k.value || 0) > ((best && best.value) || 0) ? k : best, null);
-  const cards = [kpi('Kills · 24 h', String(day.length), data.kills.length + ' on the board'), kpi('ISK destroyed · 24 h', isk(value), 'total value')];
+  // The list stops at 150 kills: the cards use the server's totals, not the list.
+  const part = data.isk && data.isk.today && data.isk.today.pochven;
+  let cards;
+  if (part) {
+    cards = [kpi('Pochven · today', String(part.kills + part.losses), part.kills + ' kills · ' + part.losses + ' losses'),
+      kpi('ISK in Pochven · today', isk(part.killed + part.lost), 'killed + lost · EVE time')];
+  } else {
+    const listed = data.kills.filter(k => now() - k.time < 86400);
+    const day = data.day && data.day.kills ? data.day : {kills: listed.length, value: listed.reduce((sum, k) => sum + (k.value || 0), 0)};
+    cards = [kpi('Kills · 24 h', String(day.kills), data.kills.length + ' on the board'), kpi('ISK destroyed · 24 h', isk(day.value), 'total value')];
+  }
   if (top) cards.push(kpi('Biggest kill', isk(top.value || 0), top.victim && top.victim.ship ? killName(data.names, top.victim.ship) : systemName(top, data.names)));
   root.append(...cards);
 }
