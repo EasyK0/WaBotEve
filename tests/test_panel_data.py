@@ -162,6 +162,14 @@ def test_history_and_killfeed(database):
     assert panel_data.killfeed(db)[0]["system"] == "Kino"
 
 
+def test_history_takes_a_limit_and_carries_the_fixed_payout(database):
+    db = panel_data.connect(database)
+    assert len(panel_data.history(db, GUILD, 2)) == 2
+    rows = panel_data.history(db, GUILD, payout={"isk_per_site": 7, "lp_per_site": 3})
+    assert rows[0]["isk"] == 7 and rows[0]["lp"] == 3
+    assert "isk" not in panel_data.history(db, GUILD)[0]
+
+
 def test_intel_run_times_per_day_and_isk(database):
     db = panel_data.connect(database)
     data = panel_data.intel(db, GUILD, "7d", NOW, {"kino": 100_000_000, "niarja": 50_000_000})
@@ -284,6 +292,15 @@ async def test_viewers_asking_at_once_share_one_ranking_read(viewer, monkeypatch
     assert (await viewer.get(paths[0])).status == 200
     assert len(reads) == 2  # shared for 5 s
     assert viewer.panel._shared_running == {}
+
+
+async def test_history_shows_more_on_request_with_the_payout(viewer):
+    """History's Show more asks for 30 more rows; each row says what the site paid."""
+    rows = (await (await viewer.get(f"/api/history?guild={GUILD}&limit=2")).json())["data"]
+    assert len(rows) == 2
+    assert rows[0]["isk"] == 1_608_750_000 and rows[0]["lp"] == 128_704
+    for bad in ("0", "601", "x"):
+        assert (await viewer.get(f"/api/history?limit={bad}")).status == 400
 
 
 async def test_payout_per_site_is_fixed(viewer):

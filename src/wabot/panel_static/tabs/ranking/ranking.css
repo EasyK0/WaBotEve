@@ -3,6 +3,25 @@
 @layer tabs {
   /* Ranking */
 
+  /* Fixed widths: Live's today and this-week tables keep the same columns. */
+  .ranktab {
+    table-layout: fixed;
+  }
+
+  .ranktab th:first-child {
+    width: 44px;
+  }
+
+  .ranktab th:nth-child(n + 3) {
+    width: 15%;
+  }
+
+  .ranktab td:nth-child(2) {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
   .rk {
     display: inline-grid;
     place-items: center;

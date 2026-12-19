@@ -4,7 +4,8 @@ import { canSee } from '/core/roles.js';
 import { kpi, perDay } from '/tabs/intel/intel.js';
 export { homeKpis };
 
-// Home: the numbers above the tiles. The week's statistics are read once a minute.
+// Home: the numbers above the tiles. The last 7 days (a rolling 7 x 24 h, not the Monday week
+// of Ranking) are read once a minute.
 const homeWeek = {at: 0, data: null, of: ''};
 function kpiSpark(values) {
   const max = Math.max(1, ...values), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -28,8 +29,8 @@ async function homeKpis(overview) {
     const week = homeWeek.data, all = week.systems.all, busiest = week.hours.indexOf(Math.max(...week.hours));
     const hours = el('span', {class: 'kbars'}, ...week.hours.map(v => el('i', {style: 'height:' + Math.max(8, v / Math.max(1, ...week.hours) * 100) + '%'})));
     cards.push(
-      homeKpi('📈', 'Sites this week', String(all.done), perDay(all.done_per_day) + ' per day', kpiSpark(week.daily.map(d => d.done))),
-      homeKpi('💰', 'ISK this week', isk(all.isk_total), isk(all.isk_per_day) + ' per day'),
+      homeKpi('📈', 'Sites · last 7 days', String(all.done), perDay(all.done_per_day) + ' per day', kpiSpark(week.daily.map(d => d.done))),
+      homeKpi('💰', 'ISK · last 7 days', isk(all.isk_total), isk(all.isk_per_day) + ' per day'),
       homeKpi('🕐', 'Busiest hour (EVE)', all.done ? String(busiest).padStart(2, '0') + ':00' : '–', 'sites done by hour, last 7 days', hours));
   }
   $('#homeKpis').replaceChildren(...cards);
