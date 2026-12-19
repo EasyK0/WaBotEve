@@ -10,7 +10,7 @@ async function loadApps() {
   catch (e) { notice(e.message, 'error'); return; }
   const {words} = data, link = (href, text, cls) => el('a', {href, class: cls, rel: 'noopener noreferrer', text});
   const box = $('#appsBox'); box.textContent = '';
-  box.append(el('p', {class: 'muted apps-intro', text: words.intro}));
+  box.append(el('div', {class: 'card'}, el('p', {class: 'label', text: words.title}), el('p', {class: 'muted apps-intro', text: words.intro})));
   for (const app of data.apps) {
     box.append(el('article', {class: 'card app', id: 'app-' + app.id},
       el('img', {src: app.picture, alt: app.name, loading: 'lazy'}),

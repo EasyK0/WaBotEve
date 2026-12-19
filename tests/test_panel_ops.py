@@ -1,7 +1,10 @@
 """The admin Ops dashboard: /ops/ page and /api/ops numbers (1.20.0)."""
 
+import re
 import time
+from datetime import UTC, datetime
 
+from page_source import STATIC
 from panel_accounts import store_at
 from test_panel import client, files, login  # noqa: F401  (fixtures)
 
@@ -32,6 +35,9 @@ async def test_ops_numbers_are_for_admins_only(client, files):  # noqa: F811
     ]
     assert data["services"][0]["label"] == "OK" and data["services"][0]["b"] == "2 restarts"
     assert len(data["week"]["days"]) == 7 and len(data["errorTrend"]) == 12
+    # The week runs Monday to Sunday (EVE time); the numbers end at today.
+    assert data["week"]["days"][0] == "Mon" and data["week"]["days"][-1] == "Sun"
+    assert len(data["week"]["visits"]) == datetime.now(UTC).weekday() + 1
     # The login above is in the audit log, so it shows as today's login and as an event.
     assert data["week"]["logins"][-1] >= 1
     assert any("admin: login" in e["text"] for e in data["events"])
@@ -69,3 +75,16 @@ async def test_visits_and_people_are_counted_per_day(client, files):  # noqa: F8
     kept.count_person("admin")
     kept.save()
     assert Ops(client.panel).days == kept.days
+
+
+def test_ops_bundle_matches_the_panel_menu_and_name():
+    """The built Ops page: same menu as the panel (EVE apps, no Skill plans), the site's name,
+    and times in EVE time (UTC)."""
+    ops = STATIC / "ops"
+    page = (ops / "index.html").read_text(encoding="utf-8")
+    assert "<title>Ops · Cartel Pochven</title>" in page
+    (bundle,) = [ops / "assets" / name for name in re.findall(r'src="\./assets/([^"]+\.js)"', page)]
+    code = bundle.read_text(encoding="utf-8")
+    assert "`EVE apps`,`#apps`" in code and "Skill plans" not in code
+    assert "← Cartel Pochven › " in code and "← WaBotEve" not in code
+    assert "`UTC`" in code
