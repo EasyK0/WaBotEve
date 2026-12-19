@@ -659,6 +659,7 @@ def create_app(panel: Panel) -> web.Application:
             web.post("/api/chat", panel.chat_post),
             web.get("/api/admin-gifs", panel.gif_key_get),
             web.put("/api/admin-gifs", panel.gif_key_put),
+            web.get("/api/apps", panel.apps_tab),
             web.get("/api/admin-apps", panel.apps_settings),
             web.put("/api/admin-apps", panel.apps_settings_put),
             web.get("/api/admin-translate", panel.translate_settings),

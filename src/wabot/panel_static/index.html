@@ -24,6 +24,7 @@
 <link rel="stylesheet" href="/tabs/market/market.css">
 <link rel="stylesheet" href="/tabs/watchlist/watchlist.css">
 <link rel="stylesheet" href="/tabs/account/account.css">
+<link rel="stylesheet" href="/tabs/apps/apps.css">
 </head>
 <body>
 <section id="login" class="card hidden">
@@ -62,7 +63,7 @@
     <button type="button" data-tab="history"><i>📜</i>History</button>
     <button type="button" data-tab="intel"><i>📊</i>Statistics</button>
     <button type="button" data-tab="market"><i>💰</i>Market</button>
-    <a href="/apps"><i>🧩</i>EVE apps</a>
+    <button type="button" data-tab="apps"><i>🧩</i>EVE apps</button>
     <button type="button" data-tab="bot" class="admin-only hidden"><i>🤖</i>Bot</button>
     <button type="button" data-tab="settings" class="admin-only hidden"><i>⚙️</i>Settings</button>
     <a href="/ops/" class="admin-only hidden"><i>🖥️</i>Ops</a>
@@ -100,7 +101,7 @@
       <button type="button" data-tab="list762" data-ic="📋" class="tile"><b>7.62 list</b><span class="d">Multibox pilots, changes and the daily check</span></button>
       <button type="button" data-tab="intel" data-ic="📊" class="tile"><b>Statistics</b><span class="d">Sites per day, busiest hours, pilots</span></button>
       <button type="button" data-tab="market" data-ic="💰" class="tile"><b>Market</b><span class="d">Your watchlist and the Jita report</span></button>
-      <a href="/apps" data-ic="🧩" class="tile"><b>EVE apps</b><span class="d">Our EVE tools to download, open to everyone</span></a>
+      <button type="button" data-tab="apps" data-ic="🧩" class="tile"><b>EVE apps</b><span class="d">Our EVE tools to download, open to everyone</span></button>
       <button type="button" data-tab="account" data-ic="👤" class="tile"><b>Account</b><span class="d">Avatar, Discord, language, password</span></button>
     </div>
     <p class="label admin-only hidden">Admin</p>
@@ -457,6 +458,10 @@
         <tr><td><span class="tag archee">Archee</span></td><td class="mono" id="iskArchee">–</td><td class="mono" id="lpArchee">–</td></tr>
       </table>
     </div>
+  </section>
+
+  <section data-panel="apps" class="hidden">
+    <div id="appsBox" translate="no"></div>
   </section>
 
   <section data-panel="account" class="hidden">

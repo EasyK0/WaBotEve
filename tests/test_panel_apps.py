@@ -48,12 +48,22 @@ async def test_an_admin_hides_and_shows_apps(tmp_path):
             "/api/admin-apps", json={"hidden": ["liveswitcher"]}, headers=HEADERS
         )
         assert [a["id"] for a in (await saved.json())["apps"] if a["hidden"]] == ["liveswitcher"]
+        tab = await (await client.get("/api/apps?lang=ru")).json()
+        assert [a["id"] for a in tab["apps"]] == ["remapplanner", "fleetmaker"]
+        assert tab["words"]["how"] == "Как это работает"
+        # Logged in, /apps opens the panel's own tab; visitors get the public page.
+        moved = await client.get("/apps", allow_redirects=False)
+        assert moved.status == 302 and moved.headers["Location"] == "/#apps"
+        await client.post("/api/logout", headers=HEADERS)
         html = await (await client.get("/apps")).text()
         assert "PochvenFleetMaker" in html and "LivePreviewSwitcher" not in html
 
+        await login(client, "boss")
         await client.put(
             "/api/admin-apps", json={"hidden": list(panel_apps.APP_IDS)}, headers=HEADERS
         )
+        assert (await (await client.get("/api/apps")).json())["apps"] == []
+        await client.post("/api/logout", headers=HEADERS)
         assert "No apps here right now." in await (await client.get("/apps")).text()
     finally:
         await client.close()

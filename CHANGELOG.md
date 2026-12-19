@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.6.1] - 2026-12-19
+
+- **EVE apps** now looks like the rest of the site. Logged in, it is a tab of the panel (sidebar, header, theme), and `/apps` opens that tab. Visitors get the public page in the site's frame: the sidebar with the logo, EVE apps and Log in, the language switch top right, and the same cards.
+
 ## [2.6.0] - 2026-12-19
 
 - New public page **EVE apps** at `/apps`, open without a login: EVE Remap Planner, LivePreviewSwitcher and PochvenFleetMaker, each with a screenshot, a short "how it works" and download links to the latest GitHub release. In English, Russian and Chinese (from `?lang=` or the browser's language). The page is built on the server and runs no script.
