@@ -332,7 +332,7 @@ class PochvenMap {
       box.style.removeProperty('--c');
       box.append(el('p', {class: 'label', text: 'Pochven map'}),
         el('p', {class: 'small muted', style: 'margin:0 0 8px', text: this.hidden ? 'Click a system to see its gates. Notes about what is happening where are for higher roles.' : 'Click a system to see its gates and pin a note (hostiles, a camp, our fleet). Everyone who has the map notes sees them at once.'}),
-        this.hidden ? null : el('p', {class: 'small muted', style: 'margin:0 0 8px', text: 'Right-click a system (or hold it on a phone) to ping it at once.', 'data-ic': '📡'}),
+        ...(this.hidden ? [] : [el('p', {class: 'small muted', style: 'margin:0 0 8px', text: 'Right-click a system (or hold it on a phone) to ping it at once.', 'data-ic': '📡'})]),
         el('p', {class: 'small muted', style: 'margin:0', text: 'Drag to move, scroll or pinch to zoom. Keys: + − zoom, 0 fit, F full screen, Esc close.'}));
       return;
     }
@@ -408,9 +408,20 @@ class PochvenMap {
     // Leave the toolbar's height free at the top, so it never covers a system (audit 2).
     const tools = $('#mapStage .maptools');
     const pad = 90, top = Math.max(50, tools ? tools.offsetTop + tools.offsetHeight + 6 : 0);
+    // Open floating windows at the sides stay off the systems: the map fits between them,
+    // unless that would leave it less than half the width.
+    let left = 0, right = 0;
+    const stage = $('#mapStage').getBoundingClientRect();
+    for (const o of $$('#mapWrap.float .mw')) {
+      if (!o.offsetParent || o.classList.contains('min')) continue;
+      const b = o.getBoundingClientRect(), l = b.left - stage.left, rr = b.right - stage.left;
+      if (l + rr < r.width) left = Math.max(left, rr); else right = Math.max(right, r.width - l);
+    }
+    if (r.width - left - right < r.width / 2) left = right = 0;
+    const w = r.width - left - right;
     const x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
-    const k = Math.min(r.width / (x1 - x0), (r.height - top) / (y1 - y0));
-    this.setView(k, (r.width - (x1 - x0) * k) / 2 - x0 * k, top + (r.height - top - (y1 - y0) * k) / 2 - y0 * k, animate);
+    const k = Math.min(w / (x1 - x0), (r.height - top) / (y1 - y0));
+    this.setView(k, left + (w - (x1 - x0) * k) / 2 - x0 * k, top + (r.height - top - (y1 - y0) * k) / 2 - y0 * k, animate);
     this.moved = false;
   }
   zoomAt(factor, px, py) {

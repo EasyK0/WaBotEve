@@ -82,6 +82,10 @@ function initGifs() {
     }, 400);
   });
   $('#gifSearch').addEventListener('keydown', ev => { if (ev.key === 'Escape') closeGifs(); });
+  // A click outside the picker (not on its GIF button) closes it.
+  document.addEventListener('pointerdown', ev => {
+    if (!$('#chatGifs').classList.contains('hidden') && !ev.target.closest('#chatGifs, #chatGifOpen')) closeGifs();
+  });
   $$('#gifTabs button').forEach(b => b.onclick = () => {
     gifs.tab = b.dataset.gifs;
     $$('#gifTabs button').forEach(x => x.classList.toggle('active', x === b));

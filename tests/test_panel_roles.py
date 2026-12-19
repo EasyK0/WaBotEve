@@ -48,7 +48,7 @@ async def test_roles_limit_tabs_and_admins_preview_them(tmp_path):
             "trusted": {"tabs": list(DEFAULT_TABS)},
             "user": {"tabs": ["map", "kills", "list762"]},
             "user+": {"tabs": ["map", "kills", "list762", "mapnotes"]},
-            "editor": {"tabs": [*ROLE_TABS, "roster", "mapnotes", "users"]},
+            "editor": {"tabs": [*ROLE_TABS, "roster", "nolink", "mapnotes", "users"]},
             "trusted+": {"tabs": [*ROLE_TABS, "nolink", "mapnotes"]},
         }
         for bad in ({"Bad Name!": {"tabs": []}}, {"scout": {"tabs": ["bot"]}}, {"x": "live"}):
@@ -62,7 +62,7 @@ async def test_roles_limit_tabs_and_admins_preview_them(tmp_path):
             "scout": {"tabs": ["live", "kills"]},
             "user": {"tabs": ["map", "kills", "list762"]},
             "user+": {"tabs": ["map", "kills", "list762", "mapnotes"]},
-            "editor": {"tabs": [*ROLE_TABS, "roster", "mapnotes", "users"]},
+            "editor": {"tabs": [*ROLE_TABS, "roster", "nolink", "mapnotes", "users"]},
             "trusted+": {"tabs": [*ROLE_TABS, "nolink", "mapnotes"]},
         }
         bad = await client.put("/api/users/pilot/role", json={"role": "nope"}, headers=HEADERS)

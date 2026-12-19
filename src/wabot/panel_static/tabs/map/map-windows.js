@@ -8,7 +8,8 @@ export { applyWidgets, initMapWindows, mwFloat, mwState, sizeMapToPage };
 // to the edges and to each other), resized from the corner, folded or hidden; or they sit docked in
 // the side panel as before. Each viewer's layout is kept in this browser.
 const MW_NAMES = {sys: 'System', chat: 'Map chat', notes: "What's happening"};
-const MW_DEFAULT = {sys: {x: 10, w: 360, h: 330}, notes: {x: 10, below: 'sys', w: 360, h: 260}, chat: {r: 10, w: 390, h: 560}};
+// The System window is tall enough for the note form (kind, text, how long, Pin note) at once.
+const MW_DEFAULT = {sys: {x: 10, w: 360, h: 480}, notes: {x: 10, below: 'sys', w: 360, h: 260}, chat: {r: 10, w: 390, h: 560}};
 const mwOf = w => $(`#mapWrap .mw[data-w="${w}"]`);
 // Floating windows cover the map on a narrow screen: there they are the person's own choice.
 const mwFloat = () => window.innerWidth > 860 && (UI.float === true || (UI.float !== false && window.innerWidth > 1300));
@@ -80,8 +81,10 @@ function renderWidgetsMenu() {
 function sizeMapToPage() {
   const zoom = parseFloat(document.documentElement.style.zoom) || 1, head = $('header');
   const headH = head ? head.offsetHeight : 0, dockH = $('#dock') ? $('#dock').offsetHeight : 0;
+  // The preview bar of an admin's "View as" sits above the map: the map gets the rest.
+  const bar = $('#previewBar'), barH = bar && bar.offsetParent ? bar.offsetHeight + (parseFloat(getComputedStyle(bar).marginBottom) || 0) : 0;
   document.documentElement.style.setProperty('--head-h', headH * zoom + 'px');
-  document.documentElement.style.setProperty('--map-h', Math.max(360, Math.floor(innerHeight / zoom - headH - dockH)) + 'px');
+  document.documentElement.style.setProperty('--map-h', Math.max(360, Math.floor(innerHeight / zoom - headH - dockH - barH)) + 'px');
 }
 
 function initMapWindows() {
