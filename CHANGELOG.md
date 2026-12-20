@@ -6,7 +6,7 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [2.9.3] - 2026-12-20
 
-- **No @everyone:** the respawn reminder ("New site expected") and the pings from the panel, a fight ping included, never ping @everyone any more. Role pings for a found site stay. The bot no longer needs Mention Everyone for /timer.
+- **No @everyone in the reminder:** the respawn reminder ("New site expected") never pings @everyone any more; the bot no longer needs Mention Everyone for /timer. The fight ping from the map still pings @everyone, and role pings for a found site stay.
 - **One shared site:** a system with an open or claimed report cannot be reported again after the 5-minute cooldown; "X done" closes the reports in all three systems; a claim nobody finished ends after 1 hour (its pilot can still press Done); the busy message points at Gone or Done.
 - **Reminder buttons:** they respect a board that is switched off, and a failed report answers instead of leaving "thinking…".
 - **Map ping cards:** a note or name can no longer hide where a link goes; answer reactions follow the same mute and rate rules as buttons and queue at most one card edit; a second click within 15 s no longer takes the answer back; a click answers "Sent" at once; older cards keep updating.
