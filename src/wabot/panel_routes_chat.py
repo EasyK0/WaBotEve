@@ -48,6 +48,9 @@ CHAT_ONLINE_SECONDS = 75
 CHAT_PER_MINUTE = 20  # messages and photos together
 # Audit 2: the other chat actions have their own limits per person.
 ANSWERS_PER_MINUTE = 10
+# A Discord button shows nothing for a few seconds: the same click again this soon is not
+# a take-back.
+ANSWER_AGAIN_SECONDS = 15
 ANSWER_PUSH_SECONDS = 60  # one push a minute per ping and answerer
 ANSWER_PUSH_MAX_AGE = 6 * 3600  # no pushes for answers to old pings
 LOUD_PINGS_PER_WINDOW = 5  # red pings, any system or kind, per LOUD_WINDOW_SECONDS
@@ -502,14 +505,20 @@ class ChatRoutes:
         self._set_answer(message, name, answer)
         return web.json_response(self._chat_view(request))
 
-    def _set_answer(self, message: dict, name: str, answer) -> None:
-        """One answer per person; the same again (or none) takes it back."""
+    def _set_answer(self, message: dict, name: str, answer, *, click: bool = False) -> None:
+        """One answer per person; the same again (or none) takes it back. A Discord `click`
+        on the same answer within ANSWER_AGAIN_SECONDS of giving it changes nothing."""
         answers = message.setdefault("answers", {})
         before = answers.get(name)
+        given = ("answered", f"{message['id']}:{name}")  # when the answer was given
+        if click and answer and before == answer:
+            if self.clock() - (self.budgets.get(given) or [-1e9])[-1] < ANSWER_AGAIN_SECONDS:
+                return
         if not answer or before == answer:
             answers.pop(name, None)
         else:
             answers[name] = answer
+            self.budgets[given] = [self.clock()]
             if message.get("user") != name:
                 self._push_answer(message, name, answer)
         if not answers:
@@ -772,8 +781,14 @@ class ChatRoutes:
                 kill=message.get("kill"),
                 map_url=f"{self.public_base}/#map" if self.public_base else None,
             )
+        out = self.link_folder / panel_chat.OUT_DIR
         try:
-            panel_chat.write_event(self.link_folder / panel_chat.OUT_DIR, event, self.clock)
+            # A card edit the bot has not sent yet is replaced: only the newest counts.
+            if op == "edit" and card and message.get("card_edit"):
+                panel_chat.drop_event(out / f"{message.pop('card_edit')}.json")
+            written = panel_chat.write_event(out, event, self.clock)
+            if op == "edit" and card:
+                message["card_edit"] = written
         except OSError as exc:
             LOG.warning("Live chat message not passed to Discord: %s", exc)
 
@@ -877,14 +892,24 @@ class ChatRoutes:
         answer = panel_map.answer_for_emoji(message.get("ping"), emoji) if room == "map" else None
         if answer is not None:  # a reaction under a ping is a quick answer (1.29.0)
             links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
-            user = self._discord_login(discord_id, links) or f"discord:{discord_id}"
+            login = self._discord_login(discord_id, links)
+            if login is not None and self.chat_muted(login):
+                return
+            user = login or f"discord:{discord_id}"
             answers = message.setdefault("answers", {})
-            if event.get("on"):
-                answers[user] = answer
+            before = answers.get(user)
+            after = answer if event.get("on") else (None if before == answer else before)
+            # The button's rules; nothing changed, nothing is sent (no card edit flood).
+            if after == before or not self._spend("answer", user, ANSWERS_PER_MINUTE, 60):
+                if not answers:
+                    del message["answers"]
+                return
+            if after:
+                answers[user] = after
                 name = clean_chat_text(event.get("name"))[:40]
                 if name and user.startswith("discord:"):
                     message.setdefault("reaction_names", {})[user] = name
-            elif answers.get(user) == answer:
+            else:
                 del answers[user]
             if not answers:
                 del message["answers"]
@@ -932,7 +957,7 @@ class ChatRoutes:
             name = clean_chat_text(event.get("name"))[:40]
             if name:
                 message.setdefault("reaction_names", {})[user] = name
-        self._set_answer(message, user, answer)
+        self._set_answer(message, user, answer, click=True)
 
     async def chat_delete(self, request: web.Request) -> web.Response:
         room = self._room(request)

@@ -4,6 +4,15 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.9.3] - 2026-12-20
+
+- **No @everyone:** the respawn reminder ("New site expected") and the pings from the panel, a fight ping included, never ping @everyone any more. Role pings for a found site stay. The bot no longer needs Mention Everyone for /timer.
+- **One shared site:** a system with an open or claimed report cannot be reported again after the 5-minute cooldown; "X done" closes the reports in all three systems; a claim nobody finished ends after 1 hour (its pilot can still press Done); the busy message points at Gone or Done.
+- **Reminder buttons:** they respect a board that is switched off, and a failed report answers instead of leaving "thinking…".
+- **Map ping cards:** a note or name can no longer hide where a link goes; answer reactions follow the same mute and rate rules as buttons and queue at most one card edit; a second click within 15 s no longer takes the answer back; a click answers "Sent" at once; older cards keep updating.
+- **Live:** holding ▲ or ▼ stops when Live redraws the buttons, so the payout time no longer runs on by itself.
+- **Translation settings:** saving the shortcut list never brings back a DeepL key another admin replaced meanwhile.
+
 ## [2.9.2] - 2026-12-20
 
 - **Respawn reminder card:** an older copy of the default reminder text (saved without the mention slot) also counts as unchanged, so the reminder card with the Kino, Niarja and Archee buttons replaces the old plain text.

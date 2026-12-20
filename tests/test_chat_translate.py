@@ -135,6 +135,31 @@ async def test_saving_the_key_keeps_settings_changed_while_deepl_answers(tmp_pat
         await client.close()
 
 
+async def test_a_list_save_never_brings_back_a_key_replaced_meanwhile(tmp_path, monkeypatch):
+    client, panel, _ = await chat_client(tmp_path)
+    panel.options_path = tmp_path / "options.json"
+    panel.store.save_document("options", panel.options() | {"deepl_key": KEY})
+
+    async def slow_glossary(*_args):
+        meanwhile = panel.options()
+        meanwhile |= {"deepl_key": "new-key:fx", "deepl_glossary_id": "g-new"}
+        panel.store.save_document("options", meanwhile)  # another admin saves a new key
+        return "g-old"
+
+    monkeypatch.setattr(panel_translate, "make_glossary", slow_glossary)
+    monkeypatch.setattr(panel_translate, "usage", AsyncMock(side_effect=TimeoutError))
+    try:
+        await login(client, "boss")
+        await client.put(
+            "/api/admin-translate", json={"glossary": "a | b | c | d"}, headers=HEADERS
+        )
+        options = panel.options()
+        assert options["deepl_key"] == "new-key:fx" and options["deepl_glossary_id"] == "g-new"
+        assert options["deepl_glossary"] == "a | b | c | d"
+    finally:
+        await client.close()
+
+
 async def test_the_settings_test_box_translates_without_posting(tmp_path, monkeypatch):
     asked = AsyncMock(return_value="good fight")
     monkeypatch.setattr(panel_translate, "translate", asked)

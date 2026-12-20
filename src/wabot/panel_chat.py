@@ -48,6 +48,8 @@ EVENT_SECONDS = 2 * 60
 ORPHAN_SECONDS = 60  # a photo with no message this long is removed
 EVENTS_PER_ROUND = 20
 MAP_KEEP = 600
+# Ping cards stay editable for as long as the panel keeps their message (its 500).
+CARD_KEEP = 500
 TEXT_MAX = 500  # the panel's own limit for a chat message
 IMAGE_MAX_BYTES = 2 * 1024 * 1024
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp")
@@ -229,7 +231,7 @@ def ping_embed(card: dict) -> discord.Embed:
     title = f"{emoji} {label.upper()}" + (f" · {ping['system']}" if ping.get("system") else "")
     embed = discord.Embed(
         title=title,
-        description=card.get("note") or None,
+        description=plain_links(card.get("note") or "") or None,
         colour=panel_map.PING_COLOURS.get(kind, 0x5865F2),
     )
     if ping.get("gate"):
@@ -242,7 +244,7 @@ def ping_embed(card: dict) -> discord.Embed:
         if key not in panel_map.ANSWER_LABELS:
             continue
         names = ", ".join(
-            discord.utils.escape_markdown(str(n)) for n in answer.get("names") or []
+            discord.utils.escape_markdown(plain_links(str(n))) for n in answer.get("names") or []
         )
         embed.add_field(
             name=f"{panel_map.ANSWER_EMOJI[key]} {panel_map.ANSWER_LABELS[key]} "
@@ -292,7 +294,11 @@ class PingButton(
                 ephemeral=True,
             )
             return
-        await interaction.response.defer()  # the card itself changes when the panel has it
+        # The card itself changes when the panel has the answer, a few seconds later.
+        label = panel_map.ANSWER_LABELS.get(self.answer, self.answer)
+        await interaction.response.send_message(
+            f"Sent: {label}. The card updates in a few seconds.", ephemeral=True
+        )
 
 
 def ping_view(room: str, panel_id: int, ping: dict, map_url) -> discord.ui.View:
@@ -645,6 +651,8 @@ class DiscordChat:
                     await message.remove_reaction(emoji, self.client.user)
             return
         sent = self.map.setdefault(self.key(room, event["id"]), {})
+        if event["op"] == "send" and room == "map" and isinstance(event.get("card"), dict):
+            sent["card"] = True  # kept longer than other messages (_save_map)
         origin = event.get("origin") or {}
         if event.get("op") == "send" and origin:
             sent["origin"] = str(origin.get("channel"))
@@ -789,5 +797,8 @@ class DiscordChat:
 
     def _save_map(self) -> None:
         if len(self.map) > MAP_KEEP:  # the newest stay (they were added last)
-            self.map = dict(list(self.map.items())[-MAP_KEEP:])
+            items = list(self.map.items())
+            keep = {k for k, _ in items[-MAP_KEEP:]}
+            keep.update([k for k, v in items if v.get("card")][-CARD_KEEP:])
+            self.map = {k: v for k, v in items if k in keep}
         write_json(self.folder / MAP_FILE, self.map)

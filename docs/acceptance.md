@@ -15,11 +15,11 @@ Run `python -m pytest -q` with `requirements-dev.txt` and the package installed.
 
 ## On a Discord server (after configuration)
 
-Use a separate test server: these tests post real `@everyone` messages. Create a plain text channel, give the bot *View Channel*, *Send Messages* and *Mention Everyone*, and sync the commands.
+Use a separate test server: these tests post real reminder messages (they never ping `@everyone`, since 2.9.3). Create a plain text channel, give the bot *View Channel* and *Send Messages*, and sync the commands.
 
 1. At 20:25 EVE time, run `/timer time:20:20 system:Kino`. The confirmation should show payout 20:20, respawn 20:43, a Timer ID and +1, with no ping.
 2. Run `/stats` and `/rank`. Note the totals and confirm that only this author and Kino went up by one.
-3. Restart the bot before 20:43. At 20:43 (normally within 10 seconds), expect exactly one `@everyone` asking to check Kino, Niarja and Archee. The ping itself doesn't change the totals.
+3. Restart the bot before 20:43. At 20:43 (normally within 10 seconds), expect exactly one reminder (no `@everyone`) asking to check Kino, Niarja and Archee. The ping itself doesn't change the totals.
 4. After another completion in Archee with payout 20:50, run `/timer time:20:50 system:Archee`. Expect a new Timer ID, +1 for Archee and this author, and another reminder at 21:13.
 5. Submit an invalid time and an overdue payout: each should get a private error and leave the totals unchanged. Without *Mention Everyone* before saving, the timer is refused.
 6. Remove *Mention Everyone* only after the next timer is accepted. At the due time, a notice without the ping should appear, with the Timer ID and a warning in the log. Statistics stay.

@@ -20,8 +20,8 @@ On **Timers → Site board** enter the board channel ID and the three role IDs, 
 
 ### How it works
 
-- **Report:** a click on Kino, Niarja or Archee pings that system's role and shows who found the site. Another click on the same system within 5 minutes does not ping again; the clicker is told privately who already reported it.
-- **Claim:** *I'm running it* under the ping. Only the first click gets the site; others are told privately that it's taken. The pilot running it can press *Release* to put it back.
+- **Report:** a click on Kino, Niarja or Archee pings that system's role and shows who found the site. Another click on the same system within 5 minutes does not ping again; the clicker is told privately who already reported it. Kino, Niarja and Archee share one site, so while a report is open or being run, a new report in any of the three (the same system included) is refused until Gone, Done or the claim ends.
+- **Claim:** *I'm running it* under the ping. Only the first click gets the site; others are told privately that it's taken. The pilot running it can press *Release* to put it back. A claim ends by itself 1 hour after *I'm running it*: the ping goes and the systems can be reported again; the pilot can still press *Done* on it.
 - **Done:** the pilot running the site presses *Done* and types the payout time in EVE time (for example `20:20`), as in `/timer`.
   - The 23 minutes count from the payout time, not from the click, so a late click doesn't move the timer.
   - The system comes from the board; only the time is typed.
@@ -31,10 +31,10 @@ On **Timers → Site board** enter the board channel ID and the three role IDs, 
   - A second entry for the same system and payout time is rejected, whether it comes from Done or `/timer`.
   - The respawn reminder goes to the reminder channel (the board channel unless you set another one).
   - The statistics point goes to the pilot who pressed Done.
-- **X done (second row on the board):** for a site that was finished without being reported first. The pilot presses *Kino done*, *Niarja done* or *Archee done* and types the payout time. Nobody is pinged; everything else works like Done. An open ping for that system is closed.
+- **X done (second row on the board):** for a site that was finished without being reported first. The pilot presses *Kino done*, *Niarja done* or *Archee done* and types the payout time. Nobody is pinged; everything else works like Done. Every open or claimed ping in Kino, Niarja and Archee is closed, since the three share one site.
 - **Fix payout time:** every recorded site is confirmed in the reminder channel with this button. The pilot who recorded the site, or someone with *Manage Messages*, can correct a mistyped payout time within 3 hours, as long as the respawn reminder was not sent yet. The reminder moves with the corrected time.
 - **Gone:** if another group finished the site, anyone presses *Gone* under the ping. The ping is removed at once, nothing is recorded and no timer starts. A claimed site can be closed this way only by the pilot running it or by someone with *Manage Messages* on the board channel. The 5-minute no-repeat rule for pings also applies after Gone. If the site respawns in another system, press that system on the board.
-- **Clean channel:** the bot deletes every other message on the board channel, also messages sent while it was off. A reported site stays until someone clicks: Claim, Gone or Done (it never expires on its own); any ping disappears after Done. If someone deletes the board message by hand, the bot posts it again; a deleted ping closes its site.
+- **Clean channel:** the bot deletes every other message on the board channel, also messages sent while it was off. A reported site stays until someone clicks: Claim, Gone or Done (an unclaimed one never expires on its own; a claim ends after 1 hour); any ping disappears after Done. If someone deletes the board message by hand, the bot posts it again; a deleted ping closes its site.
 
 ### Site bugged
 

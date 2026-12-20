@@ -41,8 +41,9 @@ def test_custom_timer_uses_actual_values_and_does_not_expand_injected_fields():
     timer = Timer(42, "100", "10", "20", "30", "@everyone {timer_id}", "kino", 0, 1380, 1)
     messages = MessageSettings({"timer_reminder": "{mention}Go to {system}! {timer_id} — {author}"})
     result = reminder_payload(timer, delayed=False, mention_everyone=True, messages=messages)
-    assert result["content"].startswith("@everyone — Go to Kino! 42")
-    assert result["content"].count("@everyone") == 1
+    # The site reminder never pings @everyone (2026-12-20): {mention} stays empty.
+    assert result["content"].startswith("Go to Kino! 42")
+    assert "@everyone" not in result["content"] and result["allowed_mentions"]["parse"] == []
     assert "{timer\\_id}" in result["content"]
     assert result["allowed_mentions"]["users"] == []
     messages = MessageSettings({"timer_reminder": "Go to {system}!"})
@@ -151,3 +152,27 @@ def test_retired_pvp_templates_are_removed_when_loading_old_profiles():
     )
     assert config["messages"] == {"timer_reminder": "Check {system}!"}
     assert all(not key.startswith("pvp_") for key in TEMPLATES)
+
+
+LIVE_REMINDER = (
+    "{delayed}A new site is expected. Check Kino, Niarja and Archee! After completing it, "
+    "submit /timer with the payout time in EVE Time (UTC) and the completion system. "
+    "Timer ID: {timer_id}"
+)
+
+
+def test_the_reminder_card_never_pings_everyone():
+    settings = MessageSettings({"timer_reminder": LIVE_REMINDER})
+    assert settings.overrides == {} and not settings.timer_mentions_everyone()
+    timer = Timer(42, "100", "10", "20", "30", "Pilot", "kino", 0, 1380, 1)
+    card = reminder_payload(
+        timer, delayed=False, mention_everyone=True, messages=settings, board_channel="555"
+    )
+    assert card["embeds"] and card["content"] == ""
+    assert card["allowed_mentions"]["parse"] == []
+    text = reminder_payload(timer, delayed=False, mention_everyone=True, messages=settings)
+    assert "@everyone" not in text["content"] and text["allowed_mentions"]["parse"] == []
+    # Not with the {mention} slot either.
+    assert not MessageSettings().timer_mentions_everyone()
+    card = reminder_payload(timer, delayed=False, mention_everyone=True, board_channel="555")
+    assert card["content"] == "" and card["allowed_mentions"]["parse"] == []

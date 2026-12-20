@@ -30,6 +30,8 @@ def test_the_payout_time_follows_the_clock_until_the_pilot_changes_it():
     assert "'ArrowUp'" in field and "'ArrowDown'" in field
     assert "arrow('▲', '1 minute later', 1)" in field and "arrow('▼', '1 minute earlier', -1)" in field
     assert "if (!(active && active.mine)) payoutValue = '';" in script
+    # A hold stops even when Live redraws the buttons mid-hold (no pointerup then).
+    assert "if (!b.isConnected) return stop();" in field and "setPointerCapture" in field
 
 
 @needs_node

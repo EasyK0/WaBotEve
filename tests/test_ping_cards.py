@@ -102,8 +102,10 @@ async def test_a_click_on_discord_goes_to_the_panel(tmp_path):
     )
     click = interaction(chat)
     await button.callback(click)
-    click.response.defer.assert_awaited_once()
-    click.response.send_message.assert_not_awaited()
+    click.response.defer.assert_not_awaited()  # a short note at once, not nothing
+    note = click.response.send_message.await_args
+    assert note.args == ("Sent: On my way. The card updates in a few seconds.",)
+    assert note.kwargs == {"ephemeral": True}
     inbox = tmp_path / panel_chat.IN_DIR
     (event,) = [e for _, e in panel_chat.waiting_events(inbox, lambda: 1200.0)]
     assert event == {
@@ -154,7 +156,7 @@ async def test_discord_answers_count_like_web_answers(tmp_path):
         )
         message = (await sent.json())["messages"][-1]
         (event,) = out_events(folder)
-        assert event["text"] == "@everyone <@77>" and event["card"]["note"] == "hi <@77>"
+        assert event["text"] == "<@77>" and event["card"]["note"] == "hi <@77>"
         assert event["card"]["answers"] == []
         inbox = folder / panel_chat.IN_DIR
         base = {"op": "answer", "room": "map", "id": message["id"]}
@@ -170,12 +172,21 @@ async def test_discord_answers_count_like_web_answers(tmp_path):
             ("omw", ["mira"], False),
             ("cant", ["Rook"], False),
         ]
+        # The bot had sent neither edit yet: only the newest waits.
         edits = [e for e in out_events(folder) if e["op"] == "edit"]
-        assert len(edits) == 2 and edits[-1]["card"]["answers"][1]["names"] == ["Rook"]
+        assert len(edits) == 1 and edits[-1]["card"]["answers"][1]["names"] == ["Rook"]
         assert not [e for e in out_events(folder) if e["op"] == "react"]
 
-        # One answer per person; the same again takes it back.
+        # One answer per person. The same click again within 15 s is a double click and
+        # changes nothing; later it takes the answer back.
         panel_chat.write_event(inbox, base | {"answer": "tackle", "discord_id": "77"})
+        panel_chat.write_event(inbox, base | {"answer": "cant", "discord_id": "5"})
+        panel.take_discord()
+        assert panel.chat("map")["messages"][-1]["answers"] == {
+            "mira": "tackle",
+            "discord:5": "cant",
+        }
+        panel.clock = lambda: 1215.0
         panel_chat.write_event(inbox, base | {"answer": "cant", "discord_id": "5"})
         panel.take_discord()
         assert panel.chat("map")["messages"][-1]["answers"] == {"mira": "tackle"}
@@ -229,3 +240,80 @@ async def test_old_pings_keep_their_line_and_reactions(tmp_path):
         assert json.dumps(chat["messages"][-1]).count("discord_card") == 0
     finally:
         await client.close()
+
+
+def test_the_card_never_hides_where_a_link_goes():
+    card = {
+        "ping": {"kind": "fight", "system": "Kino"},
+        "note": "fit [here](https://evil.example/x)",
+        "answers": [{"key": "omw", "count": 1, "names": ["[Rook](https://evil.example)"]}],
+        "at": 0,
+    }
+    embed = panel_chat.ping_embed(card)
+    assert embed.description == "fit here https://evil.example/x"
+    assert "](" not in embed.fields[0].value and "https://evil.example" in embed.fields[0].value
+
+
+async def test_answer_reactions_follow_the_button_rules(tmp_path):
+    client, panel, folder = await chat_client(tmp_path, map_channel=str(MAP))
+    try:
+        await login(client, "kowal")
+        ping = {"kind": "fight", "system": "Kino"}
+        sent = await client.post("/api/map-chat", json={"text": "", "ping": ping}, headers=HEADERS)
+        message = (await sent.json())["messages"][-1]
+        inbox = folder / panel_chat.IN_DIR
+        base = {"op": "react", "room": "map", "id": message["id"], "emoji": "🚀"}
+
+        def edits():
+            return [e for e in out_events(folder) if e["op"] == "edit"]
+
+        # The same reaction twice, or taking back an answer not given: no card edit.
+        panel_chat.write_event(inbox, base | {"on": True, "discord_id": "5", "name": "Rook"})
+        panel.take_discord()
+        assert panel.chat("map")["messages"][-1]["answers"] == {"discord:5": "omw"}
+        first = edits()
+        assert len(first) == 1
+        panel_chat.write_event(inbox, base | {"on": True, "discord_id": "5"})
+        panel_chat.write_event(inbox, base | {"emoji": "❌", "on": False, "discord_id": "5"})
+        panel.take_discord()
+        assert edits() == first
+
+        # Someone muted on the panel does not answer by reaction either.
+        panel.chat_muted = lambda name: name == "mira"
+        panel_chat.write_event(inbox, base | {"on": True, "discord_id": "77"})
+        panel.take_discord()
+        assert "mira" not in panel.chat("map")["messages"][-1]["answers"]
+
+        # At most 10 answers a minute, as with the buttons.
+        for i in range(12):
+            panel_chat.write_event(inbox, base | {"on": i % 2 == 0, "discord_id": "6"})
+        panel.take_discord()
+        assert len(panel.budgets[("answer", "discord:6")]) == 10
+        assert "discord:6" not in panel.chat("map")["messages"][-1]["answers"]
+        assert len(edits()) == 1  # the bot gets only the newest card
+    finally:
+        await client.close()
+
+
+async def test_old_cards_stay_editable(tmp_path):
+    chat, hook, _ = make_chat(tmp_path)
+    chat.map = {f"map:{i}": {str(MAP): 5000 + i, "card": True} for i in range(10)}
+    chat.map.update({str(i): {str(MAP): i} for i in range(100, 105 + panel_chat.MAP_KEEP)})
+    chat._save_map()
+    assert "map:0" in chat.map and "100" not in chat.map
+    assert len(chat.map) == panel_chat.MAP_KEEP + 10
+    card = {"ping": {"kind": "fight", "system": "Kino"}, "note": "", "answers": [], "at": 0}
+    event = {"op": "edit", "room": "map", "id": 0, "user": "x", "name": "X", "card": card}
+    panel_chat.write_event(tmp_path / panel_chat.OUT_DIR, event | {"text": ""})
+    await chat.send_out()
+    assert hook.edit_message.await_args.args == (5000,)
+    # A new card is marked; more than CARD_KEEP cards: the oldest go.
+    hook.send = AsyncMock(return_value=SimpleNamespace(id=9000, mention_everyone=False))
+    panel_chat.write_event(tmp_path / panel_chat.OUT_DIR, event | {"op": "send", "id": 77})
+    await chat.send_out()
+    assert chat.map["map:77"] == {str(MAP): 9000, "card": True}
+    chat.map = {f"map:{i}": {"card": True} for i in range(panel_chat.CARD_KEEP + 5)}
+    chat.map.update({str(i): {} for i in range(panel_chat.MAP_KEEP)})
+    chat._save_map()
+    assert len(chat.map) == panel_chat.MAP_KEEP + panel_chat.CARD_KEEP
+    assert "map:4" not in chat.map and "map:5" in chat.map
