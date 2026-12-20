@@ -117,8 +117,15 @@ def validate_template(key, value):
 
 
 def is_default_text(key: str, value: str) -> bool:
-    """The text is the default one, spaces and line breaks aside."""
-    return " ".join(value.split()) == " ".join(TEMPLATES[key].default.split())
+    """The text is the default one, spaces, line breaks and the {mention}/{delayed} slots aside.
+
+    Older versions saved the default without those slots; such a copy is still no change.
+    """
+
+    def plain(text: str) -> str:
+        return " ".join(text.replace("{mention}", " ").replace("{delayed}", " ").split())
+
+    return plain(value) == plain(TEMPLATES[key].default)
 
 
 @dataclass(frozen=True)

@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.9.2] - 2026-12-20
+
+- **Respawn reminder card:** an older copy of the default reminder text (saved without the mention slot) also counts as unchanged, so the reminder card with the Kino, Niarja and Archee buttons replaces the old plain text.
+
 ## [2.9.1] - 2026-12-20
 
 - **Respawn reminder and Done card:** a text saved in the config word for word as the default (the old desktop app wrote all texts there) no longer counts as an edited text, so the reminder card with the Kino, Niarja and Archee buttons and the Done card show up. Texts that were really changed stay as they are.

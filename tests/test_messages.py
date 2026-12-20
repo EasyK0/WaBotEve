@@ -60,6 +60,9 @@ def test_a_saved_default_text_is_no_change():
     settings = MessageSettings({"timer_reminder": reminder, "timer_confirmation": confirmation})
     # Written into the config by the old desktop app: the reminder card and Done card still apply.
     assert settings.overrides == {}
+    # An older copy of the default without the {mention} slot, as found in the live config.
+    older = reminder.replace("{mention}", "")
+    assert MessageSettings({"timer_reminder": older}).overrides == {}
     edited = MessageSettings({"timer_reminder": "{mention}Site soon! Timer {timer_id}"})
     assert "timer_reminder" in edited.overrides
     timer = Timer(42, "100", "10", "20", "30", "Pilot", "kino", 0, 1380, 1)
