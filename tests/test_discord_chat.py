@@ -189,7 +189,7 @@ async def test_map_chat_pings_go_out_as_a_card_and_discord_comes_in(tmp_path):
         await client.close()
 
 
-async def test_neither_a_fight_ping_nor_typed_everyone_pings_everyone(tmp_path):
+async def test_a_fight_ping_asks_for_everyone_and_typed_everyone_does_not(tmp_path):
     client, _, folder = await chat_client(tmp_path, map_channel=str(MAP))
     try:
         await login(client, "kowal")
@@ -199,7 +199,7 @@ async def test_neither_a_fight_ping_nor_typed_everyone_pings_everyone(tmp_path):
         sent = await client.post("/api/map-chat", json={"text": "@everyone hi"}, headers=HEADERS)
         assert sent.status == 200, await sent.text()
         fight, typed = out_events(folder)
-        assert fight["text"] == "" and "everyone" not in fight  # no @everyone (2026-12-20)
+        assert fight["text"] == "@everyone" and fight["everyone"] is True
         assert fight["card"]["ping"] == ping
         assert "everyone" not in typed
     finally:

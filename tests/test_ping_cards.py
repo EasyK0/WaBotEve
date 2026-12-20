@@ -156,7 +156,7 @@ async def test_discord_answers_count_like_web_answers(tmp_path):
         )
         message = (await sent.json())["messages"][-1]
         (event,) = out_events(folder)
-        assert event["text"] == "<@77>" and event["card"]["note"] == "hi <@77>"
+        assert event["text"] == "@everyone <@77>" and event["card"]["note"] == "hi <@77>"
         assert event["card"]["answers"] == []
         inbox = folder / panel_chat.IN_DIR
         base = {"op": "answer", "room": "map", "id": message["id"]}
