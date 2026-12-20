@@ -4,7 +4,7 @@ import discord
 from discord import app_commands
 
 from wabot.config import Settings
-from wabot.formatting import NO_MENTIONS, rank_message, safe_name, stats_message, timer_message
+from wabot.formatting import NO_MENTIONS, rank_message, safe_name, stats_message, timer_reply
 from wabot.models import SYSTEMS
 from wabot.repository import DuplicatePayoutError, Repository, TimerLimitError
 from wabot.timekeeping import eve_time, resolve_payout
@@ -78,12 +78,19 @@ class CommandHandlers:
             return False
         return True
 
-    async def public_result(self, interaction: discord.Interaction, message: str) -> None:
+    async def public_result(
+        self, interaction: discord.Interaction, message: str | None, embed=None
+    ) -> None:
         # A deferred ephemeral interaction's first followup inherits its privacy.
         # Complete it first, then post a separate public followup. Errors stay private.
+        extra = {"embed": embed} if embed is not None else {}
         try:
-            await interaction.edit_original_response(content=message, allowed_mentions=NO_MENTIONS)
-            await interaction.followup.send(message, ephemeral=False, allowed_mentions=NO_MENTIONS)
+            await interaction.edit_original_response(
+                content=message, allowed_mentions=NO_MENTIONS, **extra
+            )
+            await interaction.followup.send(
+                message, ephemeral=False, allowed_mentions=NO_MENTIONS, **extra
+            )
             await interaction.delete_original_response()
         except discord.HTTPException:
             log.warning(
@@ -151,9 +158,8 @@ class CommandHandlers:
             await self.private(interaction, SAVE_ERROR)
             return
         log.info("Timer ID: %s accepted (inserted=%s) guild=%s", timer.id, inserted, timer.guild_id)
-        await self.public_result(
-            interaction, timer_message(timer, inserted=inserted, messages=self.settings.messages)
-        )
+        content, embed = timer_reply(timer, inserted=inserted, messages=self.settings.messages)
+        await self.public_result(interaction, content, embed)
 
     @app_commands.guild_only()
     @app_commands.default_permissions(administrator=True)

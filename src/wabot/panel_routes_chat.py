@@ -499,9 +499,14 @@ class ChatRoutes:
             return error("Unknown answer.", 400)
         if not self._spend("answer", name, ANSWERS_PER_MINUTE, 60):
             return error("Slow down a little: at most 10 answers a minute.", 429)
+        self._set_answer(message, name, answer)
+        return web.json_response(self._chat_view(request))
+
+    def _set_answer(self, message: dict, name: str, answer) -> None:
+        """One answer per person; the same again (or none) takes it back."""
         answers = message.setdefault("answers", {})
         before = answers.get(name)
-        if not answer or answers.get(name) == answer:
+        if not answer or before == answer:
             answers.pop(name, None)
         else:
             answers[name] = answer
@@ -510,13 +515,16 @@ class ChatRoutes:
         if not answers:
             del message["answers"]
         self._save_chat("map")
-        self._answers_to_discord(message, {before, answers.get(name) if answers else None})
-        return web.json_response(self._chat_view(request))
+        self._answers_to_discord(message, {before, answers.get(name)})
 
     def _answers_to_discord(self, message: dict, keys: set) -> None:
-        """The bot's reaction on Discord stands for everyone on the web who gave this
-        answer (1.29.0), like the chat reactions."""
+        """A ping card on Discord (2026-12-20) is sent again with the answers on it. On
+        older pings and kill cards the bot's reaction stands for everyone on the web who
+        gave this answer (1.29.0), like the chat reactions."""
         if not self._discord_chat_on("map"):
+            return
+        if message.get("discord_card"):
+            self._to_discord("edit", message, "map")
             return
         given = message.get("answers") or {}
         for key in keys - {None}:
@@ -558,7 +566,7 @@ class ChatRoutes:
             {
                 "id": message["id"],
                 "room": "map",
-                "name": self.board_name(name),
+                "name": (message.get("reaction_names") or {}).get(name) or self.board_name(name),
                 "text": "",
                 "ping": message["ping"],
                 "answer": answer,
@@ -600,6 +608,8 @@ class ChatRoutes:
             if isinstance(card, web.Response):
                 return card
             ping, extra = {"kind": "zkill", "system": card["system"]}, {"kill": card}
+        elif ping:
+            extra = {"discord_card": True}  # goes to Discord as a card with answer buttons
         if not text and not ping:
             return error("Write something first.", 400)
         if len(text) > CHAT_MAX_TEXT:
@@ -714,9 +724,12 @@ class ChatRoutes:
         if not self._discord_chat_on(room):
             return
         event = {"op": op, "room": room, "id": message["id"]}
+        card = bool(message.get("discord_card") and message.get("ping"))
         if op != "delete":
             text = message["text"]
-            if message.get("ping") and not message.get("kill"):  # a card goes as an embed
+            if card and message["ping"].get("kind") in panel_map.EVERYONE_PINGS:
+                event["everyone"] = True
+            elif message.get("ping") and not message.get("kill") and not card:  # old pings
                 text = f"{panel_map.ping_text(message['ping'])} {text}".strip()
                 if message["ping"].get("kind") in panel_map.EVERYONE_PINGS:
                     text = f"@everyone {text}"
@@ -727,6 +740,17 @@ class ChatRoutes:
                 link = links.get(user)
                 if isinstance(link, dict) and str(link.get("discord_id", "")).isdigit():
                     text = self._mention_pattern(user).sub(f"<@{link['discord_id']}>", text)
+            if card:  # the note goes on the card; only the pings stay in the message
+                event["card"] = {
+                    "ping": message["ping"],
+                    "note": text,
+                    "answers": self._answers_view(message, ""),
+                    "at": message.get("at"),
+                }
+                users = dict.fromkeys(panel_chat.USER_MENTION.findall(text))
+                text = " ".join(
+                    (["@everyone"] if event.get("everyone") else []) + [f"<@{u}>" for u in users]
+                )
             quoted = next(
                 (m for m in self.chat(room)["messages"] if m["id"] == message.get("reply_to")),
                 None,
@@ -788,6 +812,9 @@ class ChatRoutes:
         op = event.get("op")
         if op == "react":
             self._discord_reaction(event, chat, room)
+            return
+        if op == "answer" and room == "map":
+            self._discord_answer(event, chat, links)
             return
         if op in ("edit", "delete"):
             message = next(
@@ -862,6 +889,7 @@ class ChatRoutes:
             if not answers:
                 del message["answers"]
             self._save_chat(room)
+            self._answers_to_discord(message, set())  # a ping card shows the new answers
             return
         emoji = next((e for e in CHAT_REACTIONS if e.replace("\ufe0f", "") == emoji), emoji)
         reactions = message.setdefault("reactions", {})
@@ -881,6 +909,30 @@ class ChatRoutes:
         if not users:
             del reactions[emoji]
         self._save_chat(room)
+
+    def _discord_answer(self, event: dict, chat: dict, links: dict) -> None:
+        """A button under a ping card on Discord (2026-12-20), with the web's rules. Someone
+        without a linked account still counts, as "discord:<id>" under their Discord name."""
+        message = next((m for m in chat["messages"] if m["id"] == event.get("id")), None)
+        discord_id = str(event.get("discord_id") or "")
+        if message is None or not message.get("ping") or not discord_id.isdigit():
+            return
+        answer = event.get("answer")
+        if answer not in panel_map.answers_for(message["ping"]):
+            return
+        login = self._discord_login(discord_id, links)
+        if login is not None and self.chat_muted(login):
+            return
+        user = login or f"discord:{discord_id}"
+        if not self._spend("answer", user, ANSWERS_PER_MINUTE, 60):
+            return
+        if login is not None:  # linked since an earlier click: counted once
+            (message.get("answers") or {}).pop(f"discord:{discord_id}", None)
+        else:
+            name = clean_chat_text(event.get("name"))[:40]
+            if name:
+                message.setdefault("reaction_names", {})[user] = name
+        self._set_answer(message, user, answer)
 
     async def chat_delete(self, request: web.Request) -> web.Response:
         room = self._room(request)

@@ -18,7 +18,8 @@ from wabot.site_board import (
     BoardButton,
     SiteBoard,
     TimeModal,
-    site_text,
+    board_embed,
+    site_message,
 )
 from wabot.timekeeping import EXPIRED_TIME, INVALID_TIME, resolve_payout_allow_late
 
@@ -314,8 +315,14 @@ async def board(repository):
 async def test_find_pings_only_the_system_role_once(board, repository):
     first = interaction(user=1, name="Finder")
     await board.button(first, "find", "kino")
-    args, kwargs = first.response.send_message.call_args
-    assert args[0].startswith("<@&441> **Site in Kino** — found by Finder")
+    kwargs = first.response.send_message.call_args.kwargs
+    assert kwargs["content"] == "<@&441>"
+    embed = kwargs["embed"]
+    assert (embed.title, embed.colour.value) == ("📍 Site in Kino · free", 0x23A55A)
+    assert [(f.name, f.value) for f in embed.fields] == [
+        ("Found by", "Finder"),
+        ("Reported", f"<t:{board.test_clock[0]}:R>"),
+    ]
     mentions = kwargs["allowed_mentions"]
     assert not mentions.everyone and [role.id for role in mentions.roles] == [441]
     site = (await repository.active_board_sites(GUILD))[0]
@@ -328,9 +335,36 @@ async def test_find_pings_only_the_system_role_once(board, repository):
 
 
 async def test_buttons_work_only_in_the_board_channel(board):
-    wrong = interaction(channel="999")
-    await board.button(wrong, "find", "kino")
-    assert "not active" in wrong.response.send_message.call_args.args[0]
+    for action, arg in (("direct", "kino"), ("claim", "1")):
+        wrong = interaction(channel="999")
+        await board.button(wrong, action, arg)
+        assert "not active" in wrong.response.send_message.call_args.args[0]
+
+
+async def test_system_button_under_the_reminder_pings_on_the_board(board, repository):
+    channel = web_channel()
+    board.client.get_channel.return_value = channel
+    click = interaction(user=1, name="Finder", channel=TIMERS)
+    click.response.defer = AsyncMock()
+    click.followup = Mock(send=AsyncMock())
+    await board.button(click, "find", "kino")
+    # The ping goes to the board channel, the presser gets a private answer.
+    kwargs = channel.send.call_args.kwargs
+    assert kwargs["content"] == "<@&441>" and kwargs["embed"].title == "📍 Site in Kino · free"
+    assert [role.id for role in kwargs["allowed_mentions"].roles] == [441]
+    click.response.send_message.assert_not_called()
+    assert click.response.defer.call_args.kwargs["ephemeral"] is True
+    answer = click.followup.send.call_args
+    assert f"<#{BOARD}>" in answer.args[0] and answer.kwargs["ephemeral"] is True
+    site = (await repository.active_board_sites(GUILD))[0]
+    assert (site.channel_id, site.message_id) == (BOARD, "777")
+    # A second press only answers, like on the board.
+    again = interaction(user=2, name="Other", channel=TIMERS)
+    again.response.defer = AsyncMock()
+    again.followup = Mock(send=AsyncMock())
+    await board.button(again, "find", "kino")
+    assert "already reported by Finder" in again.followup.send.call_args.args[0]
+    assert channel.send.await_count == 1
 
 
 async def test_failed_ping_drops_the_report(board, repository):
@@ -365,8 +399,15 @@ async def test_claim_release_and_done_flow(board, repository):
     site_id = str((await repository.active_board_sites(GUILD))[0].id)
     runner = interaction()
     await board.button(runner, "claim", site_id)
-    content = runner.response.edit_message.call_args.kwargs["content"]
-    assert "Running: **Runner**" in content
+    kwargs = runner.response.edit_message.call_args.kwargs
+    assert kwargs["content"] == "<@&441>"
+    embed = kwargs["embed"]
+    assert (embed.title, embed.colour.value) == ("🛠️ Site in Kino · running", 0xF2A93B)
+    assert [(f.name, f.value) for f in embed.fields] == [
+        ("Pilot", "Runner"),
+        ("Since", "20:25 EVE"),
+        ("Found by", "Finder"),
+    ]
     other = interaction(user=8, name="Late")
     await board.button(other, "claim", site_id)
     assert "already taken by Runner" in other.response.send_message.call_args.args[0]
@@ -391,6 +432,15 @@ async def test_claim_release_and_done_flow(board, repository):
     payload = board.sender.post_message.call_args.args[1]
     assert payload["allowed_mentions"]["parse"] == []
     assert board.sender.post_message.call_args.args[0] == TIMERS
+    (card,) = payload["embeds"]
+    assert "content" not in payload
+    assert card["title"] == "✅ Kino done · Runner" and card["color"] == 0x23A55A
+    assert [(f["name"], f["value"]) for f in card["fields"]] == [
+        ("Payout", "20:20 EVE"),
+        ("Respawn", f"20:43 EVE · <t:{timer.due_at}:R>"),
+    ]
+    assert card["footer"]["text"] == "Timer 1 · counts toward /stats and /rank"
+    assert payload["components"][0]["components"][0]["custom_id"] == "wabot:board:fix:1"
     assert await repository.active_board_sites(GUILD) == []
 
 
@@ -405,8 +455,24 @@ async def test_done_long_after_payout_counts_without_ping(board, repository):
     assert (await repository.get_timer(1)).status == "skipped_expired"
     # The unpinged confirmation still goes to the timer channel, with the fix button.
     payload = board.sender.post_message.call_args.args[1]
-    assert "Recorded without a reminder" in payload["content"]
+    assert "Recorded without a reminder" in payload["embeds"][0]["description"]
     assert payload["components"][0]["components"][0]["custom_id"] == "wabot:board:fix:1"
+
+
+async def test_an_edited_confirmation_stays_plain_text(repository):
+    sender = Mock(post_message=AsyncMock())
+    client = Mock()
+    edited = settings()
+    edited.messages = MessageSettings({"timer_confirmation": "Done {system} #{timer_id}"})
+    board = SiteBoard(client, edited, repository, sender=sender)
+    await board.finish_direct(interaction(identity=930), "kino", "20:20")
+    payload = sender.post_message.call_args.args[1]
+    assert payload["content"] == "Done Kino #1" and "embeds" not in payload
+    fix = interaction(channel=TIMERS, identity=931)
+    await board.apply_fix(fix, 1, "20:15")
+    kwargs = fix.response.edit_message.call_args.kwargs
+    assert kwargs["embed"] is None
+    assert kwargs["content"] == "Done Kino #1\nPayout time corrected by Runner."
 
 
 async def test_board_deletes_other_peoples_messages(board):
@@ -454,12 +520,42 @@ async def test_persistent_buttons_parse_their_custom_ids():
         )
 
 
-def test_site_text_escapes_names():
+def test_site_message_escapes_names():
     from wabot.models import BoardSite
 
     site = BoardSite(1, GUILD, BOARD, "archee", "1", "@everyone **x**", 1000)
-    text = site_text(site, "443")
-    assert "@everyone" not in text.replace("<@&443>", "")
+    message = site_message(site, "443")
+    assert message["content"] == "<@&443>"
+    finder = message["embed"].fields[0].value
+    assert "@everyone" not in finder and "**" not in finder
+
+
+def test_board_message_is_a_card():
+    embed = board_embed()
+    assert (embed.title, embed.colour.value) == ("📍 Site board", 0x5865F2)
+    assert "second row" in embed.description and embed.fields[0].name == "Under each ping"
+    assert embed.footer.text.startswith("Done counts toward /stats and /rank")
+    assert len(embed) <= 6000
+
+
+async def test_an_old_plain_text_board_gets_the_card_on_start(board, repository):
+    channel = board_channel()
+    board.client.get_channel.return_value = channel
+    old = Mock(content="**📍 Site board**\nFound a site?", embeds=[], edit=AsyncMock())
+    channel.fetch_message = AsyncMock(return_value=old)
+    channel.purge = AsyncMock(return_value=[])
+    await repository.save_board_message(GUILD, BOARD, "777")
+    board.publish = AsyncMock()
+    await board.ensure_board(GUILD)
+    kwargs = old.edit.call_args.kwargs
+    assert kwargs["content"] is None and kwargs["embed"].title == "📍 Site board"
+    assert [item.custom_id for item in kwargs["view"].children][0] == "wabot:board:find:kino"
+    board.publish.assert_not_called()
+    # Already in the new look: no edit.
+    current = Mock(content="", embeds=[board_embed()], edit=AsyncMock())
+    channel.fetch_message = AsyncMock(return_value=current)
+    await board.ensure_board(GUILD)
+    current.edit.assert_not_called()
 
 
 async def test_bot_registers_site_board_command_for_board_servers(tmp_path):
@@ -608,7 +704,7 @@ async def test_gone_removes_a_site_another_group_finished(board, repository):
     board.test_clock[0] += REPORT_COOLDOWN_SECONDS
     later = interaction(user=2, name="Other")
     await board.button(later, "find", "kino")
-    assert later.response.send_message.call_args.args[0].startswith("<@&441>")
+    assert later.response.send_message.call_args.kwargs["content"] == "<@&441>"
     # A claimed site can be closed only by the pilot running it.
     site_id = str((await repository.active_board_sites(GUILD))[0].id)
     await board.button(interaction(user=7), "claim", site_id)
@@ -653,7 +749,8 @@ async def test_direct_done_records_without_any_role_ping(board, repository):
     assert timer.status == "pending"
     assert await repository.active_board_sites(GUILD) == []
     payload = board.sender.post_message.call_args.args[1]
-    assert "<@&" not in payload["content"] and payload["allowed_mentions"]["roles"] == []
+    assert "content" not in payload and payload["allowed_mentions"]["roles"] == []
+    assert payload["embeds"][0]["title"] == "✅ Archee done · Runner"
     # The same site cannot be counted twice.
     twice = interaction(identity=911, user=8)
     await board.finish_direct(twice, "archee", "20:20")
@@ -680,8 +777,10 @@ async def test_payout_fix_only_for_reporter_or_moderator(board, repository):
     assert timer.payout_at == int(datetime(2026, 9, 18, 20, 15, tzinfo=UTC).timestamp())
     assert timer.due_at == timer.payout_at + 1380 == timer.next_attempt_at
     assert timer.status == "pending"
-    content = submit.response.edit_message.call_args.kwargs["content"]
-    assert "Payout time corrected by Runner" in content
+    kwargs = submit.response.edit_message.call_args.kwargs
+    assert kwargs["content"] is None
+    assert "Payout time corrected by Runner" in kwargs["embed"].description
+    assert kwargs["embed"].fields[0].value == "20:15 EVE"
     # A moderator can fix it too; a passed respawn time means no reminder.
     moderator = interaction(user=5, name="Admin", channel=TIMERS, identity=922, moderator=True)
     await board.apply_fix(moderator, 1, "19:00")
@@ -987,8 +1086,8 @@ async def test_web_actions_do_what_the_buttons_do(board, repository):
     runner = SimpleNamespace(id=7, display_name="Runner")
     ok, text = await board.web_action(GUILD, finder, {"action": "report", "system": "kino"})
     assert ok and "Reported Kino" in text
-    args, kwargs = channel.send.call_args
-    assert args[0].startswith("<@&441> **Site in Kino** — found by Finder")
+    kwargs = channel.send.call_args.kwargs
+    assert kwargs["content"] == "<@&441>" and kwargs["embed"].fields[0].value == "Finder"
     assert [role.id for role in kwargs["allowed_mentions"].roles] == [441]
     site = (await repository.active_board_sites(GUILD))[0]
     assert site.message_id == "777"
@@ -996,7 +1095,8 @@ async def test_web_actions_do_what_the_buttons_do(board, repository):
     assert not ok and "already reported" in text
 
     ok, _ = await board.web_action(GUILD, runner, {"action": "claim", "site_id": site.id})
-    assert ok and "Running: **Runner**" in channel.ping.edit.call_args.kwargs["content"]
+    edit = channel.ping.edit.call_args.kwargs
+    assert ok and edit["content"] == "<@&441>" and edit["embed"].fields[0].value == "Runner"
     ok, text = await board.web_action(GUILD, finder, {"action": "claim", "site_id": site.id})
     assert not ok and "already taken by Runner" in text
     ok, text = await board.web_action(
@@ -1048,10 +1148,10 @@ async def test_web_actions_work_for_a_pilot_without_discord(board, repository):
     other = WebMember(id="web:kowal", display_name="Kowal")
     ok, text = await board.web_action(GUILD, pilot, {"action": "report", "system": "kino"})
     assert ok and "The role was pinged" in text
-    assert channel.send.call_args.args[0].startswith("<@&441> **Site in Kino** — found by Mira Vex")
+    assert channel.send.call_args.kwargs["embed"].fields[0].value == "Mira Vex"
     site = (await repository.active_board_sites(GUILD))[0]
     ok, _ = await board.web_action(GUILD, pilot, {"action": "claim", "site_id": site.id})
-    assert ok and "Running: **Mira Vex**" in channel.ping.edit.call_args.kwargs["content"]
+    assert ok and channel.ping.edit.call_args.kwargs["embed"].fields[0].value == "Mira Vex"
     ok, text = await board.web_action(
         GUILD, other, {"action": "done", "site_id": site.id, "payout": "20:20", "id": "b"}
     )
@@ -1081,7 +1181,7 @@ async def test_release_takes_back_a_misclicked_report(board, repository):
     # No cooldown is left behind: the right system can be reported at once.
     again = interaction(user=1, name="Finder")
     await board.button(again, "find", "niarja")
-    assert again.response.send_message.call_args.args[0].startswith("<@&442>")
+    assert again.response.send_message.call_args.kwargs["content"] == "<@&442>"
 
 
 async def test_web_release_takes_back_a_report_only_early_and_unclaimed(board, repository):
@@ -1220,7 +1320,9 @@ async def test_discord_click_only_asks_and_yes_closes_and_tells_the_channel(boar
     channel.ping.delete.assert_awaited()
     target, payload = board.sender.post_message.call_args.args
     assert target == site.channel_id
-    assert "Kino site is bugged" in payload["content"] and "Scout" in payload["content"]
+    (card,) = payload["embeds"]
+    assert (card["title"], card["color"]) == ("⚠️ Kino site bugged", 0x80848E)
+    assert card["description"].startswith("Marked by Scout.") and "content" not in payload
     assert payload["allowed_mentions"] == {"parse": [], "users": [], "roles": []}
     assert seen == [("kino", "Scout")]
     # A second Yes (the old question still open) changes nothing.
@@ -1280,7 +1382,7 @@ async def test_web_action_bugged_follows_the_same_rules(board, repository):
     assert not ok and "Pilot is running" in text
     ok, text = await board.web_action(GUILD, pilot, bug)
     assert ok and "Marked the Niarja site as bugged" in text
-    assert "Pilot" in board.sender.post_message.call_args.args[1]["content"]
+    assert "Pilot" in board.sender.post_message.call_args.args[1]["embeds"][0]["description"]
     assert await repository.active_board_sites(GUILD) == []
     ok, text = await board.web_action(GUILD, pilot, bug)
     assert not ok and "no longer on the board" in text

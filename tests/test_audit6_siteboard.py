@@ -51,7 +51,7 @@ async def test_take_back_works_once_then_waits_so_a_role_cannot_be_spammed(board
     for _ in range(2):
         first = interaction(user=1, name="Finder")
         await board.button(first, "find", "kino")
-        if first.response.send_message.call_args.args[0].startswith("<@&441>"):
+        if first.response.send_message.call_args.kwargs.get("content") == "<@&441>":
             pings += 1
         site_id = str((await repository.active_board_sites(GUILD))[0].id)
         release = interaction(user=1, name="Finder")

@@ -11,9 +11,9 @@ import aiohttp
 import discord
 
 from . import __version__
-from .formatting import timer_values
+from .formatting import BLURPLE, eve_clock, timer_values
 from .messages import MessageSettings
-from .models import GRACE_SECONDS, Timer
+from .models import GRACE_SECONDS, SYSTEMS, Timer
 
 # The form Discord asks bots to send: DiscordBot ($url, $versionNumber).
 USER_AGENT = f"DiscordBot (https://github.com/EasyK0/WaBotEve, {__version__})"
@@ -47,11 +47,23 @@ class UnknownDeliveryError(Exception):
     """Discord may have accepted the message, so another POST is unsafe."""
 
 
-# Default reminder on servers where the site board replaces /timer.
-BOARD_REMINDER = (
-    "{delayed}{mention}A new site is expected. Check Kino, Niarja and Archee! "
-    "Found it? Press its system on the site board in <#{board}>. Timer ID: {timer_id}"
-)
+def board_reminder(timer: Timer, delayed: str) -> tuple[dict, list[dict]]:
+    """The default reminder card on servers with a site board, with the board's find buttons."""
+    embed = {
+        "title": "🔔 New site expected",
+        "description": f"{delayed}Check Kino, Niarja and Archee. Found it? Press its system below.",
+        "color": BLURPLE,
+        "footer": {
+            "text": f"Last site: {SYSTEMS[timer.system]} · payout {eve_clock(timer.payout_at)} "
+            f"· timer {timer.id}"
+        },
+    }
+    # Same custom IDs as the board's BoardButton("find", system): pressing one reports the site.
+    buttons = [
+        {"type": 2, "style": 1, "label": name, "custom_id": f"wabot:board:find:{system}"}
+        for system, name in SYSTEMS.items()
+    ]
+    return embed, [{"type": 1, "components": buttons}]
 
 
 def reminder_payload(
@@ -71,13 +83,18 @@ def reminder_payload(
         delayed=messages.render("timer_delayed_prefix") if delayed else "",
         mention="@everyone — " if mention_everyone else "",
     )
-    # An edited reminder text is always respected; only the default mentions /timer.
+    extra = {}
+    # An edited reminder text is always respected; only the default changes per server:
+    # a card with the system buttons where a site board runs, else the /timer text.
     if board_channel is not None and "timer_reminder" not in messages.overrides:
-        content = BOARD_REMINDER.format(board=board_channel, **values)
+        content = "@everyone" if mention_everyone else ""
+        embed, components = board_reminder(timer, values["delayed"])
+        extra = {"embeds": [embed], "components": components}
     else:
         content = messages.render("timer_reminder", **values)
     return {
         "content": content,
+        **extra,
         "allowed_mentions": {
             "parse": ["everyone"] if mention_everyone else [],
             "users": [],
@@ -105,7 +122,8 @@ class DiscordReminderSender:
         self._owns_session = session is None
         self._clock = clock
         self.messages = messages or MessageSettings()
-        # guild ID -> board channel, for servers where the board replaces /timer.
+        # guild ID -> board channel, for servers with a site board (the site board fills
+        # it): their reminder is a card with the board's system buttons.
         self.board_channels: dict[str, str] = {}
         # A global 429 pauses every send; any other 429 pauses only that channel's
         # route, so one busy channel does not hold back reminders elsewhere (audit 5, 5B-1).

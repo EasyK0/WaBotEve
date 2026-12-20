@@ -5,7 +5,7 @@ import pytest
 
 from wabot.config import ConfigurationError, Settings
 from wabot.desktop_support import validate_config
-from wabot.formatting import rank_message, stats_message, timer_message
+from wabot.formatting import rank_message, stats_message, timer_message, timer_reply
 from wabot.messages import TEMPLATES, MessageSettings
 from wabot.models import RankEntry, RankPage, Timer
 from wabot.transport import reminder_payload
@@ -64,6 +64,10 @@ def test_custom_confirmation_stats_and_rank():
     )
     timer = Timer(42, "100", "10", "20", "30", "Pilot", "kino", 0, 1380, 1)
     assert timer_message(timer, inserted=True, messages=messages) == "Saved #42: Kino"
+    # An edited confirmation stays plain text; only the default is a card.
+    assert timer_reply(timer, inserted=True, messages=messages) == ("Saved #42: Kino", None)
+    content, embed = timer_reply(timer, inserted=True)
+    assert content is None and embed.title == "✅ Kino done · Pilot"
     assert stats_message({"kino": 1, "niarja": 0, "archee": 0, "total": 1}, messages).startswith(
         "Total 1"
     )
