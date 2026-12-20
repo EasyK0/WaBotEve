@@ -15,6 +15,27 @@
     width: 90px;
   }
 
+  /* The payout time with its ▲ ▼ beside it (2.8.0). */
+  .payoutfield {
+    display: flex;
+    gap: 4px;
+    align-items: center;
+  }
+
+  .payoutfield .spin {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .payoutfield .spin .btn {
+    padding: 0 10px;
+    font-size: 10px;
+    line-height: 18px;
+    touch-action: manipulation;
+    user-select: none;
+  }
+
   .siteacts .hint {
     color: var(--muted);
     font-size: 13px;

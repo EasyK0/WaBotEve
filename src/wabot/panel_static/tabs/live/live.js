@@ -91,6 +91,47 @@ function renderSystems() {
 let actionKey = null, payoutValue = '';
 function setActionKey(value) { actionKey = value; }
 function eveNow() { const d = new Date(Date.now() - clockSkew * 1000); return pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()); }
+// HH:MM moved by some minutes, past midnight too (00:02 - 5 = 23:57); an unreadable value starts from now.
+function shiftTime(value, minutes) {
+  const read = text => { const m = /^(\d{1,2}):(\d{2})$/.exec(text.trim()); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  const start = read(value) ?? read(eveNow());
+  const t = (((start + minutes) % 1440) + 1440) % 1440;
+  return pad(Math.floor(t / 60)) + ':' + pad(t % 60);
+}
+// The payout time: until the pilot changes it, it follows the EVE clock (tick), so at Done it says
+// now. ▲ ▼ change it by a minute (held: again and again), the wheel and ↑ ↓ only on the selected
+// field, so scrolling the page never changes it (asked for on the site, 2026-12-20).
+function payoutField() {
+  const input = el('input', {type: 'text', inputmode: 'numeric', maxlength: '5', placeholder: 'HH:MM', id: 'payoutTime',
+    'aria-label': 'Payout time in EVE time'});
+  input.value = payoutValue || eveNow();
+  const step = n => { input.value = payoutValue = shiftTime(input.value, n); };
+  input.oninput = () => { payoutValue = input.value; };
+  input.onkeydown = e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); step(e.key === 'ArrowUp' ? 1 : -1); } };
+  // One mouse wheel notch is about 100 px (or a line in Firefox): one minute. A touchpad's many
+  // small moves add up the same way, so a light swipe does not race through the hour.
+  let wheel = 0;
+  input.addEventListener('wheel', e => {
+    if (document.activeElement !== input || !e.deltaY) return;
+    e.preventDefault();
+    const move = e.deltaMode ? Math.sign(e.deltaY) * 100 : e.deltaY;
+    if (Math.sign(move) !== Math.sign(wheel)) wheel = 0;
+    wheel += move;
+    while (Math.abs(wheel) >= 100) { step(wheel < 0 ? 1 : -1); wheel -= Math.sign(wheel) * 100; }
+  }, {passive: false});
+  const arrow = (text, label, n) => {
+    const b = el('button', {type: 'button', class: 'btn secondary', text, tabindex: '-1', title: label, 'aria-label': label});
+    let timer = null;
+    const stop = () => { clearTimeout(timer); timer = null; };
+    const repeat = delay => { timer = setTimeout(() => { step(n); repeat(80); }, delay); };
+    b.onpointerdown = e => { if (e.button !== 0) return; e.preventDefault(); stop(); step(n); repeat(400); };
+    b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
+    b.onclick = e => { if (e.detail === 0) step(n); };  // Enter or a screen reader, no pointer
+    return b;
+  };
+  return el('div', {class: 'payoutfield'}, input,
+    el('div', {class: 'spin'}, arrow('▲', '1 minute later', 1), arrow('▼', '1 minute earlier', -1)));
+}
 function renderSiteActions() {
   const root = $('#siteActions');
   const active = live.site.active;
@@ -98,6 +139,7 @@ function renderSiteActions() {
   const key = [live.board, live.linked, live.admin, live.can_bug, active && active.id, active && active.status, active && active.mine, undo].join('|');
   if (key === actionKey) return;
   actionKey = key; root.textContent = '';
+  if (!(active && active.mine)) payoutValue = '';  // a new run starts from the clock again
   if (!live.board) return;
   if (!live.linked) {
     const link = el('a', {href: '#', text: 'Link your Discord account'});
@@ -117,12 +159,10 @@ function renderSiteActions() {
     if (undo) { const b = button('Release', {action: 'release', site_id: active.id}, 'secondary'); b.title = 'Clicked the wrong system? Take your report back, as if never sent.'; box.append(b); }
     box.append(button('Gone', {action: 'gone', site_id: active.id}, 'secondary'));
   } else if (active.mine) {
-    const input = el('input', {type: 'text', inputmode: 'numeric', maxlength: '5', placeholder: 'HH:MM', 'aria-label': 'Payout time in EVE time'});
-    input.value = payoutValue || eveNow();
-    input.oninput = () => { payoutValue = input.value; };
+    const field = payoutField(), input = field.querySelector('input');
     const done = el('button', {class: 'btn', text: 'Done'});
     done.onclick = () => siteAction({action: 'done', site_id: active.id, payout: input.value.trim()});
-    box.append(el('div', {}, el('label', {text: 'Payout (EVE time)'}), input), done,
+    box.append(el('div', {}, el('label', {text: 'Payout (EVE time)', for: 'payoutTime'}), field), done,
       button('Release', {action: 'release', site_id: active.id}, 'secondary'));
   } else if (live.admin) {
     // Admin: give someone else's run back to the board, or clear the site.
@@ -192,6 +232,8 @@ async function siteAction(body) {
 
 function tick() {
   if (tab !== 'live' || !live) return;
+  const payout = $('#payoutTime');
+  if (payout && !payoutValue && document.activeElement !== payout && payout.value !== eveNow()) payout.value = eveNow();
   const view = siteView(live.site), big = $('[data-big="site"]');
   if (big && big.textContent !== tr(view.big)) renderSystems();
 }
