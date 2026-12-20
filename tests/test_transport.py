@@ -1,4 +1,5 @@
 import asyncio
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -274,13 +275,41 @@ def test_board_servers_get_a_reminder_without_the_timer_command():
     from wabot.messages import MessageSettings
     from wabot.transport import reminder_payload
 
-    plain = reminder_payload(make_timer(), delayed=False, mention_everyone=True)
-    board = reminder_payload(
-        make_timer(), delayed=False, mention_everyone=True, board_channel="555"
+    timer = make_timer()
+    plain = reminder_payload(timer, delayed=False, mention_everyone=True)
+    board = reminder_payload(timer, delayed=False, mention_everyone=True, board_channel="555")
+    # Only the ping stays in the text, so @everyone still notifies.
+    assert board["content"] == "@everyone"
+    assert board["allowed_mentions"] == plain["allowed_mentions"]
+    assert board["allowed_mentions"]["parse"] == ["everyone"]
+    (card,) = board["embeds"]
+    assert (card["title"], card["color"]) == ("🔔 New site expected", 0x5865F2)
+    assert card["description"] == (
+        "Check Kino, Niarja and Archee. Found it? Press its system below."
     )
-    assert "<#555>" in board["content"] and "/timer" not in board["content"]
-    assert "Timer ID: 42" in board["content"] and board["content"].startswith("@everyone")
-    assert "<#555>" not in plain["content"]
+    assert "/timer" not in str(card)
+    payout = datetime.fromtimestamp(timer.payout_at, tz=UTC).strftime("%H:%M")
+    assert card["footer"]["text"] == f"Last site: Kino · payout {payout} EVE · timer 42"
+    # The board's own find buttons: pressing one reports the site like on the board.
+    from wabot.site_board import BoardButton
+
+    (row,) = board["components"]
+    assert row["type"] == 1
+    assert row["components"] == [
+        {
+            "type": 2,
+            "style": 1,
+            "label": name,
+            "custom_id": BoardButton("find", system).item.custom_id,
+        }
+        for system, name in (("kino", "Kino"), ("niarja", "Niarja"), ("archee", "Archee"))
+    ]
+    assert "embeds" not in plain and "components" not in plain
+    assert "/timer" in plain["content"]
+    # A delayed one says so; without the permission the text has no ping.
+    late = reminder_payload(timer, delayed=True, mention_everyone=False, board_channel="555")
+    assert late["content"] == "" and late["allowed_mentions"]["parse"] == []
+    assert late["embeds"][0]["description"].startswith("Delayed reminder — Check Kino")
     # An edited reminder text wins over the board default.
     custom = reminder_payload(
         make_timer(),
@@ -290,3 +319,4 @@ def test_board_servers_get_a_reminder_without_the_timer_command():
         board_channel="555",
     )
     assert custom["content"] == "Go! 42"
+    assert "embeds" not in custom and "components" not in custom

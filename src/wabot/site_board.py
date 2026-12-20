@@ -10,7 +10,16 @@ from datetime import UTC, datetime
 
 import discord
 
-from wabot.formatting import NO_MENTIONS, safe_name, timer_message
+from wabot.formatting import (
+    AMBER,
+    BLURPLE,
+    GREEN,
+    GREY,
+    NO_MENTIONS,
+    eve_clock,
+    safe_name,
+    timer_reply,
+)
 from wabot.models import SYSTEMS, BoardSite
 from wabot.repository import DuplicatePayoutError
 from wabot.timekeeping import INVALID_TIME, resolve_payout_allow_late
@@ -36,19 +45,30 @@ PURGE_EVERY_SWEEPS = 5
 PURGE_LIMIT = 500
 # How long the "Is this site bugged?" Yes / Cancel question stays clickable.
 BUG_CONFIRM_SECONDS = 60
-BOARD_TEXT = (
-    "**📍 Site board**\n"
-    "Found a site? Press its system below. The bot pings that system's role and shows who found it.\n"
-    "Under the ping: **I'm running it** takes the site (first click wins), **Release** gives it "
-    "back, and **Done** asks for the payout time in EVE time and starts the usual 23-minute "
-    "respawn reminder. Sites finished with Done count toward /stats and /rank. "
-    "**Gone** removes a site that another group finished; nothing is recorded. "
-    "**⚠️ Site bugged** (own row, asks first) removes a site that broke in the game and "
-    "tells the channel; nothing is recorded.\n"
-    "Already finished a site nobody reported? Use the second row (**Kino done** …): it only "
-    "asks for the payout time and pings nobody."
-)
 OFF = "The site board is not active on this server."
+
+
+def board_embed() -> discord.Embed:
+    """The card of the board message, above the system buttons."""
+    embed = discord.Embed(
+        title="📍 Site board",
+        description=(
+            "**Found a site?** Press its system: the bot pings that system's role.\n"
+            "**Finished one nobody reported?** Use the second row: no ping."
+        ),
+        colour=BLURPLE,
+    )
+    embed.add_field(
+        name="Under each ping",
+        value=(
+            "🟢 I'm running it · ↩️ Release\n"
+            "✅ Done → payout time, 23 min reminder\n"
+            "🗑️ Gone · ⚠️ Site bugged"
+        ),
+        inline=False,
+    )
+    embed.set_footer(text="Done counts toward /stats and /rank · Gone and Bugged record nothing")
+    return embed
 
 
 def board_view() -> discord.ui.View:
@@ -103,27 +123,33 @@ def busy_text(site: BoardSite) -> str:
     return f"A site is already reported in {where} – press Gone or Release there first."
 
 
-def bugged_text(site: BoardSite, name: str) -> str:
-    """The notice in the board channel after a site was marked bugged."""
-    return (
-        f"⚠️ **The {SYSTEMS[site.system]} site is bugged** — marked by "
-        f"{safe_name(name) or 'a pilot'}. It was taken off the board; nothing was recorded. "
-        "If it works again or a new one shows up, report it as usual."
-    )
+def bugged_embed(site: BoardSite, name: str) -> dict:
+    """The notice card in the board channel after a site was marked bugged (raw payload)."""
+    return {
+        "title": f"⚠️ {SYSTEMS[site.system]} site bugged",
+        "description": (
+            f"Marked by {safe_name(name) or 'a pilot'}. It was taken off the board; nothing was "
+            "recorded. If it works again or a new one shows up, report it as usual."
+        ),
+        "color": GREY,
+    }
 
 
-def site_text(site: BoardSite, role_id: str | None = None) -> str:
-    mention = f"<@&{role_id}> " if role_id else ""
+def site_message(site: BoardSite, role_id: str | None = None) -> dict:
+    """content + embed of a site ping: the role mention stays in the text so it notifies."""
+    system = SYSTEMS[site.system]
     finder = safe_name(site.finder_name) or f"User {site.finder_id}"
-    status = (
-        f"🛠️ Running: **{safe_name(site.claimer_name or '') or 'User ' + str(site.claimer_id)}**"
-        if site.status == "claimed"
-        else "🟢 Free — press **I'm running it** to take it."
-    )
-    return (
-        f"{mention}**Site in {SYSTEMS[site.system]}** — found by {finder} <t:{site.found_at}:R>\n"
-        f"{status}"
-    )
+    if site.status == "claimed":
+        embed = discord.Embed(title=f"🛠️ Site in {system} · running", colour=AMBER)
+        pilot = safe_name(site.claimer_name or "") or f"User {site.claimer_id}"
+        embed.add_field(name="Pilot", value=pilot)
+        embed.add_field(name="Since", value=eve_clock(site.claimed_at or site.found_at))
+        embed.add_field(name="Found by", value=finder)
+    else:
+        embed = discord.Embed(title=f"📍 Site in {system} · free", colour=GREEN)
+        embed.add_field(name="Found by", value=finder)
+        embed.add_field(name="Reported", value=f"<t:{site.found_at}:R>")
+    return {"content": f"<@&{role_id}>" if role_id else "", "embed": embed}
 
 
 class BoardButton(
@@ -218,6 +244,11 @@ class SiteBoard:
         self.sender = sender
         self.clock = clock
         self.servers = {server.guild_id: server for server in settings.board_servers()}
+        if sender is not None:
+            # The respawn reminder on these servers carries the board's system buttons.
+            sender.board_channels = {
+                guild_id: server.site_board.channel_id for guild_id, server in self.servers.items()
+            }
         self._stop = asyncio.Event()
         # None until the first check. While a board is broken, /timer works again.
         self.health: dict[str, bool] = {}
@@ -295,7 +326,9 @@ class SiteBoard:
             )
             return "I need " + ", ".join(missing) + " in the site board channel."
         previous = await self.repository.board_message(guild_id)
-        message = await channel.send(BOARD_TEXT, view=board_view(), allowed_mentions=NO_MENTIONS)
+        message = await channel.send(
+            embed=board_embed(), view=board_view(), allowed_mentions=NO_MENTIONS
+        )
         await self.repository.save_board_message(guild_id, str(channel.id), str(message.id))
         if previous is not None:
             old_channel = await self._channel(previous[0])
@@ -314,7 +347,7 @@ class SiteBoard:
             channel = await self._channel(stored[0])
             if channel is not None:
                 try:
-                    await channel.fetch_message(int(stored[1]))
+                    message = await channel.fetch_message(int(stored[1]))
                 except discord.NotFound:
                     pass
                 except discord.HTTPException:
@@ -322,10 +355,27 @@ class SiteBoard:
                     await self.purge(guild_id)
                     return
                 else:
+                    await self._refresh_board(message)
                     await self.purge(guild_id)
                     return
         log.info("Posting the site board; guild=%s", guild_id)
         await self.publish(guild_id)
+
+    @staticmethod
+    async def _refresh_board(message) -> None:
+        """A board in an older look gets the current card (same message, same buttons)."""
+        embed = board_embed()
+        current = message.embeds[0] if len(message.embeds) == 1 else None
+        if (
+            not message.content
+            and current is not None
+            and (current.title, current.description) == (embed.title, embed.description)
+        ):
+            return
+        try:
+            await message.edit(content=None, embed=embed, view=board_view())
+        except discord.HTTPException as exc:
+            log.warning("Could not update the site board message (%s)", type(exc).__name__)
 
     async def purge(self, guild_id: str) -> None:
         """Delete every message in the board channel except the board and active site pings.
@@ -436,6 +486,14 @@ class SiteBoard:
             # This button sits under the confirmation in the timer channel.
             await self.fix(interaction, int(arg))
             return
+        if (
+            server is not None
+            and action == "find"
+            and str(interaction.channel_id) != server.site_board.channel_id
+        ):
+            # The same buttons sit under the respawn reminder; the ping goes to the board.
+            await self.report_from_reminder(interaction, server, arg)
+            return
         if server is None or str(interaction.channel_id) != server.site_board.channel_id:
             await interaction.response.send_message(OFF, ephemeral=True)
             return
@@ -494,7 +552,7 @@ class SiteBoard:
         try:
             # An interaction can be answered only once, so the ping cannot be duplicated.
             sent = await interaction.response.send_message(
-                site_text(site, role_id),
+                **site_message(site, role_id),
                 view=site_view(site),
                 allowed_mentions=discord.AllowedMentions(
                     everyone=False, users=False, roles=[discord.Object(id=int(role_id))]
@@ -516,6 +574,22 @@ class SiteBoard:
         await self.repository.set_board_site_message(site.id, str(message_id))
         log.info("Site %s reported in %s; guild=%s", site.id, system, server.guild_id)
 
+    async def report_from_reminder(
+        self, interaction: discord.Interaction, server, system: str
+    ) -> None:
+        """A system button under the reminder: post the ping on the board, answer privately."""
+        await interaction.response.defer(ephemeral=True, thinking=True)
+        ok, text = await self.web_report(server, interaction.user, system)
+        if ok:
+            text = (
+                f"Reported {SYSTEMS[system]}. The role was pinged on the site board in "
+                f"<#{server.site_board.channel_id}>."
+            )
+        try:
+            await interaction.followup.send(text, ephemeral=True, allowed_mentions=NO_MENTIONS)
+        except discord.HTTPException as exc:
+            log.warning("Reminder report answer not shown (%s)", type(exc).__name__)
+
     async def claim(self, interaction: discord.Interaction, server, site: BoardSite) -> None:
         user = interaction.user
         site, claimed = await self.repository.claim_board_site(
@@ -536,7 +610,7 @@ class SiteBoard:
             )
             return
         await interaction.response.edit_message(
-            content=site_text(site, server.site_board.role_id(site.system)),
+            **site_message(site, server.site_board.role_id(site.system)),
             view=site_view(site),
             allowed_mentions=NO_MENTIONS,
         )
@@ -602,7 +676,7 @@ class SiteBoard:
             )
             return
         await interaction.response.edit_message(
-            content=site_text(site, server.site_board.role_id(site.system)),
+            **site_message(site, server.site_board.role_id(site.system)),
             view=site_view(site),
             allowed_mentions=NO_MENTIONS,
         )
@@ -755,7 +829,7 @@ class SiteBoard:
             await self.sender.post_message(
                 site.channel_id,
                 {
-                    "content": bugged_text(site, name),
+                    "embeds": [bugged_embed(site, name)],
                     "allowed_mentions": {"parse": [], "users": [], "roles": []},
                 },
                 retry_server_errors=False,
@@ -873,7 +947,7 @@ class SiteBoard:
             return
         try:
             await channel.get_partial_message(int(site.message_id)).edit(
-                content=site_text(site, server.site_board.role_id(site.system)),
+                **site_message(site, server.site_board.role_id(site.system)),
                 view=site_view(site),
                 allowed_mentions=NO_MENTIONS,
             )
@@ -997,7 +1071,7 @@ class SiteBoard:
         role_id = server.site_board.role_id(system)
         try:
             message = await channel.send(
-                site_text(site, role_id),
+                **site_message(site, role_id),
                 view=site_view(site),
                 allowed_mentions=discord.AllowedMentions(
                     everyone=False, users=False, roles=[discord.Object(id=int(role_id))]
@@ -1024,23 +1098,33 @@ class SiteBoard:
             + fix
         )
 
-    def _confirmation(self, timer, late: bool, corrected_by: str | None = None) -> str:
-        text = timer_message(timer, inserted=True, messages=self.settings.messages)
+    def _confirmation(
+        self, timer, late: bool, corrected_by: str | None = None
+    ) -> tuple[str | None, discord.Embed | None]:
+        """(content, embed): the card, or the admin's own plain text when it was edited."""
+        content, embed = timer_reply(timer, inserted=True, messages=self.settings.messages)
+        notes = []
         if late:
-            text += "\nRecorded without a reminder: the respawn time had already passed."
+            notes.append("Recorded without a reminder: the respawn time had already passed.")
         if corrected_by:
-            text += f"\nPayout time corrected by {corrected_by}."
-        return text[:2000]
+            notes.append(f"Payout time corrected by {corrected_by}.")
+        if embed is None:
+            return "\n".join([content, *notes])[:2000], None
+        if notes:
+            embed.description = "\n".join(notes)
+        return None, embed
 
     async def _announce(self, timer, late: bool) -> None:
         """Unpinged confirmation in the timer channel, with the Fix payout time button."""
         if self.sender is None:
             return
+        content, embed = self._confirmation(timer, late)
+        body = {"content": content} if embed is None else {"embeds": [embed.to_dict()]}
         try:
             await self.sender.post_message(
                 timer.channel_id,
                 {
-                    "content": self._confirmation(timer, late),
+                    **body,
                     "components": fix_view(timer.id).to_components(),
                     "allowed_mentions": {"parse": [], "users": [], "roles": []},
                 },
@@ -1109,12 +1193,15 @@ class SiteBoard:
         log.info(
             "Timer ID: %s payout corrected by user %s; late=%s", timer.id, interaction.user.id, late
         )
-        content = self._confirmation(
+        content, embed = self._confirmation(
             timer, late, safe_name(interaction.user.display_name) or "a moderator"
         )
         try:
             await interaction.response.edit_message(
-                content=content, view=fix_view(timer.id), allowed_mentions=NO_MENTIONS
+                content=content,
+                embed=embed,
+                view=fix_view(timer.id),
+                allowed_mentions=NO_MENTIONS,
             )
         except discord.HTTPException:
             await interaction.response.send_message("Payout time corrected.", ephemeral=True)

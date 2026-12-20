@@ -83,11 +83,18 @@ async def test_committed_success_public_with_mentions_disabled(setup):
     assert row.due_at - row.payout_at == 1380
     assert (await repo.stats("1"))["total"] == 1
     call.response.defer.assert_awaited_once_with(ephemeral=True, thinking=True)
-    message = call.followup.send.call_args.args[0]
-    assert "2026-09-18 20:43 EVE Time (UTC)" in message
-    assert "Completed sites: +1" in message and "Timer ID: 1" in message
-    assert "@everyone" not in message and "<@123>" not in message
-    assert "\\*\\*Pilot\\*\\*" in message
+    assert call.followup.send.call_args.args[0] is None
+    embed = call.followup.send.call_args.kwargs["embed"]
+    assert embed.colour.value == 0x23A55A and embed.title.startswith("✅ Kino done · ")
+    assert "@everyone" not in embed.title and "<@123>" not in embed.title
+    assert "\\*\\*Pilot\\*\\*" in embed.title
+    respawn = int(datetime(2026, 9, 18, 20, 43, tzinfo=UTC).timestamp())
+    assert [(f.name, f.value) for f in embed.fields] == [
+        ("Payout", "20:20 EVE"),
+        ("Respawn", f"20:43 EVE · <t:{respawn}:R>"),
+    ]
+    assert embed.footer.text == "Timer 1 · counts toward /stats and /rank"
+    assert call.edit_original_response.call_args.kwargs["embed"] is embed
     assert call.followup.send.call_args.kwargs["ephemeral"] is False
     assert call.followup.send.call_args.kwargs["allowed_mentions"].to_dict()["parse"] == []
 
@@ -162,7 +169,8 @@ async def test_duplicate_and_identical_new_interaction(setup):
     await commands.timer(interaction(), "20:20", "kino")
     duplicate = interaction()
     await commands.timer(duplicate, "20:20", "kino")
-    assert "Completed sites: +0" in duplicate.followup.send.call_args.args[0]
+    title = duplicate.followup.send.call_args.kwargs["embed"].title
+    assert title.endswith("· already recorded")
     # Another report of the same system and payout is the same site (also from the site board).
     same_site = interaction(identity=101)
     await commands.timer(same_site, "20:20", "kino")

@@ -11,7 +11,9 @@ Like the other panel <-> bot work, it goes through files in the panel folder:
   Discord messages, so edits, removals and Discord replies find each other.
 
 Each event names its `room`: "live" (1.17.0) or "map" (1.17.1); a chat channel belongs to
-one of them. A map ping goes to Discord as one English line.
+one of them. A map ping goes to Discord as an English card (2026-12-20; one line before)
+with a button per quick answer; a click comes back as an "answer" event and the panel
+sends the card again with the answers on it as an "edit".
 
 A message written on Discord comes back out of the panel with `origin`, so the bot copies
 it to the other chat channels too, never to the one it came from. Messages from webhooks
@@ -32,6 +34,7 @@ from urllib.parse import urljoin, urlsplit
 
 import discord
 
+from wabot import panel_map
 from wabot.desktop_support import atomic_write
 from wabot.panel_link import CHAT_AVATARS_DIR, LINKS_FILE, read_json, write_json
 
@@ -212,6 +215,97 @@ def kill_embed(card: dict, map_url: str | None, now: float) -> discord.Embed:
         embed.add_field(name="\u200b", value=" · ".join(links), inline=False)
     embed.set_footer(text="WaBotEve · from zKillboard")
     return embed
+
+
+# The "coming" answer of a ping is green, "Can't come" red, the others grey.
+COMING_ANSWERS = ("omw", "joining", "scouting", "taking", "oncomms", "reshipping", "ok")
+
+
+def ping_embed(card: dict) -> discord.Embed:
+    """A map ping as a card on Discord (2026-12-20): who answered what, under it."""
+    ping = card["ping"]
+    kind = ping.get("kind")
+    emoji, _, label = panel_map.PING_TEXT.get(kind, "📡 Ping").partition(" ")
+    title = f"{emoji} {label.upper()}" + (f" · {ping['system']}" if ping.get("system") else "")
+    embed = discord.Embed(
+        title=title,
+        description=card.get("note") or None,
+        colour=panel_map.PING_COLOURS.get(kind, 0x5865F2),
+    )
+    if ping.get("gate"):
+        embed.add_field(name="Gate", value=f"→ {ping['gate']}")
+    if ping.get("count"):
+        name = "Hostiles" if kind in panel_map.LOUD_PINGS else "Count"
+        embed.add_field(name=name, value=f"×{ping['count']}")
+    for answer in card.get("answers") or []:
+        key = answer.get("key")
+        if key not in panel_map.ANSWER_LABELS:
+            continue
+        names = ", ".join(
+            discord.utils.escape_markdown(str(n)) for n in answer.get("names") or []
+        )
+        embed.add_field(
+            name=f"{panel_map.ANSWER_EMOJI[key]} {panel_map.ANSWER_LABELS[key]} "
+            f"({answer.get('count') or len(answer.get('names') or [])})",
+            value=names[:1024] or "\u200b",
+            inline=False,
+        )
+    at = time.strftime("%H:%M", time.gmtime(card.get("at") or 0))
+    embed.set_footer(text=f"Cartel Pochven map · {at} EVE")
+    return embed
+
+
+class PingButton(
+    discord.ui.DynamicItem[discord.ui.Button],
+    template=r"wabot:ping:(?P<room>map):(?P<id>[0-9]{1,12}):(?P<answer>[a-z]{1,12})",
+):
+    """A quick answer under a ping card; it keeps working after a restart."""
+
+    def __init__(self, room: str, panel_id: int, answer: str) -> None:
+        if answer in COMING_ANSWERS:
+            style = discord.ButtonStyle.success
+        elif answer == "cant":
+            style = discord.ButtonStyle.danger
+        else:
+            style = discord.ButtonStyle.secondary
+        super().__init__(
+            discord.ui.Button(
+                label=panel_map.ANSWER_LABELS.get(answer, answer),
+                emoji=panel_map.ANSWER_EMOJI.get(answer),
+                style=style,
+                custom_id=f"wabot:ping:{room}:{panel_id}:{answer}",
+            )
+        )
+        self.room, self.panel_id, self.answer = room, panel_id, answer
+
+    @classmethod
+    async def from_custom_id(cls, interaction, item, match):
+        if match["answer"] not in panel_map.ANSWER_LABELS:
+            raise ValueError("Unknown answer")
+        return cls(match["room"], int(match["id"]), match["answer"])
+
+    async def callback(self, interaction: discord.Interaction) -> None:
+        chat = getattr(interaction.client, "_chat", lambda: None)()
+        if chat is None or not chat.on_answer(interaction, self.room, self.panel_id, self.answer):
+            await interaction.response.send_message(
+                "This answer could not be passed to the map. Try again on the site.",
+                ephemeral=True,
+            )
+            return
+        await interaction.response.defer()  # the card itself changes when the panel has it
+
+
+def ping_view(room: str, panel_id: int, ping: dict, map_url) -> discord.ui.View:
+    """The answer buttons of a ping card, and a link to the map."""
+    view = discord.ui.View(timeout=None)
+    for answer in panel_map.answers_for(ping)[:4]:
+        view.add_item(PingButton(room, panel_id, answer))
+    if isinstance(map_url, str) and map_url.startswith(("https://", "http://")):
+        view.add_item(discord.ui.Button(label="Map", emoji="🗺️", url=map_url))
+    # PingButton (added in bot.py) answers every click, so the view need not be kept in
+    # memory for each message: a stopped view is not stored by discord.py.
+    view.stop()
+    return view
 
 
 def webhook_name(name: str) -> str:
@@ -425,6 +519,29 @@ class DiscordChat:
             self.clock,
         )
 
+    def on_answer(self, interaction, room: str, panel_id: int, answer: str) -> bool:
+        """A button under a ping card was clicked: the panel counts the answer."""
+        if self.rooms.get(interaction.channel_id) != room:
+            return False
+        user = interaction.user
+        try:
+            write_event(
+                self.folder / IN_DIR,
+                {
+                    "op": "answer",
+                    "room": room,
+                    "id": panel_id,
+                    "answer": answer,
+                    "discord_id": str(user.id),
+                    "name": user.display_name,
+                },
+                self.clock,
+            )
+        except OSError as exc:
+            log.warning("Ping answer not passed to the panel (%s)", type(exc).__name__)
+            return False
+        return True
+
     def on_delete(self, channel_id: int, message_id: int) -> None:
         """Only the writer's own message counts: the bot's copies are removed by the bot."""
         if channel_id not in self.channel_ids:
@@ -602,6 +719,7 @@ class DiscordChat:
                     kwargs["embed"] = kill_embed(event["kill"], event.get("map_url"), self.clock())
                 except (KeyError, TypeError, ValueError):
                     pass  # an odd card goes as its text only
+            kwargs.update(self._ping_card(event, room))
             if not text and "file" not in kwargs and "embed" not in kwargs:
                 return
             message = await hook.send(
@@ -617,7 +735,10 @@ class DiscordChat:
                 await self._everyone_reply(channel_id, key, message, sent)
         elif key in sent and event.get("op") == "edit":
             await hook.edit_message(
-                sent[key], content=self.content(event), allowed_mentions=allowed
+                sent[key],
+                content=self.content(event),
+                allowed_mentions=allowed,
+                **self._ping_card(event, room),
             )
         elif key in sent and event.get("op") == "delete":
             try:
@@ -631,6 +752,19 @@ class DiscordChat:
                     await channel.get_partial_message(reply).delete()
                 except discord.HTTPException:
                     pass
+
+    @staticmethod
+    def _ping_card(event: dict, room: str) -> dict:
+        """The embed and buttons of a ping card (2026-12-20); nothing for other messages."""
+        card = event.get("card")
+        if room != "map" or not isinstance(card, dict):
+            return {}
+        try:
+            embed = ping_embed(card)
+            view = ping_view(room, event["id"], card["ping"], event.get("map_url"))
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return {}
+        return {"embed": embed, "view": view}
 
     async def _everyone_reply(self, channel_id, key, message, sent) -> None:
         """A webhook pings @everyone only when the channel's @everyone role may do that,

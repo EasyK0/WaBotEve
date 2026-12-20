@@ -14,6 +14,7 @@ from wabot.market_analysis import AnalysisButton
 from wabot.market_commands import MarketCommands, register_market_commands
 from wabot.models import SYSTEMS
 from wabot.panel_bridge import PanelBridge, register_link_command
+from wabot.panel_chat import PingButton
 from wabot.pvp import PvpMonitor
 from wabot.queue import DeliveryQueue
 from wabot.repository import Repository
@@ -164,6 +165,7 @@ class Wabot(discord.Client):
             self.add_dynamic_items(BoardButton)
             self.background.append(asyncio.create_task(self.run_site_board(), name="site-board"))
         if self.panel_bridge is not None:
+            self.add_dynamic_items(PingButton)  # answers under map ping cards
             self.background.append(
                 asyncio.create_task(self.run_panel_bridge(), name="panel-bridge")
             )

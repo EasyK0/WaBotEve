@@ -228,6 +228,14 @@ LOUD_PINGS = frozenset(
 LOUD_PING_SECONDS = 10
 # These pings reach everyone on Discord with @everyone (2026-12-18); the rest stay quiet.
 EVERYONE_PINGS = frozenset({"fight"})
+# The colour of a ping card on Discord (2026-12-20): red alarms, amber calls, green all-clear,
+# Discord's blurple for the general alerts.
+PING_COLOURS = {
+    **dict.fromkeys(LOUD_PINGS, 0xE0262E),
+    **dict.fromkeys(("scout", "fleet", "comehere", "site", "retreat", "dockup"), 0xF2A93B),
+    **dict.fromkeys(("clear", "left", "kill"), 0x23A55A),
+    **dict.fromkeys(GENERAL_PINGS, 0x5865F2),
+}
 # Quick answers under a ping (2026-12-02), fitted to the ping: "Need a scout" gets
 # "Sending scout", "Site here" gets "Taking the site" / "Coming to help". One per person.
 ANSWERS_BY_KIND = {
@@ -273,6 +281,21 @@ ANSWER_EMOJI = {
     "oncomms": "🎧",
     "reshipping": "🔧",
     "ok": "👍",
+}
+# Their words, the same as on the page (pings.js PING_ANSWERS) and on the Discord buttons.
+ANSWER_LABELS = {
+    "omw": "On my way",
+    "checking": "Checking",
+    "cant": "Can't come",
+    "tackle": "Sending tackle",
+    "taking": "Taking the site",
+    "helping": "Coming to help",
+    "scouting": "Sending scout",
+    "avoiding": "Avoiding it",
+    "joining": "Joining",
+    "oncomms": "On comms",
+    "reshipping": "Reshipping",
+    "ok": "Got it",
 }
 
 

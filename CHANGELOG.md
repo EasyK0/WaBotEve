@@ -4,6 +4,14 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.9.0] - 2026-12-20
+
+- **Site calling on Discord:** the site board, site pings, the Done confirmation and the bugged notice are colour cards: blurple board, green free site, amber site being run, green Done, grey bugged. Role pings and @everyone stay in the message text, so notifications work as before. An existing board message switches to the new look on the next bot start, without a re-post.
+- **Respawn reminder:** the 23-minute reminder is a card with Kino, Niarja and Archee buttons on servers with a site board. Pressing one reports the site to the board, like the board's own buttons. The card no longer mentions /timer (the command still works).
+- **Map pings on Discord:** new pings arrive as a coloured card (kind, system, gate, count, note) instead of one text line. Fight pings still ping @everyone.
+- **Answers from Discord:** ping cards have quick-answer buttons and a Map link. A click counts like an answer on the site (one per person, the same again takes it back, the pinger gets a push). Members without a linked site account can answer too and show with their Discord name. The card updates with who answered what.
+- Reminder or confirmation texts changed under Messages are still sent as plain text. Older ping messages already on Discord stay as they are.
+
 ## [2.8.0] - 2026-12-20
 
 - **Live:** the payout time next to Done has ▲ ▼ buttons: one click is one minute, holding one keeps going. The mouse wheel and the ↑ ↓ keys change the minutes too, but only while the field is selected, so scrolling the page never changes it. Going past midnight works (00:02 − 5 = 23:57).

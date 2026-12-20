@@ -154,7 +154,7 @@ async def test_nothing_goes_out_without_a_chat_channel(tmp_path):
         await client.close()
 
 
-async def test_map_chat_pings_go_out_as_a_line_and_discord_comes_in(tmp_path):
+async def test_map_chat_pings_go_out_as_a_card_and_discord_comes_in(tmp_path):
     client, panel, folder = await chat_client(tmp_path, map_channel=str(MAP))
     try:
         await login(client, "kowal")
@@ -163,7 +163,7 @@ async def test_map_chat_pings_go_out_as_a_line_and_discord_comes_in(tmp_path):
         assert sent.status == 200, await sent.text()
         (event,) = out_events(folder)
         assert event["room"] == "map"
-        assert event["text"] == "**🚧 Gate camp** · Kino → Otela ×5"
+        assert event["text"] == "" and event["card"]["ping"] == ping
         # Clearing the pings in a system removes them on Discord too.
         await client.post(
             "/api/map-chat/clear", json={"system": "Kino", "gate": "Otela"}, headers=HEADERS
@@ -199,7 +199,8 @@ async def test_a_fight_ping_asks_for_everyone_and_typed_everyone_does_not(tmp_pa
         sent = await client.post("/api/map-chat", json={"text": "@everyone hi"}, headers=HEADERS)
         assert sent.status == 200, await sent.text()
         fight, typed = out_events(folder)
-        assert fight["text"] == "@everyone **⚔️ Fight** · Kino" and fight["everyone"] is True
+        assert fight["text"] == "@everyone" and fight["everyone"] is True
+        assert fight["card"]["ping"] == ping
         assert "everyone" not in typed
     finally:
         await client.close()

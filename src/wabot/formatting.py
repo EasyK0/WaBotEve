@@ -1,10 +1,17 @@
+from datetime import UTC, datetime
+
 import discord
 
-from wabot.messages import MessageSettings
+from wabot.messages import MessageSettings, clip_text
 from wabot.models import SYSTEMS, RankPage, Timer
 from wabot.timekeeping import eve_time
 
 NO_MENTIONS = discord.AllowedMentions.none()
+# Card colours of the site messages (Discord's own green, amber, blurple and grey).
+GREEN = 0x23A55A
+AMBER = 0xF2A93B
+BLURPLE = 0x5865F2
+GREY = 0x80848E
 
 
 def safe_name(value: str) -> str:
@@ -25,12 +32,34 @@ def timer_values(timer: Timer) -> dict:
     }
 
 
+def eve_clock(timestamp: int) -> str:
+    """Short EVE time for cards, e.g. 15:51 EVE."""
+    return datetime.fromtimestamp(timestamp, tz=UTC).strftime("%H:%M EVE")
+
+
 def timer_message(timer: Timer, *, inserted: bool, messages: MessageSettings | None = None) -> str:
     title = "Completion recorded" if inserted else "Completion already recorded"
     increment = "+1" if inserted else "+0 (duplicate interaction)"
     return (messages or MessageSettings()).render(
         "timer_confirmation", title=title, increment=increment, **timer_values(timer)
     )
+
+
+def timer_reply(
+    timer: Timer, *, inserted: bool, messages: MessageSettings | None = None
+) -> tuple[str | None, discord.Embed | None]:
+    """(content, embed) of a completion: an admin's edited text stays plain text."""
+    messages = messages or MessageSettings()
+    if "timer_confirmation" in messages.overrides:
+        return timer_message(timer, inserted=inserted, messages=messages), None
+    title = f"✅ {SYSTEMS[timer.system]} done · {timer_values(timer)['author']}"
+    if not inserted:
+        title += " · already recorded"
+    embed = discord.Embed(title=clip_text(title, 256), colour=GREEN)
+    embed.add_field(name="Payout", value=eve_clock(timer.payout_at))
+    embed.add_field(name="Respawn", value=f"{eve_clock(timer.due_at)} · <t:{timer.due_at}:R>")
+    embed.set_footer(text=f"Timer {timer.id} · counts toward /stats and /rank")
+    return None, embed
 
 
 def stats_message(counts: dict[str, int], messages: MessageSettings | None = None) -> str:
