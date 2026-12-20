@@ -36,6 +36,9 @@ UNDO_LIMIT_SECONDS = REPORT_COOLDOWN_SECONDS
 # How old an unclaimed report is when it expires, or None: it stays until someone
 # clicks (2026-11-12: a reported site stays until Claim, Gone or Done).
 OPEN_SITE_SECONDS = None
+# A claim ends this long after "I'm running it", so a forgotten one does not block the
+# shared site (2026-12-20). Its pilot can still press Done.
+CLAIM_SECONDS = 60 * 60
 SWEEP_SECONDS = 60
 # A payout time can be corrected this long after the completion was reported.
 FIX_WINDOW_SECONDS = 3 * 60 * 60
@@ -120,7 +123,7 @@ def busy_text(site: BoardSite) -> str:
     where = SYSTEMS[site.system]
     if site.status == "claimed":
         return f"A site is already being run in {where} – finish it or press Gone there first."
-    return f"A site is already reported in {where} – press Gone or Release there first."
+    return f"A site is already reported in {where} – press Gone there if it is gone, or Done if you ran it."
 
 
 def bugged_embed(site: BoardSite, name: str) -> dict:
@@ -460,9 +463,9 @@ class SiteBoard:
                 pass
 
     async def sweep(self) -> None:
-        if OPEN_SITE_SECONDS is None:
-            return
-        for site in await self.repository.expire_board_sites(int(self.clock()), OPEN_SITE_SECONDS):
+        for site in await self.repository.expire_board_sites(
+            int(self.clock()), OPEN_SITE_SECONDS, CLAIM_SECONDS
+        ):
             await self._delete_ping(site)
 
     async def _delete_ping(self, site: BoardSite) -> None:
@@ -536,7 +539,7 @@ class SiteBoard:
             now=int(self.clock()),
             cooldown=REPORT_COOLDOWN_SECONDS,
         )
-        if not created and site.system != system:
+        if not created and (site.system != system or site.status == "claimed"):
             await interaction.response.send_message(busy_text(site), ephemeral=True)
             return
         if not created:
@@ -578,8 +581,15 @@ class SiteBoard:
         self, interaction: discord.Interaction, server, system: str
     ) -> None:
         """A system button under the reminder: post the ping on the board, answer privately."""
+        if not self.healthy(server.guild_id):
+            await interaction.response.send_message(OFF, ephemeral=True)
+            return
         await interaction.response.defer(ephemeral=True, thinking=True)
-        ok, text = await self.web_report(server, interaction.user, system)
+        try:
+            ok, text = await self.web_report(server, interaction.user, system)
+        except Exception as exc:
+            log.warning("Report from the reminder failed (%s)", type(exc).__name__)
+            ok, text = False, "The report could not be saved. Try the site board."
         if ok:
             text = (
                 f"Reported {SYSTEMS[system]}. The role was pinged on the site board in "
@@ -838,7 +848,8 @@ class SiteBoard:
             log.warning("Bugged-site notice not posted (%s); site=%s", type(exc).__name__, site.id)
 
     async def done(self, interaction: discord.Interaction, site: BoardSite) -> None:
-        if site.status != "claimed" or site.claimer_id != str(interaction.user.id):
+        # An expired claim can still be finished by its pilot.
+        if site.status not in ("claimed", "expired") or site.claimer_id != str(interaction.user.id):
             await interaction.response.send_message(
                 "Only the pilot running this site can finish it. Press I'm running it first.",
                 ephemeral=True,
@@ -924,14 +935,14 @@ class SiteBoard:
             return
         log.info("Direct completion; timer=%s late=%s guild=%s", timer.id, late, server.guild_id)
         await interaction.response.send_message(self._recorded_note(timer, late), ephemeral=True)
-        # The site is finished, so its ping (unclaimed, or claimed by this pilot) goes away.
+        # Kino, Niarja and Archee share one site: it is finished, so every open or claimed
+        # report of the three goes away.
         for site in await self.repository.active_board_sites(server.guild_id):
-            if site.system == system and (site.status == "open" or site.claimer_id == str(user.id)):
-                _, closed = await self.repository.dismiss_board_site(
-                    site.id, str(user.id), int(self.clock())
-                )
-                if closed:
-                    await self._delete_ping(site)
+            _, closed = await self.repository.dismiss_board_site(
+                site.id, str(user.id), int(self.clock()), force=True
+            )
+            if closed:
+                await self._delete_ping(site)
         await self._announce(timer, late)
 
     # Buttons pressed on the web panel -------------------------------------
@@ -971,9 +982,16 @@ class SiteBoard:
                 return False, "Choose Kino, Niarja or Archee."
             return await self.web_report(server, member, system)
         site = await self._web_site(server, request.get("site_id"))
-        if site is None or site.status not in ("open", "claimed"):
-            return False, "This site is no longer on the board."
         user_id = str(member.id)
+        # An expired claim can still be finished by its pilot.
+        expired_own = (
+            action == "done"
+            and site is not None
+            and site.status == "expired"
+            and site.claimer_id == user_id
+        )
+        if site is None or (site.status not in ("open", "claimed") and not expired_own):
+            return False, "This site is no longer on the board."
         if action == "claim":
             site, claimed = await self.repository.claim_board_site(
                 site.id, user_id, member.display_name, int(self.clock())
@@ -1020,7 +1038,7 @@ class SiteBoard:
                 trusted=request.get("trusted") is True,
             )
         if action == "done":
-            if site.status != "claimed" or site.claimer_id != user_id:
+            if site.status not in ("claimed", "expired") or site.claimer_id != user_id:
                 return False, "Only the pilot running this site can finish it."
             now = datetime.fromtimestamp(self.clock(), tz=UTC)
             try:
@@ -1063,7 +1081,7 @@ class SiteBoard:
             now=int(self.clock()),
             cooldown=REPORT_COOLDOWN_SECONDS,
         )
-        if not created and site.system != system:
+        if not created and (site.system != system or site.status == "claimed"):
             return False, busy_text(site)
         if not created:
             finder = safe_name(site.finder_name) or "someone"

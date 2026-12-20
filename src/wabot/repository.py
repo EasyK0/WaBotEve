@@ -351,8 +351,9 @@ class Repository:
         cooldown: int,
     ) -> tuple[BoardSite, bool]:
         """A new open site, or (recent site, False) if the system was reported within `cooldown`,
-        or (open site, False) while Kino, Niarja or Archee has an open report: the three
-        share one site, so a report in another of them waits for Gone, Undo or Done."""
+        or (open site, False) while Kino, Niarja or Archee has an open or claimed report, the
+        same system included: the three share one site, so a report waits for Gone, Undo,
+        Done or the claim to expire."""
         if system not in SYSTEMS:
             raise ValueError("Unknown system.")
         async with self._transaction() as db:
@@ -368,13 +369,13 @@ class Repository:
             if recent is not None:
                 return self._site(recent), False
             async with db.execute(
-                """SELECT * FROM board_sites WHERE guild_id = ? AND system != ?
+                """SELECT * FROM board_sites WHERE guild_id = ?
                 AND status IN ('open', 'claimed') ORDER BY found_at DESC, id DESC LIMIT 1""",
-                (str(guild_id), system),
+                (str(guild_id),),
             ) as cursor:
-                elsewhere = await cursor.fetchone()
-            if elsewhere is not None:
-                return self._site(elsewhere), False
+                active = await cursor.fetchone()
+            if active is not None:
+                return self._site(active), False
             async with db.execute(
                 """INSERT INTO board_sites
                 (guild_id, channel_id, system, finder_id, finder_name, found_at)
@@ -469,10 +470,15 @@ class Repository:
         created_at: int,
         late: bool,
     ) -> tuple[BoardSite, Timer]:
-        """Record the completion and close the site in one transaction."""
+        """Record the completion and close the site in one transaction. A claim that expired
+        (or was closed) can still be finished by its pilot."""
         async with self._transaction() as db:
             site = await self._get_site(db, site_id)
-            if site is None or site.status != "claimed" or site.claimer_id != str(user_id):
+            if (
+                site is None
+                or site.status not in ("claimed", "expired")
+                or site.claimer_id != str(user_id)
+            ):
                 raise ValueError("Only the pilot running this site can finish it.")
             timer, _ = await self._insert_timer(
                 db,
@@ -499,18 +505,21 @@ class Repository:
             )
             return await self._get_site(db, site_id), timer
 
-    async def expire_board_sites(self, now: int, max_age: int) -> list[BoardSite]:
-        """Close unclaimed reports older than `max_age`; claimed sites stay."""
+    async def expire_board_sites(
+        self, now: int, max_age: int | None, claim_age: int | None = None
+    ) -> list[BoardSite]:
+        """Close unclaimed reports older than `max_age` and claims older than `claim_age`;
+        None keeps them."""
+        where = "(status = 'open' AND found_at <= ?) OR (status = 'claimed' AND claimed_at <= ?)"
+        cutoffs = tuple(None if age is None else now - age for age in (max_age, claim_age))
         async with self._transaction() as db:
             async with db.execute(
-                "SELECT * FROM board_sites WHERE status = 'open' AND found_at <= ? ORDER BY id",
-                (now - max_age,),
+                f"SELECT * FROM board_sites WHERE {where} ORDER BY id", cutoffs
             ) as cursor:
                 sites = [self._site(row) for row in await cursor.fetchall()]
             await db.execute(
-                "UPDATE board_sites SET status = 'expired', closed_at = ? "
-                "WHERE status = 'open' AND found_at <= ?",
-                (now, now - max_age),
+                f"UPDATE board_sites SET status = 'expired', closed_at = ? WHERE {where}",
+                (now, *cutoffs),
             )
             return sites
 

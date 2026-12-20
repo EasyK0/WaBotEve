@@ -12,11 +12,11 @@ from wabot.timekeeping import eve_time, resolve_payout
 log = logging.getLogger(__name__)
 CONTEXT_ERROR = "Use this command in a configured server text channel."
 PERMISSION_ERROR = (
-    "I need Send Messages and Mention Everyone in this channel. No completion was recorded."
+    "I need View Channel and Send Messages in this channel. No completion was recorded."
 )
 SAVE_ERROR = "Could not save the timer. No site was recorded."
 FEATURE_ERROR = "This feature is turned off for this server in the Wabot launcher."
-# Each timer pings @everyone later, so one member cannot queue a pile of pings.
+# Each timer sends a reminder later, so one member cannot queue a pile of them.
 MAX_ACTIVE_PER_AUTHOR = 1
 MAX_ACTIVE_PER_GUILD = 3
 AUTHOR_LIMIT_ERROR = (

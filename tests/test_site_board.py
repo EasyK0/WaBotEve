@@ -13,6 +13,8 @@ from wabot.messages import MessageSettings
 from wabot.repository import DuplicatePayoutError, Repository
 from wabot.servers import ServerSettings, SiteBoardSettings
 from wabot.site_board import (
+    CLAIM_SECONDS,
+    OFF,
     OPEN_SITE_SECONDS,
     REPORT_COOLDOWN_SECONDS,
     BoardButton,
@@ -956,7 +958,7 @@ async def test_payout_fix_is_refused_for_an_old_completion(board, repository):
     )
 
 
-async def test_direct_done_closes_the_open_ping_of_that_system(board, repository):
+async def test_direct_done_closes_every_report_of_the_shared_site(board, repository):
     board._delete_ping = AsyncMock()
     # Three open sites at once, as a board from before the one-site rule may still hold.
     async with repository._transaction() as db:
@@ -968,14 +970,11 @@ async def test_direct_done_closes_the_open_ping_of_that_system(board, repository
             )
     other = next(s for s in await repository.active_board_sites(GUILD) if s.system == "archee")
     await repository.claim_board_site(other.id, "9", "Other", 1001)
+    # Kino, Niarja and Archee share one site: "Kino done" closes all three, also a claim.
     await board.finish_direct(interaction(identity=950, user=7), "kino", "20:20")
-    left = {site.system for site in await repository.active_board_sites(GUILD)}
-    assert left == {"niarja", "archee"}
-    board._delete_ping.assert_awaited_once()
-    # A site claimed by somebody else stays; it is theirs to finish.
-    await board.finish_direct(interaction(identity=951, user=7), "archee", "20:21")
-    left = {site.system for site in await repository.active_board_sites(GUILD)}
-    assert left == {"niarja", "archee"}
+    assert await repository.active_board_sites(GUILD) == []
+    assert board._delete_ping.await_count == 3
+    assert (await repository.get_board_site(other.id)).status == "expired"
 
 
 async def test_discord_outage_is_not_a_broken_board(board):
@@ -1066,7 +1065,10 @@ async def test_a_report_in_another_shared_system_is_refused_on_discord_and_web(b
     niarja = interaction(user=2, name="Other")
     await board.button(niarja, "find", "niarja")
     args, kwargs = niarja.response.send_message.call_args
-    assert args[0] == "A site is already reported in Kino – press Gone or Release there first."
+    assert args[0] == (
+        "A site is already reported in Kino – press Gone there if it is gone, "
+        "or Done if you ran it."
+    )
     assert kwargs["ephemeral"] is True
     other = SimpleNamespace(id=2, display_name="Other")
     ok, text = await board.web_action(GUILD, other, {"action": "report", "system": "archee"})
@@ -1386,3 +1388,84 @@ async def test_web_action_bugged_follows_the_same_rules(board, repository):
     assert await repository.active_board_sites(GUILD) == []
     ok, text = await board.web_action(GUILD, pilot, bug)
     assert not ok and "no longer on the board" in text
+
+
+# One shared site, claim expiry, reminder buttons -------------------------------
+
+
+async def test_an_open_or_claimed_report_blocks_the_same_system_after_the_cooldown(repository):
+    site, _ = await report(repository)
+    later = 1000 + REPORT_COOLDOWN_SECONDS + 1
+    again, created = await report(repository, now=later)
+    assert not created and again.id == site.id
+    await repository.claim_board_site(site.id, "7", "Runner", later)
+    again, created = await report(repository, now=later + 1)
+    assert not created and again.id == site.id and again.status == "claimed"
+    await repository.dismiss_board_site(site.id, "7", later + 2)
+    _, created = await report(repository, now=later + 3)
+    assert created
+
+
+async def test_a_claim_expires_after_an_hour_and_its_pilot_can_still_finish(repository):
+    site, _ = await report(repository)
+    await repository.claim_board_site(site.id, "7", "Runner", 1001)
+    assert await repository.expire_board_sites(1001 + HOUR - 1, None, HOUR) == []
+    expired = await repository.expire_board_sites(1001 + HOUR, None, HOUR)
+    assert [s.id for s in expired] == [site.id]
+    assert await repository.active_board_sites(GUILD) == []
+    # The expired claim no longer blocks the shared site.
+    _, created = await report(repository, system="niarja", now=1001 + HOUR)
+    assert created
+    with pytest.raises(ValueError):
+        await complete(repository, site.id, user="8")
+    done, timer = await complete(repository, site.id)
+    assert done.status == "done" and done.timer_id == timer.id
+
+
+async def test_the_sweep_ends_old_claims_and_done_still_works(board, repository):
+    channel = web_channel()
+    board.client.get_channel.return_value = channel
+    board._announce = AsyncMock()
+    runner = SimpleNamespace(id=7, display_name="Runner")
+    await board.web_action(GUILD, runner, {"action": "report", "system": "kino"})
+    site = (await repository.active_board_sites(GUILD))[0]
+    await board.web_action(GUILD, runner, {"action": "claim", "site_id": site.id})
+    board.test_clock[0] += CLAIM_SECONDS
+    await board.sweep()
+    assert await repository.active_board_sites(GUILD) == []
+    channel.ping.delete.assert_awaited()
+    other = SimpleNamespace(id=8, display_name="Other")
+    ok, _ = await board.web_action(
+        GUILD, other, {"action": "done", "site_id": site.id, "payout": "20:20", "id": 1}
+    )
+    assert not ok
+    ok, text = await board.web_action(
+        GUILD, runner, {"action": "done", "site_id": site.id, "payout": "20:20", "id": 2}
+    )
+    assert ok and text.startswith("Recorded.")
+    assert (await repository.get_board_site(site.id)).status == "done"
+
+
+def reminder_click():
+    click = interaction(user=1, name="Finder", channel=TIMERS)
+    click.response.defer = AsyncMock()
+    click.followup = Mock()
+    click.followup.send = AsyncMock()
+    return click
+
+
+async def test_reminder_buttons_respect_a_broken_board(board):
+    board.health[GUILD] = False
+    click = reminder_click()
+    await board.button(click, "find", "kino")
+    click.response.send_message.assert_awaited_once_with(OFF, ephemeral=True)
+    click.response.defer.assert_not_called()
+
+
+async def test_a_failed_reminder_report_answers_instead_of_thinking_forever(board):
+    board.web_report = AsyncMock(side_effect=RuntimeError("db"))
+    click = reminder_click()
+    await board.button(click, "find", "kino")
+    click.response.defer.assert_awaited_once()
+    text = click.followup.send.call_args.args[0]
+    assert text == "The report could not be saved. Try the site board."

@@ -123,7 +123,6 @@ async def test_timer_without_ping_does_not_require_mention_permission(setup):
         ({"system_channel": discord.ChannelType.public_thread}, CONTEXT_ERROR),
         ({"system_channel": discord.ChannelType.forum}, CONTEXT_ERROR),
         ({"system_channel": discord.ChannelType.news}, CONTEXT_ERROR),
-        ({"mention": False}, PERMISSION_ERROR),
         ({"send": False}, PERMISSION_ERROR),
     ],
 )
@@ -315,7 +314,7 @@ async def test_complete_payout_to_respawn_to_archee_cycle_with_restart(setup):
     now[0] += 1
     assert await worker.run_once()
     assert (
-        "@everyone" in payloads[0]["content"]
+        "@everyone" not in payloads[0]["content"]
         and "Kino, Niarja and Archee" in payloads[0]["content"]
     )
     assert (await repo.stats("1"))["total"] == 1

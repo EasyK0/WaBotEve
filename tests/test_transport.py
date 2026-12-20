@@ -72,9 +72,9 @@ def test_exact_template_and_only_everyone_can_be_mentioned():
         assert args == ("https://discord.com/api/v10/channels/20/messages",)
         assert kwargs["allow_redirects"] is False
         assert kwargs["json"] == {
-            "content": "@everyone — A new site is expected. Check Kino, Niarja and Archee! After completing it, submit /timer with the payout time in EVE Time (UTC) and the completion system. Timer ID: 42",
+            "content": "A new site is expected. Check Kino, Niarja and Archee! After completing it, submit /timer with the payout time in EVE Time (UTC) and the completion system. Timer ID: 42",
             "allowed_mentions": {
-                "parse": ["everyone"],
+                "parse": [],
                 "users": [],
                 "roles": [],
                 "replied_user": False,
@@ -101,7 +101,7 @@ async def test_pvp_transport_does_not_retry_uncertain_server_error():
     assert session.post.call_count == 1
 
 
-def test_lost_mention_permission_sends_plain_information_with_warning():
+def test_no_mention_permission_is_needed_and_nothing_warns():
     async def scenario():
         sender, session, _ = setup_sender(mention=False)
         delivery = await sender.send(make_timer(), delayed=True)
@@ -109,7 +109,7 @@ def test_lost_mention_permission_sends_plain_information_with_warning():
         assert payload["content"].startswith("Delayed reminder — A new site is expected.")
         assert "@" not in payload["content"]
         assert payload["allowed_mentions"]["parse"] == []
-        assert delivery.warning and "Mention Everyone" in delivery.warning
+        assert delivery.warning is None  # the reminder never pings @everyone (2026-12-20)
 
     asyncio.run(scenario())
 
@@ -278,10 +278,10 @@ def test_board_servers_get_a_reminder_without_the_timer_command():
     timer = make_timer()
     plain = reminder_payload(timer, delayed=False, mention_everyone=True)
     board = reminder_payload(timer, delayed=False, mention_everyone=True, board_channel="555")
-    # Only the ping stays in the text, so @everyone still notifies.
-    assert board["content"] == "@everyone"
+    # No @everyone (2026-12-20): the card alone.
+    assert board["content"] == ""
     assert board["allowed_mentions"] == plain["allowed_mentions"]
-    assert board["allowed_mentions"]["parse"] == ["everyone"]
+    assert board["allowed_mentions"]["parse"] == []
     (card,) = board["embeds"]
     assert (card["title"], card["color"]) == ("🔔 New site expected", 0x5865F2)
     assert card["description"] == (
@@ -320,3 +320,25 @@ def test_board_servers_get_a_reminder_without_the_timer_command():
     )
     assert custom["content"] == "Go! 42"
     assert "embeds" not in custom and "components" not in custom
+
+
+async def test_old_default_reminder_copy_sends_the_card_without_everyone_or_warning():
+    from wabot.messages import MessageSettings
+
+    sender, session, _ = setup_sender(mention=False)
+    sender.messages = MessageSettings(
+        {
+            "timer_reminder": (
+                "{delayed}A new site is expected. Check Kino, Niarja and Archee! After completing it, "
+                "submit /timer with the payout time in EVE Time (UTC) and the completion system. "
+                "Timer ID: {timer_id}"
+            )
+        }
+    )
+    timer = make_timer()
+    sender.board_channels = {timer.guild_id: "555"}
+    result = await sender.send(timer)
+    payload = session.post.call_args.kwargs["json"]
+    assert result.warning is None
+    assert payload["embeds"] and payload["content"] == ""
+    assert payload["allowed_mentions"]["parse"] == []

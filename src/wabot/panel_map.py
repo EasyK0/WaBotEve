@@ -226,8 +226,9 @@ LOUD_PINGS = frozenset(
     {"fight", "hostiles", "gatecamp", "bubbles", "tackled", "help", "reinforce", "sitetaken"}
 )
 LOUD_PING_SECONDS = 10
-# These pings reach everyone on Discord with @everyone (2026-12-18); the rest stay quiet.
-EVERYONE_PINGS = frozenset({"fight"})
+# Pings that would reach everyone on Discord with @everyone. None since 2026-12-20 (Dawid):
+# no ping from the panel pings @everyone, a fight included.
+EVERYONE_PINGS: frozenset[str] = frozenset()
 # The colour of a ping card on Discord (2026-12-20): red alarms, amber calls, green all-clear,
 # Discord's blurple for the general alerts.
 PING_COLOURS = {

@@ -153,12 +153,7 @@ class MessageSettings:
         return clip_text(text, TEMPLATES[key].limit)
 
     def timer_mentions_everyone(self) -> bool:
-        for delayed in ("", self.render("timer_delayed_prefix")):
-            text = self.render(
-                "timer_reminder", **(TIMER_VALUES | {"mention": "@everyone — ", "delayed": delayed})
-            )
-            if "@everyone" in text or "@here" in text:
-                return True
+        """The site reminder never pings @everyone (Dawid, 2026-12-20): {mention} stays empty."""
         return False
 
     @classmethod

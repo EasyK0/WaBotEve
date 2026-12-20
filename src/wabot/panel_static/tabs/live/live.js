@@ -123,8 +123,12 @@ function payoutField() {
     const b = el('button', {type: 'button', class: 'btn secondary', text, tabindex: '-1', title: label, 'aria-label': label});
     let timer = null;
     const stop = () => { clearTimeout(timer); timer = null; };
-    const repeat = delay => { timer = setTimeout(() => { step(n); repeat(80); }, delay); };
-    b.onpointerdown = e => { if (e.button !== 0) return; e.preventDefault(); stop(); step(n); repeat(400); };
+    // Stops too once Live redraws the buttons mid-hold: a removed button gets no pointerup.
+    const repeat = delay => { timer = setTimeout(() => { if (!b.isConnected) return stop(); step(n); repeat(80); }, delay); };
+    b.onpointerdown = e => {
+      if (e.button !== 0) return;
+      e.preventDefault(); stop(); b.setPointerCapture?.(e.pointerId); step(n); repeat(400);
+    };
     b.onpointerup = b.onpointerleave = b.onpointercancel = stop;
     b.onclick = e => { if (e.detail === 0) step(n); };  // Enter or a screen reader, no pointer
     return b;

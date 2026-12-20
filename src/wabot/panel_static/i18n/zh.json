@@ -208,7 +208,7 @@
  "Recorded. The respawn reminder goes out 23 minutes after the payout.": "已记录。结算 23 分钟后发刷新提醒。",
  "Unknown action.": "未知操作。",
  "{0} was already reported by {1}; nobody was pinged.": "{0} 已经被 {1} 报过了，没有再发 ping。",
- "A site is already reported in {0} – press Gone or Release there first.": "{0} 已经有人报了站点 – 请先在那里点“已没了”或“放弃”。",
+ "A site is already reported in {0} – press Gone there if it is gone, or Done if you ran it.": "{0} 已经有人报了站点 – 没了就在那里点“已没了”，刷完了就点“完成”。",
  "A site is already being run in {0} – finish it or press Gone there first.": "{0} 的站点正在被刷 – 请先完成，或在那里点“已没了”。",
  "The bot could not post the ping on Discord.": "机器人无法在 Discord 发 ping。",
  "Reported {0}. The role was pinged on Discord.": "已报点 {0}，Discord 上已 ping 对应角色。",

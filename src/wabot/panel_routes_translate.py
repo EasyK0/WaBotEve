@@ -127,9 +127,16 @@ class TranslateRoutes:
                 options["deepl_glossary_error"] = "DeepL does not answer right now."
         elif not rows:
             options.pop("deepl_glossary_id", None)
-        # The DeepL call can take a while: keep other settings saved meanwhile.
+        # The DeepL call can take a while: keep what others saved meanwhile and write back
+        # only what this request changed (and the glossary made for the key it used).
         fresh = self.options()
-        for name in ("deepl_key", "deepl_glossary", "deepl_glossary_id", "deepl_glossary_error"):
+        names = ["deepl_glossary_id", "deepl_glossary_error"]
+        names += ["deepl_key"] if "key" in body else []
+        names += ["deepl_glossary"] if "glossary" in body else []
+        if (fresh.get("deepl_key") or "") != key and "key" not in body:
+            names.remove("deepl_glossary_id")  # made for the old key: the newer save's stands
+            names.remove("deepl_glossary_error")
+        for name in names:
             if name in options:
                 fresh[name] = options[name]
             else:

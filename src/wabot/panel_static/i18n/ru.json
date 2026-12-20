@@ -208,7 +208,7 @@
  "Recorded. The respawn reminder goes out 23 minutes after the payout.": "Записано. Напоминалка о респе придёт через 23 минуты после выплаты.",
  "Unknown action.": "Неизвестное действие.",
  "{0} was already reported by {1}; nobody was pinged.": "{0} уже зарепортил {1}; пинг не отправлен.",
- "A site is already reported in {0} – press Gone or Release there first.": "Сайт уже зарепорчен в {0} – сначала жмите там «Пропал» или «Отпустить».",
+ "A site is already reported in {0} – press Gone there if it is gone, or Done if you ran it.": "Сайт уже зарепорчен в {0} – жмите там «Пропал», если его нет, или «Готово», если сделали его.",
  "A site is already being run in {0} – finish it or press Gone there first.": "Сайт в {0} уже делают – сначала завершите его или жмите там «Пропал».",
  "The bot could not post the ping on Discord.": "Бот не смог отправить пинг в Discord.",
  "Reported {0}. The role was pinged on Discord.": "Сайт в {0} зарепорчен. Роль пингнута в Discord.",
