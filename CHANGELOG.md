@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.9.1] - 2026-12-20
+
+- **Respawn reminder and Done card:** a text saved in the config word for word as the default (the old desktop app wrote all texts there) no longer counts as an edited text, so the reminder card with the Kino, Niarja and Archee buttons and the Done card show up. Texts that were really changed stay as they are.
+
 ## [2.9.0] - 2026-12-20
 
 - **Site calling on Discord:** the site board, site pings, the Done confirmation and the bugged notice are colour cards: blurple board, green free site, amber site being run, green Done, grey bugged. Role pings and @everyone stay in the message text, so notifications work as before. An existing board message switches to the new look on the next bot start, without a re-post.

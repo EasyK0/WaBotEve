@@ -116,6 +116,11 @@ def validate_template(key, value):
             raise ValueError(f"{spec.label}: add text besides optional ping/delay placeholders.")
 
 
+def is_default_text(key: str, value: str) -> bool:
+    """The text is the default one, spaces and line breaks aside."""
+    return " ".join(value.split()) == " ".join(TEMPLATES[key].default.split())
+
+
 @dataclass(frozen=True)
 class MessageSettings:
     overrides: dict[str, str] = field(default_factory=dict)
@@ -125,7 +130,13 @@ class MessageSettings:
             raise ValueError("messages must be an object with known message names.")
         for key, value in self.overrides.items():
             validate_template(key, value)
-        object.__setattr__(self, "overrides", dict(self.overrides))
+        # A text saved word for word as the default (the old desktop app wrote all of them into
+        # the config) is no change: the bot's own look, such as the reminder card, applies (2.9.1).
+        object.__setattr__(
+            self,
+            "overrides",
+            {k: v for k, v in self.overrides.items() if not is_default_text(k, v)},
+        )
 
     def text(self, key):
         return self.overrides.get(key, TEMPLATES[key].default)
