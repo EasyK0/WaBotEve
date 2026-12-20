@@ -54,6 +54,23 @@ def test_custom_timer_uses_actual_values_and_does_not_expand_injected_fields():
     )
 
 
+def test_a_saved_default_text_is_no_change():
+    reminder = TEMPLATES["timer_reminder"].default
+    confirmation = TEMPLATES["timer_confirmation"].default.replace(" | ", " |  ")
+    settings = MessageSettings({"timer_reminder": reminder, "timer_confirmation": confirmation})
+    # Written into the config by the old desktop app: the reminder card and Done card still apply.
+    assert settings.overrides == {}
+    edited = MessageSettings({"timer_reminder": "{mention}Site soon! Timer {timer_id}"})
+    assert "timer_reminder" in edited.overrides
+    timer = Timer(42, "100", "10", "20", "30", "Pilot", "kino", 0, 1380, 1)
+    card = reminder_payload(
+        timer, delayed=False, mention_everyone=False, messages=settings, board_channel="555"
+    )
+    assert card["embeds"][0]["title"] == "🔔 New site expected" and card["components"]
+    assert "/timer" not in card["content"]
+    assert timer_reply(timer, inserted=True, messages=settings)[1] is not None
+
+
 def test_custom_confirmation_stats_and_rank():
     messages = MessageSettings(
         {
