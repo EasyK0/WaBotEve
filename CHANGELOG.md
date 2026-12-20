@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.8.0] - 2026-12-20
+
+- **Live:** the payout time next to Done has ▲ ▼ buttons: one click is one minute, holding one keeps going. The mouse wheel and the ↑ ↓ keys change the minutes too, but only while the field is selected, so scrolling the page never changes it. Going past midnight works (00:02 − 5 = 23:57).
+- **Live:** until the pilot changes it, the payout time follows the EVE clock, so at Done it shows the current time instead of the time the run started. A new run starts from the clock again.
+
 ## [2.7.2] - 2026-12-19
 
 - **Site reports:** Kino, Niarja and Archee share one site, so while a report is open or being run in one of them, a report in another is refused, on Discord and on the site, with a note to press Gone or Release there first.
