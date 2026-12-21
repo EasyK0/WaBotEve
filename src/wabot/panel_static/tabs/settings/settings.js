@@ -113,7 +113,8 @@ function showTranslate(t) {
   $('#deeplGlossary').value = t.glossary;
   const state = $('#deeplGlossaryState');
   state.style.color = t.glossary_error ? 'var(--danger)' : 'var(--muted)';
-  state.textContent = ' ' + (t.glossary_error ? t.glossary_error : t.rows + ' ' + tr(t.glossary_on ? 'shortcuts sent to DeepL' : 'shortcuts'));
+  state.textContent = ' ' + (t.glossary_error ? t.glossary_error : t.rows + ' ' + tr(t.glossary_on ? 'shortcuts sent to DeepL' : 'shortcuts'))
+    + (t.skipped ? ' · ' + tr('{0} lines skipped (not "shortcut | English | Chinese | Russian", too long or a shortcut again)').replace('{0}', t.skipped) : '');
 }
 async function saveTranslate(body, done) {
   try { showTranslate(await api('/api/admin-translate', {method: 'PUT', body})); notice(done); }
@@ -126,10 +127,25 @@ function initSettings() {
     try { showApps(await api('/api/admin-apps', {method: 'PUT', body: {hidden}})); notice('EVE apps page saved.'); }
     catch (e) { notice(e.message, 'error'); }
   };
+  // An empty field keeps the saved key; Remove key turns the feature off (tester report 2026-12-21).
   $('#saveDeeplKey').onclick = async () => {
     const key = $('#deeplKey').value;
-    await saveTranslate({key}, key.trim() ? 'Translation key saved.' : 'Translation is off.');
+    if (!key.trim()) { notice('Paste a key first. The saved key stays.'); return; }
+    await saveTranslate({key}, 'Translation key saved.');
     $('#deeplKey').value = '';
+  };
+  $('#removeDeeplKey').onclick = async () => {
+    if (!confirm('Remove the DeepL key? The Translate button disappears from the chats.')) return;
+    await saveTranslate({remove: true}, 'Translation is off.');
+    $('#deeplKey').value = '';
+  };
+  $('#removeGifKey').onclick = async () => {
+    if (!confirm('Remove the KLIPY key? The GIF button then only shows favourites.')) return;
+    try {
+      const saved = await api('/api/admin-gifs', {method: 'PUT', body: {remove: true}});
+      $('#gifKey').value = ''; $('#gifKey').placeholder = tr(saved.set ? 'A key is saved' : 'No key yet');
+      notice('GIF search is off.');
+    } catch (e) { notice(e.message, 'error'); }
   };
   $('#deeplTestGo').onclick = async () => {
     const lines = $('#deeplTest').value.split('\n').filter(l => l.trim()).slice(0, 30), out = [];

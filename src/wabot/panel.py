@@ -537,8 +537,11 @@ async def guard(request: web.Request, handler):
         ):
             return not_found_page(request)
         raise
+    except web.HTTPRequestEntityTooLarge:
+        # The page showed a bare "Error 413" (tester report 2026-12-21).
+        return error("Too much text at once (at most 64 KB). Make it shorter.", 413)
     except web.HTTPException:
-        raise  # 404, 405, 413…: their headers come from secure_headers below
+        raise  # 404, 405…: their headers come from secure_headers below
     except Exception:
         # Never a stack trace for the visitor; the log has it (audit 2, package 6).
         LOG.exception("panel request %s %s failed", request.method, path)
