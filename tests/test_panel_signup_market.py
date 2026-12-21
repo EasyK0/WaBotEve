@@ -122,7 +122,7 @@ async def test_new_accounts_wait_for_admin_approval(client):
         "pending": True,
         "avatar": "/avatars/5.png",
         "own_avatar": False,
-        "role": "trusted",
+        "role": "user",
         "lang": "en",
     } in users["users"]
     assert (await post(client, "/api/users/pilot/approve", {})).status == 200
@@ -145,28 +145,28 @@ async def test_sign_up_modes_code_open_and_off(client):
     )
     await post(client, "/api/logout", {})
     wrong = await post(
-        client, "/api/register", {"username": "a1", "password": "0123456789", "code": "x"}
+        client, "/api/register", {"username": "a1", "password": "pochven 0123", "code": "x"}
     )
     assert wrong.status == 403
     right = await post(
         client,
         "/api/register",
-        {"username": "a2", "password": "0123456789", "code": "pochven-2026"},
+        {"username": "a2", "password": "pochven 0123", "code": "pochven-2026"},
     )
     assert right.status == 200 and (await (await client.get("/api/me")).json())["username"] == "a2"
     # Three sign-up attempts per address per hour.
-    third = await post(client, "/api/register", {"username": "a3", "password": "0123456789"})
+    third = await post(client, "/api/register", {"username": "a3", "password": "pochven 0123"})
     assert third.status == 403
     fourth = await post(
         client,
         "/api/register",
-        {"username": "a4", "password": "0123456789", "code": "pochven-2026"},
+        {"username": "a4", "password": "pochven 0123", "code": "pochven-2026"},
     )
     assert fourth.status == 429
     store_at(client.tmp / "auth.json").save_document("options", {"signup": "off"})
     closed = await client.post(
         "/api/register",
-        json={"username": "a4", "password": "0123456789"},
+        json={"username": "a4", "password": "pochven 0123"},
         headers={**HEADERS, "X-Forwarded-For": "1.2.3.4"},
     )
     assert closed.status == 403
@@ -204,3 +204,40 @@ async def test_sell_verdict_uses_the_chosen_window(client):
     assert week["analysis"]["verdict"] == "good"
     assert (await client.get("/api/watch/1?window=8")).status == 400
     assert (await client.get("/api/watch/2?window=7")).status == 400
+
+
+async def test_cached_market_answers_do_not_count_against_the_lookup_limit(client):
+    # 2.9.3 report: 30 items and three visits to the tab within a minute blocked every card.
+    await post(client, "/api/login", {"username": "admin", "password": "admin password 1"})
+    for _ in range(200):
+        response = await client.get("/api/watch/1?window=7")
+        assert response.status == 200
+    data = await response.json()
+    assert data["analysis"]["recent_days"] == 3
+    assert (await (await client.get("/api/watch/1?window=30")).json())["analysis"][
+        "recent_days"
+    ] == 7
+    # Lookups that ask ESI (here: refused items, never cached) still have a limit; the first
+    # lookup of item 1 above was one of them.
+    for _ in range(89):
+        assert (await client.get("/api/watch/2?window=7")).status == 400
+    assert (await client.get("/api/watch/2?window=7")).status == 429
+
+
+def test_watchlist_page_queues_saves_keeps_cards_in_place_and_retries():
+    from page_source import STATIC, function_source
+
+    script = (STATIC / "tabs" / "watchlist" / "watchlist.js").read_text(encoding="utf-8")
+    # Each save starts from the list the previous one left, never from a stale copy.
+    assert "saving.then(job)" in script and "body = change(watch)" in function_source(
+        script, "saveWatch"
+    )
+    # A removed card keeps its place until the pointer leaves the list.
+    assert "box.classList.add('gone')" in function_source(script, "card")
+    assert "'pointerleave'" in script
+    assert ".witem.gone" in (STATIC / "tabs" / "watchlist" / "watchlist.css").read_text(
+        encoding="utf-8"
+    )
+    # A card the server asked to slow down tries again instead of staying stuck.
+    assert "RETRY_MS" in function_source(script, "fetchCard")
+    assert "'Avg ' + (a.recent_days || 7) + 'd'" in script

@@ -480,6 +480,8 @@ class MediaRoutes:
         refused = self._admin_only_target(request, users, name)
         if refused:
             return refused
+        if users[name].get("avatar") != "upload" and not users[name].get("avatar_file"):
+            return await self.users(request)  # nothing uploaded: no change, no audit line
         self._reset_avatar(users, name, None)
         self.audit(request, f"reset the avatar of {name}")
         return await self.users(request)
@@ -796,10 +798,16 @@ class MediaRoutes:
         return web.json_response({"set": bool(self.gif_key())})
 
     async def gif_key_put(self, request: web.Request) -> web.Response:
-        """The Klipy API key for the GIF picker; empty turns the picker off."""
-        key = (await json_body(request)).get("key")
+        """The Klipy API key for the GIF picker. An empty field keeps the saved key (a second
+        Save click turned the picker off, tester report 2026-12-21); {"remove": true} turns
+        the picker off."""
+        body = await json_body(request)
+        remove = body.get("remove") is True
+        key = "" if remove else body.get("key")
         if not isinstance(key, str) or (key.strip() and not KLIPY_KEY.fullmatch(key.strip())):
             return error("This does not look like a Klipy API key.", 400)
+        if not key.strip() and not remove:
+            return await self.gif_key_get(request)  # nothing typed: the saved key stays
         if self.options_path is None:
             return error("Panel settings cannot be saved here.", 500)
         options = self.options()

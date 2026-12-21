@@ -18,7 +18,7 @@ needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
 
 
 def test_the_page_polls_every_5_s_and_the_status_every_10_s_on_screen():
-    assert "setInterval(refreshTab, 5000)" in LOGIN
+    assert "setInterval(() => refreshTab(true), 5000)" in LOGIN
     assert "setInterval(() => { if (!document.hidden) refreshStatus(); }, 10000)" in LOGIN
 
 

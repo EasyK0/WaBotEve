@@ -49,9 +49,13 @@ function renderViewAs() {
   select.value = previewRole || '';
 }
 
+// Roles as the server has them: only these get "View as" (an unsaved role broke the preview).
+let savedRoles = new Set();
+// The server's rule for a role name (panel_routes_users.ROLE_NAME).
+const ROLE_NAME = /^[a-z0-9][a-z0-9 ._+-]{0,23}$/;
 async function loadRoles() {
   const saved = previewRole; setPreviewRole(null);
-  try { setRoles((await api('/api/roles')).roles); } catch { setRoles(roles || {trusted: {tabs: ROLE_TABS}}); }
+  try { setRoles((await api('/api/roles')).roles); savedRoles = new Set(Object.keys(roles)); } catch { setRoles(roles || {trusted: {tabs: ROLE_TABS}}); }
   setPreviewRole(saved);
   renderViewAs(); renderRoles();
 }
@@ -67,7 +71,7 @@ function renderRoles() {
       return el('td', {}, box);
     });
     const actions = el('td', {class: 'n'});
-    if (me.admin) {
+    if (me.admin && savedRoles.has(name)) {
       const look = el('button', {class: 'btn secondary', text: 'View as'});
       look.onclick = () => { window.scrollTo(0, 0); setPreview(name); };
       actions.append(look);
@@ -85,6 +89,8 @@ function openTab(name) {
   if (!$('[data-panel="' + name + '"]') || (!me.admin && (name === 'bot' || name === 'settings'))) name = 'home';
   const seenBefore = {live: storeGet(CHAT_SEEN_KEY), map: storeGet(roomKey(CHAT_SEEN_KEY, 'map'))};
   if (!canSee(name)) name = ROLE_TABS.find(t => me.tabs.includes(t)) || 'account';
+  // Another tab starts at its top, not where the last one was scrolled to (2.9.3).
+  if (name !== tab) window.scrollTo(0, 0);
   setTab(name); clearNotice();
   $('#tabError').classList.toggle('hidden', true);
   if (!/invite=/.test(location.hash) && location.hash !== '#' + name) history.replaceState(null, '', name === 'home' ? location.pathname : '#' + name);
@@ -117,6 +123,7 @@ function initRoles() {
   $('#addRole').onclick = () => {
     const name = $('#newRole').value.trim().toLowerCase();
     if (!name) return;
+    if (!ROLE_NAME.test(name)) { notice('A role name has 1-24 characters: small letters, digits, space, . - _ +', 'error'); return; }
     if (roles[name]) { notice('That role already exists.', 'error'); return; }
     roles[name] = {tabs: ['live']}; $('#newRole').value = '';
     renderRoles(); notice('Tick what "' + name + '" sees, then press Save roles.');
@@ -125,9 +132,14 @@ function initRoles() {
     try {
       const custom = Object.fromEntries(Object.entries(roles).filter(([n]) => n !== 'trusted'));
       setRoles((await api('/api/roles', {method: 'PUT', body: {roles: custom}})).roles);
+      savedRoles = new Set(Object.keys(roles));
       renderRoles(); renderViewAs(); tabs.accounts.loadUsers?.(); tabs.accounts.loadAudit?.();
       notice('Roles saved. They apply at once.');
-    } catch (e) { notice(e.message, 'error'); }
+    } catch (e) {
+      // Not saved: the table shows the server's roles again (tester report 2026-12-21).
+      notice(e.message, 'error');
+      try { setRoles((await api('/api/roles')).roles); savedRoles = new Set(Object.keys(roles)); renderRoles(); renderViewAs(); } catch { /* the table stays */ }
+    }
   };
   $$('button[data-tab]').forEach(b => b.onclick = () => openTab(b.dataset.tab));
   $('#me').onclick = () => openTab('account');

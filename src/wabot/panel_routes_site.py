@@ -166,6 +166,7 @@ class SiteRoutes:
         return web.json_response(
             {
                 "available": self.site_actions_ready(),
+                "bot": self.bot_alive(),
                 "linked": None
                 if link is None
                 else {"name": link.get("name") or "", "linked_at": link.get("linked_at")},
@@ -214,6 +215,8 @@ class SiteRoutes:
     async def discord_code(self, request: web.Request) -> web.Response:
         if not self.site_actions_ready():
             return error("The bot's site board is not running on this server.", 503)
+        if not self.bot_alive():  # the bot reads the code: without it /link never works
+            return error("The bot is not running right now. Try again when it is back.", 503)
         name = request[PANEL_USER]
         if not self._spend("linkcode", name, LINK_CODES_PER_MINUTE, 60):
             return error("Slow down a little and try again.", 429)

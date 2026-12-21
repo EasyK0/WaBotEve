@@ -226,6 +226,9 @@ LOUD_PINGS = frozenset(
     {"fight", "hostiles", "gatecamp", "bubbles", "tackled", "help", "reinforce", "sitetaken"}
 )
 LOUD_PING_SECONDS = 10
+# The other pings (scout, our fleet, clear...): the same one about the same system (and gate)
+# from the same person once every QUIET_PING_SECONDS, so it is one card on Discord, not three.
+QUIET_PING_SECONDS = 120
 # These pings reach everyone on Discord with @everyone (2026-12-18, confirmed 2026-12-20:
 # map pings do, the site reminder does not); the rest stay quiet.
 EVERYONE_PINGS = frozenset({"fight"})

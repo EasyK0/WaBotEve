@@ -366,6 +366,19 @@
     flex: none;
   }
 
+  .chatcount {
+    align-self: center;
+    flex: none;
+    font-size: 12px;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .chatcount.over {
+    color: var(--danger);
+    font-weight: 600;
+  }
+
   .chaticon {
     background: var(--field);
     border: 1px solid var(--line2);

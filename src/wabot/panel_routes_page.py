@@ -169,7 +169,9 @@ class PageRoutes:
     async def ops_page(self, request: web.Request) -> web.Response:
         """The Ops dashboard page (panel_static/ops, the OpsBoard build): admins only."""
         name = self.user(request)
-        if name is None or self.access(request, name)[0] is not None:
+        if name is None:  # back to /ops after the login (tester report 2026-12-21)
+            raise web.HTTPFound("/?next=/ops/")
+        if self.access(request, name)[0] is not None:
             raise web.HTTPFound("/")
         if "path" not in request.match_info:
             raise web.HTTPFound("/ops/")

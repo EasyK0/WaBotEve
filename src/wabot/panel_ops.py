@@ -264,8 +264,10 @@ class Ops:
         return out
 
     def _events(self, audit: list[str], log_errors) -> list[dict]:
+        # Newest first, also within one minute (the audit log has minutes only): the lines
+        # are read from the end and the sort below keeps that order for equal times.
         events = []
-        for line in audit[-40:]:
+        for line in reversed(audit[-40:]):
             found = AUDIT_LINE.match(line)
             if not found:
                 continue
@@ -280,7 +282,7 @@ class Ops:
                         "text": f"{found.group(3)}: {action}"[:140],
                     }
                 )
-        for at, name, message in log_errors[-10:]:
+        for at, name, message in reversed(log_errors[-10:]):
             events.append({"at": int(at), "kind": "bad", "text": f"Bot error ({name}): {message}"})
         events.sort(key=lambda e: e["at"], reverse=True)
         return events[:12]

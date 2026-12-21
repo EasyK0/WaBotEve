@@ -79,7 +79,7 @@ async function showApp() {
   setRealAdmin(me.admin || !!me.preview);
   renderAvatar({});
   timers = [setInterval(() => { if (!document.hidden) refreshStatus(); }, 10000),
-            setInterval(refreshTab, 5000), setInterval(() => tabs.live.tick?.(), 1000)];
+            setInterval(() => refreshTab(true), 5000), setInterval(() => tabs.live.tick?.(), 1000)];
   // Only for this login (audit 4, C-3): after a logout or a 401 (showLogin clears me) it stops.
   const who = me;
   const retry = step => step().catch(() => { if (me === who) setTimeout(() => { if (me === who) retry(step); }, 5000); });

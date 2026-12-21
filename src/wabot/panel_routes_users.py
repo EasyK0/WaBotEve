@@ -435,6 +435,8 @@ class UsersRoutes:
         refused = self._admin_only_target(request, users, name)
         if refused:
             return refused
+        if not users[name].get("pending"):
+            return error("This account is not waiting for approval.", 409)
         users[name].pop("pending", None)
         save_users(self.store, users)
         self.audit(request, f"approved account {name}")
@@ -585,19 +587,22 @@ class UsersRoutes:
         return {**entry, "key": key}
 
     async def save_user(self, request: web.Request) -> web.Response:
-        """Add an account, or reset its password and role."""
+        """Add an account, or reset its password. A reset keeps the account's admin right,
+        role and waiting state unless "admin" is sent (tester report 2026-12-21: a reset
+        without the Admin box ticked took the right away and approved waiting accounts)."""
         body = await json_body(request)
         name = body.get("username")
         name = name.strip() if isinstance(name, str) else name
         if isinstance(name, str):  # a reset keeps the account's own spelling
             name = account_key(load_users(self.store), name) or name
-        admin = body.get("admin", False)
+        admin = body.get("admin")
         password = body.get("password")
-        if type(admin) is not bool or not isinstance(password, str):
+        if (admin is not None and type(admin) is not bool) or not isinstance(password, str):
             return error("Enter a login name and a password.", 400)
-        if name == request[PANEL_USER] and not admin:
+        if name == request[PANEL_USER] and admin is False:
             return error("You cannot take admin rights from yourself.", 400)
-        existed = name in load_users(self.store)
+        users = load_users(self.store)
+        existed = name in users
         try:
             # create: a reset never brings back an account removed meanwhile, and an add
             # never overwrites one made meanwhile (audit 3, M1).
@@ -605,8 +610,8 @@ class UsersRoutes:
                 self.store,
                 name,
                 password,
-                admin=admin,
-                pending=False,
+                admin=admin if existed else bool(admin),
+                pending=None if existed else False,
                 forget_devices=True,
                 create=not existed,
             )
@@ -622,8 +627,13 @@ class UsersRoutes:
         if existed:  # your own reset keeps only this browser logged in
             keep = request.cookies.get(SESSION_COOKIE) if name == request[PANEL_USER] else None
             self.end_sessions(name, keep=keep)
-        role = "admin" if admin else "user"
-        self.audit(request, f"{'reset' if existed else 'added'} account {name} ({role})")
+        now_admin = bool(load_users(self.store).get(name, {}).get("admin"))
+        if existed and admin is not None and admin != bool(users[name].get("admin")):
+            change = ", made admin" if admin else ", admin right taken away"
+        else:
+            change = ""
+        role = "admin" if now_admin else "user"
+        self.audit(request, f"{'reset' if existed else 'added'} account {name} ({role}{change})")
         self.save_bug_rights()  # who may press Site bugged on Discord
         return await self.users(request)
 

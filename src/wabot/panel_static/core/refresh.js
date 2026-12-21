@@ -7,7 +7,18 @@ import { chat } from '/tabs/chat/chat.js';
 import { map } from '/tabs/map/map.js';
 export { refreshTab };
 
-async function refreshTab() {
+// One refresh at a time (2.9.3): the 5 s timer skips a round while the last one still waits
+// for a slow answer; a refresh asked for by hand (server, role, back to the page) runs right
+// after it.
+let running = null, again = false;
+async function refreshTab(fromTimer) {
+  if (running) { if (fromTimer !== true) again = true; return running; }
+  running = (async () => {
+    try { do { again = false; await refreshOnce(); } while (again); } finally { running = null; }
+  })();
+  return running;
+}
+async function refreshOnce() {
   const which = tab;
   if (tabLoaded[which] === undefined) $('#tabError').classList.add('hidden');
   // A browser tab in the background only keeps the chat (its pings ring) and does not

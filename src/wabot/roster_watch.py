@@ -830,6 +830,9 @@ class RosterWatch:
                     *(api.killmail(k, h) for k, h in kills), return_exceptions=True
                 )
                 mails = [d for d in details if isinstance(d, dict)]
+                if kills and not mails:  # ESI gave none of them: try again next check
+                    log.info("Killmails of character %s unavailable", key)
+                    continue
                 profiles[key] = profile_of(int(key), mails, now)
             keep = set(new) | set(auto) | set(review.get("added") or {})
             profiles = {k: v for k, v in profiles.items() if k in keep}

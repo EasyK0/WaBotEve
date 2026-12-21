@@ -13,6 +13,10 @@
     overflow: hidden;
   }
 
+  .witem.gone {
+    visibility: hidden;
+  }
+
   .witem:before {
     content: "";
     position: absolute;
