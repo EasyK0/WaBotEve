@@ -206,7 +206,6 @@ class Panel(
     push_tests: dict = field(default_factory=dict)  # login -> last test push
     chat_times: dict = field(default_factory=dict)  # login -> recent message times
     loud_pings: dict = field(default_factory=dict)  # (login, system, gate, kind) -> last
-    quiet_pings: dict = field(default_factory=dict)  # the same for the other pings
     budgets: dict = field(default_factory=dict)  # (what, login) -> recent times
     answer_pushes: dict = field(default_factory=dict)  # (message id, login) -> last push
     image_bytes: dict = field(default_factory=dict)  # login -> [(time, bytes)]

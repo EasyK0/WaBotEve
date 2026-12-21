@@ -331,8 +331,10 @@ class PochvenMap {
     const sel = this.sel, focused = document.activeElement;
     const typed = [...$('#mapSys').querySelectorAll('input[id],select[id]')].map(f =>
       ({id: f.id, value: f.value, focus: f === focused, at: f.type === 'text' ? [f.selectionStart, f.selectionEnd] : null}));
+    const same = sel === this.sideSel;
+    this.sideSel = sel;
     this.drawSide();
-    if (sel !== this.sel) return;
+    if (!same) return;  // another system starts empty
     for (const t of typed) {
       const f = document.getElementById(t.id);
       if (!f || !$('#mapSys').contains(f)) continue;
@@ -386,7 +388,10 @@ class PochvenMap {
         add.disabled = true;
         try {
           const d = await api('/api/map/notes', {method: 'POST', body: {system: s.name, kind: this.kind, text: text.value, hours: Number(hours.value)}});
-          this.version = d.version; this.notes = d.notes; text.value = ''; this.drawNotes();
+          this.version = d.version; this.notes = d.notes;
+          // The window may have been drawn again while the note was being sent.
+          if (this.sel === s.name && $('#mapNoteText')) $('#mapNoteText').value = '';
+          this.drawNotes();
         } catch (err) { notice(err.message, 'error'); }
         add.disabled = false;
       };

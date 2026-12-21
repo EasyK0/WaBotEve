@@ -60,7 +60,7 @@ async function refreshKills(selector, limit) {
     table.append(row);
   }
   root.append(table);
-  if (focused) [...table.rows].find(r => r.dataset.kill === focused)?.focus();
+  if (focused) [...table.rows].find(r => r.dataset.kill === focused)?.focus({preventScroll: true});
   if (big) renderKillDetail(kills.find(k => k.id === killOpen) || null, names);
 }
 

@@ -5,6 +5,7 @@ export { initWatchlist, loadWatch };
 // Watchlist -------------------------------------------------------------------
 
 let watch = null, searchTimer = null, searchGen = 0, saving = Promise.resolve(), cards = new Map();
+const removing = new Set();  // cards taken away whose save has not come back yet
 const VERDICT_COLOURS = {good: 'var(--ok)', neutral: 'var(--amber)', weak: 'var(--danger)'};
 const RETRY_MS = 10000, RETRIES = 6;  // a card the server asked to slow down tries again
 const ids = w => w.items.map(i => i.type_id);
@@ -37,10 +38,12 @@ function saveWatch(change) {
     try { watch = await api('/api/watchlist', {method: 'PUT', body}); }
     catch (e) { notice(e.message, 'error'); await reload().catch(() => {}); return; }
     if (watch.window !== before || !watch.items.length) { drawWindows(); renderWatch(); return; }
-    // Only new cards are added; the other cards stay where they are and keep their prices.
+    // Only new cards are added and removed ones hidden; the other cards stay where they are
+    // and keep their prices.
     const root = $('#watch');
     root.querySelector(':scope > .empty')?.remove();
-    for (const item of watch.items) if (!cards.has(item.type_id)) root.append(card(item));
+    for (const item of watch.items) if (!cards.has(item.type_id) && !removing.has(item.type_id)) root.append(card(item));
+    for (const [id, box] of cards) if (!ids(watch).includes(id)) { box.classList.add('gone'); cards.delete(id); }
   });
 }
 
@@ -70,8 +73,9 @@ function card(item) {
   // The card keeps its place, only hidden, until the pointer leaves the list, so the next
   // card does not slide under the cursor and get removed by a second click (2.9.3 report).
   remove.onclick = () => {
-    box.classList.add('gone'); cards.delete(item.type_id);
-    saveWatch(w => ({items: ids(w).filter(id => id !== item.type_id), window: w.window}));
+    box.classList.add('gone'); cards.delete(item.type_id); removing.add(item.type_id);
+    saveWatch(w => ({items: ids(w).filter(id => id !== item.type_id), window: w.window}))
+      .finally(() => removing.delete(item.type_id));
   };
   box.append(remove); cards.set(item.type_id, box);
   fetchCard(box, status, remove, '/api/watch/' + item.type_id + '?window=' + watch.window, 0);

@@ -615,7 +615,7 @@ function openPost(post, highlight) {
   const empty = !mine.length && !packNames.some(Boolean);
   forum.open = empty;
   view.append(el('div', {class: 'row', style: 'justify-content:space-between;margin-bottom:12px;gap:12px;flex-wrap:wrap'}, back, banOwner, el('span', {class: 'muted small', text: tr(source)})),
-    empty ? null : banner, packTables, forum);
+    ...(empty ? [] : [banner]), packTables, forum);
   $('#viewList').classList.add('haspost');
   if (hitRow) hitRow.scrollIntoView({block: 'center'}); else view.scrollIntoView({block: 'start'});
 }

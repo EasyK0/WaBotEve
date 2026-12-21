@@ -23,7 +23,7 @@ def test_a_refresh_keeps_the_note_being_typed_and_keys_in_fields_never_move_the_
     side = _method(read("tabs/map/map.js"), "  renderSide() {")
     assert "this.drawSide();" in side
     assert "f.value = t.value;" in side and "f.setSelectionRange(t.at[0], t.at[1])" in side
-    assert "if (sel !== this.sel) return;" in side  # another system starts empty
+    assert "if (!same) return;" in side  # another system starts empty
     assert "id: 'mkShareNote'" in read("tabs/map/kills.js")  # the Share note is kept too
     page = read("core/page.js")
     assert (
@@ -40,7 +40,7 @@ def test_a_notice_floats_when_its_spot_is_out_of_sight_and_info_goes_away():
 
 def test_refreshes_never_run_twice_at_once():
     refresh = read("core/refresh.js")
-    assert "if (running) { if (fromTimer !== true) again = true; return running; }" in refresh
+    assert "if (running[which]) { if (fromTimer !== true) again[which] = true;" in refresh
     chat = read("tabs/chat/chat.js")
     assert "if (st.busy && !force) return;" in chat
     assert "finally { st.busy = false; }" in chat

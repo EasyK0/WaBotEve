@@ -629,7 +629,7 @@ async def test_upgrade_keeps_a_copy_the_old_version_can_open(tmp_path):
     with closing(sqlite3.connect(copy)) as db:
         assert db.execute("PRAGMA user_version").fetchone() == (3,)
     with closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (7,)
+        assert db.execute("PRAGMA user_version").fetchone() == (8,)
     # A current database is not copied again.
     copy.unlink()
     repo = Repository(path)
