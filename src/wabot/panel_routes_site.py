@@ -166,6 +166,7 @@ class SiteRoutes:
         return web.json_response(
             {
                 "available": self.site_actions_ready(),
+                "bot": self.bot_alive(),
                 "linked": None
                 if link is None
                 else {"name": link.get("name") or "", "linked_at": link.get("linked_at")},

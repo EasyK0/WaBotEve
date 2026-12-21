@@ -4,6 +4,36 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-21
+
+Fixes from the 2.9.3 bug hunt.
+
+- **Map:** a note you are typing no longer disappears when the map refreshes, and the letters you type no longer trigger map shortcuts.
+- **Map:** searching for a system that doesn't exist says so; Fit keeps systems out from under the floating windows.
+- **Map:** the same scout, fleet or other non-red ping about the same system from the same person is refused for 2 minutes, so Discord doesn't get the same card several times.
+- **Messages:** notices are always visible, even when the page is scrolled a little; plain info notices go away after a few seconds.
+- **Discord link:** no /link code is given out while the bot is off, and the page stops waiting for the link if the bot goes down.
+- **Chat:** a counter shows near the 500-character limit, and longer messages are refused instead of being cut silently. The edit bar closes if the message you are editing is removed, and the chat stays at the newest message when a photo fails to load.
+- **Page:** the page and the chat never ask the server twice at once, so a slow answer can't show messages or ring pings twice. A tab you switch to starts at the top.
+- **Site board:** a second payout less than 23 minutes after another one, in Kino, Niarja or Archee (they share one site), is refused as the same site. Exact duplicate payouts already saved (same system, minute and pilot) are removed once at startup, logged and kept in a backup table.
+- **Killboard:** the "Last week" chart shows last week's days. "Biggest kill" covers the same 24 hours as the cards next to it, and in the 7.62, ISEEU and Texas views shows only their kills, never a loss. Rows open with the keyboard.
+- **Statistics:** the "All time" daily chart says it shows the last 30 days; the month arrows stop at the first month with data and at the current month; the month name always matches the numbers; fast clicks no longer show an older month; tooltips say "1 site".
+- **Ranking:** switching periods quickly no longer shows the wrong period.
+- **History:** a pilot who changed the case of their name ("deman" / "Deman") is one pilot, as in Ranking.
+- **Ops:** Live events scroll, and events from the same minute are listed newest first. Logging in from /ops brings you back to /ops.
+- **7.62 list:** summary and inactive/banned posts no longer show an empty owner card; the table can be sorted with the keyboard; when a character's killmails could not be fetched, the check tries again the next day instead of a week later.
+- **Settings:** "Save list" reports the whole 7.62 list, not just the extra names.
+- **Market:** opening the Market tab several times in a row no longer blocks the cards with "Slow down a little"; answers the server already has don't count against the limit, and a held-back card loads again by itself.
+- **Market:** the 7-day period works: items with a few days without trades still get an analysis (3 trading days are enough, also for the bot's /market-analysis and the desktop app), the trend compares the last 3 days with the week, the two averages have different labels, and "Best day" shows a weekday (from at least the last four weeks).
+- **Market:** quick adds and removes in the watchlist are no longer lost, and a removed card keeps its place until you move away. Item search shows the exact name first (Hel, Sin, Thor are found), and an apostrophe typed on a phone (Zorya’s) finds the item.
+- **Accounts:** setting a new password no longer removes an account's admin right or approves a waiting account; changing admin rights asks first.
+- **Accounts:** moderators no longer see buttons for accounts and roles they may not change; a refused change puts the select back. Saving roles that fails shows the saved roles again; role names are checked; "View as" only for saved roles.
+- **Accounts:** deleting an invite code asks first and clears the shown new code.
+- **Sign-up:** accounts made without an invite code start as "user"; give higher roles by hand.
+- **Login:** passwords that are only spaces, the same as the login, or simple runs like 1234567890 are refused; unusable characters get a clear message. Blocked logins mark made-up logins; the text about waits and the daily address block is corrected.
+- **Bot:** Restart asks first, like Stop; the Start/Restart/Stop buttons are off while a request is waiting, and Start while the bot runs.
+- **Settings:** saving an empty GIF or DeepL key field keeps the saved key; new "Remove key" buttons; key fields are hidden like passwords.
+- **Settings:** server names with control characters are refused; a new board channel needs Respawn timers on; too much text gives a readable message; skipped shortcut lines are counted; the shortcut list limit is 20,000 characters. Empty or broken saves no longer write "saved" to the activity log, and a missing admin ID no longer wipes the alert admin.
 ## [2.9.3] - 2026-12-20
 
 - **No @everyone in the reminder:** the respawn reminder ("New site expected") never pings @everyone any more; the bot no longer needs Mention Everyone for /timer. The fight ping from the map still pings @everyone, and role pings for a found site stay.
