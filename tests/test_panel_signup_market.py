@@ -204,3 +204,40 @@ async def test_sell_verdict_uses_the_chosen_window(client):
     assert week["analysis"]["verdict"] == "good"
     assert (await client.get("/api/watch/1?window=8")).status == 400
     assert (await client.get("/api/watch/2?window=7")).status == 400
+
+
+async def test_cached_market_answers_do_not_count_against_the_lookup_limit(client):
+    # 2.9.3 report: 30 items and three visits to the tab within a minute blocked every card.
+    await post(client, "/api/login", {"username": "admin", "password": "admin password 1"})
+    for _ in range(200):
+        response = await client.get("/api/watch/1?window=7")
+        assert response.status == 200
+    data = await response.json()
+    assert data["analysis"]["recent_days"] == 3
+    assert (await (await client.get("/api/watch/1?window=30")).json())["analysis"][
+        "recent_days"
+    ] == 7
+    # Lookups that ask ESI (here: refused items, never cached) still have a limit; the first
+    # lookup of item 1 above was one of them.
+    for _ in range(89):
+        assert (await client.get("/api/watch/2?window=7")).status == 400
+    assert (await client.get("/api/watch/2?window=7")).status == 429
+
+
+def test_watchlist_page_queues_saves_keeps_cards_in_place_and_retries():
+    from page_source import STATIC, function_source
+
+    script = (STATIC / "tabs" / "watchlist" / "watchlist.js").read_text(encoding="utf-8")
+    # Each save starts from the list the previous one left, never from a stale copy.
+    assert "saving.then(job)" in script and "body = change(watch)" in function_source(
+        script, "saveWatch"
+    )
+    # A removed card keeps its place until the pointer leaves the list.
+    assert "box.classList.add('gone')" in function_source(script, "card")
+    assert "'pointerleave'" in script
+    assert ".witem.gone" in (STATIC / "tabs" / "watchlist" / "watchlist.css").read_text(
+        encoding="utf-8"
+    )
+    # A card the server asked to slow down tries again instead of staying stuck.
+    assert "RETRY_MS" in function_source(script, "fetchCard")
+    assert "'Avg ' + (a.recent_days || 7) + 'd'" in script

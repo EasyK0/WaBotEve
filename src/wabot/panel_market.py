@@ -177,9 +177,7 @@ class MarketWatch:
 
     async def _cached(self, store: dict, key: int, seconds: int, fetch):
         hit = store.get(key)
-        if hit is not None and self.clock() - hit[0] < (
-            FAILED_SECONDS if isinstance(hit[1], Failed) else seconds
-        ):
+        if self._fresh(store, key, seconds):
             if isinstance(hit[1], Failed):
                 # ESI failed a moment ago: do not ask again at once (audit 2). A new exception
                 # each time: raising the kept one again grew its traceback (audit 3).
@@ -194,6 +192,19 @@ class MarketWatch:
         store[key] = (self.clock(), value)
         self._trim(store)
         return value
+
+    def _fresh(self, store: dict, key: int, seconds: int) -> bool:
+        hit = store.get(key)
+        return hit is not None and self.clock() - hit[0] < (
+            FAILED_SECONDS if isinstance(hit[1], Failed) else seconds
+        )
+
+    def cached(self, type_id: int) -> bool:
+        """True when item() answers from memory, without asking ESI (2.9.3: cached answers
+        no longer count against the per-person lookup limit)."""
+        return self._fresh(self._orders, type_id, ORDER_SECONDS) and self._fresh(
+            self._history, type_id, HISTORY_SECONDS
+        )
 
     @staticmethod
     def _trim(store: dict) -> None:
@@ -245,6 +256,7 @@ class MarketWatch:
                 "label": result.label,
                 "price_now": _number(result.price_now),
                 "avg7": _number(result.avg7),
+                "recent_days": result.recent_days,
                 "average": _number(result.avg30),
                 "low": _number(result.low30),
                 "high": _number(result.high30),
