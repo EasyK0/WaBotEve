@@ -64,16 +64,31 @@ async function refreshStatus() {
     $('#since').textContent = s.state === 'active' && s.since ? s.since : '–';
     $('#restarts').textContent = s.restarts || '0';
     $('#version').textContent = s.version;
+    botState = s.state; botPending = s.pending && !s.pending_stale ? s.pending : null;
+    controlButtons();
   } catch { /* the next refresh tries again */ }
 }
 
+// Start/Restart/Stop (tester report 2026-12-21): all off while a request is on its way or
+// waits on the server (a stale one may be replaced), Start off while the bot runs.
+let botState = null, botPending = null, controlBusy = false;
+function controlButtons() {
+  $$('[data-action]').forEach(b => {
+    b.disabled = controlBusy || !!botPending || (b.dataset.action === 'start' && (botState === 'active' || botState === 'activating'));
+  });
+}
 async function control(action) {
+  if (controlBusy) return;
   if (action === 'stop' && !confirm('Stop the bot? Buttons and reminders stop working until you start it again.')) return;
+  if (action === 'restart' && !confirm('Restart the bot? It is offline for a few seconds; buttons and reminders pause meanwhile.')) return;
+  controlBusy = true; controlButtons();
   try {
     await api('/api/control', {method: 'POST', body: {action}});
     notice({start: 'Start requested.', stop: 'Stop requested.', restart: 'Restart requested. The bot is back in a few seconds.'}[action]);
+    botPending = action;
     setTimeout(refreshStatus, 1500);
   } catch (e) { notice(e.message, 'error'); }
+  finally { controlBusy = false; controlButtons(); }
 }
 
 function initStatus() {

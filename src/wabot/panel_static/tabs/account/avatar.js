@@ -64,6 +64,9 @@ async function submitLogin() {
       }
     } else {
       await api('/api/login', {method: 'POST', body});
+      // Back to the page that sent here (/ops): a path on this site only, never another site.
+      const next = new URLSearchParams(location.search).get('next');
+      if (next && /^\/(?![/\\])[A-Za-z0-9/_.-]*$/.test(next)) { $('#password').value = ''; location.assign(next); return; }
     }
     $('#password').value = '';
     await showApp();

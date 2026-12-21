@@ -375,7 +375,7 @@ async def test_each_person_logs_in_with_their_own_account(client, files):
     # A normal account only looks: no accounts, activity log or bot control.
     assert (await client.get("/api/users")).status == 403
     assert (await client.get("/api/audit")).status == 403
-    new = {"username": "x1", "password": "0123456789", "admin": True}
+    new = {"username": "x1", "password": "pochven 0123", "admin": True}
     assert (await client.post("/api/users", json=new, headers=HEADERS)).status == 403
     control = await client.post("/api/control", json={"action": "restart"}, headers=HEADERS)
     assert control.status == 403 and not client.panel.control_path.exists()
