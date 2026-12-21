@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock
 
@@ -175,17 +175,22 @@ async def test_duplicate_and_identical_new_interaction(setup):
     await commands.timer(same_site, "20:20", "kino")
     assert "already recorded" in same_site.edit_original_response.call_args.kwargs["content"]
     same_site.followup.send.assert_not_called()
-    await commands.timer(member(interaction(identity=102), 21), "20:21", "kino")
-    await commands.timer(member(interaction(identity=103), 22), "20:20", "niarja")
-    assert (await repo.stats("1"))["total"] == 3
+    # Kino, Niarja and Archee share one site that respawns 23 minutes after a payout, so a
+    # payout a minute later or in another of the three is the same site too.
+    for identity, clock, system in ((102, "20:21", "kino"), (103, "20:20", "niarja")):
+        same = member(interaction(identity=identity), identity - 80)
+        await commands.timer(same, clock, system)
+        assert "already recorded" in same.edit_original_response.call_args.kwargs["content"]
+    assert (await repo.stats("1"))["total"] == 1
 
 
 async def test_member_can_have_one_waiting_timer(setup):
     repo, _, commands = setup
     await commands.timer(interaction(), "20:20", "kino")
     # The same member cannot queue a second ping while the first one is waiting.
-    second = interaction(identity=101)
-    await commands.timer(second, "20:21", "kino")
+    # (Half an hour later: a payout within the 23-minute respawn is the same site.)
+    second = interaction(identity=101, now=datetime(2026, 9, 18, 20, 55, tzinfo=UTC))
+    await commands.timer(second, "20:50", "kino")
     assert second.edit_original_response.call_args.kwargs["content"] == AUTHOR_LIMIT_ERROR
     second.followup.send.assert_not_called()
     assert (await repo.stats("1"))["total"] == 1
@@ -198,10 +203,13 @@ def member(call, user_id):
 
 async def test_server_limit_counts_only_waiting_timers(setup):
     repo, _, commands = setup
-    for i in range(MAX_ACTIVE_PER_GUILD):
-        await commands.timer(member(interaction(identity=200 + i), 30 + i), f"20:{20 + i}", "kino")
-    refused = member(interaction(identity=299), 99)
-    await commands.timer(refused, "20:19", "kino")
+    # Sites half an hour apart whose reminders have not gone out yet.
+    start = datetime(2026, 9, 18, 20, 25, tzinfo=UTC)
+    for i in range(MAX_ACTIVE_PER_GUILD + 1):
+        now = start + timedelta(minutes=30 * i)
+        call = member(interaction(identity=200 + i, now=now), 30 + i)
+        await commands.timer(call, f"{now - timedelta(minutes=5):%H:%M}", "kino")
+    refused = call
     assert refused.edit_original_response.call_args.kwargs["content"] == GUILD_LIMIT_ERROR
     assert (await repo.stats("1"))["total"] == MAX_ACTIVE_PER_GUILD
     # A timer in another server does not count against this one.
