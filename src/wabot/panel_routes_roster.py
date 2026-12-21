@@ -17,8 +17,10 @@ from wabot.roster_watch import (
     REVIEW_FILE,
     WATCH_FILE,
     corp_packs,
+    known_peak,
     new_pack,
     peaks_fit,
+    profile_peak,
 )
 
 ROSTER_CHECK_SECONDS = 30 * 60  # 7.62 "Check now" by someone who is not an admin
@@ -93,7 +95,7 @@ class RosterRoutes:
     def roster_profiles(self) -> dict:
         """What the daily check read about single characters, with ship names.
 
-        {character id: {"ship", "also", "peak", "kills"}}"""
+        {character id: {"ship", "also", "peak", "peak_share", "kills"}}"""
         raw = {
             k: v
             for k, v in (self.roster_watch().get("profiles") or {}).items()
@@ -105,11 +107,14 @@ class RosterRoutes:
             total = max(1, entry.get("kills") or 0)
             ships = [(names.get(ship, ""), count) for ship, count in entry["ships"]]
             ships = [(name, count) for name, count in ships if name]
+            # Worked out again from the hours: no old six-hour peak stays on the page.
+            peak, share = profile_peak(entry)
             profiles[key] = {
                 "ship": ships[0][0] if ships else "",
                 # Like the forum's "also": other ships it flies a fair share of the time.
                 "also": [name for name, count in ships[1:4] if count * 5 >= total],
-                "peak": entry.get("peak") or "",
+                "peak": peak,
+                "peak_share": share,
                 "kills": entry.get("kills") or 0,
             }
         return profiles
@@ -264,9 +269,10 @@ class RosterRoutes:
             own = profiles.get(extra_ids.get(row["name"].casefold())) if row.get("added") else None
             if own:
                 row["ship"], row["also"] = own["ship"], own["also"]
-                row["pack_peak"], row["peak"] = row["peak"], own["peak"] or row["peak"]
                 row["analysed"] = own["kills"]
             seen = pilots.get(row["name"].casefold()) or {}
+            pack = packs.get(f"{row['owner']}|{row['pack']}") or {}
+            self._peak_of_row(row, own, seen, pack)
             row["last_seen"] = seen.get("last_seen")
             row["last_ship"] = ships.get(seen.get("ship"), "")
             row["kill"] = seen.get("kill")
@@ -274,7 +280,6 @@ class RosterRoutes:
             row["corp_now_id"] = corp
             row["corp_now"] = corp_names.get(str(corp), "") if corp else ""
             row["left"] = bool(corp and row.get("corp_id") and corp != row["corp_id"])
-            pack = packs.get(f"{row['owner']}|{row['pack']}") or {}
             if row["status"] != "banned" and pack.get("status"):
                 row["status"] = pack["status"]
             # Where the pack usually hunts (Veles / Svarog / Perun) and its usual system.
@@ -303,10 +308,31 @@ class RosterRoutes:
                 "pilots": rows,
                 "posts": posts,
                 "checked_at": watch.get("checked_at"),
+                # Peak hours from the killmail history: how far the bot is.
+                "history": watch.get("history_progress"),
                 "changes": changes[:100],
                 "hidden_packs": self.hidden_packs(rows),
             }
         )
+
+    @staticmethod
+    def _peak_of_row(row: dict, own: dict | None, seen: dict, pack: dict) -> None:
+        """TZ of a pilot: its own killmail history, else the killmails the daily check read
+        (the pilot's, then its pack's), else the forum. peak_from says which."""
+        forum = row.get("peak") or ""
+        pack_peak, pack_share, pack_kills = known_peak(pack)
+        row["pack_peak"] = pack_peak or forum
+        row["pack_peak_share"] = pack_share if pack_peak else None
+        mine = known_peak(seen)
+        for source, (peak, share, kills) in (
+            ("own", (own["peak"], own["peak_share"], own["kills"]) if own else ("", None, 0)),
+            ("pilot", mine),
+            ("pack", (pack_peak, pack_share, pack_kills)),
+        ):
+            if peak:
+                row.update(peak=peak, peak_share=share, peak_kills=kills, peak_from=source)
+                return
+        row.update(peak=forum, peak_share=None, peak_kills=None, peak_from="forum")
 
     def hidden_packs(self, rows: list[dict]) -> list[str]:
         """Removed empty packs ("owner|pack"); a pack that has pilots again shows again."""
@@ -343,12 +369,20 @@ class RosterRoutes:
         ]
         profiles = await self.named_profiles()
         rows = await asyncio.to_thread(self.list_rows)  # audit 6, 6A-5
-        pack_peaks = {f"{row['pack']} ({row['owner']})": row["peak"] for row in rows if row["peak"]}
+        packs = watch.get("packs") or {}
+        pack_peaks = {}
+        for row in rows:
+            peak, share, _ = known_peak(packs.get(f"{row['owner']}|{row['pack']}") or {})
+            if peak or row["peak"]:
+                pack_peaks[f"{row['pack']} ({row['owner']})"] = (
+                    (peak, share) if peak else (row["peak"], None)
+                )
         for item in new:
             own = profiles.get(item["id"]) or {}
             item["ship"], item["also"] = own.get("ship", ""), own.get("also", [])
             item["peak"], item["analysed"] = own.get("peak", ""), own.get("kills", 0)
-            item["pack_peak"] = pack_peaks.get(item["guess"], "")
+            item["peak_share"] = own.get("peak_share")
+            item["pack_peak"], item["pack_peak_share"] = pack_peaks.get(item["guess"], ("", None))
             item["peak_fits"] = peaks_fit(item["peak"], item["pack_peak"])
         for item in new:
             # A possible new pack is never "likely" for the pack it was guessed for: adding

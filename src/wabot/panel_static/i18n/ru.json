@@ -1152,5 +1152,12 @@
  "Give the corporation's ID or its zKillboard link.": "Укажите ID корпы или её ссылку на zKillboard.",
  "That corporation is not a pack here.": "Эта корпа здесь не пачка.",
  "Give a name for the pack (up to 60 characters).": "Дайте пачке название (до 60 символов).",
- "At most 50 corporations.": "Не больше 50 корп."
+ "At most 50 corporations.": "Не больше 50 корп.",
+ "all day": "весь день",
+ "From {0} killmails": "По {0} киллмейлам",
+ "From {0} killmails · the pack: {1}": "По {0} киллмейлам · пачка: {1}",
+ "From the forum": "С форума",
+ "From the forum · the pack: {0}": "С форума · пачка: {0}",
+ "From the pack's {0} killmails": "По {0} киллмейлам пачки",
+ "Peak history: {0} of {1} corporations read (last 90 days) · {2} killmails": "История пиков: прочитано {0} из {1} корп (последние 90 дней) · {2} киллмейлов"
 }

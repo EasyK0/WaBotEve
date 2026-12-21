@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 
 from aiohttp.test_utils import TestClient, TestServer
 from panel_accounts import store_at
+from test_audit6_frontend import _function, _node, _translate, needs_node
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
@@ -57,10 +58,14 @@ class FakeApi:
     async def affiliation(self, ids):
         return {i: (self.world["corps"].get(i), None) for i in ids}
 
-    async def corp_kills(self, corp):
+    async def corp_kills(self, corp, page=1):
+        if page > 1:  # older pages: {corp: {page: [kill ids]}}
+            self.world.setdefault("pages_asked", []).append((corp, page))
+            return [(k, "h") for k in self.world.get("pages", {}).get(corp, {}).get(page, [])]
         return [(k, "h") for k in sorted(self.world["kills"].get(corp, []), reverse=True)]
 
     async def char_kills(self, char):
+        self.world.setdefault("char_asked", []).append(char)
         return [(k, "h") for k in self.world.get("char_kills", {}).get(char, [])]
 
     async def killmail(self, kill_id, hash_):
@@ -98,7 +103,12 @@ def setup(tmp_path):
         "corps": {1: CORP_ONE, 2: CORP_ONE, 3: DELTA},
         "kills": {CORP_ONE: [100]},
         "mails": {100: kill(NOW - 2 * DAY, ENEMY, *FLEET, (999, CORP_ONE, 17918))},
-        "names": {CORP_ONE: "Example Corp One", DELTA: "Delta Works", 555: "Elsewhere", 999: "Newbie"},
+        "names": {
+            CORP_ONE: "Example Corp One",
+            DELTA: "Delta Works",
+            555: "Elsewhere",
+            999: "Newbie",
+        },
     }
     clock = [float(NOW)]
     alerts = FakeAlerts()
@@ -493,7 +503,9 @@ async def test_panel_sorts_candidates_and_decides_many_at_once(tmp_path):
         assert rows["Sure"]["note"] == (
             "One person · Added automatically (5 killmails with the pack)"
         )
+        # Five killmails of the pack are too few for its own peak: the forum's, no share.
         assert rows["Sure"]["added"] == "auto" and rows["Sure"]["peak"] == "16–22"
+        assert rows["Sure"]["peak_share"] is None and rows["Sure"]["peak_from"] == "forum"
 
         # Remove takes an automatic one off the list.
         gone = await (
@@ -586,21 +598,245 @@ async def test_pilots_are_moved_between_packs_of_one_owner(tmp_path):
         await client.close()
 
 
-def test_peak_hours_and_profile_of_a_character():
-    from wabot.roster_watch import peak_window, peaks_fit, profile_of
+def hours_at(**counts):
+    hours = [0.0] * 24
+    for hour, count in counts.items():
+        hours[int(hour.removeprefix("h"))] = count
+    return hours
 
-    hours = [0] * 24
-    hours[22], hours[23], hours[1] = 5, 4, 6
-    assert peak_window(hours) == "20–02"  # the window goes over midnight
-    assert peak_window([1] + [0] * 23) == ""  # too few killmails to say
+
+def test_peak_is_the_shortest_window_with_most_killmails():
+    from wabot.roster_watch import peak_window
+
+    # A regular player: a short window.
+    assert peak_window(hours_at(h20=5, h21=6, h22=4, h3=1)) == ("20–23", 94)
+    # A spread player: a longer one (70% of 20 = 14 killmails need 7 hours).
+    spread = hours_at(**{f"h{h}": 2 for h in range(10, 20)})
+    assert peak_window(spread) == ("10–17", 70)
+    # Over midnight.
+    assert peak_window(hours_at(h22=5, h23=4, h1=6, h12=1)) == ("22–02", 94)
+    # One hour is enough: still two, the better pair, the earlier on a tie.
+    assert peak_window(hours_at(h5=12)) == ("04–06", 100)
+    # More than 12 hours for 70%: all day.
+    assert peak_window([1.0] * 24) == ("all day", None)
+    # Too few killmails: the count decides, not the weight.
+    assert peak_window(hours_at(h5=9)) == ("", None)
+    assert peak_window(hours_at(h5=3.0), kills=12) == ("04–06", 100)
+    assert peak_window(hours_at(h5=30.0), kills=9) == ("", None)
+    # Ties between windows of one length: more weight, then the earlier start.
+    assert peak_window(hours_at(h5=10, h6=2, h4=1)) == ("05–07", 92)
+    assert peak_window(hours_at(h5=10, h6=1, h4=1)) == ("04–06", 92)
+
+
+def test_peaks_fit_and_profile_of_a_character():
+    from wabot.roster_watch import _hours_of, peaks_fit, profile_of, profile_peak
+
     assert peaks_fit("20–02", "00–06") and not peaks_fit("08–14", "16–22")
     assert peaks_fit("", "16–22") and peaks_fit("16-22", "")
+    assert peaks_fit("all day", "16–22") and peaks_fit("03–05", "all day")
+    assert _hours_of("22–01") == {22, 23, 0} and _hours_of("all day") == set()
     mails = [kill(NOW + 5 * 3600 + n, ENEMY, (999, CORP_ONE, 17918)) for n in range(8)]
     mails += [kill(NOW + 6 * 3600 + n, (999, CORP_ONE, 670), ENEMY) for n in range(4)]
     mails.append(kill(NOW, ENEMY, (1, CORP_ONE, 17918)))  # not on this one
     profile = profile_of(999, mails, NOW)
     assert profile["kills"] == 12 and profile["ships"] == [[17918, 8], [670, 4]]
-    assert profile["peak"] == "13–19" and profile["hours"][17] == 8
+    assert (profile["peak"], profile["peak_share"]) == ("17–19", 100)
+    assert profile["hours"][17] == 8
+    # A profile saved with the old six-hour rule is worked out again from its hours.
+    old = {"kills": 12, "hours": hours_at(h17=8, h18=4), "peak": "13–19"}
+    assert profile_peak(old) == ("17–19", 100)
+
+
+def test_older_killmails_count_less():
+    from wabot.roster_watch import profile_of
+
+    # 12 killmails at 03:00 half a year ago, 8 at 20:00 this month.
+    mails = [kill(NOW - 180 * DAY - 9 * 3600 + n, ENEMY, (999, CORP_ONE, 1)) for n in range(12)]
+    mails += [kill(NOW - 5 * DAY + 8 * 3600 + n, ENEMY, (999, CORP_ONE, 1)) for n in range(8)]
+    profile = profile_of(999, mails, NOW)
+    assert profile["kills"] == 20 and profile["hours"][3] < 2 and profile["hours"][20] > 7.5
+    assert profile["peak"] == "19–21" and profile["peak_share"] == 84
+
+
+async def test_daily_check_builds_peak_hours_of_listed_pilots_and_packs(tmp_path):
+    folder, world, clock, alerts, watch = setup(tmp_path)
+    # 12 killmails of the Alpha01 pack yesterday at 20:00 and 21:00; Delta D13 is on the
+    # first one, so it is in Delta's zKillboard list as well: read and counted once.
+    ids = list(range(400, 412))
+    world["kills"] = {CORP_ONE: ids, DELTA: [400]}
+    for n, kill_id in enumerate(ids):
+        delta = [(3, DELTA, 587)] if kill_id == 400 else []
+        world["mails"][kill_id] = kill(NOW - DAY + (8 + n % 2) * 3600, ENEMY, *FLEET, *delta)
+    state = await watch.check()
+    assert "char_asked" not in world  # nothing asked about single characters
+    one = state["pilots"]["1"]
+    assert one["hours_n"] == 12 and round(one["hours"][20] + one["hours"][21]) == 12
+    assert (one["peak"], one["peak_share"], one["peak_kills"]) == ("20–22", 100, 12)
+    delta = state["pilots"]["3"]
+    assert delta["hours_n"] == 1 and delta["peak"] == ""  # too few to say
+    # Both pilots are on every killmail: each counts once for the pack.
+    pack = state["packs"]["Varek|Alpha01"]
+    assert (pack["peak"], pack["peak_share"], pack["peak_kills"]) == ("20–22", 100, 12)
+    assert state["packs"]["Varek|Delta D11"]["peak_kills"] == 1
+
+    # Next day: older hours fade, six new killmails at 05:00, the old ones not again.
+    clock[0] = NOW + DAY
+    world["kills"][CORP_ONE] = ids + list(range(412, 418))
+    for kill_id in range(412, 418):
+        world["mails"][kill_id] = kill(NOW + DAY - 7 * 3600, ENEMY, *FLEET)
+    state = await watch.check()
+    one = state["pilots"]["1"]
+    assert one["hours_n"] == 18 and one["hours_at"] == NOW + DAY
+    assert 5.8 < one["hours"][20] < 6 and 5.9 < one["hours"][5] < 6
+    assert (one["peak"], one["peak_share"]) == ("20–06", 100)
+    assert state["pilots"]["3"]["hours_n"] == 1
+    pack = state["packs"]["Varek|Alpha01"]
+    assert pack["hours_n"] == 18 and 5.8 < pack["hours"][20] < 6 and pack["peak"] == "20–06"
+
+
+async def test_history_pages_add_hours_only(tmp_path):
+    folder, world, clock, alerts, watch = setup(tmp_path)
+    stranger = (777, CORP_ONE, 670)  # not listed: no candidate from history
+    world["pages"] = {CORP_ONE: {2: [100, *range(90, 79, -1)], 3: [70, 60, 50]}}
+    for kill_id in range(80, 91):
+        world["mails"][kill_id] = kill(NOW - 30 * DAY + 8 * 3600, ENEMY, *FLEET, stranger)
+    world["mails"][85] = kill(NOW - DAY, ENEMY, *FLEET)  # newer than kill 100's time
+    world["mails"][70] = kill(NOW - 40 * DAY + 8 * 3600, ENEMY, *FLEET)
+    world["mails"][60] = kill(NOW - 100 * DAY, ENEMY, *FLEET)  # past 90 days: stop
+    world["mails"][50] = kill(NOW - 120 * DAY, ENEMY, *FLEET)
+    state = await watch.check()
+    one = state["pilots"]["1"]
+    # Kill 100 once (page one, and again on the shifted page 2), 80-90 and 70.
+    assert one["hours_n"] == 13 and one["last_seen"] == NOW - 2 * DAY and one["kill"] == 100
+    assert state["packs"]["Varek|Alpha01"]["hours_n"] == 13
+    assert set(state["new"]) == {"999"} and state["changes"] == []
+    assert "hunts" not in state["packs"]["Varek|Alpha01"]
+    assert world["pages_asked"] == [(CORP_ONE, 2), (CORP_ONE, 3)]
+    assert state["history_progress"] == {"corps": 2, "done": 2, "kills": 12}
+    assert not watch.history_due()
+    # Done: the next check asks for no older page.
+    clock[0] = NOW + DAY
+    await watch.check()
+    assert len(world["pages_asked"]) == 2
+
+
+async def test_history_keeps_to_its_budget_and_goes_on_between_checks(tmp_path, monkeypatch):
+    from wabot import roster_watch
+
+    monkeypatch.setattr(roster_watch, "HISTORY_KILLS_PER_RUN", 5)
+    folder, world, clock, alerts, watch = setup(tmp_path)
+    world["pages"] = {CORP_ONE: {2: list(range(90, 80, -1))}}
+    for kill_id in range(81, 91):
+        world["mails"][kill_id] = kill(NOW - 10 * DAY, ENEMY, *FLEET)
+    state = await watch.check()
+    assert state["pilots"]["1"]["hours_n"] == 1 + 5
+    assert state["history_progress"] == {"corps": 2, "done": 0, "kills": 5}
+    assert not watch.history_due()  # not before three hours
+    clock[0] = NOW + 3 * 3600
+    assert watch.history_due() and not watch.due()
+    await watch._round()
+    state = json.loads((folder / WATCH_FILE).read_text())
+    assert state["pilots"]["1"]["hours_n"] == 11 and state["history_at"] == NOW + 3 * 3600
+    assert state["history_progress"]["kills"] == 10 and watch.history_due() is False
+    clock[0] = NOW + 6 * 3600
+    await watch._round()  # page 3 is empty: done
+    state = json.loads((folder / WATCH_FILE).read_text())
+    assert state["history_progress"] == {"corps": 2, "done": 2, "kills": 10}
+    assert state["pilots"]["1"]["hours_n"] == 11 and state["checked_at"] == NOW
+    clock[0] = NOW + 9 * 3600
+    assert not watch.history_due()
+
+
+async def test_history_of_a_corporation_added_later_and_after_new_scoring(tmp_path):
+    folder, world, clock, alerts, watch = setup(tmp_path)
+    gamma = 98000103
+    await watch.check()
+    world["corps"][3] = gamma  # Delta D13's pack becomes a whole corporation on the site
+    (folder / REVIEW_FILE).write_text(
+        json.dumps({"corps": {str(gamma): {"owner": "Varek", "pack": "Delta D11"}}})
+    )
+    world["kills"][gamma] = [120]
+    world["mails"][120] = kill(NOW, ENEMY, (3, gamma, 587))
+    world["pages"] = {gamma: {2: [110]}}
+    world["mails"][110] = kill(NOW - 5 * DAY, ENEMY, (3, gamma, 587), *FLEET)
+    clock[0] = NOW + DAY
+    state = await watch.check()
+    assert state["history"][str(gamma)]["before"] == 120
+    # Delta D13 gets 110 from the history; Alpha's pilots are not counted there twice.
+    assert state["pilots"]["3"]["hours_n"] == 2 and state["pilots"]["1"]["hours_n"] == 1
+    assert state["history_progress"]["done"] == state["history_progress"]["corps"]
+    # New scoring rules read everything again: the history starts over.
+    old = json.loads((folder / WATCH_FILE).read_text())
+    old["scoring"] = SCORING - 1
+    (folder / WATCH_FILE).write_text(json.dumps(old))
+    clock[0] = NOW + 2 * DAY
+    state = await watch.check()
+    assert state["history"][str(gamma)]["kills"] == 1
+    assert state["pilots"]["3"]["hours_n"] == 2
+
+
+async def test_auto_add_checks_the_packs_own_peak(tmp_path):
+    folder, world, clock, alerts, watch = setup(tmp_path)
+    # The pack's own killmails say 20–22 (the forum still says 16–22); 999 flies with it
+    # on six of them in its ship, but its own history is at 17:00-19:00.
+    ids = list(range(400, 412))
+    world["kills"] = {CORP_ONE: ids}
+    for n, kill_id in enumerate(ids):
+        extra = [(999, CORP_ONE, 17918)] if n < 6 else []
+        world["mails"][kill_id] = kill(NOW - DAY + (8 + n % 2) * 3600, ENEMY, *FLEET, *extra)
+    history(world, 999, 18, 17918)
+    state = await watch.check()
+    assert state["packs"]["Varek|Alpha01"]["peak"] == "20–22"
+    assert state["profiles"]["999"]["peak"] == "17–19"
+    assert state["auto"] == {} and state["new"]["999"]["same"] == {"Alpha01 (Varek)": 6}
+
+
+async def test_list_rows_take_the_best_known_peak(tmp_path):
+    folder, world, clock, alerts, watch = setup(tmp_path)
+    await watch.check()
+    state = json.loads((folder / WATCH_FILE).read_text())
+    state["pilots"]["1"].update(peak="20–22", peak_share=80, peak_kills=12)
+    state["pilots"]["2"].update(peak="03–05", peak_share=90, peak_kills=5)  # too few
+    state["packs"]["Varek|Alpha01"].update(peak="19–23", peak_share=75, peak_kills=30)
+    state["packs"]["Varek|Delta D11"].update(peak="01–03", peak_share=100, peak_kills=4)
+    state["history_progress"] = {"corps": 2, "done": 1, "kills": 40}
+    (folder / WATCH_FILE).write_text(json.dumps(state))
+    (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
+    set_user(store_at(tmp_path / "auth.json"), "boss", "long enough password", admin=True)
+    panel = Panel(
+        config_path=tmp_path / "config.json",
+        log_path=tmp_path / "wabot.log",
+        auth_path=tmp_path / "auth.json",
+        control_path=tmp_path / "request",
+        show_status=lambda service: None,
+        clock=lambda: clock[0],
+    )
+    panel.link_folder = folder
+    client = TestClient(TestServer(create_app(panel)))
+    await client.start_server()
+    try:
+        body = {"username": "boss", "password": "long enough password"}
+        assert (await client.post("/api/login", json=body, headers=HEADERS)).status == 200
+        data = await (await client.get("/api/list762")).json()
+        assert data["history"] == {"corps": 2, "done": 1, "kills": 40}
+        rows = {p["name"]: p for p in data["pilots"]}
+        got = {
+            name: (r["peak"], r["peak_share"], r["peak_kills"], r["pack_peak"], r["peak_from"])
+            for name, r in rows.items()
+        }
+        assert got == {
+            "Alpha01": ("20–22", 80, 12, "19–23", "pilot"),  # its own killmails
+            "Alpha02": ("19–23", 75, 30, "19–23", "pack"),  # too few of its own: the pack's
+            "Delta D13": ("", None, None, "", "forum"),  # nothing known, no forum peak either
+        }
+        # Too few for the pack too: the forum's peak, without a share.
+        state["packs"]["Varek|Alpha01"]["peak_kills"] = 9
+        (folder / WATCH_FILE).write_text(json.dumps(state))
+        rows = {p["name"]: p for p in (await (await client.get("/api/list762")).json())["pilots"]}
+        assert (rows["Alpha02"]["peak"], rows["Alpha02"]["peak_share"]) == ("16–22", None)
+        assert rows["Alpha02"]["peak_kills"] is None and rows["Alpha02"]["pack_peak"] == "16–22"
+    finally:
+        await client.close()
 
 
 def history(world, char, hour, ship, count=12, first_id=5000):
@@ -626,8 +862,10 @@ async def test_character_history_decides_and_describes(tmp_path):
     history(world, 998, 4, 17918, first_id=6000)  # plays while the pack sleeps
     state = await watch.check()
     assert (
-        state["profiles"]["999"]["peak"] == "13–19" and state["profiles"]["998"]["peak"] == "00–06"
+        state["profiles"]["999"]["peak"] == "17–19" and state["profiles"]["998"]["peak"] == "03–05"
     )
+    # Seven killmails of the pack: too few for its own peak, the forum's 16–22 decides.
+    assert state["packs"]["Varek|Alpha01"]["peak_kills"] == 7
     assert set(state["auto"]) == {"999"}  # the other one stays a suggestion
     assert state["new"]["998"]["same"] == {"Alpha01 (Varek)": 6}
     assert state["last_run"]["profiles"] == 2 and state["last_run"]["profiles_waiting"] == 0
@@ -659,13 +897,13 @@ async def test_character_history_decides_and_describes(tmp_path):
         newbie = rows["Newbie"]
         assert (newbie["ship"], newbie["peak"], newbie["pack_peak"]) == (
             "Ship 17918",
-            "13–19",
+            "17–19",
             "16–22",
         )
         assert newbie["analysed"] == 12 and newbie["corp"] == "Example Corp One"
         new = (await (await client.get("/api/roster-new")).json())["new"]
         assert [(c["name"], c["ship"], c["peak"], c["pack_peak"], c["peak_fits"]) for c in new] == [
-            ("Second", "Ship 17918", "00–06", "16–22", False)
+            ("Second", "Ship 17918", "03–05", "16–22", False)
         ]
     finally:
         await client.close()
@@ -802,3 +1040,33 @@ async def test_a_killmail_that_keeps_failing_is_given_up(tmp_path):
         state = await watch.check()
         clock[0] += 60
     assert not state["kill_retry"]
+
+
+@needs_node
+def test_peak_is_shown_with_its_share():
+    code = _function("peakText") + (
+        ";console.log(JSON.stringify([peakText('20–23', 72), peakText('16–22', null),"
+        " peakText('all day', null), peakText('', null), peakText('04–06', 0)]));"
+    )
+    assert _node(code) == ["20–23 · 72%", "16–22", "all day", "", "04–06 · 0%"]
+
+
+@needs_node
+def test_peak_texts_are_translated():
+    texts = [
+        "all day",
+        "From 12 killmails",
+        "From the forum",
+        "From the pack's 30 killmails",
+        "TZ all day · fits pack 20–23 · 72%",
+        "Peak history: 12 of 40 corporations read (last 90 days) · 3000 killmails",
+    ]
+    assert _translate("ru", texts) == [
+        "весь день",
+        "По 12 киллмейлам",
+        "С форума",
+        "По 30 киллмейлам пачки",
+        "ТЗ весь день · совпадает с пачкой (20–23 · 72%)",
+        "История пиков: прочитано 12 из 40 корп (последние 90 дней) · 3000 киллмейлов",
+    ]
+    assert _translate("zh", texts[:4]) == ["全天", "根据 12 条 KM", "来自论坛", "根据该组 30 条 KM"]
