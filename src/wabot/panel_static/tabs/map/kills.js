@@ -187,7 +187,7 @@ function mkSysCard(name) {
 function mkShareBox(name, s, ships, groups, names, pilots, value) {
   const list = Object.entries(ships).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([id, n]) => n + '× ' + killName(names, Number(id))).join(' · ');
   const who = Object.entries(groups).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([id]) => killName(names, Number(id))).join(', ');
-  const note = el('input', {type: 'text', maxlength: '200', placeholder: 'Add a note (optional)…', 'aria-label': 'Note'});
+  const note = el('input', {type: 'text', id: 'mkShareNote', maxlength: '200', placeholder: 'Add a note (optional)…', 'aria-label': 'Note'});
   const send = el('button', {class: 'btn', type: 'button', 'data-ic': '📡', text: 'Send to map chat'});
   const cancel = el('button', {class: 'btn secondary', type: 'button', text: 'Cancel'});
   cancel.onclick = () => { map.kills.share = null; map.renderSide(); };

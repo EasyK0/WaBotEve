@@ -1,5 +1,5 @@
 import { $, $$, SYSNAMES, me, sysName, tab } from '/core/i18n.js';
-import { el } from '/core/dom.js';
+import { el, notice } from '/core/dom.js';
 import { refreshTab } from '/core/refresh.js';
 import { refreshStatus } from '/core/status.js';
 import { map } from '/tabs/map/map.js';
@@ -30,9 +30,10 @@ function initPage() {
     const s = all.find(x => x.name.toLowerCase() === en.toLowerCase())
       || all.find(x => x.name.toLowerCase().startsWith(name) || sysName(x.name).toLowerCase().startsWith(name));
     if (name && s) { map.selectSystem(s.name, true); $('#mapFind').value = ''; $('#mapFind').blur(); }
+    else if (name) notice('No Pochven system called {0}.'.replace('{0}', $('#mapFind').value.trim()));
   });
   document.addEventListener('keydown', e => {
-    if (tab !== 'map' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select')) return;
+    if (tab !== 'map' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,[contenteditable]') || e.target.isContentEditable) return;
     if (e.key === '+' || e.key === '=') map.zoomCentre(1.3);
     else if (e.key === '-' || e.key === '_') map.zoomCentre(1 / 1.3);
     else if (e.key === '0') map.fit(true);

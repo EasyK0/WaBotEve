@@ -85,6 +85,8 @@ function openTab(name) {
   if (!$('[data-panel="' + name + '"]') || (!me.admin && (name === 'bot' || name === 'settings'))) name = 'home';
   const seenBefore = {live: storeGet(CHAT_SEEN_KEY), map: storeGet(roomKey(CHAT_SEEN_KEY, 'map'))};
   if (!canSee(name)) name = ROLE_TABS.find(t => me.tabs.includes(t)) || 'account';
+  // Another tab starts at its top, not where the last one was scrolled to (2.9.3).
+  if (name !== tab) window.scrollTo(0, 0);
   setTab(name); clearNotice();
   $('#tabError').classList.toggle('hidden', true);
   if (!/invite=/.test(location.hash) && location.hash !== '#' + name) history.replaceState(null, '', name === 'home' ? location.pathname : '#' + name);

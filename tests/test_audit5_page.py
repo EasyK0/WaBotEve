@@ -159,7 +159,7 @@ def test_view_reads_go_through_the_view_generation():
     preview = _function("setPreview")
     assert preview.count("viewChanged()") == 2  # the role asked for, and the fall-back to admin
     assert "viewChanged();" in _function("showLogin")
-    assert "if (!isStale(e)) tabFailed(e, which);" in _function("refreshTab")
+    assert "if (!isStale(e)) tabFailed(e, which);" in _function("refreshOnce")
     assert "isStale(e)" in _function("tabFailed")
 
 
