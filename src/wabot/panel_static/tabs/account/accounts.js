@@ -6,13 +6,19 @@ export { initAccounts, loadAudit, loadUsers };
 
 // Accounts ----------------------------------------------------------------------
 
+let knownUsers = [], shownCode = null;
+// A role with the Moderator right: only an admin gives it, takes it, or changes such an
+// account, the moderator's own included (the server refuses it, tester report 2026-12-21).
+const modRole = name => !!(roles && roles[name || 'trusted'] && roles[name || 'trusted'].tabs.includes('users'));
+
 function renderUsers(users) {
   const table = $('#users'); table.textContent = '';
+  knownUsers = users;
   for (const user of users) {
     const cell = el('td', {class: 'n'});
-    if (user.admin && !me.admin) {
-      cell.textContent = 'admin only'; cell.className = 'n muted';
-      table.append(el('tr', {}, el('td', {translate: 'no'}, avatarImg(user.avatar), document.createTextNode(user.username)), el('td', {class: 'muted', text: 'admin'}), el('td', {class: 'muted', text: (LANGS[user.lang] || user.lang), translate: 'no'}), cell));
+    if (!me.admin && (user.admin || modRole(user.role))) {
+      cell.textContent = user.username === me.username ? 'you' : 'admin only'; cell.className = 'n muted';
+      table.append(el('tr', {}, el('td', {translate: 'no'}, avatarImg(user.avatar), document.createTextNode(user.username)), el('td', {class: 'muted', text: user.admin ? 'admin' : user.role, translate: 'no'}), el('td', {class: 'muted', text: (LANGS[user.lang] || user.lang), translate: 'no'}), cell));
       continue;
     }
     if (user.username !== me.username) {
@@ -57,11 +63,11 @@ function renderUsers(users) {
     else if (user.admin) kind = el('td', {class: 'muted', text: 'admin'});
     else {
       const select = el('select', {'aria-label': 'Role of ' + user.username});
-      for (const name of Object.keys(roles || {trusted: 1})) select.append(el('option', {value: name, text: name}));
+      for (const name of Object.keys(roles || {trusted: 1})) if (me.admin || !modRole(name)) select.append(el('option', {value: name, text: name}));
       select.value = user.role || 'trusted';
       select.onchange = async () => {
         try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/role', {method: 'PUT', body: {role: select.value}})).users); loadAudit(); notice(user.username + ' is now ' + select.value + '.'); }
-        catch (e) { notice(e.message, 'error'); }
+        catch (e) { select.value = user.role || 'trusted'; notice(e.message, 'error'); }
       };
       kind = el('td', {}, select);
     }
@@ -71,7 +77,7 @@ function renderUsers(users) {
       try {
         renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/lang', {method: 'PUT', body: {lang: lang.value}})).users); loadAudit();
         if (user.username === me.username) { me.lang = lang.value; langOptions($('#myLang'), lang.value); useLang(lang.value); }
-      } catch (e) { notice(e.message, 'error'); }
+      } catch (e) { lang.value = user.lang; notice(e.message, 'error'); }
     };
     table.append(el('tr', {}, el('td', {text: user.username, translate: 'no'}), kind, el('td', {}, lang), cell));
   }
@@ -85,7 +91,9 @@ function renderBlocks(blocks) {
     const who = b.key.split(':').slice(1).join(':');
     // The cell keeps the name as written (translate=no), so the words are translated here
     // (audit 6, 6B-5); a function, so a "$" in the name is not read as a replace pattern.
-    const what = tr(b.key.startsWith('ip:') ? 'address {0}' : b.key.startsWith('pw:') ? 'account {0} (changing its password)' : 'account {0}')
+    // A made-up login waits like a real one (the login form must not tell them apart); here
+    // the admin sees that no such account exists (tester report 2026-12-21).
+    const what = tr(b.key.startsWith('ip:') ? 'address {0}' : b.unknown ? 'login {0} (no such account)' : b.key.startsWith('pw:') ? 'account {0} (changing its password)' : 'account {0}')
       .replace('{0}', () => who);
     const when = b.at ? stamp(b.at) : '';
     const lift = el('button', {class: 'btn', text: b.until ? 'End the wait' : 'Unblock'});
@@ -138,7 +146,11 @@ function renderInvites(invites) {
     } else codeCell.append(el('span', {class: 'mono muted', text: inv.hint + '-···· (old code, make a new one)'}));
     const del = el('button', {class: 'btn', text: 'Delete'});
     del.onclick = async () => {
-      try { renderInvites((await api('/api/users-invites/' + encodeURIComponent(inv.id), {method: 'DELETE'})).invites); loadAudit(); }
+      if (!confirm('Delete the invite code ' + (inv.code || inv.hint + '-…') + '? Nobody can sign up with it any more.')) return;
+      try {
+        renderInvites((await api('/api/users-invites/' + encodeURIComponent(inv.id), {method: 'DELETE'})).invites); loadAudit();
+        if (inv.code && inv.code === shownCode) { shownCode = null; $('#inviteNew').textContent = ''; $('#inviteNew').classList.add('hidden'); }
+      }
       catch (e) { notice(e.message, 'error'); }
     };
     table.append(el('tr', {}, codeCell, el('td', {text: inv.role}), el('td', {text: LANGS[inv.lang] || 'English', translate: 'no'}), el('td', {class: 'mono', text: inv.used + ' / ' + (inv.uses ? inv.uses : '∞')}),
@@ -167,7 +179,7 @@ function initAccounts() {
       const lang = $('#inviteLang').value || 'en';
       const data = await api('/api/users-invites', {method: 'POST', body: {role: $('#inviteRole').value, lang, note: $('#inviteNote').value, uses: +$('#inviteUses').value, days: +$('#inviteDays').value}});
       const link = inviteLink(data.code, lang);
-      const box = $('#inviteNew'); box.textContent = ''; box.classList.remove('hidden');
+      const box = $('#inviteNew'); box.textContent = ''; box.classList.remove('hidden'); shownCode = data.code;
       const b1 = el('button', {class: 'btn', text: 'Copy code'}); b1.onclick = () => copyText(data.code, b1);
       const b2 = el('button', {class: 'btn', text: 'Copy link'}); b2.onclick = () => copyText(link, b2);
       box.append(el('p', {class: 'label', text: 'New code · role ' + $('#inviteRole').value + ' · ' + ($('#inviteUses').value === '0' ? 'no limit' : $('#inviteUses').value + (($('#inviteUses').value === '1') ? ' account' : ' accounts')) + ' · ' + $('#inviteDays').selectedOptions[0].textContent + ' · ' + LANGS[lang]}),
@@ -184,9 +196,21 @@ function initAccounts() {
       notice('Sign-up saved.'); loadAudit();
     } catch (e) { notice(e.message, 'error'); }
   };
+  // A typed login of an existing account shows its admin right: a new password alone keeps
+  // it (tester report 2026-12-21: a reset without the box ticked took admin away).
+  const existing = () => knownUsers.find(u => u.username.toLowerCase() === $('#newUser').value.trim().toLowerCase());
+  $('#newUser').oninput = () => { const old = existing(); if (old) $('#newUserAdmin').checked = old.admin; };
   $('#saveUser').onclick = async () => {
+    const old = existing(), admin = $('#newUserAdmin').checked;
+    const body = {username: $('#newUser').value, password: $('#newUserPassword').value};
+    if (!old) body.admin = admin;
+    else if (old.admin !== admin) {
+      if (old.username === me.username) { notice('You cannot take admin rights from yourself.', 'error'); return; }
+      if (!confirm(admin ? 'Make ' + old.username + ' an admin? They get every right, the bot and settings too.' : 'Take the admin right from ' + old.username + '? They are logged out at once.')) return;
+      body.admin = admin;
+    }
     try {
-      const data = await api('/api/users', {method: 'POST', body: {username: $('#newUser').value, password: $('#newUserPassword').value, admin: $('#newUserAdmin').checked}});
+      const data = await api('/api/users', {method: 'POST', body});
       renderUsers(data.users);
       notice('Account ' + $('#newUser').value.trim() + ' saved. Give the login and password to that person.');
       $('#newUser').value = ''; $('#newUserPassword').value = ''; $('#newUserAdmin').checked = false;

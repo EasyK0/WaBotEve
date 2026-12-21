@@ -100,6 +100,8 @@ def apply_server(config: dict, guild_id: str, changes: dict) -> dict:
     if "name" in changes:
         if not isinstance(changes["name"], str):
             raise ValueError("The server name must be text.")
+        if any(not c.isprintable() for c in changes["name"]):
+            raise ValueError("The server name cannot have line breaks or control characters.")
         item["name"] = changes["name"].strip()
     if "features" in changes:
         features = changes["features"]
@@ -115,8 +117,17 @@ def apply_server(config: dict, guild_id: str, changes: dict) -> dict:
         keep = board.get("keep_timer_command", False)
         if type(keep) is not bool:
             raise ValueError("The /timer switch must be on or off.")
+        channel = _id(board.get("channel_id"))
+        old_channel = (item.get("site_board") or {}).get("channel_id")
+        # The board runs only with Respawn timers on: a new board channel without them
+        # would be saved and do nothing (tester report 2026-12-21).
+        if channel and channel != old_channel and not item.get("features", {}).get("timers"):
+            raise ValueError(
+                "The site board needs Respawn timers on: tick them or leave the board "
+                "channel empty."
+            )
         settings = SiteBoardSettings(
-            channel_id=_id(board.get("channel_id")),
+            channel_id=channel,
             timer_channel_id=_id(board.get("timer_channel_id")),
             kino_role_id=_id(board.get("kino_role_id")),
             niarja_role_id=_id(board.get("niarja_role_id")),
@@ -130,10 +141,12 @@ def apply_server(config: dict, guild_id: str, changes: dict) -> dict:
 
 
 def apply_admin(config: dict, admin_user_id, channels: dict | None = None) -> dict:
-    """The alerts admin and, when given, the two alert channels; a missing one is kept."""
+    """The alerts admin and, when given, the two alert channels; a missing one is kept.
+    With `channels` (the request), the admin ID too is kept when its key is missing."""
     result = copy.deepcopy(config)
     alerts = dict(result.get("alerts") or {})
-    alerts["admin_user_id"] = _id(admin_user_id)
+    if channels is None or "admin_user_id" in channels:
+        alerts["admin_user_id"] = _id(admin_user_id)
     for name in ("log_channel_id", "list_channel_id"):
         if channels and name in channels:
             alerts[name] = _id(channels[name])
@@ -313,6 +326,9 @@ class BotRoutes:
 
     async def save_server(self, request: web.Request) -> web.Response:
         changes = await json_body(request)
+        # Empty or broken JSON changed nothing but said "saved" in the audit (tester report).
+        if not set(changes) & {"name", "features", "site_board"}:
+            return error("Invalid request.", 400)
         try:
             config = apply_server(self._read(), request.match_info["guild_id"], changes)
         except ValueError as exc:
@@ -323,6 +339,8 @@ class BotRoutes:
 
     async def save_admin(self, request: web.Request) -> web.Response:
         body = await json_body(request)
+        if not set(body) & {"admin_user_id", "log_channel_id", "list_channel_id", "list_pochven"}:
+            return error("Invalid request.", 400)
         try:
             config = apply_admin(self._read(), body.get("admin_user_id"), body)
         except ValueError as exc:

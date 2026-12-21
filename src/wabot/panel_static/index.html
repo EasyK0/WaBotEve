@@ -433,13 +433,13 @@
     </div>
     <div class="card">
       <p class="label">GIFs in the chats</p>
-      <p class="muted small">The GIF button in the chats searches KLIPY. It needs a free API key from partner.klipy.com. The key stays on the server. Empty = the button only shows favourites.</p>
-      <div class="row"><input id="gifKey" type="text" autocomplete="off" spellcheck="false" aria-label="KLIPY API key" style="flex:1;min-width:200px"><button class="btn" id="saveGifKey">Save</button></div>
+      <p class="muted small">The GIF button in the chats searches KLIPY. It needs a free API key from partner.klipy.com. The key stays on the server. Save with an empty field keeps the saved key; Remove key = the button only shows favourites.</p>
+      <div class="row"><input id="gifKey" type="password" autocomplete="off" spellcheck="false" aria-label="KLIPY API key" style="flex:1;min-width:200px"><button class="btn" id="saveGifKey">Save</button><button class="btn secondary" id="removeGifKey">Remove key</button></div>
     </div>
     <div class="card">
       <p class="label">Translation in the chats</p>
-      <p class="muted small">Each chat message gets a Translate button that shows it in the reader's page language. It uses DeepL and needs an API key from deepl.com (the free Developer plan has 1,000,000 characters in total). Each message is translated once per language and kept. The key stays on the server. Empty = no button.</p>
-      <div class="row"><input id="deeplKey" type="text" autocomplete="off" spellcheck="false" aria-label="DeepL API key" style="flex:1;min-width:200px"><button class="btn" id="saveDeeplKey">Save</button></div>
+      <p class="muted small">Each chat message gets a Translate button that shows it in the reader's page language. It uses DeepL and needs an API key from deepl.com (the free Developer plan has 1,000,000 characters in total). Each message is translated once per language and kept. The key stays on the server. Save with an empty field keeps the saved key; Remove key = no button.</p>
+      <div class="row"><input id="deeplKey" type="password" autocomplete="off" spellcheck="false" aria-label="DeepL API key" style="flex:1;min-width:200px"><button class="btn" id="saveDeeplKey">Save</button><button class="btn secondary" id="removeDeeplKey">Remove key</button></div>
       <p class="muted small" id="deeplUsage"></p>
       <label for="deeplGlossary" style="margin-top:14px">Chat shortcuts, one per line: shortcut | English | Chinese | Russian</label>
       <textarea id="deeplGlossary" rows="8" spellcheck="false" style="width:100%"></textarea>
@@ -584,7 +584,7 @@
       <label class="check"><input type="checkbox" id="newUserAdmin"> Admin</label>
       <div class="row"><button class="btn" id="saveUser">Save account</button></div>
       <p class="label" style="margin-top:18px" data-ic="🔒">Blocked logins</p>
-      <p class="muted small">Wrong passwords make the next try wait longer: 30 s, 1, 3, 5, 10, 15 min. One more after that blocks the address for a day (after 5 wrong). An account is never blocked: after 10 wrong, new browsers wait up to 15 minutes, while browsers and places it logged in from before get in. You can end a block or a wait here; you get a Discord message (at most one an hour).</p>
+      <p class="muted small">From the 5th wrong password, each one makes the next try wait longer: 30 s, 1, 3, 5, 10, 15 min. The 11th wrong password blocks the address for a day. An account is never blocked: from its 10th wrong password, new browsers wait up to 15 minutes, while browsers and places it logged in from before get in. You can end a block or a wait here; you get a Discord message (at most one an hour).</p>
       <div id="blocks"></div>
       </div>
     </div>

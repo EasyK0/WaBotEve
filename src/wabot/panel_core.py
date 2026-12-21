@@ -86,9 +86,32 @@ STARTER_ROLES = {
 # Password ------------------------------------------------------------------
 
 
-def hash_password(password: str, *, salt: bytes | None = None) -> dict:
+# A new password may not be one of these runs (or a piece of one), read either way.
+SIMPLE_RUNS = ("01234567890123456789", "abcdefghijklmnopqrstuvwxyz", "qwertyuiopasdfghjklzxcvbnm")
+
+
+def password_problem(password: str, login: str = "") -> str | None:
+    """Why a new password is refused, or None (tester report 2026-12-21: only the length
+    was checked). Kept small: no word lists."""
     if len(password) < MIN_PASSWORD_LENGTH:
-        raise ValueError(f"The password needs at least {MIN_PASSWORD_LENGTH} characters.")
+        return f"The password needs at least {MIN_PASSWORD_LENGTH} characters."
+    # A lone surrogate ("\ud800" in the JSON) cannot be encoded: it was a raw Python error.
+    if any(0xD800 <= ord(c) <= 0xDFFF for c in password):
+        return "The password has a character that cannot be used. Choose another one."
+    if not password.strip():
+        return "The password cannot be only spaces."
+    folded = password.strip().casefold()
+    if login and folded == login.strip().casefold():
+        return "The password cannot be the same as the login."
+    if len(set(folded)) == 1 or any(folded in run or folded in run[::-1] for run in SIMPLE_RUNS):
+        return "This password is too simple (like 1234567890 or aaaaaaaaaa). Choose another one."
+    return None
+
+
+def hash_password(password: str, *, salt: bytes | None = None) -> dict:
+    problem = password_problem(password)
+    if problem:
+        raise ValueError(problem)
     salt = salt or secrets.token_bytes(16)
     digest = hashlib.scrypt(
         password.encode("utf-8"), salt=salt, dklen=32, maxmem=SCRYPT_MAXMEM, **SCRYPT
@@ -239,6 +262,9 @@ def set_user(
         raise ValueError(
             "A login name has 2-32 characters: letters, digits, dot, dash or underscore."
         )
+    problem = password_problem(password, name) if hashed is None else None  # async: checked
+    if problem:
+        raise ValueError(problem)
     # scrypt before the accounts are read: the read and the save stay a moment apart.
     hashed = hashed or hash_password(password)
     users = load_users(store)
@@ -269,7 +295,7 @@ def set_user(
 
 async def set_user_async(store: PanelStore, name: str, password: str, **options) -> None:
     """set_user with scrypt (~40 ms) in a thread; the account is still saved here."""
-    if not valid_username(name):
+    if not valid_username(name) or password_problem(password, name):
         set_user(store, name, password, **options)  # raises the usual message
     hashed = await asyncio.to_thread(hash_password, password)
     set_user(store, name, password, hashed=hashed, **options)

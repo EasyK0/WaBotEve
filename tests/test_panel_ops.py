@@ -45,7 +45,7 @@ async def test_ops_numbers_are_for_admins_only(client, files):  # noqa: F811
 
 async def test_ops_page_opens_only_for_a_logged_in_admin(client, files):  # noqa: F811
     page = await client.get("/ops/", allow_redirects=False)
-    assert page.status == 302 and page.headers["Location"] == "/"
+    assert page.status == 302 and page.headers["Location"] == "/?next=/ops/"
     set_user(store_at(files / "panel-auth.json"), "kolega", "kolega password 1")
     await login(client, "kolega password 1", "kolega")
     assert (await client.get("/ops/", allow_redirects=False)).status == 302

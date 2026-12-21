@@ -122,7 +122,7 @@ async def test_new_accounts_wait_for_admin_approval(client):
         "pending": True,
         "avatar": "/avatars/5.png",
         "own_avatar": False,
-        "role": "trusted",
+        "role": "user",
         "lang": "en",
     } in users["users"]
     assert (await post(client, "/api/users/pilot/approve", {})).status == 200
@@ -145,28 +145,28 @@ async def test_sign_up_modes_code_open_and_off(client):
     )
     await post(client, "/api/logout", {})
     wrong = await post(
-        client, "/api/register", {"username": "a1", "password": "0123456789", "code": "x"}
+        client, "/api/register", {"username": "a1", "password": "pochven 0123", "code": "x"}
     )
     assert wrong.status == 403
     right = await post(
         client,
         "/api/register",
-        {"username": "a2", "password": "0123456789", "code": "pochven-2026"},
+        {"username": "a2", "password": "pochven 0123", "code": "pochven-2026"},
     )
     assert right.status == 200 and (await (await client.get("/api/me")).json())["username"] == "a2"
     # Three sign-up attempts per address per hour.
-    third = await post(client, "/api/register", {"username": "a3", "password": "0123456789"})
+    third = await post(client, "/api/register", {"username": "a3", "password": "pochven 0123"})
     assert third.status == 403
     fourth = await post(
         client,
         "/api/register",
-        {"username": "a4", "password": "0123456789", "code": "pochven-2026"},
+        {"username": "a4", "password": "pochven 0123", "code": "pochven-2026"},
     )
     assert fourth.status == 429
     store_at(client.tmp / "auth.json").save_document("options", {"signup": "off"})
     closed = await client.post(
         "/api/register",
-        json={"username": "a4", "password": "0123456789"},
+        json={"username": "a4", "password": "pochven 0123"},
         headers={**HEADERS, "X-Forwarded-For": "1.2.3.4"},
     )
     assert closed.status == 403
