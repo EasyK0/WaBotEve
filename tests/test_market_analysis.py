@@ -90,7 +90,7 @@ def test_flat_market_and_no_orders_fall_back_to_last_average():
 
 
 def test_short_or_stale_history_has_no_analysis():
-    assert run([100] * 6) is None
+    assert run([100] * 2) is None
     assert run([100] * 30, end=TODAY - timedelta(days=20)) is None
     assert analyze([], None, None, today=TODAY) is None
 
@@ -129,6 +129,25 @@ def test_best_weekday_needs_two_weeks():
     assert analyze(days, None, None, today=TODAY).best_weekday == weekday
 
 
+def test_seven_day_window_with_quiet_days_trend_and_best_weekday():
+    # 2.9.3 report: ESI had 6 trading days in the 7-day window, the trend was always
+    # +0.0 % (7 days against the same 7 days) and the best day was always empty.
+    days = history(range(100, 130))
+    del days[-3]
+    week = analyze(days, None, None, today=TODAY, window=7)
+    assert week is not None and len(week.days) == 6
+    assert week.recent_days == 3 and week.avg7 > week.avg30 and week.trend > 0
+    assert run(range(100, 130)).recent_days == 7
+    prices = [100] * 28
+    prices[-1] = 500
+    assert analyze(history(prices), None, None, today=TODAY, window=7).best_weekday == (
+        (TODAY - timedelta(days=1)).strftime("%A")
+    )
+    # A weekday without trades does not hide the best one.
+    quiet = [day for day in history(prices) if day.day.weekday() != 6]
+    assert analyze(quiet, None, None, today=TODAY).best_weekday is not None
+
+
 def test_sparkline_and_embed_layout():
     assert sparkline([Decimal(1), Decimal(2), Decimal(3)]) == "▁▅█"
     assert sparkline([Decimal(5)] * 3) == "▄▄▄"
@@ -141,7 +160,7 @@ def test_sparkline_and_embed_layout():
     assert names[-1] == "Price, last 30 days"
     assert len(embed["fields"][-1]["value"]) == 32
     empty = analysis_embed("Item", None).to_dict()
-    assert "fewer than 7 days" in empty["description"]
+    assert "fewer than 3 trading days" in empty["description"]
 
 
 async def test_fetch_history_validates_and_sorts_days():
