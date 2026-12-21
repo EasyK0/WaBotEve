@@ -37,7 +37,7 @@ async def record(repo, interaction="100", **overrides):
 @pytest.mark.asyncio
 async def test_first_start_versions_schema_and_creates_required_indexes(repository):
     with sqlite3.connect(repository.path) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (6,)
+        assert db.execute("PRAGMA user_version").fetchone() == (7,)
         assert db.execute("PRAGMA journal_mode").fetchone() == ("wal",)
         indexes = {row[1] for row in db.execute("PRAGMA index_list(timers)")}
     assert {"idx_timers_guild_system", "idx_timers_guild_author", "idx_timers_delivery"} <= indexes
@@ -279,3 +279,137 @@ def test_migration_keeps_old_timers_and_allows_cancel(tmp_path):
             await repo.close()
 
     asyncio.run(check())
+
+
+def test_migration_removes_only_exact_duplicate_payouts(tmp_path, caplog):
+    path = tmp_path / "dupes.sqlite3"
+    migrations = sorted(
+        (Path(__file__).parents[1] / "src/wabot/migrations").glob("00[123456]_*.sql")
+    )
+    rows = [
+        # id 1 and 2: the same Niarja site saved twice by one pilot -> 2 goes.
+        ("1", "niarja", 7200, "a", "sent"),
+        ("2", "niarja", 7230, "a", "sent"),
+        # 8 minutes apart: left for a person to check.
+        ("3", "kino", 20000, "a", "sent"),
+        ("4", "kino", 20480, "a", "sent"),
+        # Same minute, other pilot, or a cancelled copy: kept.
+        ("5", "archee", 40000, "a", "sent"),
+        ("6", "archee", 40000, "b", "sent"),
+        ("7", "archee", 60000, "a", "sent"),
+        ("8", "archee", 60000, "a", "cancelled"),
+    ]
+    with sqlite3.connect(path) as db:
+        for migration in migrations:
+            db.executescript(migration.read_text(encoding="utf-8"))
+        db.execute("PRAGMA user_version = 6")
+        for interaction, system, payout, author, status in rows:
+            db.execute(
+                "INSERT INTO timers (interaction_id, guild_id, channel_id, author_id,"
+                " author_name, system, payout_at, due_at, created_at, next_attempt_at, status)"
+                " VALUES (?, 'g', 'c', ?, ?, ?, ?, ?, 0, ?, ?)",
+                (
+                    interaction,
+                    author,
+                    author.upper(),
+                    system,
+                    payout,
+                    payout + 1380,
+                    payout + 1380,
+                    status,
+                ),
+            )
+        db.execute(
+            "INSERT INTO board_sites (guild_id, channel_id, system, finder_id, finder_name,"
+            " found_at, status, timer_id) VALUES ('g', 'c', 'niarja', 'a', 'A', 0, 'done', 2)"
+        )
+
+    async def check():
+        for _ in range(2):  # a second start changes nothing
+            repo = Repository(path, upgrade_copy=False)
+            await repo.initialize()
+            try:
+                async with repo._transaction(write=False) as db:
+                    async with db.execute("SELECT id FROM timers ORDER BY id") as cursor:
+                        assert [row[0] for row in await cursor.fetchall()] == [1, 3, 4, 5, 6, 7, 8]
+                    async with db.execute("SELECT timer_id FROM board_sites") as cursor:
+                        assert [row[0] for row in await cursor.fetchall()] == [1]
+                    async with db.execute(
+                        "SELECT id, kept_id FROM removed_duplicate_timers"
+                    ) as cursor:
+                        assert [tuple(row) for row in await cursor.fetchall()] == [(2, 1)]
+            finally:
+                await repo.close()
+
+    with caplog.at_level("WARNING", logger="wabot.repository"):
+        asyncio.run(check())
+    assert [r.getMessage() for r in caplog.records if "duplicate" in r.getMessage()] == [
+        "Removed duplicate completion: timer 2 (copy of 1) niarja payout_at=7230 pilot=A"
+    ]
+
+
+@pytest.mark.asyncio
+async def test_second_payout_within_respawn_in_any_of_the_three_is_refused(repository):
+    from wabot.repository import DuplicatePayoutError
+
+    await record(
+        repository,
+        "1",
+        system="niarja",
+        payout_at=10_000,
+        due_at=11_380,
+        reject_duplicate_payout=True,
+    )
+    for interaction, system, payout in (
+        ("2", "niarja", 10_000),
+        ("3", "kino", 10_600),
+        ("4", "archee", 8_700),
+    ):
+        with pytest.raises(DuplicatePayoutError, match="already recorded"):
+            await record(
+                repository,
+                interaction,
+                system=system,
+                payout_at=payout,
+                due_at=payout + 1380,
+                reject_duplicate_payout=True,
+            )
+    # The next site, after the respawn, is fine; so is another server.
+    _, inserted = await record(
+        repository,
+        "5",
+        system="kino",
+        payout_at=11_400,
+        due_at=12_780,
+        reject_duplicate_payout=True,
+    )
+    assert inserted
+    _, inserted = await record(
+        repository,
+        "6",
+        guild_id="2",
+        system="kino",
+        payout_at=10_000,
+        due_at=11_380,
+        reject_duplicate_payout=True,
+    )
+    assert inserted
+    # A cancelled completion does not block a new one.
+    timer, _ = await record(
+        repository,
+        "7",
+        system="archee",
+        payout_at=50_000,
+        due_at=51_380,
+        reject_duplicate_payout=True,
+    )
+    await repository.cancel_timer("1", timer.id)
+    _, inserted = await record(
+        repository,
+        "8",
+        system="archee",
+        payout_at=50_100,
+        due_at=51_480,
+        reject_duplicate_payout=True,
+    )
+    assert inserted
