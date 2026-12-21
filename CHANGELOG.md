@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.11.0] - 2026-12-21
+
+- **7.62 list, more exact peak hours:** the peak is now the shortest run of hours holding 70% of a pilot's or pack's recent killmails (2 to 12 hours, "all day" beyond), shown with that share, e.g. "20–23 · 72%". Older killmails weigh less (half after 60 days). Every listed pilot and pack gets its own peak from the killmails the daily check already reads (a killmail counts once for a pack); the forum's peak stays as the fallback below 10 killmails. The tooltip says where the peak comes from. Automatic adding compares with the pack's own peak.
+- **Peak history:** after the update the bot also reads the pack corporations' killmails of the last 90 days, about 3,000 every 3 hours until done (hours only, no new candidates); the 7.62 list shows the progress.
+
 ## [2.10.0] - 2026-12-21
 
 - **7.62 list, a corporation as a pack:** under New characters, admins and roles with Edit 7.62 list can add a whole corporation (ID or zKillboard link) to an owner as a pack. Its characters waiting on the check list go into the pack at once, and the daily check puts every other character of it there too, also with automatic adding off. Remove stops the adding; characters already added stay until taken out one by one. The Discord forum is not edited.

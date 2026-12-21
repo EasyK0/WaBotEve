@@ -69,7 +69,19 @@ PROFILE_KILLS = 100  # the newest killmails of one character
 PROFILES_PER_RUN = 40  # a small server and zKillboard's limit: the rest waits a day
 PROFILE_DAYS = 7  # read again after a week
 PROFILE_MIN_KILLS = 10  # fewer killmails say nothing about hours
-PEAK_HOURS = 6  # the forum's "peak 16–22" is a window of six hours
+# Peak hours (2026-12-21): the shortest run of hours holding PEAK_SHARE of the recent
+# killmails, 2 to 12 hours long, instead of the forum's fixed six; longer is "all day".
+PEAK_SHARE = 0.7
+PEAK_MIN_HOURS = 2
+PEAK_MAX_HOURS = 12
+PEAK_HALF_LIFE_DAYS = 60  # a killmail this old counts half
+ALL_DAY = "all day"
+# Peak hours from the killmails before the bot watched (2026-12-21): older zKillboard pages
+# of each pack corporation, hours only, a share per run until HISTORY_DAYS back.
+HISTORY_DAYS = 90
+HISTORY_PAGES = 20  # per corporation
+HISTORY_KILLS_PER_RUN = 3000
+HISTORY_EVERY = 3 * 60 * 60  # while unfinished, a history round this often
 ZKILL_CHAR = "https://zkillboard.com/api/characterID/{char}/"
 MAX_NEW = 500
 KILL_RETRIES = 5  # a killmail ESI does not return is asked for again this many times
@@ -169,9 +181,10 @@ class WatchApi:
                     found[row["character_id"]] = (row["corporation_id"], row.get("alliance_id"))
         return found
 
-    async def corp_kills(self, corp: int) -> list[tuple[int, str]]:
+    async def corp_kills(self, corp: int, page: int = 1) -> list[tuple[int, str]]:
         await self._sleep(1)  # zKillboard asks for one request per second
-        rows = await self._json("GET", ZKILL_CORP.format(corp=int(corp)))
+        url = ZKILL_CORP.format(corp=int(corp)) + (f"page/{int(page)}/" if page > 1 else "")
+        rows = await self._json("GET", url)
         rows = rows if isinstance(rows, list) else []  # zKillboard's {"error": ...}
         return [
             (row["killmail_id"], row["zkb"]["hash"])
@@ -267,12 +280,106 @@ def _cached_ids(folder: Path) -> dict[str, int]:
     return found
 
 
-def peak_window(hours: list[int]) -> str:
-    """The six hours with the most killmails, as the forum writes it: `16–22`."""
-    if len(hours) != 24 or sum(hours) < PROFILE_MIN_KILLS:
-        return ""
-    start = max(range(24), key=lambda h: sum(hours[(h + i) % 24] for i in range(PEAK_HOURS)))
-    return f"{start:02d}–{(start + PEAK_HOURS) % 24:02d}"
+def peak_window(hours: list[float], kills: int | None = None) -> tuple[str, int | None]:
+    """The shortest run of hours (over midnight too) holding PEAK_SHARE of the killmails,
+    as the forum writes it (`20–23`, the end hour not included), and its share in percent.
+
+    `hours` may be weighted (older killmails less); `kills` is the plain count, at least
+    PROFILE_MIN_KILLS. Ties: more weight, then the earlier start. "all day" past 12 hours."""
+    total = sum(hours) if len(hours) == 24 else 0
+    count = round(total) if kills is None else kills
+    if total <= 0 or count < PROFILE_MIN_KILLS:
+        return "", None
+    for length in range(PEAK_MIN_HOURS, PEAK_MAX_HOURS + 1):
+        weight, start = max(
+            (sum(hours[(s + i) % 24] for i in range(length)), -s) for s in range(24)
+        )
+        if weight >= PEAK_SHARE * total - 1e-9:
+            return f"{-start:02d}–{(length - start) % 24:02d}", round(100 * weight / total)
+    return ALL_DAY, None
+
+
+def recency(when: int, now: int) -> float:
+    """How much a killmail counts: half after PEAK_HALF_LIFE_DAYS."""
+    return 0.5 ** (max(0, now - when) / DAY / PEAK_HALF_LIFE_DAYS)
+
+
+def profile_peak(profile: dict) -> tuple[str, int | None]:
+    """A character's own peak, from its stored hours (old profiles too)."""
+    hours = profile.get("hours")
+    if not isinstance(hours, list) or len(hours) != 24:
+        return "", None
+    return peak_window([float(h or 0) for h in hours], int(profile.get("kills") or 0))
+
+
+def _fade_hours(entry: dict, now: int) -> None:
+    """Older killmails count less: what the stored hours were worth then, worth now."""
+    if isinstance(entry.get("hours"), list) and len(entry["hours"]) == 24:
+        fade = recency(int(entry.get("hours_at") or now), now)
+        entry.update(hours=[float(h or 0) * fade for h in entry["hours"]], hours_at=now)
+
+
+def _add_hour(entry: dict, hour: int, weight: float, now: int) -> None:
+    """One killmail more in a pilot's or pack's hours."""
+    if not isinstance(entry.get("hours"), list) or len(entry["hours"]) != 24:
+        entry.update(hours=[0.0] * 24, hours_n=0, hours_at=now)
+    entry["hours"][hour] += weight
+    entry["hours_n"] = int(entry.get("hours_n") or 0) + 1
+
+
+def _set_peak(entry: dict) -> None:
+    """A pilot's or pack's peak from its stored hours."""
+    if isinstance(entry.get("hours"), list) and len(entry["hours"]) == 24:
+        entry["hours"] = [round(h, 3) for h in entry["hours"]]
+        kills = int(entry.get("hours_n") or 0)
+        peak, share = peak_window(entry["hours"], kills)
+        entry.update(peak=peak, peak_share=share, peak_kills=kills)
+
+
+def count_hours(data: dict, pilots: dict, packs: dict, listed: dict, now: int, corp=None) -> None:
+    """The killmail's hour for every listed pilot on it and for their packs, each once.
+
+    `corp`: only the pilots flying for that corporation on it (history: a killmail in the
+    lists of two corporations counts for each pilot once, whatever run reads it)."""
+    when = _when(data)
+    if when is None:
+        return
+    hour, weight = datetime.fromtimestamp(when, UTC).hour, recency(when, now)
+    victim = data.get("victim") if isinstance(data.get("victim"), dict) else {}
+    people = [victim, *(a for a in data.get("attackers") or [] if isinstance(a, dict))]
+    counted: set = set()
+    for person in people:
+        char = person.get("character_id")
+        if type(char) is not int or char not in listed or char in counted:
+            continue
+        if corp is not None and person.get("corporation_id") != corp:
+            continue
+        counted.add(char)
+        _add_hour(pilots[str(char)], hour, weight, now)
+        row = listed[char]
+        key = pack_key(row["owner"], row["pack"])
+        if key not in counted:
+            counted.add(key)
+            pack = packs.setdefault(key, {"owner": row["owner"], "pack": row["pack"]})
+            _add_hour(pack, hour, weight, now)
+
+
+def history_progress(history: dict, corps) -> dict:
+    """For the page: corporations whose history is read, of all, and its killmails."""
+    entries = [history.get(str(c)) or {} for c in corps]
+    return {
+        "corps": len(entries),
+        "done": sum(1 for e in entries if e.get("done")),
+        "kills": sum(int(e.get("kills") or 0) for e in entries),
+    }
+
+
+def known_peak(entry: dict) -> tuple[str, int | None, int]:
+    """A pilot's or pack's peak from the corporations' killmails, when enough of them."""
+    kills = entry.get("peak_kills") or 0
+    if kills >= PROFILE_MIN_KILLS and entry.get("peak"):
+        return str(entry["peak"]), entry.get("peak_share"), kills
+    return "", None, 0
 
 
 def _hours_of(peak: str) -> set[int]:
@@ -290,9 +397,10 @@ def peaks_fit(one: str, other: str) -> bool:
 
 
 def profile_of(char: int, mails: list[dict], now: int) -> dict:
-    """Ships and hours of one character from its killmails."""
+    """Ships and hours of one character from its killmails (recent ones count more)."""
     ships: Counter = Counter()
-    hours = [0] * 24
+    hours = [0.0] * 24
+    kills = 0
     for data in mails:
         when = _when(data)
         if when is None:
@@ -302,15 +410,18 @@ def profile_of(char: int, mails: list[dict], now: int) -> dict:
         me = next((x for x in people if x.get("character_id") == char), None)
         if me is None:
             continue
-        hours[datetime.fromtimestamp(when, UTC).hour] += 1
+        hours[datetime.fromtimestamp(when, UTC).hour] += recency(when, now)
+        kills += 1
         if type(me.get("ship_type_id")) is int:
             ships[me["ship_type_id"]] += 1
+    peak, share = peak_window(hours, kills)
     return {
         "at": now,
-        "kills": sum(hours),
+        "kills": kills,
         "ships": [[ship, count] for ship, count in ships.most_common(6)],
-        "hours": hours,
-        "peak": peak_window(hours),
+        "hours": [round(h, 3) for h in hours],
+        "peak": peak,
+        "peak_share": share,
     }
 
 
@@ -371,6 +482,17 @@ class RosterWatch:
         today = now.replace(hour=RUN_HOUR_UTC, minute=0, second=0, microsecond=0).timestamp()
         return now.hour >= RUN_HOUR_UTC and last < today
 
+    def history_due(self) -> bool:
+        """Killmail history not read to the end yet: another share every HISTORY_EVERY."""
+        state = read_json(self.folder / WATCH_FILE)
+        progress = state.get("history_progress")
+        if not isinstance(progress, dict) or state.get("running_since"):
+            return False
+        if int(progress.get("done") or 0) >= int(progress.get("corps") or 0):
+            return False
+        last = max(int(state.get("checked_at") or 0), int(state.get("history_at") or 0))
+        return self.clock() - last >= HISTORY_EVERY
+
     async def run(self) -> None:
         while not self._stop.is_set():
             try:
@@ -406,10 +528,18 @@ class RosterWatch:
                 else:
                     state["retry_at"] = None
                 write_json(self.folder / WATCH_FILE, state)
+        elif (self.folder / ROSTER_FORUM_FILE).exists() and self.history_due():
+            try:
+                await self._check_until_stopped(self.history_round)
+            except Exception as exc:
+                log.warning("7.62 list history failed (%s: %s)", type(exc).__name__, exc)
+                state = read_json(self.folder / WATCH_FILE)
+                state["history_at"] = int(self.clock())  # not again before HISTORY_EVERY
+                write_json(self.folder / WATCH_FILE, state)
 
-    async def _check_until_stopped(self) -> None:
+    async def _check_until_stopped(self, job=None) -> None:
         """One check; stop() cancels it so closing the bot never waits for a whole check."""
-        check = asyncio.ensure_future(self.check())
+        check = asyncio.ensure_future((job or self.check)())
         stop = asyncio.ensure_future(self._stop.wait())
         try:
             await asyncio.wait({check, stop}, return_when=asyncio.FIRST_COMPLETED)
@@ -477,8 +607,9 @@ class RosterWatch:
         changes: list[dict] = []
         # New scoring rules: read the corporations' killmails again, quietly.
         rescore = not first and state.get("scoring") != SCORING
+        history: dict = state.get("history") or {}
         if rescore:
-            new, cursor, retry = {}, {}, {}
+            new, cursor, retry, history = {}, {}, {}, {}
             for pack in packs.values():
                 pack.pop("hunts", None)  # read again with the killmails
         hunts: dict[str, dict] = {}  # pack key -> {kill id: system id}, this check
@@ -518,6 +649,12 @@ class RosterWatch:
                 )
             for key in [k for k in pilots if int(k) not in listed]:
                 del pilots[key]  # taken off the list by hand
+            for entry in [*pilots.values(), *packs.values()]:
+                if rescore:  # the killmails are read again: their hours too
+                    for field in ("hours", "hours_n", "hours_at"):
+                        entry.pop(field, None)
+                else:
+                    _fade_hours(entry, now)
             for key in [k for k in new if int(k) in listed or k in ignored]:
                 del new[key]  # added to the list or ignored on the panel
 
@@ -527,13 +664,11 @@ class RosterWatch:
             )
             pack_corps = set(corps)
             seen_kills: set[int] = set()
+            page_one: dict[int, list] = {}
             limit = FIRST_KILLS_PER_CORP if first else KILLS_PER_CORP
             labels = {
                 f"{r['pack']} ({r['owner']})": (r["owner"], r["pack"], r.get("corp_id"))
                 for r in listed.values()
-            }
-            pack_peaks = {
-                f"{r['pack']} ({r['owner']})": r["peak"] for r in listed.values() if r.get("peak")
             }
             for corp in corps:
                 try:
@@ -551,6 +686,11 @@ class RosterWatch:
                 taken = {k for k, _ in fresh} | seen_kills
                 again = [(k, h) for k, (h, _) in tries.items() if k not in taken]
                 batch = fresh + again
+                page_one[corp] = kills
+                if str(corp) not in history:
+                    # History: only what is older than the killmails read from now on.
+                    read = [k for k, _ in kills if k > start][:limit]
+                    history[str(corp)] = {"page": 1, "before": min(read, default=None), "kills": 0}
                 if kills:
                     cursor[str(corp)] = max(start, max(k for k, _ in kills))
                 details = await asyncio.gather(
@@ -571,7 +711,9 @@ class RosterWatch:
                     seen_kills.add(kill_id)
                     if isinstance(data, dict):
                         try:
-                            self._read_kill(data, kill_id, pilots, listed, pack_corps, ignored, new)
+                            self._read_kill(
+                                data, kill_id, pilots, packs, listed, pack_corps, ignored, new, now
+                            )
                             self._read_hunt(data, kill_id, listed, hunts)
                         except (TypeError, AttributeError, KeyError, ValueError) as exc:
                             # One malformed killmail must not fail every check (audit 7).
@@ -602,6 +744,23 @@ class RosterWatch:
                         }
                     )
                 pack["status"] = status
+
+            pending = {item[0] for items in retry.values() for item in items if item}
+            await self._read_history(
+                api, history, corps, page_one, seen_kills | pending, pilots, packs, listed, now
+            )
+            # Peak hours of every pilot and pack, from the killmails read here.
+            for entry in [*pilots.values(), *packs.values()]:
+                _set_peak(entry)
+            # The pack's own hours, else the forum's, decide if a character fits it.
+            # (Characters added on the site carry no forum peak: the pack's other rows do.)
+            pack_peaks = {
+                f"{r['pack']} ({r['owner']})": r["peak"] for r in listed.values() if r.get("peak")
+            }
+            for owner, pack, _ in labels.values():
+                peak = known_peak(packs.get(pack_key(owner, pack)) or {})[0]
+                if peak:
+                    pack_peaks[f"{pack} ({owner})"] = peak
 
             # Where each pack hunts: its part of Pochven (or region) and system.
             places: dict = state.get("places") or {}
@@ -715,7 +874,7 @@ class RosterWatch:
                         or (corp and entry.get("corp") != corp)
                         # Plays at other hours than the pack: somebody else's character.
                         or not peaks_fit(
-                            profiles.get(key, {}).get("peak", ""), pack_peaks.get(label, "")
+                            profile_peak(profiles.get(key, {}))[0], pack_peaks.get(label, "")
                         )
                     ):
                         continue
@@ -774,6 +933,8 @@ class RosterWatch:
             auto=auto,
             profiles=profiles,
             scoring=SCORING,
+            history=history,
+            history_progress=history_progress(history, corps),
             cursor=cursor,
             kill_retry={c: r for c, r in retry.items() if c in {str(x) for x in pack_corps}},
             corp_names=corp_names,
@@ -804,6 +965,99 @@ class RosterWatch:
             )
         return state
 
+    async def history_round(self) -> None:
+        """Between the daily checks: the next share of the killmail history, hours only."""
+        now = int(self.clock())
+        state = read_json(self.folder / WATCH_FILE)
+        pilots: dict = state.get("pilots") or {}
+        packs: dict = state.get("packs") or {}
+        history: dict = state.get("history") or {}
+        listed = {
+            int(k): p
+            for k, p in pilots.items()
+            if str(k).isdigit() and isinstance(p, dict) and "owner" in p and "pack" in p
+        }
+        corps = sorted(
+            {p["list_corp"] for p in listed.values() if p.get("list_corp")}
+            | set(corp_packs(read_json(self.folder / REVIEW_FILE)))
+        )
+        retry = state.get("kill_retry") or {}
+        pending = {item[0] for items in retry.values() for item in items if item}
+        for entry in [*pilots.values(), *packs.values()]:
+            _fade_hours(entry, now)
+        async with self.api_factory() as api:
+            await self._read_history(api, history, corps, {}, pending, pilots, packs, listed, now)
+        for entry in [*pilots.values(), *packs.values()]:
+            _set_peak(entry)
+        state.update(
+            pilots=pilots,
+            packs=packs,
+            history=history,
+            history_progress=history_progress(history, corps),
+            history_at=now,
+        )
+        write_json(self.folder / WATCH_FILE, state)
+
+    @staticmethod
+    async def _read_history(api, history, corps, page_one, skip, pilots, packs, listed, now):
+        """Older pages of each pack corporation, newest first, until HISTORY_DAYS back, an
+        empty page or HISTORY_PAGES; at most HISTORY_KILLS_PER_RUN killmails a run. Hours
+        only: no candidates, changes, last seen or hunts. `skip`: read already this run."""
+        budget = HISTORY_KILLS_PER_RUN
+        oldest = now - HISTORY_DAYS * DAY
+        fetched: dict = {}  # a killmail in two corporations' lists is asked for once
+        for corp in corps:
+            entry = history.get(str(corp))
+            while entry is not None and not entry.get("done") and budget > 0:
+                page = int(entry.get("page") or 1)
+                if page > HISTORY_PAGES:
+                    entry["done"] = True
+                    break
+                try:
+                    kills = (
+                        page_one[corp]
+                        if page == 1 and corp in page_one
+                        else (await api.corp_kills(corp, page))
+                    )
+                except Exception as exc:
+                    log.info("zKillboard history of corporation %s unavailable (%s)", corp, exc)
+                    break
+                if not kills:
+                    entry["done"] = True
+                    break
+                # Below what the daily reading counts and below what history read before
+                # (new killmails push the older ones onto later pages).
+                bound = min((b for b in (entry.get("before"), entry.get("low")) if b), default=None)
+                wanted = [
+                    (k, h) for k, h in kills if (bound is None or k < bound) and k not in skip
+                ]
+                todo = wanted[:budget]
+                ask = [(k, h) for k, h in todo if k not in fetched]
+                budget -= len(ask)
+                details = await asyncio.gather(
+                    *(api.killmail(k, h) for k, h in ask), return_exceptions=True
+                )
+                fetched.update({k: d for (k, _), d in zip(ask, details, strict=True)})
+                too_old = False
+                for kill_id, _ in todo:
+                    data = fetched[kill_id]
+                    entry["low"] = min(kill_id, entry.get("low") or kill_id)
+                    when = _when(data) if isinstance(data, dict) else None
+                    if when is None:
+                        continue  # not returned by ESI: skipped
+                    if when < oldest:
+                        too_old = True
+                    else:
+                        try:
+                            count_hours(data, pilots, packs, listed, now, corp)
+                            entry["kills"] = int(entry.get("kills") or 0) + 1
+                        except (TypeError, AttributeError, KeyError, ValueError) as exc:
+                            log.info("Killmail %s skipped (%s)", kill_id, type(exc).__name__)
+                if too_old:
+                    entry["done"] = True
+                elif len(todo) == len(wanted):
+                    entry["page"] = page + 1  # else the same page again next run
+
     @staticmethod
     def _read_hunt(data, kill_id, listed, hunts) -> None:
         """A killmail on which 2+ listed pilots of one pack attacked: where it happened."""
@@ -819,10 +1073,13 @@ class RosterWatch:
             if members >= PACK_MEMBERS:
                 hunts.setdefault(key, {})[kill_id] = system
 
-    def _read_kill(self, data, kill_id, pilots, listed, pack_corps, ignored, new) -> None:
+    def _read_kill(
+        self, data, kill_id, pilots, packs, listed, pack_corps, ignored, new, now
+    ) -> None:
         when = _when(data)
         if when is None:
             return
+        count_hours(data, pilots, packs, listed, now)
         victim = data.get("victim") if isinstance(data.get("victim"), dict) else {}
         attackers = [a for a in data.get("attackers") or [] if isinstance(a, dict)]
         people = [victim, *attackers]

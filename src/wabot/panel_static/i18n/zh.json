@@ -1152,5 +1152,12 @@
  "Give the corporation's ID or its zKillboard link.": "请填写军团 ID 或其 zKillboard 链接。",
  "That corporation is not a pack here.": "该军团不是这里的多开组。",
  "Give a name for the pack (up to 60 characters).": "请为多开组命名（最多 60 个字符）。",
- "At most 50 corporations.": "最多 50 个军团。"
+ "At most 50 corporations.": "最多 50 个军团。",
+ "all day": "全天",
+ "From {0} killmails": "根据 {0} 条 KM",
+ "From {0} killmails · the pack: {1}": "根据 {0} 条 KM · 组：{1}",
+ "From the forum": "来自论坛",
+ "From the forum · the pack: {0}": "来自论坛 · 组：{0}",
+ "From the pack's {0} killmails": "根据该组 {0} 条 KM",
+ "Peak history: {0} of {1} corporations read (last 90 days) · {2} killmails": "高峰历史：已读取 {1} 个军团中的 {0} 个（最近 90 天）· {2} 条 KM"
 }

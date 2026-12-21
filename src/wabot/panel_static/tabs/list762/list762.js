@@ -14,6 +14,10 @@ function agoText(ts) {
   const d = Math.floor(now() / 86400) - Math.floor(ts / 86400);
   return d <= 0 ? 'today' : d === 1 ? '1 day ago' : d + ' days ago';
 }
+// "20–23 · 72%": the peak hours and the share of the killmails in them; the forum's peak has no share.
+function peakText(peak, share) {
+  return peak ? peak + (share !== null && share !== undefined ? ' · ' + share + '%' : '') : '';
+}
 async function refreshList() {
   if (Date.now() - list.at < 5 * 60000 && list.pilots.length) return;
   const data = await viewApi('/api/list762');
@@ -45,8 +49,10 @@ async function refreshList() {
   select.textContent = '';
   select.append(el('option', {value: '', text: 'Every owner'}), ...owners.map(o => el('option', {value: o, text: o})));
   select.value = owners.includes(keep) ? keep : '';
-  $('#listSource').textContent = (data.fetched_at ? 'From the Discord forum, read ' + stamp(data.fetched_at) + ' EVE. The bot reads it again every 15 minutes.' : 'The bot has not read the forum yet. An admin sets it under Settings.')
-    + (data.checked_at ? ' Killmails checked ' + stamp(data.checked_at) + ' EVE (every day).' : '');
+  const past = data.history && data.history.done < data.history.corps ? data.history : null;
+  $('#listSource').replaceChildren((data.fetched_at ? 'From the Discord forum, read ' + stamp(data.fetched_at) + ' EVE. The bot reads it again every 15 minutes.' : 'The bot has not read the forum yet. An admin sets it under Settings.')
+    + (data.checked_at ? ' Killmails checked ' + stamp(data.checked_at) + ' EVE (every day).' : ''),
+  ...(past ? [el('br'), el('span', {text: 'Peak history: ' + past.done + ' of ' + past.corps + ' corporations read (last 90 days) · ' + past.kills + ' killmails'})] : []));
   renderChanges(data.changes || []);
   renderList();
   showListView(list.view || 'list');
@@ -107,7 +113,7 @@ function rosterRow(c, packs) {
     el('td', {text: c.corp || '–'}),
     el('td', {title: c.analysed ? 'From its last ' + c.analysed + ' killmails' + (c.also && c.also.length ? ' · also ' + c.also.join(', ') : '') : 'Not analysed yet'},
       el('div', {text: c.ship ? c.ship + (c.also && c.also.length ? ' +' + c.also.length : '') : '–'}),
-      c.peak ? el('div', {class: 'sub' + (c.peak_fits ? '' : ' bad'), text: 'TZ ' + c.peak + (c.pack_peak ? (c.peak_fits ? ' · fits pack ' : ' · pack plays ') + c.pack_peak : '')}) : ''),
+      c.peak ? el('div', {class: 'sub' + (c.peak_fits ? '' : ' bad'), text: 'TZ ' + peakText(c.peak, c.peak_share) + (c.pack_peak ? (c.peak_fits ? ' · fits pack ' : ' · pack plays ') + peakText(c.pack_peak, c.pack_peak_share) : '')}) : ''),
     el('td', {class: 'nw', title: 'Killmails with the pack in its ship / with the pack / all'}, el('b', {text: String(c.same || 0)}), el('span', {class: 'sub', text: ' / ' + (c.together || 0) + ' / ' + (c.kills || 0)})),
     el('td', {class: 'nw', text: agoText(c.last_seen)}),
     el('td', {}, select, fresh), el('td', {}, el('div', {class: 'row', style: 'gap:6px;flex-wrap:nowrap'}, add, ignore)));
@@ -249,7 +255,7 @@ function renderList() {
         p.id ? ext('https://zkillboard.com/character/' + encodeURIComponent(p.id) + '/', p.now || p.name) : el('span', {text: p.name, title: 'Not found in EVE'})),
         p.now ? el('div', {class: 'sub', text: 'was ' + p.name}) : null),
       el('td', {class: 'c-st nw st-' + p.status, text: STATUS_TEXT[p.status] || p.status}),
-      el('td', {class: 'c-tz nw', text: p.peak || '–', title: p.analysed ? 'From its own last ' + p.analysed + ' killmails' + (p.pack_peak && p.pack_peak !== p.peak ? ' · the pack: ' + p.pack_peak : '') : ''}),
+      el('td', {class: 'c-tz nw', text: peakText(p.peak, p.peak_share) || '–', title: p.peak ? (p.peak_from === 'pack' ? "From the pack's " + p.peak_kills + ' killmails' : p.peak_kills ? 'From ' + p.peak_kills + ' killmails' : 'From the forum') + (p.pack_peak && p.pack_peak !== p.peak ? ' · the pack: ' + peakText(p.pack_peak, p.pack_peak_share) : '') : ''}),
       el('td', {class: 'c-seen nw'}, p.kill ? el('a', {href: 'https://zkillboard.com/kill/' + encodeURIComponent(p.kill) + '/', target: '_blank', rel: 'noopener noreferrer', text: agoText(p.last_seen), title: p.last_ship || ''}) : el('span', {text: agoText(p.last_seen)})),
       own,
       el('td', {class: 'c-corp'}, el('div', {class: 'who2'}, img('corp', p.corp_id, 64, 22),
@@ -389,7 +395,7 @@ function openPost(post, highlight) {
     const corp = most(rows.map(p => p.corp)), now = most(rows.map(p => p.corp_now));
     const seen = Math.max(0, ...rows.map(p => p.last_seen || 0));
     const status = rows.length && rows.every(p => p.status === 'banned') ? '🚫 banned' : rows.length && rows.every(p => p.status === 'inactive') ? '💤 inactive' : '';
-    return {count: rows.length, corp, now: now && now !== corp ? now : '', peak: most(rows.map(p => p.peak)), seen, status};
+    return {count: rows.length, corp, now: now && now !== corp ? now : '', peak: most(rows.map(p => peakText(p.pack_peak, p.pack_peak_share))), seen, status};
   };
   const packLine = name => {
     const f = packFacts(name);
@@ -564,7 +570,7 @@ function openPost(post, highlight) {
         el('span', {text: ' · ' + packNames.filter(Boolean).length + ' ' + tr('packs') + (where ? ' · ' + where : '')}))),
     el('div', {class: 'okpi'}, kpiBox(String(mine.length), 'pilots'),
       kpiBox(lastSeen ? agoText(lastSeen) : '–', 'last seen', lastSeen && Date.now() / 1000 - lastSeen < 7 * 86400 ? 'ok' : ''),
-      kpiBox(most(mine.map(p => p.peak)) || '–', 'peak EVE')));
+      kpiBox(most(mine.map(p => peakText(p.pack_peak, p.pack_peak_share))) || '–', 'peak EVE')));
   const packTables = el('div');
   for (const name of packNames.filter(Boolean)) {
     const rows = mine.filter(p => p.pack === name).sort((a, b) => (b.last_seen || 0) - (a.last_seen || 0));
@@ -581,7 +587,7 @@ function openPost(post, highlight) {
           p.now ? el('div', {class: 'sub', text: 'was ' + p.name}) : null),
         el('td', {class: 'hide-sm'}, el('span', {text: p.corp || '–'}), p.left ? el('span', {class: 'left', text: 'moved', title: 'now: ' + (p.corp_now || '?')}) : ''),
         el('td', {class: 'hide-sm', text: p.ship || p.last_ship || '–'}),
-        el('td', {class: 'nw mono', text: p.peak || '–'}),
+        el('td', {class: 'nw mono', text: peakText(p.peak, p.peak_share) || '–'}),
         el('td', {class: 'nw st-' + p.status}, p.kill ? el('a', {href: 'https://zkillboard.com/kill/' + encodeURIComponent(p.kill) + '/', target: '_blank', rel: 'noopener noreferrer', text: agoText(p.last_seen)}) : el('span', {text: agoText(p.last_seen)})));
       if (canMove) {
         tr2.draggable = true; tr2.classList.add('drag'); tr2.title = tr('drag to another pack');
