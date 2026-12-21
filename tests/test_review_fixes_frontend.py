@@ -76,13 +76,16 @@ def test_tester_report_293_page_fixes():
     assert "part ? k.side === 'kill' : now() - k.time < 86400" in kills
     # Killboard rows open from the keyboard and keep the focus when the list is redrawn.
     assert "row.tabIndex = 0;" in kills and "e.key === 'Enter' || e.key === ' '" in kills
-    assert "if (focused) [...table.rows].find(r => r.dataset.kill === focused)?.focus();" in kills
+    assert (
+        "if (focused) [...table.rows].find(r => r.dataset.kill === focused)?.focus({preventScroll: true});"
+        in kills
+    )
     # Ranking drops a late answer for a period no longer picked.
     assert "if (asked !== period) return;" in read("tabs/ranking/ranking.js")
     lists = read("tabs/list762/list762.js")
     # The 7.62 table sorts from the keyboard; posts without pilots get no empty owner card.
     assert "th.tabIndex = 0;" in lists and "th.onkeydown = e =>" in lists
-    assert "empty ? null : banner, packTables, forum);" in lists
+    assert "...(empty ? [] : [banner]), packTables, forum);" in lists
     # Statistics: the daily chart of All time says it shows 30 days; month clicks drop
     # answers for the month before.
     assert "'Sites done per day · last 30 days'" in lists

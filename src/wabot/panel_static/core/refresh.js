@@ -7,26 +7,26 @@ import { chat } from '/tabs/chat/chat.js';
 import { map } from '/tabs/map/map.js';
 export { refreshTab };
 
-// One refresh at a time (2.9.3): the 5 s timer skips a round while the last one still waits
-// for a slow answer; a refresh asked for by hand (server, role, back to the page) runs right
-// after it.
-let running = null, again = false;
+// One refresh at a time per tab (2.9.3, 2.12.1): the 5 s timer skips a round while the last
+// one still waits for a slow answer; a refresh asked for by hand (server, role, back to the
+// page) runs right after it. Another tab and the chat do not wait for it.
+const running = {}, again = {};
 async function refreshTab(fromTimer) {
-  if (running) { if (fromTimer !== true) again = true; return running; }
-  running = (async () => {
-    try { do { again = false; await refreshOnce(); } while (again); } finally { running = null; }
-  })();
-  return running;
-}
-async function refreshOnce() {
   const which = tab;
-  if (tabLoaded[which] === undefined) $('#tabError').classList.add('hidden');
+  // Chat pings (@name, Fight) ring on every tab, even when this tab's data failed to load.
+  if (me) chat.refresh().catch(() => {});  // next time
   // A browser tab in the background only keeps the chat (its pings ring) and does not
   // reload the page's tables every 5 s; it catches up the moment it is shown again.
-  if (document.hidden && tabLoaded[which] !== undefined) {
-    try { if (me) await chat.refresh(); } catch { /* next time */ }
-    return;
-  }
+  if (document.hidden && tabLoaded[which] !== undefined) return;
+  if (running[which]) { if (fromTimer !== true) again[which] = true; return running[which]; }
+  running[which] = (async () => {
+    try { do { again[which] = false; await refreshOnce(which); } while (again[which] && which === tab); }
+    finally { running[which] = null; }
+  })();
+  return running[which];
+}
+async function refreshOnce(which) {
+  if (tabLoaded[which] === undefined) $('#tabError').classList.add('hidden');
   // A tab whose module did not load (core/tabs.js) fails here and says so like any other.
   try {
     if (tab === 'home' && canSee('live')) {  // the Live tile says where the site is
@@ -49,6 +49,4 @@ async function refreshOnce() {
     else if (tab === 'bot') await tabs.log.refreshLog();
     tabOk(which);
   } catch (e) { if (!isStale(e)) tabFailed(e, which); }  // the next refresh tries again
-  // Chat pings (@name, Fight) ring on every tab, even when this tab's data failed to load.
-  try { if (me) await chat.refresh(); } catch { /* next time */ }
 }

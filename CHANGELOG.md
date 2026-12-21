@@ -4,6 +4,16 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.12.1] - 2026-12-22
+
+- **Map:** a note typed for one system no longer moves to the next system you click, and a sent note no longer comes back into the field.
+- **Map chat:** "Clear" and the other non-red pings can be sent again after the ping was removed, or after something new was pinged about the same place. Only a real repeat within 2 minutes is refused.
+- **Page:** a slow or hanging answer no longer holds up the tab you open next or the chat; a question without an answer ends after 30 seconds and is asked again.
+- **Killboard:** the page no longer jumps back to an open row every few seconds.
+- **Market:** a card removed while another change is being saved no longer comes back.
+- **7.62 list:** summary posts no longer show the word "null".
+- **Statistics:** where an admin had already corrected a duplicate payout by hand, the clean-up in 2.12.0 took one site too many from the pilot; the count set by the admin is restored at startup.
+
 ## [2.12.0] - 2026-12-21
 
 Fixes from the 2.9.3 bug hunt.

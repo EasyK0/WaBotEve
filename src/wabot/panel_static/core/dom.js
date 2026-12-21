@@ -15,12 +15,17 @@ function el(tag, attrs={}, ...children) {
   return node;
 }
 
+// A question that never gets an answer (a phone changing networks) ends after 30 s, so the
+// next refresh can ask again; saves and uploads may take longer.
+const GET_TIMEOUT_MS = 30000;
+const noAnswer = e => e.name === 'TimeoutError' ? new Error('No connection') : e;
 async function api(path, options={}) {
   const init = {method: options.method || 'GET', headers: {'X-Wabot-Panel': '1'}, credentials: 'same-origin'};
   if (previewRole) init.headers['X-Wabot-View-As'] = previewRole;
   if (options.body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(options.body); }
-  const response = await fetch(path, init);
-  const data = await response.json().catch(() => ({}));
+  if (init.method === 'GET') init.signal = AbortSignal.timeout(GET_TIMEOUT_MS);
+  const response = await fetch(path, init).catch(e => { throw noAnswer(e); });
+  const data = await response.json().catch(e => { if (e.name === 'TimeoutError') throw noAnswer(e); return {}; });
   if (response.status === 401 && path !== '/api/login') { showLogin(true); throw new Error('Please log in.'); }
   if (!response.ok) throw new Error(data.error || ('Error ' + response.status));
   return data;

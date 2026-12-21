@@ -641,16 +641,29 @@ class ChatRoutes:
             }
             self.loud_pings[spot] = now
         elif ping and ping["kind"] != "zkill":
-            spot = (name, ping.get("system") or "", ping.get("gate") or "", ping["kind"])
-            if now - self.quiet_pings.get(spot, -1e9) < panel_map.QUIET_PING_SECONDS:
+            if self._ping_still_there(name, ping, now):
                 return error("You sent this ping a moment ago: it is still in the map chat.", 429)
-            self.quiet_pings = {
-                k: t for k, t in self.quiet_pings.items() if now - t < panel_map.QUIET_PING_SECONDS
-            }
-            self.quiet_pings[spot] = now
         self._chat_slot(name)
         self._add_chat(name, text, reply_to=reply_to, room=room, ping=ping, extra=extra)
         return web.json_response(self._chat_view(request))
+
+    def _ping_still_there(self, name: str, ping: dict, now: float) -> bool:
+        """The same quiet ping of this person is still in the map chat, and nothing else was
+        pinged about that place since: after new hostiles, "clear" is news again."""
+        for message in reversed(self.chat("map")["messages"]):
+            if now - (message.get("at") or 0) >= panel_map.QUIET_PING_SECONDS:
+                break
+            old = message.get("ping") or {}
+            if old.get("kind") in (None, "zkill") or any(
+                (old.get(k) or "") != (ping.get(k) or "") for k in ("system", "gate")
+            ):
+                continue
+            if old["kind"] == ping["kind"]:
+                if message.get("user") == name:
+                    return True
+            elif ping.get("system"):
+                break
+        return False
 
     async def _kill_card(self, request: web.Request, value) -> dict | web.Response:
         """A system's kills from the killfeed for "Share in the map chat" (1.29.0). The

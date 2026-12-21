@@ -23,8 +23,8 @@ def test_the_page_polls_every_5_s_and_the_status_every_10_s_on_screen():
 
 
 def test_a_page_in_the_background_asks_only_for_the_chats():
-    hidden = REFRESH[REFRESH.index("if (document.hidden && tabLoaded[which] !== undefined)") :]
-    hidden = hidden[: hidden.index("return;")]
+    stop = "if (document.hidden && tabLoaded[which] !== undefined) return;"
+    hidden = REFRESH[REFRESH.index("async function refreshTab") : REFRESH.index(stop)]
     assert "chat.refresh()" in hidden
     assert "viewApi" not in hidden and "refreshLive" not in hidden
 
