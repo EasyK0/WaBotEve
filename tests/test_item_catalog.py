@@ -115,3 +115,12 @@ def test_remove_and_nonmarket_validation():
     only = {"market": {"items": [{"type_id": 34, "display_name": "Tritanium"}]}}
     with pytest.raises(ValueError, match="at least one"):
         change_watchlist(only, 34)
+
+
+def test_search_puts_exact_and_prefix_names_first_and_folds_curly_apostrophes():
+    names = ["Ahel " + str(n) for n in range(30)] + ["Hel", "Helios", "Zorya's Shield"]
+    catalog = ItemCatalog([CatalogItem(n + 1, name, True) for n, name in enumerate(names)], "test")
+    found = [item.name for item in catalog.search("hel", limit=25)[0]]
+    assert found[:2] == ["Hel", "Helios"] and len(found) == 25
+    assert [item.name for item in catalog.search("zorya\u2019s")[0]] == ["Zorya's Shield"]
+    assert [item.name for item in catalog.search("ZORYA\u02bcS shield")[0]] == ["Zorya's Shield"]

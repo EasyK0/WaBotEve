@@ -18,6 +18,12 @@ from wabot.market_config import MarketSettings
 SDE_URL = "https://developers.eveonline.com/static-data/eve-online-static-data-latest-jsonl.zip"
 BUNDLED_CATALOG = Path(__file__).with_name("assets") / "eve-items.json.gz"
 MAX_DOWNLOAD_BYTES = 256 * 1024 * 1024
+# Phone keyboards type a curly apostrophe; item names use the plain one ("Zorya's").
+APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u02bc": "'"})
+
+
+def _fold(text: str) -> str:
+    return text.translate(APOSTROPHES).casefold()
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,16 +49,20 @@ class ItemCatalog:
         self.items = sorted(items, key=lambda item: (item.name.casefold(), item.type_id))
         self.updated_at = updated_at
         self.by_id = {item.type_id: item for item in self.items}
-        self._search = [(item, item.name.casefold()) for item in self.items]
+        self._search = [(item, _fold(item.name)) for item in self.items]
 
     def search(self, query: str, limit: int = 200) -> tuple[list[CatalogItem], int]:
-        words = query.casefold().split()
+        """Exact name first, then names starting with the query, then the rest (A to Z in
+        each group): "Hel" or "Thor" were lost behind 25 longer names before (2.9.3)."""
+        words = _fold(query).split()
+        whole = " ".join(words)
         matches = [
-            item
+            (0 if name == whole else 1 if name.startswith(whole) else 2, item)
             for item, name in self._search
             if all(word in name or word == str(item.type_id) for word in words)
         ]
-        return matches[:limit], len(matches)
+        matches.sort(key=lambda match: match[0])  # stable: A to Z stays inside a group
+        return [item for _, item in matches[:limit]], len(matches)
 
     def save(self, path: Path) -> None:
         payload = {

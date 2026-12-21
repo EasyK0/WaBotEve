@@ -10,7 +10,9 @@ from aiohttp import web
 from wabot import panel_data
 from wabot.panel_core import LOG, PANEL, PANEL_USER, error, json_body
 
-WATCH_PER_MINUTE = 60  # market lookups per person (the page asks one per item)
+# ESI lookups per person (the page asks one per item, 30 at most). Answers from the server's
+# cache are not counted (2.9.3 report: three visits to the tab with 30 items blocked it).
+WATCH_PER_MINUTE = 90
 
 
 # Background work for the app (create_app in wabot.panel adds it).
@@ -84,13 +86,15 @@ class MarketRoutes:
     async def watch_item(self, request: web.Request) -> web.Response:
         if self.market_watch is None:
             return error("Market lookups are not available.", 503)
-        if not self._spend("watch", request[PANEL_USER], WATCH_PER_MINUTE, 60):
-            return error("Slow down a little: too many market lookups.", 429)
         try:
             type_id = int(request.match_info["type_id"])
             window = int(request.query.get("window", "30"))
         except ValueError:
             return error("Invalid item or window.", 400)
+        if not self.market_watch.cached(type_id) and not self._spend(
+            "watch", request[PANEL_USER], WATCH_PER_MINUTE, 60
+        ):
+            return error("Slow down a little: too many market lookups.", 429)
         try:
             data = await self.market_watch.item(type_id, window)
         except ValueError as exc:
