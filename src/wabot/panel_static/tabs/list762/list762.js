@@ -192,10 +192,26 @@ async function refreshRosterNew(data) {
       el('td', {class: 'nw', text: dateOnly(c.at)}), el('td', {}, undo)));
   }
   if (!added.length) addedTable.append(el('tr', {}, el('td', {colspan: 5, class: 'muted', text: 'Nobody yet.'})));
+  renderCorpPacks(data.corps || [], data.owners || []);
   $('#rosterOtherLabel').textContent = 'Others in the same corporations · ' + other.length + (data.total > all.length ? ' of ' + (data.total - likely.length) : '');
   const otherTable = $('#rosterOther'); otherTable.textContent = ''; otherTable.append(head());
   other.forEach(c => otherTable.append(rosterRow(c, packs)));
   $('#rosterShowOther').disabled = $('#rosterIgnoreOther').disabled = !other.length;
+}
+// Whole corporations added as an owner's pack: the bot puts every character of it there.
+function renderCorpPacks(corps, owners) {
+  const select = $('#rosterCorpOwner'), keep = select.value;
+  select.replaceChildren(el('option', {value: '', text: 'Owner'}), ...owners.map(o => el('option', {value: o, text: o})));
+  select.value = owners.includes(keep) ? keep : '';
+  const table = $('#rosterCorpRows'); table.textContent = '';
+  table.append(el('tr', {}, ...['Pack', 'Owner', 'Corporation', ''].map(t => el('th', {text: t}))));
+  for (const c of corps) {
+    const remove = el('button', {class: 'btn secondary', text: 'Remove'}); remove.onclick = () => rosterPost({action: 'remove_corp', corp_id: String(c.corp_id)});
+    table.append(el('tr', {}, el('td', {text: c.pack}), el('td', {text: c.owner}),
+      el('td', {}, el('div', {class: 'who2'}, img('corp', c.corp_id, 64, 22), el('a', {href: 'https://zkillboard.com/corporation/' + encodeURIComponent(c.corp_id) + '/', target: '_blank', rel: 'noopener noreferrer', text: c.corp || String(c.corp_id)}))),
+      el('td', {}, remove)));
+  }
+  if (!corps.length) table.append(el('tr', {}, el('td', {colspan: 4, class: 'muted', text: 'No corporations yet.'})));
 }
 function listMatches() {
   const words = $('#listSearch').value.toLowerCase().split(/\s+/).filter(Boolean);
@@ -664,6 +680,7 @@ function initList762() {
     const hidden = $('#rosterOther').classList.toggle('hidden');
     $('#rosterShowOther').textContent = hidden ? 'Show' : 'Hide';
   };
+  $('#rosterCorpAdd').onclick = () => rosterPost({action: 'add_corp', owner: $('#rosterCorpOwner').value, pack: $('#rosterCorpPack').value.trim(), corp_id: $('#rosterCorpId').value.trim()});
   $('#postSearch').oninput = () => renderPosts();
   $$('#listViews button').forEach(b => b.onclick = () => showListView(b.dataset.view));
   $('#listSearch').oninput = () => { list.shown = 200; renderList(); };

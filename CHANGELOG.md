@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.10.0] - 2026-12-21
+
+- **7.62 list, a corporation as a pack:** under New characters, admins and roles with Edit 7.62 list can add a whole corporation (ID or zKillboard link) to an owner as a pack. Its characters waiting on the check list go into the pack at once, and the daily check puts every other character of it there too, also with automatic adding off. Remove stops the adding; characters already added stay until taken out one by one. The Discord forum is not edited.
+
 ## [2.9.3] - 2026-12-20
 
 - **No @everyone in the reminder:** the respawn reminder ("New site expected") never pings @everyone any more; the bot no longer needs Mention Everyone for /timer. The fight ping from the map still pings @everyone, and role pings for a found site stay.

@@ -333,6 +333,12 @@
       <div style="overflow-x:auto"><table class="plist" id="rosterAddedRows"></table></div>
     </div>
     <div class="card">
+      <p class="label">Add a corporation as a pack</p>
+      <p class="muted small">For a corporation of one player's alts: every character of it goes into the pack, the ones waiting now and the ones the daily check finds later.</p>
+      <div class="row" style="margin:10px 0;gap:8px;flex-wrap:wrap"><select id="rosterCorpOwner"></select><input id="rosterCorpPack" maxlength="60" placeholder="Pack name"><input id="rosterCorpId" maxlength="200" placeholder="Corporation ID or zKillboard link"><button class="btn" id="rosterCorpAdd">Add</button></div>
+      <div style="overflow-x:auto"><table class="plist" id="rosterCorpRows"></table></div>
+    </div>
+    <div class="card">
       <p class="label" id="rosterOtherLabel">Others in the same corporations</p>
       <p class="muted small">Seen on the corporations' killmails, but not flying with a pack in its ship. Most are ordinary members.</p>
       <div class="row" style="margin:10px 0;gap:8px;flex-wrap:wrap"><button class="btn secondary" id="rosterShowOther">Show</button><button class="btn secondary" id="rosterIgnoreOther">Ignore all</button></div>
