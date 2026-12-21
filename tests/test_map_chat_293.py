@@ -99,5 +99,9 @@ async def test_no_link_code_while_the_bot_is_off(tmp_path):
         assert response.status == 503
         assert "not running" in (await response.json())["error"]
         assert not (folder / panel_link.CODES_FILE).exists()
+        status = await client.get("/api/discord", headers=HEADERS)
+        assert (await status.json())["bot"] is False
     finally:
         await client.close()
+    js = read("tabs/account/discord.js")
+    assert "data.bot === false" in js

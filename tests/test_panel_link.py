@@ -227,6 +227,7 @@ async def test_panel_codes_actions_and_results(tmp_path):
         status = await (await client.get("/api/discord")).json()
         assert status == {
             "available": True,
+            "bot": True,
             "linked": None,
             "nolink": False,
             "board_name": "kowal",
