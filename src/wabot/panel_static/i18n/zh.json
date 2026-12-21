@@ -1143,5 +1143,14 @@
  "Month before": "上个月",
  "Month after": "下个月",
  "Pages": "页面",
- "Translate into": "翻译成"
+ "Translate into": "翻译成",
+ "Add a corporation as a pack": "将军团添加为多开组",
+ "For a corporation of one player's alts: every character of it goes into the pack, the ones waiting now and the ones the daily check finds later.": "适用于全是同一玩家小号的军团：其所有角色都加入该多开组，包括现在待定的和每日检查以后发现的。",
+ "Pack name": "多开组名称",
+ "Corporation ID or zKillboard link": "军团 ID 或 zKillboard 链接",
+ "No corporations yet.": "暂无军团。",
+ "Give the corporation's ID or its zKillboard link.": "请填写军团 ID 或其 zKillboard 链接。",
+ "That corporation is not a pack here.": "该军团不是这里的多开组。",
+ "Give a name for the pack (up to 60 characters).": "请为多开组命名（最多 60 个字符）。",
+ "At most 50 corporations.": "最多 50 个军团。"
 }

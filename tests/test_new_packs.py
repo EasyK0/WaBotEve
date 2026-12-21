@@ -20,6 +20,7 @@ from test_roster_watch import (
     HEADERS,
     NOW,
     REVIEW_FILE,
+    WATCH_FILE,
     kill,
     setup,
 )
@@ -27,7 +28,7 @@ from test_roster_watch import (
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
 from wabot.panel_core import set_user
-from wabot.roster_watch import new_pack
+from wabot.roster_watch import RosterWatch, new_pack
 
 PASSWORD = "long enough password"
 CREW = (901, 902, 903)  # the owner's next pack: three new characters in the pack's ship
@@ -151,9 +152,7 @@ async def test_panel_groups_a_new_pack_and_adds_it_under_its_own_name(tmp_path):
             {"owner": "Varek", "pack": "Ne\nxt"},
         ):
             await post(client, {"action": "new_pack", "ids": ["901"], **bad}, status=400)
-        await post(
-            client, {"action": "new_pack", "ids": ["1"], "owner": "Varek", "pack": "N"}, 404
-        )
+        await post(client, {"action": "new_pack", "ids": ["1"], "owner": "Varek", "pack": "N"}, 404)
         made = await post(
             client,
             {"action": "new_pack", "ids": ["901", "902", "903"], "owner": "Varek", "pack": "Next"},
@@ -284,6 +283,121 @@ async def test_an_empty_pack_is_removed_from_the_site_and_shown_again(tmp_path):
         await post(client, {"action": "hide_pack", "owner": "Varek", "pack": ""}, status=400)
     finally:
         await client.close()
+
+
+# A whole corporation as a pack ----------------------------------------------------------------
+
+EMMA = 98770056  # Highway 80: all of it one player's alts
+
+
+async def test_every_character_of_a_corp_pack_is_added_even_with_auto_off(tmp_path):
+    folder, world, clock, alerts, watch = setup(tmp_path)
+    world["kills"][EMMA] = [400, 401]
+    world["mails"][400] = kill(NOW - 3600, ENEMY, (701, EMMA, 638), (702, EMMA, 638))
+    # 401 is not returned by ESI: read again next time, with its corporation kept.
+    world["names"].update({EMMA: "Highway 80", 701: "Emma Roids1", 702: "Emma Roids2"})
+    corps = {str(EMMA): {"owner": "Varek", "pack": "Emma Roids", "at": NOW}}
+    (folder / REVIEW_FILE).write_text(json.dumps({"auto": False, "corps": corps}))
+
+    class Api(type(watch.api_factory())):
+        async def killmail(self, kill_id, hash_):
+            if kill_id == 401:
+                raise RuntimeError("HTTP 502")
+            return await super().killmail(kill_id, hash_)
+
+    watch = RosterWatch(folder, api_factory=lambda: Api(world), clock=lambda: clock[0])
+    state = await watch.check()
+    assert set(state["auto"]) == {"701", "702"} and "701" not in state["new"]
+    entry = state["auto"]["701"]
+    assert (entry["owner"], entry["pack"], entry["corp_id"], entry["corp"]) == (
+        "Varek",
+        "Emma Roids",
+        EMMA,
+        "Highway 80",
+    )
+    texts = [c["text"] for c in state["changes"]]
+    assert "Added with the corporation: Emma Roids1 to Emma Roids (Varek)" in texts
+    assert str(EMMA) in state["kill_retry"]
+    rows = {r["name"]: r for r in watch.members()}
+    assert rows["Emma Roids2"]["pack"] == "Emma Roids"
+    clock[0] = NOW + DAY
+    state = await watch.check()
+    assert state["pilots"]["701"]["pack"] == "Emma Roids" and "Varek|Emma Roids" in state["packs"]
+
+
+async def test_panel_adds_and_removes_a_corporation_as_a_pack(tmp_path):
+    folder, world, clock, alerts, watch = setup(tmp_path)
+    await watch.check()
+    state = json.loads((folder / WATCH_FILE).read_text())
+    state["new"]["701"] = {"name": "Emma Roids1", "corp": EMMA, "kills": 3}
+    state["corp_names"][str(EMMA)] = "Highway 80"
+    (folder / WATCH_FILE).write_text(json.dumps(state))
+    review = {"hidden_packs": ["Varek|Emma Roids"]}
+    (folder / REVIEW_FILE).write_text(json.dumps(review))
+    client = await panel_client(tmp_path, folder, clock)
+    link = f"https://zkillboard.com/corporation/{EMMA}/"
+    body = {"action": "add_corp", "corp_id": link, "owner": "Varek", "pack": "Emma Roids"}
+    try:
+        await login(client, "viewer")
+        assert (await client.post(URL, json=body, headers=HEADERS)).status == 403
+        await login(client, "boss")
+        for bad in (
+            {"corp_id": "abc"},
+            {"corp_id": "0"},
+            {"corp_id": ""},
+            {"owner": "Nobody"},
+            {"pack": ""},
+            {"pack": "Em|ma"},
+            {"pack": "x" * 61},
+        ):
+            await post(client, {**body, **bad}, status=400)
+        clock[0] = NOW + 60
+        done = await post(client, body)
+        assert done["corps"] == [
+            {"corp_id": EMMA, "corp": "Highway 80", "owner": "Varek", "pack": "Emma Roids"}
+        ]
+        # Waiting characters of the corporation go into the pack at once.
+        assert all(c["id"] != "701" for c in done["new"])
+        assert [(c["name"], c["pack"]) for c in done["added"]] == [("Emma Roids1", "Emma Roids")]
+        assert (await pilots(client))["Emma Roids1"]["pack"] == "Emma Roids"
+        review = json.loads((folder / REVIEW_FILE).read_text())
+        assert review["corps"][str(EMMA)]["owner"] == "Varek"
+        assert review["check_at"] == NOW + 60 and review["hidden_packs"] == []
+        assert watch.due()
+
+        # A plain ID works too; at most 50 corporations.
+        review["corps"] = {str(n): {"owner": "Varek", "pack": "P"} for n in range(1, 51)}
+        (folder / REVIEW_FILE).write_text(json.dumps(review))
+        await post(client, {**body, "corp_id": str(EMMA)}, status=400)
+        await post(client, {**body, "corp_id": "7"})  # one of the 50: changed, not added
+
+        await post(client, {"action": "remove_corp", "corp_id": "12345"}, status=404)
+        gone = await post(client, {"action": "remove_corp", "corp_id": "7"})
+        assert all(c["corp_id"] != 7 for c in gone["corps"]) and len(gone["corps"]) == 49
+    finally:
+        await client.close()
+
+
+def test_the_corp_pack_form_posts_to_the_list():
+    assert "action: 'add_corp'" in SCRIPT and "action: 'remove_corp'" in SCRIPT
+    assert "renderCorpPacks(data.corps || [], data.owners || []);" in SCRIPT
+
+
+CORP_TEXTS = [
+    "Add a corporation as a pack",
+    "Pack name",
+    "Corporation ID or zKillboard link",
+    "No corporations yet.",
+    "Give the corporation's ID or its zKillboard link.",
+    "That corporation is not a pack here.",
+]
+
+
+@needs_node
+@pytest.mark.parametrize("lang", ["ru", "zh"])
+def test_corp_pack_words_are_translated(lang):
+    for text, done in zip(CORP_TEXTS, _translate(lang, CORP_TEXTS), strict=True):
+        assert done != text, (lang, text)
 
 
 # The forum ----------------------------------------------------------------------------------

@@ -16,11 +16,13 @@ from wabot.roster_watch import (
     NEW_PACK_KILLS,
     REVIEW_FILE,
     WATCH_FILE,
+    corp_packs,
     new_pack,
     peaks_fit,
 )
 
 ROSTER_CHECK_SECONDS = 30 * 60  # 7.62 "Check now" by someone who is not an admin
+MAX_CORP_PACKS = 50  # whole corporations added as packs
 
 
 class RosterRoutes:
@@ -77,6 +79,8 @@ class RosterRoutes:
             data["banned_packs"] = []
         if not isinstance(data.get("banned_owners"), list):
             data["banned_owners"] = []
+        if not isinstance(data.get("corps"), dict):
+            data["corps"] = {}
         return data
 
     def roster_auto(self) -> dict:
@@ -409,6 +413,17 @@ class RosterRoutes:
                 # A check the bot did not finish (it stopped meanwhile) is not "running".
                 "running_since": watch.get("running_since") if self.bot_alive() else None,
                 "requested_at": review.get("check_at"),
+                "corps": [
+                    {
+                        "corp_id": corp,
+                        "corp": corp_names.get(str(corp), ""),
+                        "owner": owner,
+                        "pack": pack,
+                    }
+                    for corp, (owner, pack) in sorted(
+                        corp_packs(review).items(), key=lambda item: item[1]
+                    )
+                ],
             }
         )
 
@@ -597,6 +612,55 @@ class RosterRoutes:
         panel_link.write_json(self.link_folder / REVIEW_FILE, review)
         return await self.roster_new(request)
 
+    async def _roster_corp(self, request: web.Request, body: dict, review: dict) -> web.Response:
+        """Add a whole corporation as an owner's pack, or take it off again. The bot reads
+        its killmails and puts every character of it into that pack."""
+        text = str(body.get("corp_id") or "").strip()
+        found = re.search(r"zkillboard\.com/corporation/([0-9]+)", text)
+        corp = found.group(1) if found else text
+        if not plain_number(corp) or not int(corp):
+            return error("Give the corporation's ID or its zKillboard link.", 400)
+        corp = str(int(corp))
+        if body["action"] == "remove_corp":
+            gone = review["corps"].pop(corp, None)
+            if not isinstance(gone, dict):
+                return error("That corporation is not a pack here.", 404)
+            panel_link.write_json(self.link_folder / REVIEW_FILE, review)
+            self.audit(request, f"took the corporation {corp} off the 7.62 list packs")
+            return await self.roster_new(request)
+        owner, pack = (str(body.get(k) or "").strip() for k in ("owner", "pack"))
+        if not any(r["owner"] == owner for r in self.list_rows()):
+            return error("No such owner on the list.", 400)
+        if not pack or len(pack) > 60 or "|" in pack or not pack.isprintable():
+            return error("Give a name for the pack (up to 60 characters).", 400)
+        if corp not in review["corps"] and len(review["corps"]) >= MAX_CORP_PACKS:
+            return error("At most 50 corporations.", 400)
+        now = int(self.clock())
+        review["corps"][corp] = {"owner": owner, "pack": pack, "at": now}
+        review["hidden_packs"] = [k for k in review["hidden_packs"] if k != f"{owner}|{pack}"]
+        # Characters of it already waiting for a decision go into the pack at once.
+        corp_names = self.roster_watch().get("corp_names") or {}
+        ignored = {str(i) for i in review["ignored"]}
+        waiting = self.roster_waiting(review=review)
+        ids = [
+            key
+            for key, entry in waiting.items()
+            if str(entry.get("corp")) == corp
+            and entry.get("name")
+            and plain_number(key)
+            and key not in ignored
+            and key not in review["added"]
+        ]
+        for char in ids:
+            entry = waiting[char]
+            review["added"][char] = self._added_entry(entry, entry["name"], owner, pack, corp_names)
+        self._forget_returned(review, ids)
+        self._cap_added(review)
+        review["check_at"] = now  # the bot reads its killmails within minutes
+        panel_link.write_json(self.link_folder / REVIEW_FILE, review)
+        self.audit(request, f"added the corporation {corp} as pack {pack} ({owner})")
+        return await self.roster_new(request)
+
     def _forget_returned(self, review: dict, ids) -> None:
         for char in ids:
             review["returned"].pop(str(char), None)
@@ -661,6 +725,8 @@ class RosterRoutes:
             return await self._roster_ban(request, body, review)
         if body.get("action") in ("hide_pack", "show_pack"):
             return await self._roster_pack_view(request, body, review)
+        if body.get("action") in ("add_corp", "remove_corp"):
+            return await self._roster_corp(request, body, review)
         waiting = self.roster_waiting(review=review)
         if body.get("action") == "new_pack":
             return await self._roster_new_pack(request, body, review, waiting)

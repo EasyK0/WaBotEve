@@ -333,6 +333,18 @@ def pack_key(owner: str, pack: str) -> str:
     return f"{owner}|{pack}"
 
 
+def corp_packs(review: dict) -> dict[int, tuple[str, str]]:
+    """Whole corporations added as packs on the panel: {corp id: (owner, pack)}."""
+    corps = review.get("corps")
+    found = {}
+    for key, entry in corps.items() if isinstance(corps, dict) else ():
+        if re.fullmatch(r"[0-9]{1,18}", str(key)) and isinstance(entry, dict):
+            owner, pack = str(entry.get("owner") or ""), str(entry.get("pack") or "")
+            if owner and pack:
+                found[int(key)] = (owner, pack)
+    return found
+
+
 class RosterWatch:
     def __init__(self, folder: Path, *, api_factory=WatchApi, alerts=None, clock=time.time):
         self.folder = Path(folder)
@@ -457,6 +469,7 @@ class RosterWatch:
         review = read_json(self.folder / REVIEW_FILE)
         ignored = {str(i) for i in review.get("ignored") or []}
         returned = {str(i) for i in review.get("returned") or {}}
+        whole_corps = corp_packs(review)
         auto: dict = {
             k: v for k, v in (state.get("auto") or {}).items() if k not in ignored | returned
         }
@@ -509,7 +522,9 @@ class RosterWatch:
                 del new[key]  # added to the list or ignored on the panel
 
             # Killmails of the packs' corporations since the last check.
-            corps = sorted({r["corp_id"] for r in listed.values() if r.get("corp_id")})
+            corps = sorted(
+                {r["corp_id"] for r in listed.values() if r.get("corp_id")} | set(whole_corps)
+            )
             pack_corps = set(corps)
             seen_kills: set[int] = set()
             limit = FIRST_KILLS_PER_CORP if first else KILLS_PER_CORP
@@ -617,6 +632,7 @@ class RosterWatch:
                 n.get("corp") for n in new.values()
             }
             corps_now |= {c for _, a, b in moved for c in (a, b)}
+            corps_now |= set(whole_corps)
             wanted = {c for c in corps_now if c and str(c) not in corp_names}
             wanted |= {int(k) for k, n in new.items() if not n.get("name")}
             names = await api.names(sorted(i for i in wanted if i)) if wanted else {}
@@ -659,6 +675,28 @@ class RosterWatch:
             keep = set(new) | set(auto) | set(review.get("added") or {})
             profiles = {k: v for k, v in profiles.items() if k in keep}
             read_profiles = len(todo[:PROFILES_PER_RUN])
+
+            # A whole corporation added as a pack: its characters go into that pack, always.
+            for key, entry in list(new.items()):
+                owner, pack = whole_corps.get(entry.get("corp"), (None, None))
+                if pack is None or key in returned or not entry.get("name"):
+                    continue
+                auto[key] = {
+                    "name": entry["name"],
+                    "owner": owner,
+                    "pack": pack,
+                    "corp_id": entry["corp"],
+                    "corp": corp_names.get(str(entry["corp"]), ""),
+                    "kills": entry.get("kills", 0),
+                    "at": now,
+                }
+                del new[key]
+                changes.append(
+                    {
+                        "kind": "auto",
+                        "text": f"Added with the corporation: {entry['name']} to {pack} ({owner})",
+                    }
+                )
 
             # Sure ones go on the list by themselves; an admin can switch this off.
             if review.get("auto", True) is not False:
