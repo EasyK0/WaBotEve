@@ -144,7 +144,7 @@ class StatsRoutes:
     async def intel(self, request: web.Request) -> web.Response:
         period = request.query.get("period", "30d")
         if period not in panel_data.INTEL_PERIODS and not panel_data.INTEL_MONTH.fullmatch(period):
-            return error("Unknown period.", 400)
+            return error("There are no statistics for that period.", 400)
         # The same numbers for everyone for a minute: many open Intel tabs ask the
         # database once (audit 2).
         guild = self._guild(request)

@@ -23,7 +23,9 @@ function renderRanking(root, rows) {
 
 let period = 'week';
 async function refreshRanking() {
+  const asked = period;
   const data = await viewApi('/api/ranking' + qp('period=' + period));
+  if (asked !== period) return;  // a late answer for a period no longer picked
   renderRanking($('#ranking'), data.data);
 }
 
