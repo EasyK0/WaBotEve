@@ -1070,3 +1070,18 @@ def test_peak_texts_are_translated():
         "История пиков: прочитано 12 из 40 корп (последние 90 дней) · 3000 киллмейлов",
     ]
     assert _translate("zh", texts[:4]) == ["全天", "根据 12 条 KM", "来自论坛", "根据该组 30 条 KM"]
+
+
+async def test_unreadable_killmails_are_read_again_next_check(tmp_path):
+    """A history whose killmails ESI did not give is not kept as read for a week."""
+    folder, world, clock, alerts, watch = setup(tmp_path)
+    for n in range(6):
+        world["kills"][CORP_ONE].append(200 + n)
+        world["mails"][200 + n] = kill(NOW - 3600 + n, ENEMY, *FLEET, (998, CORP_ONE, 17918))
+    world["char_kills"] = {998: [9100, 9101]}  # ids ESI does not know (KeyError below)
+    state = await watch.check()
+    assert "998" not in state["profiles"] and state["last_run"]["profiles"] == 2
+    history(world, 998, 4, 17918, first_id=6000)
+    clock[0] = NOW + DAY
+    state = await watch.check()
+    assert state["profiles"]["998"]["kills"] == 12

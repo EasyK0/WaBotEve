@@ -174,7 +174,8 @@ async def test_killboard_endpoint_names_and_alliance_view(tmp_path):
         assert data["names"]["670"] == "Capsule" and data["names"]["587"] == "Rifter"
         assert data["names"]["2001"] == "N2001" and data["names"][str(OURS)] == f"N{OURS}"
         assert data["alliances"] == [OURS]
-        assert data["day"] == {"kills": 2, "value": 1.5e9}
+        assert data["day"]["kills"] == 2 and data["day"]["value"] == 1.5e9
+        assert data["day"]["top"]["id"] == 77 and data["day"]["top"]["value"] == 1e9
         ours = await (await client.get("/api/kills?view=ours")).json()
         assert [kill["id"] for kill in ours["kills"]] == [2]
         assert ours["isk"]["week"]["pochven"]["kills"] == 0
@@ -211,10 +212,12 @@ def test_killfeed_is_newest_first_and_day_totals_count_past_the_board(tmp_path):
     store = panel_data.day_add(store, kill(10, NOW), NOW)  # the same killmail again
     store = panel_data.day_add(store, kill(5, NOW - 5, ship=670, value=10_000), NOW)  # empty pod
     store = panel_data.day_add(store, kill(6, NOW - 90_000), NOW)  # older than a day
+    store = panel_data.day_add(store, kill(7, NOW - 80_000, value=9e9), NOW)  # off the board
     totals = panel_data.day_totals(store, NOW)
     assert totals == {
-        "kills": panel_data.RECENT_KILLS + 50,
-        "value": (panel_data.RECENT_KILLS + 50) * 1e8,
+        "kills": panel_data.RECENT_KILLS + 51,
+        "value": (panel_data.RECENT_KILLS + 50) * 1e8 + 9e9,
+        "top": {"id": 7, "time": NOW - 80_000, "value": 9e9},
     }
     assert panel_data.day_totals(store, NOW + 86400)["kills"] == 0
     assert panel_data.day_totals(None, NOW) == {"kills": 0, "value": 0}

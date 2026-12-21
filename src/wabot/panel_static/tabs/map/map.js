@@ -325,7 +325,22 @@ class PochvenMap {
     $$('#mapLegend .nk').forEach(n => n.classList.toggle('hidden', this.hidden));
     applyWidgets();
   }
+  // The kills (every 30 s), pings and notes draw the System window again: a note being typed
+  // keeps its text, cursor and focus, so the next keys never reach the map's shortcuts (F, 0, +).
   renderSide() {
+    const sel = this.sel, focused = document.activeElement;
+    const typed = [...$('#mapSys').querySelectorAll('input[id],select[id]')].map(f =>
+      ({id: f.id, value: f.value, focus: f === focused, at: f.type === 'text' ? [f.selectionStart, f.selectionEnd] : null}));
+    this.drawSide();
+    if (sel !== this.sel) return;
+    for (const t of typed) {
+      const f = document.getElementById(t.id);
+      if (!f || !$('#mapSys').contains(f)) continue;
+      f.value = t.value;
+      if (t.focus) { f.focus({preventScroll: true}); if (t.at) f.setSelectionRange(t.at[0], t.at[1]); }
+    }
+  }
+  drawSide() {
     const box = $('#mapSys'); box.textContent = '';
     const s = this.sel && this.system(this.sel);
     if (!s) {
@@ -409,8 +424,17 @@ class PochvenMap {
     const tools = $('#mapStage .maptools');
     const pad = 90, top = Math.max(50, tools ? tools.offsetTop + tools.offsetHeight + 6 : 0);
     const x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
-    const k = Math.min(r.width / (x1 - x0), (r.height - top) / (y1 - y0));
-    this.setView(k, (r.width - (x1 - x0) * k) / 2 - x0 * k, top + (r.height - top - (y1 - y0) * k) / 2 - y0 * k, animate);
+    // Floating windows at the sides (map-windows.js): the systems fit between them while at
+    // least half the map stays (2.9.3: Archee sat under the System window after Fit).
+    let left = 0, right = r.width;
+    if (mwFloat()) for (const box of $$('#mapWrap .mw')) {
+      if (!box.offsetParent || box.classList.contains('min')) continue;
+      const l = box.offsetLeft, w = box.offsetWidth;
+      if (l + w / 2 < r.width / 2) left = Math.max(left, l + w + 6); else right = Math.min(right, l - 6);
+    }
+    if (right - left < r.width / 2) { left = 0; right = r.width; }
+    const k = Math.min((right - left) / (x1 - x0), (r.height - top) / (y1 - y0));
+    this.setView(k, left + (right - left - (x1 - x0) * k) / 2 - x0 * k, top + (r.height - top - (y1 - y0) * k) / 2 - y0 * k, animate);
     this.moved = false;
   }
   zoomAt(factor, px, py) {

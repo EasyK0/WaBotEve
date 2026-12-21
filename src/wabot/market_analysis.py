@@ -10,7 +10,13 @@ import discord
 from wabot.market_esi import HistoryDay
 
 WINDOW_DAYS = 30
-MIN_DAYS = 7
+# Trading days needed in the window. ESI lists only days with trades, so a quiet item has
+# fewer days than the window has calendar days (2.9.3 report: 6 days in a 7-day window).
+MIN_DAYS = 3
+STALE_DAYS = 7  # history that stopped longer ago than this is not a current market
+RECENT_DAYS = 7  # the "recent" average and the trend compare these last days to the window
+SHORT_RECENT_DAYS = 3  # ...or these in the 7-day window, where 7 of 7 always gave +0.0 %
+WEEKDAY_DAYS = 28  # the best weekday looks at four weeks at least, also for short windows
 GOOD_POSITION = Decimal(80)
 WEAK_POSITION = Decimal(20)
 GOOD_MIN_TREND = Decimal(-2)
@@ -44,6 +50,7 @@ class PriceAnalysis:
     verdict: str
     notes: tuple[str, ...]
     days: tuple[HistoryDay, ...]
+    recent_days: int = RECENT_DAYS
 
     @property
     def icon(self) -> str:
@@ -74,8 +81,10 @@ def _best_weekday(days: Sequence[HistoryDay]) -> str | None:
     by_weekday: dict[int, list[Decimal]] = {}
     for day in days:
         by_weekday.setdefault(day.day.weekday(), []).append(day.average)
-    # One sample per weekday says nothing; require two full weeks of data.
-    if len(days) < 14 or len(by_weekday) < 7:
+    # One sample per weekday says nothing: two weeks of data, and only weekdays seen at
+    # least twice (a quiet item has no trades on some days), five of them at least.
+    by_weekday = {weekday: prices for weekday, prices in by_weekday.items() if len(prices) > 1}
+    if len(days) < 14 or len(by_weekday) < 5:
         return None
     best = max(by_weekday, key=lambda weekday: sum(by_weekday[weekday]) / len(by_weekday[weekday]))
     return WEEKDAYS[best]
@@ -91,17 +100,18 @@ def analyze(
     broker_fee: Decimal = Decimal("1.5"),
     window: int = WINDOW_DAYS,
 ) -> PriceAnalysis | None:
-    """None when fewer than seven days of history make any verdict meaningless."""
+    """None when fewer than MIN_DAYS trading days make any verdict meaningless."""
     # ESI publishes yesterday after downtime; anchor windows on the newest day, but
     # history that stopped long ago is not a current market.
     history = [day for day in history if day.day <= today]
-    if not history or (today - history[-1].day).days > MIN_DAYS:
+    if not history or (today - history[-1].day).days > STALE_DAYS:
         return None
     end = history[-1].day
     days = _window(history, end, window)
     if len(days) < MIN_DAYS:
         return None
-    week = _window(days, end, 7)
+    recent = RECENT_DAYS if window > RECENT_DAYS else SHORT_RECENT_DAYS
+    week = _window(days, end, recent)
     if best_buy is not None and best_sell is not None:
         price_now = (best_buy + best_sell) / 2
     else:
@@ -118,7 +128,7 @@ def analyze(
     else:
         position = Decimal(50)
     trend = (avg7 / avg30 - 1) * 100 if avg30 else Decimal(0)
-    volume7 = Decimal(sum(day.volume for day in week)) / 7
+    volume7 = Decimal(sum(day.volume for day in week)) / recent
     span = min(window, (end - days[0].day).days + 1)
     volume30 = Decimal(sum(day.volume for day in days)) / span
     if position >= GOOD_POSITION and trend > GOOD_MIN_TREND:
@@ -148,12 +158,13 @@ def analyze(
         trend,
         volume7,
         volume30,
-        _best_weekday(days),
+        _best_weekday(_window(history, end, max(window, WEEKDAY_DAYS))),
         instant,
         listing,
         verdict,
         tuple(notes),
         tuple(days),
+        recent,
     )
 
 
@@ -206,7 +217,7 @@ def analysis_embed(name: str, analysis: PriceAnalysis | None) -> discord.Embed:
     if analysis is None:
         embed = discord.Embed(
             title=f"⚪ {_clean(name)}",
-            description="Not enough market history for an analysis (fewer than 7 days).",
+            description="Not enough market history for an analysis (fewer than 3 trading days).",
             colour=0x95A5A6,
         )
         embed.set_footer(text="The Forge history (ESI)")

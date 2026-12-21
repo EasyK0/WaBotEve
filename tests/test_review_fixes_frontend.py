@@ -24,7 +24,11 @@ def test_last_seen_counts_eve_days_on_the_server_clock():
 def test_statistics_month_follows_the_server_clock():
     script = read("tabs/list762/list762.js")
     assert "const eveMonth = () => new Date(now() * 1000).toISOString().slice(0, 7);" in script
-    assert "$('#intelNext').disabled = intelMonth >= eveMonth();" in script
+    assert "$('#intelNext').disabled = shown >= eveMonth();" in script
+    # Tester report 2.9.3: ‹ stops at the first month with a record, and the header names
+    # the month the answer is for.
+    assert "$('#intelPrev').disabled = shown <= (data.first || eveMonth());" in script
+    assert "/^\\d{4}-\\d{2}$/.test(data.period) ? data.period : intelMonth" in script
     assert "new Date().toISOString()" not in script
 
 
@@ -61,3 +65,30 @@ def test_the_new_labels_are_translated(lang):
     texts = ["Month before", "Month after", "Pages", "Translate into", "Owner"]
     for text, done in zip(texts, _translate(lang, texts), strict=True):
         assert done != text, (lang, text)
+
+
+def test_tester_report_293_page_fixes():
+    kills = read("tabs/kills/kills.js")
+    # Last week draws its own days; the biggest kill is the server's 24 h one, and in the
+    # group views only a kill, never a loss.
+    assert "const bars = part.days || data.days;" in kills
+    assert "const dayTop = !part && data.day && data.day.top;" in kills
+    assert "part ? k.side === 'kill' : now() - k.time < 86400" in kills
+    # Killboard rows open from the keyboard and keep the focus when the list is redrawn.
+    assert "row.tabIndex = 0;" in kills and "e.key === 'Enter' || e.key === ' '" in kills
+    assert "if (focused) [...table.rows].find(r => r.dataset.kill === focused)?.focus();" in kills
+    # Ranking drops a late answer for a period no longer picked.
+    assert "if (asked !== period) return;" in read("tabs/ranking/ranking.js")
+    lists = read("tabs/list762/list762.js")
+    # The 7.62 table sorts from the keyboard; posts without pilots get no empty owner card.
+    assert "th.tabIndex = 0;" in lists and "th.onkeydown = e =>" in lists
+    assert "empty ? null : banner, packTables, forum);" in lists
+    # Statistics: the daily chart of All time says it shows 30 days; month clicks drop
+    # answers for the month before.
+    assert "'Sites done per day · last 30 days'" in lists
+    assert "intelMonth = d.toISOString().slice(0, 7); viewChanged();" in lists
+    assert 'id="dailyTitle"' in HTML
+    # Settings counts the whole list after Save list, not only the extra names.
+    settings = read("tabs/settings/settings.js")
+    assert "const total = (await api('/api/roster')).pilots.length;" in settings
+    assert "result.count" not in settings

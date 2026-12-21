@@ -46,6 +46,7 @@ function initDiscord() {
       discordTimer = setInterval(async () => {
         if (!me || tab !== 'account' || ++checks > 200) { clearInterval(discordTimer); discordTimer = null; return; }
         const data = await api('/api/discord').catch(() => null);
+        if (data && data.bot === false) { clearInterval(discordTimer); discordTimer = null; $('#discordCode').classList.add('hidden'); notice('The bot is not running right now. Try again when it is back.', 'error'); return; }
         if (data && data.linked) { clearInterval(discordTimer); await loadDiscord(); tabs.live.setActionKey?.(null); notice('Linked. The site buttons are on the Live tab now.'); }
       }, 3000);
     } catch (e) { notice(e.message, 'error'); }

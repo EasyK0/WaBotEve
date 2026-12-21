@@ -1,5 +1,5 @@
 import { $, $$, NAMES, SYSTEMS, me, tr } from '/core/i18n.js';
-import { api, dateLang, dateOnly, el, hm, isStale, isk, notice, now, pad, qp, stamp, viewApi } from '/core/dom.js';
+import { api, dateLang, dateOnly, el, hm, isStale, isk, notice, now, pad, qp, stamp, viewApi, viewChanged } from '/core/dom.js';
 import { canSee } from '/core/roles.js';
 import { tabFailed, tabOk } from '/core/tab-errors.js';
 import { bars, duration, img, kpi, perDay } from '/tabs/intel/intel.js';
@@ -242,6 +242,11 @@ function renderList() {
   for (const [k, label] of LIST_COLUMNS) {
     const th = el('th', {class: k === key ? 'on' : '', text: label + (k === key ? (list.desc ? ' ↓' : ' ↑') : '')});
     th.onclick = () => { list.desc = list.sort === k ? !list.desc : false; list.sort = k; renderList(); };
+    // Sortable from the keyboard too: Tab to a column, Enter or Space sorts by it.
+    th.tabIndex = 0;
+    th.dataset.sort = k;
+    if (k === key) th.setAttribute('aria-sort', list.desc ? 'descending' : 'ascending');
+    th.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); th.onclick(); $(`#listTable th[data-sort="${k}"]`).focus(); } };
     head.append(th);
   }
   table.append(head);
@@ -605,8 +610,12 @@ function openPost(post, highlight) {
     packTables.append(box);
   }
   const forum = el('details', {class: 'fpost'}, el('summary', {text: tr('Forum post') + (canEdit ? ' · ' + tr('pack buttons') : '')}), body);
+  // A post with no pilots and no packs (a summary or the inactive list): no empty owner card,
+  // and the post itself shown open.
+  const empty = !mine.length && !packNames.some(Boolean);
+  forum.open = empty;
   view.append(el('div', {class: 'row', style: 'justify-content:space-between;margin-bottom:12px;gap:12px;flex-wrap:wrap'}, back, banOwner, el('span', {class: 'muted small', text: tr(source)})),
-    banner, packTables, forum);
+    empty ? null : banner, packTables, forum);
   $('#viewList').classList.add('haspost');
   if (hitRow) hitRow.scrollIntoView({block: 'center'}); else view.scrollIntoView({block: 'start'});
 }
@@ -627,8 +636,12 @@ async function refreshIntel() {
   intelMonth ||= eveMonth();
   const {data} = await viewApi('/api/intel' + qp('period=' + (intelPeriod === 'month' ? intelMonth : intelPeriod)));
   $('#intelMonthNav').classList.toggle('hidden', intelPeriod !== 'month');
-  $('#intelMonthName').textContent = new Date(intelMonth + '-01T00:00:00Z').toLocaleDateString(dateLang(), {month: 'long', year: 'numeric', timeZone: 'UTC'});
-  $('#intelNext').disabled = intelMonth >= eveMonth();
+  // The header and the arrows follow the answer: ‹ stops at the first month with a record.
+  const shown = /^\d{4}-\d{2}$/.test(data.period) ? data.period : intelMonth;
+  $('#intelMonthName').textContent = new Date(shown + '-01T00:00:00Z').toLocaleDateString(dateLang(), {month: 'long', year: 'numeric', timeZone: 'UTC'});
+  $('#intelPrev').disabled = shown <= (data.first || eveMonth());
+  $('#intelNext').disabled = shown >= eveMonth();
+  $('#dailyTitle').textContent = intelPeriod === 'all' ? 'Sites done per day · last 30 days' : 'Sites done per day';
   const all = data.systems.all;
   // A period without sites has no ISK or LP: '–', not 0.00 (the server sends 0).
   const money = (s, v) => s.done ? isk(v) : '–';
@@ -698,14 +711,14 @@ function initList762() {
     renderList();
   });
   $$('#intelPeriods button').forEach(b => b.onclick = () => {
-    intelPeriod = b.dataset.intel;
+    intelPeriod = b.dataset.intel; viewChanged();
     $$('#intelPeriods button').forEach(x => x.classList.toggle('active', x === b));
     refreshIntel().then(() => tabOk('intel'), e => tabFailed(e, 'intel'));
   });
   for (const [id, step] of [['#intelPrev', -1], ['#intelNext', 1]]) $(id).onclick = () => {
     const d = new Date(intelMonth + '-01T00:00:00Z');
     d.setUTCMonth(d.getUTCMonth() + step);
-    intelMonth = d.toISOString().slice(0, 7);
+    intelMonth = d.toISOString().slice(0, 7); viewChanged();
     refreshIntel().then(() => tabOk('intel'), e => tabFailed(e, 'intel'));
   };
 }

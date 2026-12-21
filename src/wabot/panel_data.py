@@ -198,14 +198,16 @@ def history(
 ) -> list[dict]:
     """The newest finished sites; with `payout` each row carries the fixed ISK and LP."""
     rows = db.execute(
-        "SELECT system, author_name, payout_at, due_at FROM timers WHERE guild_id = ? "
+        "SELECT system, author_id, author_name, payout_at, due_at FROM timers WHERE guild_id = ? "
         f"{REAL} ORDER BY payout_at DESC, id DESC LIMIT ?",
         (guild_id, limit),
     ).fetchall()
+    # Each pilot under the newest name, as in Ranking: "deman" and "Deman" are one pilot.
+    newest = latest_names(db, guild_id) if rows else {}
     return [
         {
             "system": row["system"],
-            "pilot": row["author_name"],
+            "pilot": newest.get(row["author_id"]) or row["author_name"],
             "payout_at": row["payout_at"],
             "respawn_at": row["due_at"],
             **({"isk": payout["isk_per_site"], "lp": payout["lp_per_site"]} if payout else {}),
@@ -260,13 +262,18 @@ def day_add(store: dict, kill: dict, now: float) -> dict:
 
 
 def day_totals(store: dict, now: float) -> dict:
-    """Kills and ISK destroyed in Pochven over the last 24 h, from day_add's store."""
+    """Kills and ISK destroyed in Pochven over the last 24 h, from day_add's store, and the
+    biggest of them (the board lists only the newest RECENT_KILLS, often half a day)."""
     entries = [
-        entry
-        for entry in (store if isinstance(store, dict) else {}).values()
+        (key, entry)
+        for key, entry in (store if isinstance(store, dict) else {}).items()
         if isinstance(entry, list) and len(entry) == 2 and now - entry[0] < DAY_SECONDS
     ]
-    return {"kills": len(entries), "value": sum(entry[1] or 0 for entry in entries)}
+    totals = {"kills": len(entries), "value": sum(entry[1] or 0 for _, entry in entries)}
+    if entries:
+        key, (stamp, value) = max(entries, key=lambda item: item[1][1] or 0)
+        totals["top"] = {"id": int(key) if key.isdigit() else key, "time": stamp, "value": value}
+    return totals
 
 
 def empty_pod(kill: dict) -> bool:
@@ -583,7 +590,11 @@ def isk_summary(store, now: float, month: str | None = None) -> dict:
     return {
         "today": {"start": today, **_isk_sums(days, today, today + 86400)},
         "week": {"start": week, **_isk_sums(days, week, week + 7 * 86400)},
-        "last": {"start": week - 7 * 86400, **_isk_sums(days, week - 7 * 86400, week)},
+        "last": {
+            "start": week - 7 * 86400,
+            **_isk_sums(days, week - 7 * 86400, week),
+            "days": _isk_bars(days, week - 7 * 86400, 7),
+        },
         "days": _isk_bars(days, week, 7),
         "month": {
             "key": first.strftime("%Y-%m"),
@@ -1084,4 +1095,6 @@ def intel(
         "hours": hours,
         "daily": [{"day": day, "done": count} for day, count in daily.items()],
         "pilots": table[:RANKING_LIMIT],
+        # The first month with any record: the month browser stops there.
+        "first": datetime.fromtimestamp(ever, UTC).strftime("%Y-%m") if ever is not None else None,
     }

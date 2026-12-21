@@ -45,7 +45,7 @@ async def test_ops_numbers_are_for_admins_only(client, files):  # noqa: F811
 
 async def test_ops_page_opens_only_for_a_logged_in_admin(client, files):  # noqa: F811
     page = await client.get("/ops/", allow_redirects=False)
-    assert page.status == 302 and page.headers["Location"] == "/"
+    assert page.status == 302 and page.headers["Location"] == "/?next=/ops/"
     set_user(store_at(files / "panel-auth.json"), "kolega", "kolega password 1")
     await login(client, "kolega password 1", "kolega")
     assert (await client.get("/ops/", allow_redirects=False)).status == 302
@@ -88,3 +88,23 @@ def test_ops_bundle_matches_the_panel_menu_and_name():
     assert "`EVE apps`,`#apps`" in code and "Skill plans" not in code
     assert "← Cartel Pochven › " in code and "← WaBotEve" not in code
     assert "`UTC`" in code
+
+
+def test_live_events_put_the_newest_first_within_a_minute():
+    """Tester report 2.9.3: lines of one minute came oldest first."""
+    audit = [
+        "2026-12-21 10:05:01Z  admin  1.2.3.4  login",
+        "2026-12-21 10:05:40Z  admin  1.2.3.4  user created",
+        "2026-12-21 10:04:00Z  admin  1.2.3.4  logout",
+    ]
+    events = Ops._events(None, audit, [])
+    assert [e["text"] for e in events] == [
+        "admin: user created",
+        "admin: login",
+        "admin: logout",
+    ]
+    # The page's list scrolls, so all of them can be read.
+    page = (STATIC / "ops" / "index.html").read_text(encoding="utf-8")
+    bundle = re.search(r'src="\./(assets/index-[\w-]+\.js)"', page)[1]
+    script = (STATIC / "ops" / bundle).read_text(encoding="utf-8")
+    assert "className:`h-full overflow-y-auto`,children:[!e.events.length" in script

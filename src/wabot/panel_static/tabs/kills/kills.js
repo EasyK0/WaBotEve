@@ -13,7 +13,10 @@ async function refreshKills(selector, limit) {
   const big = selector === '#kills';
   const ours = big && killView !== 'all';
   const data = await viewApi('/api/kills' + (ours ? '?view=' + killView + (iskMonth ? '&month=' + iskMonth : '') : ''));
-  const names = data.names || {}, root = $(selector); root.textContent = '';
+  const names = data.names || {}, root = $(selector);
+  // The list is drawn again every few seconds: a row reached with Tab keeps the focus.
+  const focused = root.contains(document.activeElement) ? document.activeElement.dataset.kill : null;
+  root.textContent = '';
   const kills = data.kills.slice(0, limit);
   if (big) { renderKillStats(data); renderIsk(ours ? data.isk : null); renderRoster().catch(() => {}); }
   if (!kills.length) {
@@ -49,9 +52,15 @@ async function refreshKills(selector, limit) {
       if (killOpen) row.classList.add('open');
       renderKillDetail(kill, names);
     };
+    // Keyboard too: Tab to a row, Enter or Space opens it.
+    row.tabIndex = 0;
+    row.dataset.kill = kill.id;
+    row.setAttribute('role', 'button');
+    row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.onclick(); } };
     table.append(row);
   }
   root.append(table);
+  if (focused) [...table.rows].find(r => r.dataset.kill === focused)?.focus();
   if (big) renderKillDetail(kills.find(k => k.id === killOpen) || null, names);
 }
 
@@ -73,7 +82,6 @@ async function renderRoster() {
 function renderKillStats(data) {
   const root = $('#killStats'); root.textContent = '';
   $('#killTitle').textContent = killView === 'all' ? 'Killboard · Pochven only' : 'Killboard · ' + groupLabel() + ' in Pochven';
-  const top = data.kills.reduce((best, k) => (k.value || 0) > ((best && best.value) || 0) ? k : best, null);
   // The list stops at 150 kills: the cards use the server's totals, not the list.
   const part = data.isk && data.isk.today && data.isk.today.pochven;
   let cards;
@@ -85,7 +93,20 @@ function renderKillStats(data) {
     const day = data.day && data.day.kills ? data.day : {kills: listed.length, value: listed.reduce((sum, k) => sum + (k.value || 0), 0)};
     cards = [kpi('Kills · 24 h', String(day.kills), data.kills.length + ' on the board'), kpi('ISK destroyed · 24 h', isk(day.value), 'total value')];
   }
-  if (top) cards.push(kpi('Biggest kill', isk(top.value || 0), top.victim && top.victim.ship ? killName(data.names, top.victim.ship) : systemName(top, data.names)));
+  // Biggest kill: over the same 24 h as the cards from the server; in the 7.62, ISEEU and
+  // Texas views only their kills (never a loss), and only the board has those.
+  const biggest = (list, label) => {
+    const top = list.reduce((best, k) => (k.value || 0) > ((best && best.value) || 0) ? k : best, null);
+    return top ? kpi(label, isk(top.value || 0), top.victim && top.victim.ship ? killName(data.names, top.victim.ship) : systemName(top, data.names)) : null;
+  };
+  const dayTop = !part && data.day && data.day.top;
+  if (dayTop) {
+    const listed = data.kills.find(k => k.id === dayTop.id);
+    cards.push(listed ? biggest([listed], 'Biggest kill · 24 h') : kpi('Biggest kill · 24 h', isk(dayTop.value || 0), when(dayTop.time)));
+  } else {
+    const top = biggest(data.kills.filter(k => part ? k.side === 'kill' : now() - k.time < 86400), part ? 'Biggest kill · on the board' : 'Biggest kill · 24 h');
+    if (top) cards.push(top);
+  }
   root.append(...cards);
 }
 
@@ -162,7 +183,7 @@ function renderIsk(data) {
   };
   row('Pochven', part.pochven); row('Rest of EVE', part.other); row('Whole EVE', all, 'tot');
   const month = iskPeriod === 'month';
-  const bars = month ? part.days : data.days;
+  const bars = part.days || data.days;  // month and last week carry their own days
   const max = Math.max(1, ...bars.map(b => Math.max(b.killed, b.lost)));
   const today = Math.floor(data.now / 86400) * 86400;
   const chart = el('div', {class: 'iskdays' + (month ? ' month' : '')});
@@ -178,7 +199,7 @@ function renderIsk(data) {
   const wait = loading.length ? el('p', {class: 'isknote iskwait', text: 'Loading the history from zKillboard: ' + loading.length +
     (loading.length === 1 ? ' month' : ' months') + ' left (' + loading[0] + (loading.length > 1 ? ' – ' + loading[loading.length - 1] : '') + '). Numbers still grow until it is done.'}) : null;
   box.append(top, ...(wait ? [wait] : []), kpis,
-    el('div', {class: 'isksplit'}, table, el('div', {}, el('p', {class: 'label', text: month ? 'Day by day' : 'This week day by day'}), chart, legend)),
+    el('div', {class: 'isksplit'}, table, el('div', {}, el('p', {class: 'label', text: month ? 'Day by day' : iskPeriod === 'last' ? 'Last week day by day' : 'This week day by day'}), chart, legend)),
     el('p', {class: 'isknote', text: 'Kills and losses of ' + (killView === 'ours' ? 'the 7.62 alliances' : groupLabel()) + ' anywhere in EVE. Days and weeks in EVE time (UTC), week Monday–Sunday. Full killmail value as on zKillboard. Pods count only when worth over 10k ISK (implants).'}));
 }
 

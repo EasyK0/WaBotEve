@@ -38,6 +38,7 @@ from wabot.panel_core import (
     load_users,
     name_in_use,
     needs_rehash,
+    password_problem,
     save_users,
     set_user_async,
     valid_username,
@@ -75,6 +76,7 @@ LIMIT_SWEEP_SECONDS = 60
 MAX_PLACES = 10  # address groups an account logged in from (they skip the account's waits)
 BLOCKS_FILE = "login-blocks.json"
 DEFAULT_SIGNUP = "approval"
+PUBLIC_SIGNUP_ROLE = "user"  # a built-in role (STARTER_ROLES), it always exists
 MAX_PENDING = 20
 SIGNUPS_PER_ADDRESS = 3
 SIGNUPS_PER_HOUR = 20  # from all addresses together (audit 2, M3)
@@ -382,6 +384,12 @@ class AuthRoutes:
             # "pw:": wrong current passwords when changing it (audit 3).
             if key.startswith(("user:", "pw:")) and until > now:
                 rows.append({"key": key, "at": int(last), "wrong": wrong, "until": int(until)})
+        # A typed login with no account waits too (so the login form does not tell which
+        # exist); only admins see this list, so it says which ones are made up.
+        known = {name.lower() for name in load_users(self.store)}
+        for row in rows:
+            if row["key"].startswith(("user:", "pw:")):
+                row["unknown"] = row["key"].split(":", 1)[1] not in known
         return web.json_response({"blocks": rows})
 
     async def unblock(self, request: web.Request) -> web.Response:
@@ -619,8 +627,9 @@ class AuthRoutes:
                 "A login name has 2-32 characters: letters, digits, dot, dash or underscore.",
                 400,
             )
-        if len(password) < MIN_PASSWORD_LENGTH:
-            return error(f"The password needs at least {MIN_PASSWORD_LENGTH} characters.", 400)
+        problem = password_problem(password, name)
+        if problem:
+            return error(problem, 400)
         shared = self.options().get("signup_code") or ""
         shared_ok = (
             bool(shared)
@@ -711,6 +720,10 @@ class AuthRoutes:
             lang = self.options().get("signup_code_lang")
         if choice(lang, LANGUAGES) is None:  # no code: the language the page was shown in
             lang = choice(body.get("lang"), LANGUAGES) or DEFAULT_LANG
+        if not invite and not shared_ok:
+            # Without a code (open or approval sign-up) an account starts as "user"; an
+            # admin or moderator gives a higher role by hand (owner decision 2026-12-21).
+            role = PUBLIC_SIGNUP_ROLE
         users = load_users(self.store)
         if role and role != DEFAULT_ROLE and choice(role, self.roles()):
             users[name]["role"] = role

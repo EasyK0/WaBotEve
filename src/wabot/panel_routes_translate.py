@@ -12,7 +12,20 @@ from wabot import panel_translate
 from wabot.panel_core import PANEL_USER, error, json_body
 
 DEFAULT_SHORTCUTS = Path(__file__).parent / "assets" / "chat-shortcuts.txt"
-GLOSSARY_MAX_CHARS = 100_000
+# The request body may be 64 KB (create_app): 20,000 characters fit even in Chinese
+# (3 bytes each). 100,000 could never arrive (tester report 2026-12-21).
+GLOSSARY_MAX_CHARS = 20_000
+
+
+def skipped_lines(text: str) -> int:
+    """Lines of the shortcut list that are not used (wrong form, too long, a shortcut
+    again): the save said nothing about them (tester report 2026-12-21)."""
+    lines = [
+        line
+        for line in (text or "").splitlines()
+        if line.strip() and line.split("|")[0].strip().lower() != "shortcut"
+    ]
+    return max(0, len(lines) - len(panel_translate.parse_glossary(text)))
 
 
 class TranslateRoutes:
@@ -80,6 +93,7 @@ class TranslateRoutes:
             "set": bool(key),
             "glossary": self.shortcuts_text(),
             "rows": len(panel_translate.parse_glossary(self.shortcuts_text())),
+            "skipped": skipped_lines(self.shortcuts_text()),
             "glossary_on": bool(key and options.get("deepl_glossary_id")),
             "glossary_error": options.get("deepl_glossary_error") or "",
             "usage": None,
@@ -92,9 +106,16 @@ class TranslateRoutes:
         return web.json_response(answer)
 
     async def translate_settings_put(self, request: web.Request) -> web.Response:
-        """{"key"?, "glossary"?}: a new key (empty turns the button off) and/or a new
-        shortcut list. Either change sends the list to DeepL again."""
+        """{"key"?, "glossary"?, "remove"?}: a new key and/or a new shortcut list. An empty
+        key keeps the saved one (tester report 2026-12-21); {"remove": true} turns the
+        button off. Either change sends the list to DeepL again."""
         body = await json_body(request)
+        if body.get("remove") is True:
+            body["key"] = ""
+        elif isinstance(body.get("key"), str) and not body["key"].strip():
+            body.pop("key")  # nothing typed: the saved key stays
+        if not set(body) & {"key", "glossary"}:
+            return await self.translate_settings(request)
         if self.options_path is None:
             return error("Panel settings cannot be saved here.", 500)
         options = self.options()
@@ -109,7 +130,9 @@ class TranslateRoutes:
         if "glossary" in body:
             text = body.get("glossary")
             if not isinstance(text, str) or len(text) > GLOSSARY_MAX_CHARS:
-                return error("The shortcut list is too long.", 400)
+                return error(
+                    f"The shortcut list can have at most {GLOSSARY_MAX_CHARS:,} characters.", 400
+                )
             options["deepl_glossary"] = text
         key = options.get("deepl_key") or ""
         rows = panel_translate.parse_glossary(self.shortcuts_text_of(options))

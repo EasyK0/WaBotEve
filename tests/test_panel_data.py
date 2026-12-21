@@ -207,6 +207,8 @@ def test_intel_goes_back_month_by_month(database):
     assert sum(d["done"] for d in before["daily"]) == done[1]
     ahead = panel_data.intel(db, GUILD, "2099-01", NOW, {})
     assert ahead["systems"]["all"]["done"] == 0 and ahead["daily"] == []
+    # The month browser stops at the first month with a record (tester report 2.9.3).
+    assert ahead["first"] == this_month["first"] in (last, today.strftime("%Y-%m"))
     with pytest.raises(ValueError):
         panel_data.intel(db, GUILD, "2026-13", NOW, {})
 
