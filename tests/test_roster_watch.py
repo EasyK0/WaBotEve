@@ -802,3 +802,18 @@ async def test_a_killmail_that_keeps_failing_is_given_up(tmp_path):
         state = await watch.check()
         clock[0] += 60
     assert not state["kill_retry"]
+
+
+async def test_unreadable_killmails_are_read_again_next_check(tmp_path):
+    """A history whose killmails ESI did not give is not kept as read for a week."""
+    folder, world, clock, alerts, watch = setup(tmp_path)
+    for n in range(6):
+        world["kills"][CORP_ONE].append(200 + n)
+        world["mails"][200 + n] = kill(NOW - 3600 + n, ENEMY, *FLEET, (998, CORP_ONE, 17918))
+    world["char_kills"] = {998: [9100, 9101]}  # ids ESI does not know (KeyError below)
+    state = await watch.check()
+    assert "998" not in state["profiles"] and state["last_run"]["profiles"] == 2
+    history(world, 998, 4, 17918, first_id=6000)
+    clock[0] = NOW + DAY
+    state = await watch.check()
+    assert state["profiles"]["998"]["kills"] == 12
