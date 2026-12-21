@@ -24,7 +24,7 @@ function saveDraft() {
 let pendingDraft = null;
 function restoreDraft() {
   if (!pendingDraft || !me || pendingDraft.user !== me.username || pendingDraft.room !== chat.room) return;
-  if (!$('#chatText').value) $('#chatText').value = String(pendingDraft.text).slice(0, 500);
+  if (!$('#chatText').value) $('#chatText').value = String(pendingDraft.text);
   pendingDraft = null;
 }
 function busyTyping() {

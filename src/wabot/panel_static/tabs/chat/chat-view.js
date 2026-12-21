@@ -22,11 +22,20 @@ function setChatMode(mode) {  // {kind: reply|edit, message} or null
   chat.mode = mode;
   const bar = $('#chatBar'), input = $('#chatText');
   bar.classList.toggle('hidden', !mode);
-  if (!mode) return;
+  if (!mode) { chatCount(); return; }
   const m = mode.message;
   $('#chatBarText').textContent = mode.kind === 'edit' ? tr('Editing your message') : tr('Replying to') + ' ' + m.name + ': ' + (m.text || (m.ping ? pingLine(m.ping) : tr('photo')));
   if (mode.kind === 'edit') input.value = m.text;
-  input.focus();
+  chatCount(); input.focus();
+}
+// The 500 characters a message can have (2.9.3): nothing is cut off any more; from 450 on a
+// counter shows how many are used, red above the limit, and Send says it is too long.
+const CHAT_MAX = 500;
+function chatCount() {
+  const n = $('#chatText').value.length, box = $('#chatCount');
+  box.classList.toggle('hidden', n < CHAT_MAX - 50);
+  box.classList.toggle('over', n > CHAT_MAX);
+  box.textContent = n + '/' + CHAT_MAX;
 }
 // Where the chat list stands when a tab is opened (2026-12-01): at the first message
 // not read yet, under a "New messages" line, or at the bottom when everything is read.
@@ -91,7 +100,8 @@ function renderChat(data) {
     else if (m.image_gone) row.append(el('div', {class: 'body gone', text: 'Photo removed after 30 days'}));
     if (m.image) {
       const img = el('img', {src: m.image, alt: 'Photo from ' + m.name, loading: 'lazy'});
-      img.onload = () => { if (stick || chat.follow) list.scrollTop = list.scrollHeight; };
+      // A photo that loads or fails (its box shrinks) keeps the newest message in sight (2.9.3).
+      img.onload = img.onerror = () => { if (stick || chat.follow) list.scrollTop = list.scrollHeight; };
       img.onclick = () => openPhoto(m.image);
       const pic = el('div', {class: 'pic'}, img);
       if (m.gif) { pic.classList.add('fav'); pic.append(tabs.gifs.gifStar?.({gif: m.gif, preview: m.gif}) || ''); tabs.gifs.loadFavs?.(); }
@@ -158,6 +168,11 @@ function renderChat(data) {
   }
   if (stick) { list.scrollTop = list.scrollHeight; chat.follow = true; }
   else if (shown) list.scrollTop = before;  // rebuilding the list must not move what is being read
+  // The message being edited was removed (by a moderator, or on Discord): the edit bar goes too.
+  if (chat.mode && chat.mode.kind === 'edit' && !data.messages.some(m => m.id === chat.mode.message.id)) {
+    $('#chatText').value = ''; setChatMode(null);
+  }
+  chatCount();
   $('#chatMuted').classList.toggle('hidden', !data.muted);
   for (const id of ['#chatText', '#chatSend', '#chatPhoto', '#chatGifOpen', '#chatEmojiOpen', '#chatPingOpen']) $(id).disabled = !!data.muted;
   if (data.online) renderOnline(data.online, data.online_avatars);
@@ -271,8 +286,9 @@ const EMOJI = [
 const emojiName = e => e[1].split(' ')[0];
 function insertAtCursor(text) {
   const input = $('#chatText'), start = input.selectionStart ?? input.value.length, end = input.selectionEnd ?? start;
-  input.value = (input.value.slice(0, start) + text + input.value.slice(end)).slice(0, 500);
-  input.focus(); input.selectionStart = input.selectionEnd = Math.min(500, start + text.length);
+  input.value = input.value.slice(0, start) + text + input.value.slice(end);
+  input.focus(); input.selectionStart = input.selectionEnd = start + text.length;
+  chatCount();
 }
 function buildEmoji() {
   const box = $('#chatEmoji');
@@ -309,9 +325,9 @@ function useSuggest() {
   const e = suggest.list[suggest.index]; if (!e) return;
   const input = $('#chatText'), caret = input.selectionStart;
   const add = e.person ? '@' + e.person + ' ' : (e[0] === 'o7' ? 'o7' : e[0]) + ' ';
-  input.value = (input.value.slice(0, suggest.from) + add + input.value.slice(caret)).slice(0, 500);
-  input.selectionStart = input.selectionEnd = Math.min(500, suggest.from + add.length);
-  suggest.list = []; renderSuggest(); input.focus();
+  input.value = input.value.slice(0, suggest.from) + add + input.value.slice(caret);
+  input.selectionStart = input.selectionEnd = suggest.from + add.length;
+  suggest.list = []; renderSuggest(); input.focus(); chatCount();
 }
 
 function initChatView() {
@@ -338,6 +354,7 @@ function initChatView() {
   });
   buildEmoji();
   $('#chatText').addEventListener('input', () => {
+    chatCount();
     const input = $('#chatText'), caret = input.selectionStart, before = input.value.slice(0, caret);
     // A whole ":name:" turns into the emoji at once.
     const whole = before.match(/(^|\s):([a-z0-9_+-]{2,}):$/i);
@@ -347,7 +364,7 @@ function initChatView() {
         const from = caret - whole[2].length - 2, add = e[0] === 'o7' ? 'o7' : e[0];
         input.value = input.value.slice(0, from) + add + input.value.slice(caret);
         input.selectionStart = input.selectionEnd = from + add.length;
-        suggest.list = []; renderSuggest(); return;
+        suggest.list = []; renderSuggest(); chatCount(); return;
       }
     }
     const part = before.match(/(^|\s):([a-z0-9_+-]{2,})$/i);
@@ -377,6 +394,7 @@ function initChatView() {
     event.preventDefault();
     const input = $('#chatText'), text = input.value.trim();
     if ((!text && !chatPhoto && !(chat.mode && chat.mode.kind === 'edit')) || chat.sending) return;
+    if (text.length > CHAT_MAX) { notice('A message has at most {0} characters.'.replace('{0}', CHAT_MAX), 'error'); input.focus(); return; }
     chat.sending = true; $('#chatSend').disabled = true;
     const room = chat.room;  // the answer and the cleared input belong to this room (audit 4, C-1)
     try {
@@ -397,7 +415,7 @@ function initChatView() {
       }
       if (room === chat.room) {  // the other room's input, reply and photo stay as they are
         setChatMode(null);
-        input.value = ''; $('#chatEmoji').classList.add('hidden'); $('#chatEmojiOpen').classList.remove('on');
+        input.value = ''; chatCount(); $('#chatEmoji').classList.add('hidden'); $('#chatEmojiOpen').classList.remove('on');
       }
     } catch (e) { notice(e.message, 'error'); }
     chat.sending = false; $('#chatSend').disabled = false; input.focus();

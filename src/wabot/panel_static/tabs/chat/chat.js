@@ -49,6 +49,13 @@ class Chat {
   }
   async poll(room, force) {
     const st = this.rooms[room];
+    // One question per room at a time: a slow answer (over 5 s) and the next round asking
+    // the same "since" brought the same messages and rang their pings twice (2.9.3).
+    if (st.busy && !force) return;
+    st.busy = true;
+    try { await this.pollOnce(room, st, force); } finally { st.busy = false; }
+  }
+  async pollOnce(room, st, force) {
     const here = room === this.room && tab === roomTab(room) && !document.hidden ? '&live=1' : '';
     const seen = document.hidden ? '' : '&seen=1';
     const data = await viewApi(roomApi(room) + '?' + (st.version !== null && !force ? 'since=' + st.version : '') + here + seen);
