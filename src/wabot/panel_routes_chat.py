@@ -640,6 +640,14 @@ class ChatRoutes:
                 k: t for k, t in self.loud_pings.items() if now - t < panel_map.LOUD_PING_SECONDS
             }
             self.loud_pings[spot] = now
+        elif ping and ping["kind"] != "zkill":
+            spot = (name, ping.get("system") or "", ping.get("gate") or "", ping["kind"])
+            if now - self.quiet_pings.get(spot, -1e9) < panel_map.QUIET_PING_SECONDS:
+                return error("You sent this ping a moment ago: it is still in the map chat.", 429)
+            self.quiet_pings = {
+                k: t for k, t in self.quiet_pings.items() if now - t < panel_map.QUIET_PING_SECONDS
+            }
+            self.quiet_pings[spot] = now
         self._chat_slot(name)
         self._add_chat(name, text, reply_to=reply_to, room=room, ping=ping, extra=extra)
         return web.json_response(self._chat_view(request))

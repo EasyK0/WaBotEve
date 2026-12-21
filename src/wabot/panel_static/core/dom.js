@@ -42,17 +42,24 @@ let noticeTimer = null;
 function notice(text, kind='info', withRestart=false) {
   const box = $('#notice');
   // Never scroll (audit 2): someone typing in the map chat keeps their place. When the
-  // spot at the top of the page is out of sight, the notice floats over the screen.
-  const float = box.parentElement.getBoundingClientRect().top < -40 || window.scrollY > 120;
-  box.className = 'notice show ' + kind + (float ? ' float' : '');
+  // notice's own spot at the top of the page is not fully in sight (even a few pixels up,
+  // 2.9.3), it floats over the screen instead.
+  box.className = 'notice show ' + kind;
   box.textContent = text;
+  const spot = box.getBoundingClientRect();
+  const float = spot.top < 0 || spot.bottom > window.innerHeight;
+  if (float) box.classList.add('float');
   if (withRestart) {
     const b = el('button', {class: 'btn', text: 'Restart bot now'});
     b.onclick = ev => { ev.stopPropagation(); control('restart'); };
     box.append(b);
   }
   clearTimeout(noticeTimer);
-  if (float) noticeTimer = setTimeout(() => { if (box.classList.contains('float')) clearNotice(); }, kind === 'error' ? 12000 : 7000);
+  // A plain info line goes away by itself after a few seconds; an error stays in its spot
+  // until the next notice, a floating one for 12 s.
+  const shown = box.textContent;
+  const hideAfter = kind === 'error' ? (float ? 12000 : 0) : withRestart ? (float ? 7000 : 0) : 8000;
+  if (hideAfter) noticeTimer = setTimeout(() => { if (box.textContent === shown) clearNotice(); }, hideAfter);
 }
 function clearNotice() { $('#notice').className = 'notice'; }
 
