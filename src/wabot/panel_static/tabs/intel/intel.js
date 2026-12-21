@@ -19,7 +19,7 @@ function bars(values, labels, title) {
   const max = Math.max(1, ...values);
   const wrap = el('div');
   const chart = el('div', {class: 'bars'});
-  values.forEach((v, i) => chart.append(el('div', {style: 'height:' + (v / max * 100) + '%', title: labels[i] + ': ' + v + ' ' + title})));
+  values.forEach((v, i) => chart.append(el('div', {style: 'height:' + (v / max * 100) + '%', title: labels[i] + ': ' + v + ' ' + (v === 1 ? title.replace(/s$/, '') : title)})));
   const axis = el('div', {class: 'axis'});
   labels.forEach((l, i) => axis.append(el('span', {text: values.length > 12 && i % Math.ceil(values.length / 8) ? '' : l})));
   wrap.append(chart, axis);

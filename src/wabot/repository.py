@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 import re
 import sqlite3
 import time
@@ -14,7 +15,9 @@ from pathlib import Path
 
 import aiosqlite
 
-from .models import PAGE_SIZE, SYSTEMS, BoardSite, RankEntry, RankPage, Timer
+from .models import PAGE_SIZE, SYSTEMS, TIMER_SECONDS, BoardSite, RankEntry, RankPage, Timer
+
+log = logging.getLogger(__name__)
 
 
 class DuplicatePayoutError(ValueError):
@@ -123,6 +126,17 @@ class Repository:
                     raise RuntimeError(f"Incomplete SQL in {migration.name}.")
                 # The value comes exclusively from bundled migration numbering.
                 await db.execute(f"PRAGMA user_version = {number}")
+                if migration.name == "007_duplicate_payouts.sql":
+                    async with db.execute(
+                        "SELECT id, kept_id, system, payout_at, author_name "
+                        "FROM removed_duplicate_timers"
+                    ) as cursor:
+                        for row in await cursor.fetchall():
+                            log.warning(
+                                "Removed duplicate completion: timer %s (copy of %s) %s "
+                                "payout_at=%s pilot=%s",
+                                *row,
+                            )
             await db.commit()
         except BaseException:
             await asyncio.shield(db.rollback())
@@ -270,17 +284,24 @@ class Repository:
 
     @staticmethod
     async def _reject_duplicate_payout(
-        db: aiosqlite.Connection, guild_id: str, system: str, payout_at: int
+        db: aiosqlite.Connection,
+        guild_id: str,
+        system: str,
+        payout_at: int,
+        exclude_id: int | None = None,
+        outcome: str = "No second completion was recorded.",
     ) -> None:
+        # Kino, Niarja and Archee share one site, which respawns TIMER_SECONDS after a
+        # payout: a second payout in any of the three closer than that is the same site.
         async with db.execute(
-            "SELECT id FROM timers WHERE guild_id = ? AND system = ? AND payout_at = ? "
-            "AND status <> 'cancelled' LIMIT 1",
-            (str(guild_id), system, payout_at),
+            "SELECT id FROM timers WHERE guild_id = ? AND payout_at > ? AND payout_at < ? "
+            "AND status <> 'cancelled' AND id IS NOT ? LIMIT 1",
+            (str(guild_id), payout_at - TIMER_SECONDS, payout_at + TIMER_SECONDS, exclude_id),
         ) as cursor:
             if await cursor.fetchone() is not None:
                 raise DuplicatePayoutError(
-                    "A completion with this system and payout time is already recorded. "
-                    "No second completion was recorded."
+                    "A completion for this site is already recorded: Kino, Niarja and Archee "
+                    f"share one site, which respawns 23 minutes after a payout. {outcome}"
                 )
 
     async def correct_timer_payout(
@@ -298,16 +319,14 @@ class Repository:
                     "The respawn reminder for this site was already sent, so the payout time "
                     "can no longer be changed."
                 )
-            async with db.execute(
-                "SELECT id FROM timers WHERE guild_id = ? AND system = ? AND payout_at = ? "
-                "AND id != ? LIMIT 1",
-                (timer.guild_id, timer.system, payout_at, timer_id),
-            ) as cursor:
-                if await cursor.fetchone() is not None:
-                    raise DuplicatePayoutError(
-                        "A completion with this system and payout time is already recorded. "
-                        "Nothing was changed."
-                    )
+            await self._reject_duplicate_payout(
+                db,
+                timer.guild_id,
+                timer.system,
+                payout_at,
+                exclude_id=timer_id,
+                outcome="Nothing was changed.",
+            )
             await db.execute(
                 """UPDATE timers SET payout_at = ?, due_at = ?, next_attempt_at = ?,
                     status = ?, attempt_count = 0, last_error = ?

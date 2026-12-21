@@ -149,10 +149,12 @@ function initSettings() {
   };
   $('#saveRoster').onclick = async () => {
     try {
-      const result = await api('/api/admin-roster', {method: 'PUT', body: {text: $('#rosterText').value}});
-      $('#rosterCount').textContent = ' ' + result.count + ' pilots';
+      await api('/api/admin-roster', {method: 'PUT', body: {text: $('#rosterText').value}});
+      // The whole list (forum + extra names), as when Settings opens; the answer counts only the extra names.
+      const total = (await api('/api/roster')).pilots.length;
+      $('#rosterCount').textContent = ' ' + total + ' pilots in total';
       tabs.kills.setRosterLoaded?.(null);
-      notice('7.62 list saved: ' + result.count + ' pilots.');
+      notice('7.62 list saved: ' + total + ' pilots.');
     } catch (e) { notice(e.message, 'error'); }
   };
   $('#saveAdmin').onclick = async () => {

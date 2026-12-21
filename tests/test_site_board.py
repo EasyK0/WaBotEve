@@ -619,7 +619,8 @@ async def test_upgrade_keeps_a_copy_the_old_version_can_open(tmp_path):
     with closing(sqlite3.connect(path)) as db:
         db.executescript(
             "DROP TABLE board_sites; DROP TABLE board_messages; "
-            "DROP INDEX idx_timers_guild_system_payout; PRAGMA user_version = 3;"
+            "DROP INDEX idx_timers_guild_system_payout; DROP TABLE removed_duplicate_timers; "
+            "PRAGMA user_version = 3;"
         )
     repo = Repository(path)
     await repo.initialize()
@@ -628,7 +629,7 @@ async def test_upgrade_keeps_a_copy_the_old_version_can_open(tmp_path):
     with closing(sqlite3.connect(copy)) as db:
         assert db.execute("PRAGMA user_version").fetchone() == (3,)
     with closing(sqlite3.connect(path)) as db:
-        assert db.execute("PRAGMA user_version").fetchone() == (6,)
+        assert db.execute("PRAGMA user_version").fetchone() == (7,)
     # A current database is not copied again.
     copy.unlink()
     repo = Repository(path)
@@ -803,7 +804,7 @@ async def test_payout_fix_only_for_reporter_or_moderator(board, repository):
 
 async def test_payout_fix_rejects_duplicates_and_sent_reminders(board, repository):
     await board.finish_direct(interaction(identity=930, user=7), "kino", "20:20")
-    await board.finish_direct(interaction(identity=931, user=7), "kino", "20:10")
+    await board.finish_direct(interaction(identity=931, user=7), "kino", "19:50")
     clash = interaction(user=7, channel=TIMERS, identity=932)
     await board.apply_fix(clash, 2, "20:20")
     assert "already recorded" in clash.response.send_message.call_args.args[0]
