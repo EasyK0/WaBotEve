@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.3] - 2026-12-22
+
+- **Map:** kills are easy to see: a larger orange mark with a skull, a colour nothing else on the map has. A gang has a white frame and a glow, kills older than 15 minutes only an orange frame. The same skull is in the legend, in the window of a system and on the map zoomed far out.
+
 ## [2.14.2] - 2026-12-22
 
 - **Page:** the bar at the top (View as, bot state, your name) is at the right edge of the window on wide screens too, in line with the map.

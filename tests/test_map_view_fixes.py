@@ -65,3 +65,12 @@ def test_a_click_on_a_player_always_moves_the_map_and_the_system_tab_is_kept():
     assert "this.sysPane = this.sysTab = key; this.savePrefs();" in js
     assert "this.sysPane = [pane, this.sysTab].find(has) || 'pilots';" in js
     assert "sysTab: this.sysTab}" in js
+
+
+def test_kills_have_their_own_colour_and_one_skull_everywhere():
+    kills, css = read("tabs/map/kills.js"), read("tabs/map/kills.css")
+    # The crossed swords on a system are the Fight ping only.
+    assert "statusIcon('kill', 17), String(s.kills.length)" in kills
+    assert "kills[name] ? statusIcon('kill')" in read("tabs/map/map.js")
+    assert "background: var(--kill);" in css.split(".mark.kill {")[1].split("}")[0]
+    assert read("core/tokens.css").count("#ff7a1a") == 1

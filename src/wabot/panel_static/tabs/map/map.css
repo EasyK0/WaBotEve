@@ -318,8 +318,31 @@
   }
 
   .tiny .sysg .dotn.kill {
-    background: var(--map-gate);
-    color: #fff;
+    background: var(--kill);
+  }
+
+  .tiny .sysg .dotn .psi {
+    width: calc(var(--px) * 19);
+    height: calc(var(--px) * 19);
+    color: inherit;
+  }
+
+  /* Kills where players or a ping already fill the circle. */
+  .tiny .sysg .dkill {
+    position: absolute;
+    top: calc(var(--px) * -8);
+    right: calc(var(--px) * -8);
+    display: grid;
+    place-items: center;
+    width: calc(var(--px) * 18);
+    height: calc(var(--px) * 18);
+    border-radius: 50%;
+    background: var(--kill);
+  }
+
+  .tiny .sysg .dkill .psi {
+    width: calc(var(--px) * 13);
+    height: calc(var(--px) * 13);
   }
 
   .tiny .sysg .dotn.ping {
@@ -458,6 +481,10 @@
 
   #mapLegendPlayers {
     display: contents;
+  }
+
+  #mapLegendKills .psi {
+    margin-right: 6px;
   }
 
   .maplegend span span {

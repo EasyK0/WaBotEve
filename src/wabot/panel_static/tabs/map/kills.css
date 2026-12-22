@@ -2,23 +2,27 @@
 /* the kill card in the map chat. */
 
 @layer tabs {
+  /* Larger than the other marks, in a colour nothing else on the map has. */
   .mark.kill {
-    border: 1px solid var(--map-gate);
-    border-bottom: 0;
-    background: #3a2b30;
-    color: #fff;
-  }
-
-  .mark.kill.gang {
-    border-color: var(--amber);
-    background: var(--amber);
-    color: var(--map-bg);
+    height: 27px;
+    padding: 0 8px;
+    font-size: calc(var(--fs, 16px) + 1px);
+    line-height: 27px;
+    background: var(--kill);
   }
 
   .mark.kill.old {
-    border-color: var(--line2);
-    background: var(--map-card);
-    color: var(--muted);
+    background: #2a1408;
+    color: #ff9a4d;
+    box-shadow: inset 0 0 0 2px var(--kill);
+  }
+
+  .mark.kill.gang {
+    box-shadow: 0 0 0 2px #fff, 0 0 16px 4px var(--kill);
+  }
+
+  .mark.kill.gang.old {
+    box-shadow: inset 0 0 0 2px var(--kill), 0 0 0 2px #fff;
   }
 
   .mkc .mkhd {
