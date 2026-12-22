@@ -36,8 +36,7 @@ async function refreshPlayers() {
   shown = data; version = data.version;
   // FC was given or taken while this page is open: the Activity page comes or goes too.
   if (!me.preview && me.sees_everyone !== data.full) { me.sees_everyone = data.full; applyAccess(); }
-  map.draw(); drawPlayers();
-  if (map.sel) map.renderSide();
+  map.draw(); drawPlayers(); map.sideChanged('pilots');
 }
 
 // What a system's card shows about its players: a mark per status, a look and the second line.

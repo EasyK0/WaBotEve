@@ -497,9 +497,16 @@ async def test_chat_reply_react_edit_mentions_online_and_mute(tmp_path):
             ),
         ):
             assert response.status == 403
+        seen = {
+            room: (await (await client.get(f"/api/{room}", headers=HEADERS)).json())["version"]
+            for room in ("chat", "map-chat")
+        }
         await login(client, "boss")
         await client.put("/api/chat-mute/kowal", json={"muted": False}, headers=HEADERS)
         await login(client, "kowal")
+        for room, version in seen.items():  # an open page is told at its next question (2.14.11)
+            data = await (await client.get(f"/api/{room}?since={version}", headers=HEADERS)).json()
+            assert not data.get("same") and data["muted"] is False
         assert (
             await client.post("/api/chat", json={"text": "back"}, headers=HEADERS)
         ).status == 200

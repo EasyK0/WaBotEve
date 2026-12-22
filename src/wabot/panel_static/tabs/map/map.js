@@ -7,7 +7,7 @@ import {
 } from '/tabs/chat/pings.js';
 import { renderChat } from '/tabs/chat/chat-view.js';
 import { duration } from '/tabs/intel/intel.js';
-import { applyWidgets, mwPhone, raise, sizeMapToPage } from '/tabs/map/map-windows.js';
+import { applyWidgets, mwPhone, mwState, raise, sizeMapToPage } from '/tabs/map/map-windows.js';
 import { tabs } from '/core/tabs.js';
 export { UI, applyUi, initUi, map, pageZoom, saveUi, svgEl };
 
@@ -300,8 +300,7 @@ class PochvenMap {
     }
   }
   renderNoteList(box, notes, withSystem) {
-    box.textContent = '';
-    if (!notes.length) { box.append(el('p', {class: 'empty', text: withSystem ? 'Nothing pinned. Click a system on the map to add a note.' : 'No notes here.'})); return; }
+    const rows = notes.length ? [] : [el('p', {class: 'empty', text: withSystem ? 'Nothing pinned. Click a system on the map to add a note.' : 'No notes here.'})];
     for (const n of notes) {
       const left = n.until ? duration(n.until - now()) + ' left' : 'stays until removed';
       const tx = el('div', {class: 'tx'});
@@ -311,7 +310,7 @@ class PochvenMap {
       const kind = mapKind(n.kind);
       const item = el('div', {class: 'note', style: '--k:' + kind[1]}, el('span', {class: 'kd', title: kind[0], text: kind[2], 'aria-hidden': 'true'}), tx);
       if (n.can_delete && this.canWrite) {
-        const x = el('button', {class: 'x', type: 'button', title: 'Remove this note', 'aria-label': 'Remove this note', text: '✕'});
+        const x = el('button', {class: 'x', type: 'button', 'data-key': 'note:' + n.id, title: 'Remove this note', 'aria-label': 'Remove this note', text: '✕'});
         x.onclick = async () => {
           try { const d = await api('/api/map/notes/' + n.id, {method: 'DELETE'}); this.version = d.version; this.notes = d.notes; this.drawNotes(); }
           catch (e) { notice(e.message, 'error'); }
@@ -319,8 +318,13 @@ class PochvenMap {
         item.append(x);
       } else item.append(el('span'));
       item.append(el('div', {class: 'by'}, el('span', {text: kind[0]}), el('span', {text: ' · '}), el('span', {text: n.name, translate: 'no'}), el('span', {text: ' · ' + when(n.at) + ' · '}), el('span', {text: left})));
-      box.append(item);
+      rows.push(item);
     }
+    // Asked for every 5 s, drawn only when something changed: marked text stays marked.
+    const html = rows.map(r => r.outerHTML).join('');
+    if (box.drawn === html && box.firstChild) return;
+    box.drawn = html;
+    keepFocus(box, () => box.replaceChildren(...rows));
   }
   // The kills (every 30 s), pings and notes draw the System window again: a note being typed
   // keeps its text, cursor and focus, so the next keys never reach the map's shortcuts (F, 0, +).
@@ -550,6 +554,7 @@ function dragHandle(handle, onMove) {
 
 function initUi() {
   Object.assign(UI, readUi());
+  for (const w of ['main', 'sys', 'out']) mwState(w);  // the empty places are no change of this window
   uiSaved = Object.fromEntries(Object.entries(UI).map(([key, value]) => [key, JSON.stringify(value)]));
   $('#uiSmaller').onclick = () => uiScale(-0.1);
   $('#uiBigger').onclick = () => uiScale(0.1);

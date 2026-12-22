@@ -37,7 +37,7 @@ def test_chat_answers_are_not_drawn_into_the_other_room():
     assert "const room = chat.room;" in submit
     assert "roomApi()" not in submit
     # The input is cleared only in the room the message was sent from.
-    assert re.search(r"if \(room === chat\.room\) \{[^}]*input\.value = ''", submit)
+    assert re.search(r"if \(room === chat\.room\) \{[^}]*clearSent\(sent\)", submit)
     render = _function("renderChat")
     assert "const room = chat.room;" in render
     assert "roomApi()" not in render and render.count(", room)") >= 3

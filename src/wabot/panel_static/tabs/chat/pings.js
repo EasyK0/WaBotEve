@@ -4,7 +4,7 @@ import { openTab } from '/core/roles.js';
 import { chat, roomAllowed } from '/tabs/chat/chat.js';
 import { sounds } from '/tabs/chat/sounds.js';
 import { enablePush } from '/tabs/chat/push.js';
-import { chatCall, renderChat, setChatMode } from '/tabs/chat/chat-view.js';
+import { chatCall, clearSent, renderChat, setChatMode } from '/tabs/chat/chat-view.js';
 import { UI, map, saveUi } from '/tabs/map/map.js';
 export {
   PINGS, SEV_COLOURS, answersView, bodyWithMentions, clearPings, closePingMenu, fillPingGates, fillPingSystems,
@@ -129,7 +129,8 @@ function openPings(system) {
 }
 // `quick` = from the right-click menu on the map: {system, count}, no chat text.
 async function sendPing(kind, quick) {
-  if (chat.sending || !roomAllowed('map')) return;
+  // A ping from the map does not wait for a photo that is still on its way.
+  if ((chat.sending && !quick) || !roomAllowed('map')) return;
   if (!quick && chat.room !== 'map') return;
   const def = PINGS[kind], count = quick ? quick.count : parseInt($('#pingCount').value, 10);
   const ping = {kind};
@@ -139,19 +140,19 @@ async function sendPing(kind, quick) {
   if (GATE_PINGS.has(kind) && ping.system && gate) ping.gate = gate;
   if (!def.general && count > 0 && count < 1000) ping.count = count;
   const editing = !quick && chat.mode && chat.mode.kind === 'edit';
-  const body = {text: editing || quick ? '' : $('#chatText').value.trim(), ping};
+  const sent = $('#chatText').value, body = {text: editing || quick ? '' : sent.trim(), ping};
   if (!quick && chat.mode && chat.mode.kind === 'reply') body.reply_to = chat.mode.message.id;
-  chat.sending = true;
+  if (!quick) chat.sending = true;
   try {
     const data = await api('/api/map-chat', {method: 'POST', body});
     if (chat.room === 'map') renderChat(data); else chat.refresh(true).catch(() => {});
     if (!quick) {
-      if (!editing) $('#chatText').value = '';
+      if (!editing) clearSent(sent);
       $('#pingCount').value = ''; $('#pingGate').value = ''; setChatMode(null);
       $('#chatPings').classList.add('hidden'); $('#chatPingOpen').classList.remove('on');
     }
   } catch (e) { notice(e.message, 'error'); }
-  chat.sending = false;
+  if (!quick) chat.sending = false;
 }
 // Right-click (or long-press) on a system: a small menu to ping it at once.
 const PING_GROUPS = {red: 'Danger', amber: 'Calls', info: 'Calls', ok: 'All good'};

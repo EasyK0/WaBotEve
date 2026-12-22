@@ -6,7 +6,7 @@ import {
 } from '/tabs/chat/pings.js';
 import { map, svgEl } from '/tabs/map/map.js';
 import { tabs } from '/core/tabs.js';
-export { chatAnswer, chatCall, dropPhoto, initChatView, placeChat, renderChat, setChatMode };
+export { chatAnswer, chatCall, clearSent, dropPhoto, initChatView, placeChat, renderChat, setChatMode };
 
 // A chat answer goes to the room it was asked from: when the person moved to the other room
 // in the meantime, it is only kept for that room (audit 4, C-1). True when it was drawn.
@@ -17,6 +17,11 @@ function chatAnswer(room, data) {
 }
 async function chatCall(path, method, body, room = chat.room) {
   try { chatAnswer(room, await api(path, {method, body})); } catch (e) { notice(e.message, 'error'); }
+}
+// After sending: what was typed in the meantime stays in the box.
+function clearSent(sent) {
+  const input = $('#chatText');
+  if (input.value.startsWith(sent)) input.value = input.value.slice(sent.length).trimStart();
 }
 function setChatMode(mode) {  // {kind: reply|edit, message} or null
   chat.mode = mode;
@@ -423,7 +428,7 @@ function initChatView() {
   $('#chatEmojiOpen').onclick = () => { tabs.gifs.closeGifs?.(); const box = $('#chatEmoji'); box.classList.toggle('hidden'); $('#chatEmojiOpen').classList.toggle('on', !box.classList.contains('hidden')); $('#chatPings').classList.add('hidden'); $('#chatPingOpen').classList.remove('on'); };
   $('#chatForm').addEventListener('submit', async (event) => {
     event.preventDefault();
-    const input = $('#chatText'), text = input.value.trim();
+    const input = $('#chatText'), sent = input.value, text = sent.trim();
     if ((!text && !chatPhoto && !(chat.mode && chat.mode.kind === 'edit')) || chat.sending) return;
     if (text.length > CHAT_MAX) { notice('A message has at most {0} characters.'.replace('{0}', CHAT_MAX), 'error'); input.focus(); return; }
     chat.sending = true; $('#chatSend').disabled = true;
@@ -446,7 +451,7 @@ function initChatView() {
       }
       if (room === chat.room) {  // the other room's input, reply and photo stay as they are
         setChatMode(null);
-        input.value = ''; chatCount(); $('#chatEmoji').classList.add('hidden'); $('#chatEmojiOpen').classList.remove('on');
+        clearSent(sent); chatCount(); $('#chatEmoji').classList.add('hidden'); $('#chatEmojiOpen').classList.remove('on');
       }
     } catch (e) { notice(e.message, 'error'); }
     chat.sending = false; $('#chatSend').disabled = false; input.focus();

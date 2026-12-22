@@ -4,7 +4,7 @@ import { chat, roomAllowed } from '/tabs/chat/chat.js';
 import { placeChat } from '/tabs/chat/chat-view.js';
 import { UI, applyUi, map, pageZoom, saveUi } from '/tabs/map/map.js';
 import { tabs } from '/core/tabs.js';
-export { applyWidgets, closeMapMenus, initMapWindows, mwFloat, mwPhone, raise, renderShowMenu, showOutside, sizeMapToPage };
+export { applyWidgets, closeMapMenus, initMapWindows, mwFloat, mwPhone, mwState, raise, renderShowMenu, showOutside, sizeMapToPage };
 
 // Windows on the map (like Wanderer): they can float over the map, are dragged by their bar (and snap
 // to the edges and to each other), resized from the corner or folded (double-click on the bar).
@@ -129,7 +129,7 @@ function renderMoreMenu() {
     menuCheck('Dock windows in a side panel', !mwFloat(), on => { UI.float = !on; saveUi(); applyWidgets(); }),
     item('Open in a new window', '', () => window.open(location.origin + '/#map', 'pochvenMap', 'popup,width=1500,height=900'))]),
   item(full ? 'Exit full screen' : 'Full screen', 'F', () => map.toggleFull()),
-  ...(mwPhone() ? [] : [item('Reset layout', '', () => { delete UI.windows; delete UI.float; delete UI.side; delete UI.inviteOff; saveUi(); applyUi(); applyWidgets(); tabs.mapPlayers.drawPlayers?.(); map.fit(true); })]),
+  ...(mwPhone() ? [] : [item('Reset layout', '', () => { delete UI.windows; delete UI.float; delete UI.side; delete UI.inviteOff; applyUi(); applyWidgets(); saveUi(); tabs.mapPlayers.drawPlayers?.(); map.fit(true); })]),
   el('p', {class: 'mknote', text: 'Drag to move, scroll or pinch to zoom. Keys: + − zoom, 0 fit, Esc close. Right-click a system (or hold it on a phone) to ping it.'}));
 }
 const MAP_MENUS = [['#mapShow', '#mapShowMenu', renderShowMenu], ['#mapMore', '#mapMoreMenu', renderMoreMenu]];
