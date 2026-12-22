@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.2] - 2026-12-22
+
+- **Page:** the bar at the top (View as, bot state, your name) is at the right edge of the window on wide screens too, in line with the map.
+
 ## [2.14.1] - 2026-12-22
 
 - **Map:** a click on a player in the list, or a player found with the find box, always moves the map to the system they are in, and zooms in when the cards are too small.
