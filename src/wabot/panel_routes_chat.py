@@ -604,6 +604,8 @@ class ChatRoutes:
         else:
             users[name].pop("chat_muted", None)
         save_users(self.store, users)
+        for room in ("live", "map"):  # a new version: the open page of this person learns it
+            self._save_chat(room)
         self.audit(request, f"{'muted' if muted else 'unmuted'} {name} in the chat")
         return web.json_response(self._chat_view(request))
 

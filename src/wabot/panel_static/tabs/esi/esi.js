@@ -1,5 +1,5 @@
 import { $, $$, tr } from '/core/i18n.js';
-import { api, dateOnly, el, notice, viewApi, when } from '/core/dom.js';
+import { api, dateOnly, el, keepFocus, notice, viewApi, when } from '/core/dom.js';
 import { statusIcon } from '/core/player-status.js';
 export { finishEsi, initEsi, refreshEsi };
 
@@ -16,10 +16,10 @@ function renderEsi(data) {
   own = data;
   const names = Object.fromEntries(data.features.map(f => [f.key, f.name]));
   const box = $('#esiCharacters');
-  box.replaceChildren(...data.characters.map(c => {
-    const again = el('button', {type: 'button', class: 'btn secondary', text: c.needs_login ? 'Log in again' : 'Change'});
+  keepFocus(box, () => box.replaceChildren(...data.characters.map(c => {
+    const again = el('button', {type: 'button', 'data-key': 'again:' + c.id, class: 'btn secondary', text: c.needs_login ? 'Log in again' : 'Change'});
     again.onclick = () => c.needs_login ? startLogin(c.features) : changeCharacter(c);
-    const drop = el('button', {type: 'button', class: 'btn quiet', text: 'Disconnect'});
+    const drop = el('button', {type: 'button', 'data-key': 'drop:' + c.id, class: 'btn quiet', text: 'Disconnect'});
     drop.onclick = () => { if (confirm(tr('Disconnect {0}? Its login, position and ship are deleted here at once.').replace('{0}', () => c.name))) disconnect(c); };
     const state = c.needs_login ? 'Needs a new login, last updated {0}' : 'Connected, updated {0}';
     return el('div', {class: 'esichar'},
@@ -28,14 +28,14 @@ function renderEsi(data) {
         el('div', {class: c.needs_login ? 'ps-warn' : ''}, statusIcon(c.needs_login ? 'warn' : 'online'), ' ', el('span', {text: tr(state).replace('{0}', when(c.fetched))})),
         el('div', {class: 'muted'}, el('span', {text: 'Used for'}), ': ', ...c.features.flatMap((f, i) => [i ? ', ' : '', el('span', {text: names[f] || f})]), ' · ', el('span', {text: tr('since {0}').replace('{0}', dateOnly(c.connected))}))),
       again, drop);
-  }));
+  })));
   box.append(el('p', {class: data.characters.length ? 'muted' : 'empty', text: data.characters.length ? 'Disconnecting deletes the login, position and ship here at once.' : 'No character connected yet.'}));
   const ticked = $$('#esiFeatures input').filter(i => i.checked).map(i => i.value), first = !$('#esiFeatures').children.length;
-  $('#esiFeatures').replaceChildren(...data.features.map(f => {
-    const tick = el('input', {type: 'checkbox', value: f.key});
+  keepFocus($('#esiFeatures'), () => $('#esiFeatures').replaceChildren(...data.features.map(f => {
+    const tick = el('input', {type: 'checkbox', 'data-key': f.key, value: f.key});
     tick.checked = first || ticked.includes(f.key); tick.onchange = loginButton;
     return el('label', {class: 'esifeature'}, tick, el('span', {}, el('b', {text: f.name}), el('span', {class: 'muted', text: f.text})));
-  }));
+  })));
   loginButton();
 }
 function loginButton() {

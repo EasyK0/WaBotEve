@@ -23,11 +23,11 @@ function renderUsers(users) {
   $('#usersCount').classList.toggle('hidden', !me.admin);
   $('#usersCount').replaceChildren(el('span', {text: tr('{0} of {1} have a character connected.').replace('{0}', connected.length).replace('{1}', users.length)}), ' ',
     waiting ? el('b', {class: 'todo', text: tr(waiting === 1 ? '{0} waits for your approval.' : '{0} wait for your approval.').replace('{0}', waiting)}) : '');
-  $('#usersFilter').replaceChildren(...(me.admin ? [['all', 'All'], ['ok', 'Connected'], ['broken', 'Needs a new login'], ['none', 'Not connected']] : []).map(([key, text]) => {
+  keepFocus($('#usersFilter'), () => $('#usersFilter').replaceChildren(...(me.admin ? [['all', 'All'], ['ok', 'Connected'], ['broken', 'Needs a new login'], ['none', 'Not connected']] : []).map(([key, text]) => {
     const b = el('button', {type: 'button', class: esiFilter === key ? 'active' : '', 'aria-pressed': String(esiFilter === key), text});
     b.onclick = () => { esiFilter = key; renderUsers(knownUsers); };
     return b;
-  }));
+  })));
   const wanted = $('#usersFind').value.trim().toLowerCase();
   const rows = users.filter(u => (!me.admin || esiFilter === 'all' || esiState(u) === esiFilter) &&
     (!wanted || [u.username, ...(u.characters || []).map(c => c.name)].some(n => n.toLowerCase().includes(wanted))));

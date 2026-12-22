@@ -264,6 +264,29 @@ def test_uploads_say_no_connection_too():
         assert "await fetch(" not in read(f"tabs/{name}.js")
 
 
+def test_moving_players_leave_a_note_being_written_alone():
+    players = read("tabs/map/players.js").split("async function refreshPlayers() {")[1]
+    assert "map.sideChanged('pilots');" in players.split("\n}\n")[0]
+    assert "renderSide" not in players.split("\n}\n")[0]
+
+
+def test_what_is_typed_while_sending_stays():
+    chat, pings = read("tabs/chat/chat-view.js"), read("tabs/chat/pings.js")
+    assert "clearSent(sent); chatCount();" in chat and "input.value = '';" not in chat
+    assert "if (!editing) clearSent(sent);" in pings
+
+
+def test_a_ping_from_the_map_does_not_wait_for_a_photo():
+    send = read("tabs/chat/pings.js").split("async function sendPing(")[1].split("\n}\n")[0]
+    assert "(chat.sending && !quick)" in send and send.count("if (!quick) chat.sending = ") == 2
+
+
+def test_the_notes_are_drawn_again_only_when_they_changed():
+    code = read("tabs/map/map.js")
+    assert "if (box.drawn === html && box.firstChild) return;" in code
+    assert "for (const w of ['main', 'sys', 'out']) mwState(w);" in code
+
+
 def test_the_docked_map_keeps_its_room():
     assert "14px min(var(--side, 380px), 60%)" in read("tabs/map/map.css")
     invite = read("tabs/map/players.css").split(".mapinvite {")[1].split("}")[0]

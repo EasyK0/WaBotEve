@@ -4,6 +4,15 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.11] - 2026-12-22
+
+The seventh round of the bug hunt.
+
+- **Chat:** someone who is muted, or may write again, sees it within seconds, without F5. What you type while a message is being sent stays in the box.
+- **Map:** a note being written is left alone while players move. The list of notes is drawn again only when it changed, so its text can be marked and copied.
+- **Map:** a ping from the map is sent at once, also while a photo is on its way.
+- **Page:** a second window no longer resets the map windows arranged in the first one. The keyboard stays where it was on My characters and on the filters of the accounts.
+
 ## [2.14.10] - 2026-12-22
 
 The sixth round of the bug hunt.
