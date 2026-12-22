@@ -257,7 +257,8 @@ class EsiRoutes:
             return error(f"At most {MAX_GROUPS} corporations and alliances.", 400)
         groups = list(dict.fromkeys(name.strip() for name in groups if name.strip()))
         options = self.options()
-        esi = options.get("esi") if isinstance(options.get("esi"), dict) else {}
+        before = options.get("esi")
+        esi = before if isinstance(before, dict) else {}
         found, missing = await self._group_ids(groups, esi.get("groups") or {})
         if found is None:
             return error("EVE does not answer right now. Nothing was saved. Try again.", 503)
@@ -270,6 +271,8 @@ class EsiRoutes:
             except EsiProblem as exc:
                 return error(str(exc), 503)
         options = self.options()  # read again: ESI was asked in between
+        if options.get("esi") != before:
+            return error("Somebody else saved these settings meanwhile. Reload the page.", 409)
         options["esi"] = esi
         self.store.save_document("options", options)
         self.audit(request, "saved the EVE login settings" + (" (new secret)" if secret else ""))

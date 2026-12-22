@@ -31,6 +31,8 @@ function restoreDraft() {
 function busyTyping() {
   const a = document.activeElement;
   if (a && /^(INPUT|TEXTAREA)$/.test(a.tagName) && a.type !== 'checkbox' && a.value && a.id !== 'chatText') return true;
+  // A password typed in: its form is half filled in, wherever the cursor is now.
+  if ($$('input[type=password]').some(i => i.value && i.offsetParent)) return true;
   const note = document.querySelector('#mapNoteText');
   return !!(note && note.value.trim());
 }

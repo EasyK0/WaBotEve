@@ -375,6 +375,30 @@
     right: 0;
   }
 
+  /* Room for all the names: beside the dots, those of the bottom row below them. */
+  .tiny.named .sysg b {
+    display: block;
+    position: absolute;
+    top: calc(var(--px) * 4);
+    left: calc(var(--px) * 32);
+    overflow: visible;
+    font-size: calc(var(--px) * 14);
+    line-height: calc(var(--px) * 20);
+  }
+
+  .tiny.named .sysg[data-low] b {
+    top: calc(var(--px) * 26);
+    left: 50%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+
+  /* On their right are a gate and the edge of the map. */
+  .tiny.named .sysg:is([data-sys=Otela], [data-sys=Raravoss]) b {
+    left: auto;
+    right: calc(var(--px) * 32);
+  }
+
   .tiny .gateping {
     width: calc(var(--px) * 20);
     height: calc(var(--px) * 20);

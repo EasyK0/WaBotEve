@@ -138,7 +138,7 @@ def test_a_get_that_never_answers_ends_as_no_connection():
         "await api('/x').catch(e => seen.push(e.message));"
         "console.log(JSON.stringify(seen)); })();"
     )
-    assert out == [30000, "signal", "No connection", None, "No connection", 30000, "No connection"]
+    assert out == [30000, "signal", "No connection.", None, "No connection.", 30000, "No connection."]
 
 
 # Watchlist and 7.62 list ----------------------------------------------------------
@@ -242,4 +242,4 @@ def test_removing_a_duplicate_keeps_the_count_an_admin_set(
 
 def test_json_texts_are_known():
     for lang in ("zh", "ru"):
-        assert "No connection" in json.loads(read(f"i18n/{lang}.json"))
+        assert "No connection." in json.loads(read(f"i18n/{lang}.json"))

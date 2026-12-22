@@ -1135,3 +1135,42 @@ async def test_view_as_says_nothing_about_the_own_role(site):
     answer = await client.get("/api/status", headers={"X-Wabot-View-As": "user"})
     assert (await answer.json())["mine"] is None
     assert (await site.get("boss", "/api/status"))["mine"]["role"] is None
+
+
+# The fifth round of the hunt (2.14.9) ----------------------------------------------------
+
+
+@pytest.mark.parametrize("trouble", [(400, "/v2/oauth/token"), (502, "/characters/2/")])
+async def test_an_error_of_eve_makes_nobody_vanish(site, trouble):
+    await two_players(site)
+    await site.pass_time(60)
+    site.panel.esi.live[2].expires -= 900  # the others still have a good access token
+    answers(site, *trouble)
+    for _ in range(20):
+        await site.pass_time(60, 10)
+        assert len(await site.seen("mira")) == 2
+
+
+async def test_a_newcomer_is_not_told_of_an_old_outage(site):
+    site.clock[0] += 5 * DAY
+    await site.connect("plus", 2, "Orin Vask")
+    site.panel.esi.pause_until = site.clock[0] + 200
+    await site.connect("mira", 1, "Mira Vexx")
+    assert (await site.get("mira", "/api/players"))["outage"] is None
+    connected = site.clock[0]
+    site.clock[0] += 150
+    assert (await site.get("mira", "/api/players"))["outage"] == connected
+
+
+async def test_two_admins_saving_at_once_do_not_undo_each_other(site):
+    asked, go = hold(site, "/universe/ids/")
+    path = "/api/admin-esi"
+    slow = asyncio.create_task(
+        site.send("boss", "PUT", path, {"client_id": CLIENT, "groups": ["Night Shift"]}, 409)
+    )
+    await asked.wait()
+    other = {"client_id": "new-app", "secret": "new-secret", "groups": []}
+    await site.send("boss", "PUT", path, other)
+    go.set()
+    await slow
+    assert site.panel.esi.client() == ("new-app", "new-secret")

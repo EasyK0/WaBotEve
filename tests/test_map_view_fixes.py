@@ -213,6 +213,31 @@ def test_nothing_is_cut_off_on_an_enlarged_page():
         assert "calc(100vh - " not in read(f"tabs/{name}.css")
 
 
+def test_the_systems_have_names_beside_the_docked_panel():
+    code = read("tabs/map/map.js")
+    assert "toggle('named', this.view.k >= NAMED_K);" in code
+    assert ".tiny.named .sysg[data-low] b {" in read("tabs/map/map.css")
+
+
+def test_two_windows_keep_each_others_settings():
+    save = read("tabs/map/map.js").split("function saveUi() {")[1].split("\n}\n")[0]
+    assert "const all = readUi();" in save and "if (now === uiSaved[key]) continue;" in save
+
+
+def test_reset_layout_resets_the_side_panel_too():
+    assert "setProperty('--side', UI.side ? UI.side + 'px' : '');" in read("tabs/map/map.js")
+
+
+def test_a_half_filled_password_form_holds_the_reload():
+    busy = read("core/status.js").split("function busyTyping() {")[1].split("\n}\n")[0]
+    assert "$$('input[type=password]').some(i => i.value && i.offsetParent)" in busy
+
+
+def test_offline_is_said_in_the_language_of_the_page():
+    assert "e instanceof TypeError ? new Error('No connection.')" in read("core/dom.js")
+    assert all('"No connection.":' in read(f"i18n/{lang}.json") for lang in ("zh", "ru"))
+
+
 def test_the_docked_map_keeps_its_room():
     assert "14px min(var(--side, 380px), 60%)" in read("tabs/map/map.css")
     invite = read("tabs/map/players.css").split(".mapinvite {")[1].split("}")[0]
