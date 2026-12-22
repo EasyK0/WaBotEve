@@ -12,7 +12,7 @@
     display: grid;
     margin-bottom: 22px;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 12px;
+    gap: 16px;
   }
 
   .tile {
@@ -25,34 +25,27 @@
     color: var(--text);
     cursor: pointer;
     position: relative;
-    border: 1px solid var(--line);
-    clip-path: none;
+    border: 0;
     background: var(--card);
     border-radius: 16px;
     min-height: 0;
-    padding: 14px 16px;
+    padding: 18px 20px;
   }
 
   .tile:hover,
   .tile:focus-visible {
-    border-color: var(--accent);
-    outline: 0;
-    background: var(--card2);
+    background: var(--raised);
   }
 
   .tile[data-ic]::before {
-    font-size: 26px;
+    font-size: 24px;
     line-height: 1;
     margin: 0 0 4px;
   }
 
   .tile b {
     font-weight: 600;
-    font-size: 14px;
-  }
-
-  .tile.admin b {
-    color: var(--muted);
+    font-size: 16px;
   }
 
   a.tile {
@@ -60,7 +53,7 @@
   }
 
   .tile .d {
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
     line-height: 1.35;
   }
@@ -68,7 +61,7 @@
   .tile .st {
     margin-top: auto;
     color: var(--amber);
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .tile .badge {
@@ -120,16 +113,14 @@
   }
 
   .hello {
-    font-size: 34px;
+    font-size: 28px;
     line-height: 1.15;
     font-weight: 700;
     margin: 4px 0 18px;
   }
 
   .hello em {
-    font-family: Georgia, serif;
-    font-weight: 400;
-    color: var(--accent);
+    font-style: normal;
   }
 
   .light .tile .badge.at {

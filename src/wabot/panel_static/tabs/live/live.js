@@ -77,7 +77,7 @@ function renderSystems() {
   for (const name of SYSTEMS) {
     const data = live.systems[name], last = data.last;
     const here = view.here === name;
-    root.append(el('div', {class: 'sys' + (here ? '' : ' quiet'), style: '--c:var(--' + name + ')'},
+    root.append(el('div', {class: 'sys', style: '--c:var(--' + name + ')'},
       el('h2', {text: NAMES[name]}),
       // Where the shared site is not known yet, each card says so instead of a bare dash.
       el('div', {class: 'state', text: here ? 'The site is here' : view.bugged === name ? 'Bugged here' : view.spot || 'No site here'}),

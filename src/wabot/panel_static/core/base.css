@@ -9,19 +9,15 @@
 
   html {
     overflow-x: clip;
-    background:
-      radial-gradient(1200px 700px at 80% -10%, var(--glow), transparent) fixed,
-      radial-gradient(900px 600px at -10% 110%, var(--glow), transparent) fixed,
-      var(--bg);
+    background: var(--bg);
   }
 
   body {
     overflow-x: clip;
     margin: 0;
     color: var(--text);
-    font: 15px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
+    font: 16px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
     min-height: 100vh;
-    font-size: 14px;
     background: none;
   }
 
@@ -46,8 +42,8 @@
     color: var(--text);
     font: inherit;
     padding: 6px 8px;
-    font-size: 13px;
-    border-radius: 12px;
+    border-radius: 10px;
+    min-height: 44px;
   }
 
   textarea {
@@ -56,7 +52,8 @@
     color: var(--text);
     padding: 8px 10px;
     font: inherit;
-    border-radius: 12px;
+    border-radius: 10px;
+    min-height: 44px;
   }
 
   input[type=text],
@@ -67,7 +64,8 @@
     padding: 8px 10px;
     font: inherit;
     width: 100%;
-    border-radius: 12px;
+    border-radius: 10px;
+    min-height: 44px;
   }
 
   /* Chrome paints a filled-in password in its own flat colours: keep the field's look. */
@@ -78,7 +76,7 @@
     caret-color: var(--text);
     box-shadow: 0 0 0 1000px var(--card2) inset;
     border: 1px solid var(--line2);
-    border-radius: 12px;
+    border-radius: 10px;
     transition: background-color 9999s;
   }
 
@@ -103,7 +101,7 @@
 
   .sub {
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
     margin-top: 6px;
     min-height: 1.4em;
   }
@@ -113,7 +111,7 @@
     grid-template-columns: max-content 1fr;
     gap: 3px 14px;
     margin: 14px 0 0;
-    font-size: 13px;
+    font-size: 14px;
   }
 
   dt {
@@ -127,21 +125,36 @@
   table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 14px;
+    font-size: 16px;
   }
 
   th {
     color: var(--muted);
     text-align: left;
-    font-weight: 500;
-    padding: 0 6px 8px;
-    font-size: 11px;
+    font-weight: 600;
+    padding: 8px 10px 10px;
+    font-size: 14px;
+    border-bottom: 2px solid var(--line2);
   }
 
   td {
-    padding: 8px 6px;
+    padding: 11px 10px;
     border-top: 1px solid var(--row);
-    vertical-align: top;
+    vertical-align: middle;
+  }
+
+  th:first-child,
+  td:first-child {
+    padding-left: 4px;
+  }
+
+  tr:hover > td {
+    background: var(--raised);
+  }
+
+  ::placeholder {
+    color: var(--muted);
+    opacity: 1;
   }
 
   th.n,
@@ -153,7 +166,7 @@
 
   .empty {
     color: var(--muted);
-    font-size: 14px;
+    font-size: 16px;
     padding: 6px 0;
   }
 
@@ -175,7 +188,7 @@
 
   label {
     display: block;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
     margin: 10px 0 4px;
   }
@@ -202,7 +215,8 @@
     color: var(--text);
     padding: 8px 10px;
     font: inherit;
-    border-radius: 12px;
+    border-radius: 10px;
+    min-height: 44px;
   }
 
   :root {
@@ -261,7 +275,7 @@
   }
 
   .small {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .row {

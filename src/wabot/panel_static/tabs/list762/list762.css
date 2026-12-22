@@ -13,7 +13,7 @@
   }
 
   .plist td {
-    font-size: 13px;
+    font-size: 15px;
     overflow-wrap: break-word;
   }
 
@@ -63,7 +63,7 @@
     color: var(--muted);
     padding: 7px 8px;
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
     border-radius: 0 12px 12px 0;
   }
@@ -148,7 +148,7 @@
     gap: 5px;
     border: 1px solid var(--row);
     padding: 2px 6px 2px 2px;
-    font-size: 12px;
+    font-size: 14px;
     text-decoration: none;
     border-radius: 99px;
   }
@@ -200,13 +200,10 @@
     flex-wrap: wrap;
     padding: 18px 20px;
     margin-bottom: 16px;
-    border: 1px solid var(--line2);
     position: relative;
-    clip-path: none;
-    border-radius: 20px;
-    box-shadow: var(--shadow);
+    border-radius: 16px;
     overflow: hidden;
-    background: var(--card);
+    background: var(--card2);
   }
 
   .oban:before {
@@ -253,7 +250,7 @@
   }
 
   .okpi span {
-    font-size: 10px;
+    font-size: 14px;
     color: var(--muted);
   }
 
@@ -274,12 +271,11 @@
   }
 
   .shiptag {
-    font-size: 10px;
+    font-size: 14px;
     background: var(--accent-strong);
     color: var(--on-accent);
     padding: 2px 9px;
     white-space: nowrap;
-    clip-path: none;
     border-radius: 99px;
   }
 
@@ -331,7 +327,7 @@
 
   .fpost summary {
     cursor: pointer;
-    font-size: 11px;
+    font-size: 14px;
     color: var(--muted);
     padding: 4px 0;
   }
@@ -351,7 +347,7 @@
 
   .plist .sub {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 14px;
   }
 
   .plist .pick {
@@ -385,7 +381,7 @@
 
   .pv .packbox .rm {
     margin-left: 8px;
-    font-size: 12px;
+    font-size: 14px;
     padding: 2px 8px;
   }
 
@@ -401,7 +397,7 @@
   }
 
   .plist .left {
-    font-size: 11px;
+    font-size: 14px;
     margin-left: 4px;
     color: var(--danger);
   }
@@ -409,7 +405,7 @@
   .chg {
     display: flex;
     gap: 8px;
-    font-size: 13px;
+    font-size: 14px;
     padding: 3px 0;
     border-bottom: 1px solid var(--line);
   }
@@ -546,7 +542,7 @@
   }
 
   #listTable .pk {
-    font-size: 11px;
+    font-size: 14px;
   }
 
   #listTable .pk:before {
@@ -629,7 +625,7 @@
     #listTable th {
       padding: 5px 8px;
       border: 1px solid var(--line);
-      font-size: 10px;
+      font-size: 14px;
       border-radius: 99px;
     }
 

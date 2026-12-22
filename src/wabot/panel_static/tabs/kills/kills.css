@@ -5,12 +5,7 @@
   /* 7.62 ISK: killed, lost, balance and efficiency per day, week and month (2.1.0) */
 
   .iskbox {
-    border: 1px solid var(--line);
-    border-radius: 20px;
-    background: var(--card);
-    box-shadow: var(--shadow);
-    padding: 16px;
-    margin-bottom: 18px;
+    margin: 28px 0;
   }
 
   .iskbox .top {
@@ -33,7 +28,7 @@
   }
 
   .iskmonth .btn {
-    padding: 4px 12px;
+    padding: 0 14px;
   }
 
   .iskk {
@@ -44,8 +39,7 @@
   }
 
   .iskk .kpi {
-    box-shadow: none;
-    background: var(--raised);
+    background: var(--card2);
   }
 
   .iskk .v {
@@ -88,12 +82,12 @@
   .isksplit table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 13px;
+    font-size: 16px;
   }
 
   .isksplit th {
     color: var(--muted);
-    font-weight: 500;
+    font-weight: 600;
     text-align: right;
     padding: 6px 8px;
     border-bottom: 1px solid var(--line);
@@ -123,7 +117,7 @@
 
   .isksplit .grp {
     color: var(--muted);
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 400;
   }
 
@@ -180,7 +174,7 @@
   }
 
   .iskdays .d span {
-    font-size: 11px;
+    font-size: 14px;
     color: var(--muted);
   }
 
@@ -200,7 +194,7 @@
   .iskbox .legend {
     display: flex;
     gap: 12px;
-    font-size: 11px;
+    font-size: 14px;
     color: var(--muted);
     margin-top: 6px;
   }
@@ -215,7 +209,7 @@
   }
 
   .isknote {
-    font-size: 11px;
+    font-size: 14px;
     color: var(--muted);
     margin: 10px 0 0;
   }
@@ -282,7 +276,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: 14px;
     border: 1px solid var(--row);
     padding: 4px;
     border-radius: 12px;
@@ -330,7 +324,7 @@
 
   .kb .grp {
     color: var(--muted);
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .kb .isk {
@@ -377,7 +371,7 @@
   }
 
   .fb {
-    font-size: 10px;
+    font-size: 14px;
     border: 1px solid var(--accent-strong);
     padding: 0 5px;
     margin-left: 6px;
@@ -516,7 +510,7 @@
     }
 
     .kb {
-      font-size: 13px;
+      font-size: 14px;
       table-layout: fixed;
     }
 

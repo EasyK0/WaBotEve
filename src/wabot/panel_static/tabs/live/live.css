@@ -30,15 +30,16 @@
 
   .payoutfield .spin .btn {
     padding: 0 10px;
-    font-size: 10px;
-    line-height: 18px;
+    font-size: 12px;
+    line-height: 20px;
     touch-action: manipulation;
     user-select: none;
+    min-height: 21px;
   }
 
   .siteacts .hint {
     color: var(--muted);
-    font-size: 13px;
+    font-size: 14px;
   }
 
   .sitebug {
@@ -52,22 +53,68 @@
     border-top: 1px dashed var(--line2);
   }
 
-  .sitebug .bugbtn {
-    font-size: 11px;
-    padding: 6px 12px;
-    opacity: 0.85;
-  }
-
   .sitebug .bugask {
     flex-basis: 100%;
     margin: 0;
     color: var(--amber);
-    font-size: 13px;
+    font-size: 14px;
     text-align: right;
   }
 
   #liveHistory td,
   #liveKills td {
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
+  }
+
+  /* Wide screens: the site and the tables on the left, the chat always in view on the right. */
+  @media (min-width: 1200px) {
+    [data-panel=live]:not(.hidden) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 460px;
+      grid-template-rows: repeat(4, auto) 1fr;
+      gap: 0 20px;
+      align-items: start;
+    }
+
+    [data-panel=live] > * {
+      grid-column: 1;
+      min-width: 0;
+    }
+
+    #liveChatSlot {
+      grid-column: 2;
+      grid-row: 1 / span 6;
+      position: sticky;
+      top: 12px;
+    }
+
+    #liveChatSlot #chatCard {
+      display: flex;
+      flex-direction: column;
+      height: calc(100vh - 100px);
+      margin: 0;
+    }
+
+    #liveChatSlot .chatlist {
+      flex: 1;
+      max-height: none;
+    }
+
+    #liveChatSlot .chatgrip {
+      display: none;
+    }
+
+    [data-panel=live] .grid2 {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 0;
+    }
+  }
+
+  /* Room for the two columns of tables next to the chat. */
+  @media (min-width: 1600px) {
+    [data-panel=live] .grid2 {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
   }
 }

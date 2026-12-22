@@ -4,13 +4,11 @@
 @layer base, layout, components, tabs;
 
 @layer base {
-  /* Dark is the default. The map (with its windows), the bot log and the site
-     banner stay dark in the light theme too. */
+  /* Dark is the default. The map (with its windows) and the bot log stay dark in the light theme too. */
   :root,
   .light .mapstage,
   .light .mapwrap .mw,
-  .light pre.log,
-  .light .sys.site {
+  .light pre.log {
     color-scheme: dark;
 
     /* Surfaces */
@@ -18,14 +16,10 @@
     --card: #1b1417;
     --card2: #241b1f;
     --raised: #2a2024;
-    --raised-hover: #38292f;
     --field: #140e10;
     --glass: rgba(20, 13, 16, 0.88);
     --sidebar: #120a0c;
-    --deep: #070506;
-    --deep2: #1d0c11;
     --void: #050304;
-    --glow: #2a1016;
     --overlay: rgba(0, 0, 0, 0.6);
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
 
@@ -108,13 +102,9 @@
     --card: #fff;
     --card2: #f6f7fc;
     --raised: #e9eaf5;
-    --raised-hover: #dcdef0;
     --field: #fff;
     --glass: rgba(255, 255, 255, 0.9);
     --sidebar: #1b1d3d;
-    --deep: #141630;
-    --deep2: #1d2047;
-    --glow: #e4e2f6;
     --overlay: rgba(15, 15, 40, 0.4);
     --shadow: 0 10px 30px rgba(20, 20, 60, 0.07);
 

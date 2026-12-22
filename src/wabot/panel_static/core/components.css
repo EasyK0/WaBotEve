@@ -67,7 +67,7 @@
 
   .langpick label {
     margin: 0;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
   }
 
@@ -93,18 +93,37 @@
     display: flex;
     align-items: center;
     gap: 10px;
-    font-size: 15px;
+    font-size: 22px;
     font-weight: 600;
     color: var(--text);
+    line-height: 1.25;
   }
 
   .card {
     background: var(--card);
-    border: 1px solid var(--line);
-    padding: 16px;
+    padding: 22px 24px;
     margin-bottom: 18px;
-    border-radius: 20px;
-    box-shadow: var(--shadow);
+    border-radius: 16px;
+  }
+
+  .label .muted {
+    font-size: 14px;
+  }
+
+  .card .card,
+  .card .kpi {
+    padding: 16px;
+    background: var(--card2);
+  }
+
+  @media (max-width: 860px) {
+    .label {
+      font-size: 20px;
+    }
+
+    .card {
+      padding: 18px 16px;
+    }
   }
 
   @media (max-width: 860px) {
@@ -124,25 +143,25 @@
 
   button.btn {
     color: var(--on-accent);
-    border: 1px solid var(--accent);
+    border: 1px solid;
     font: inherit;
-    font-size: 13px;
     cursor: pointer;
-    clip-path: none;
-    border-radius: 99px;
+    border-radius: 10px;
     background: var(--accent);
     border-color: var(--accent);
     font-weight: 600;
-    padding: 8px 18px;
+    padding: 0 20px;
+    min-height: 44px;
   }
 
   button.btn.secondary {
-    background: var(--raised);
+    background: transparent;
     border-color: var(--line2);
+    color: var(--text);
   }
 
   button.btn.secondary:hover {
-    background: var(--raised-hover);
+    background: var(--raised);
   }
 
   button.btn.quiet {
@@ -173,29 +192,19 @@
   }
 
   .btn.newbelow {
-    background: var(--field);
+    background: var(--raised);
     display: block;
     position: relative;
     z-index: 2;
-    height: 28px;
-    margin: -46px auto 18px;
-    font-size: 12px;
+    margin: -50px auto 18px;
+    font-size: 14px;
     padding: 0 14px;
     box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-  }
-
-  :root.light button.btn.secondary {
-    color: var(--text);
+    min-height: 32px;
   }
 
   :root.light button.btn.danger {
     border-color: var(--danger);
-  }
-
-  @media (max-width: 480px) {
-    header .btn {
-      padding: 6px 10px;
-    }
   }
 
   /* Chips, tags and status marks */
@@ -204,13 +213,18 @@
     display: inline-flex;
     align-items: center;
     gap: 7px;
-    font-size: 11px;
+    font-size: 14px;
     border: 1px solid var(--line2);
     white-space: nowrap;
-    clip-path: none;
     border-radius: 99px;
     padding: 6px 14px;
     background: var(--card);
+  }
+
+  @media (max-width: 860px) {
+    header .pill {
+      display: none;
+    }
   }
 
   .dot {
@@ -237,25 +251,27 @@
   .chips {
     display: flex;
     gap: 6px;
-    margin-bottom: 12px;
+    margin-bottom: 16px;
     flex-wrap: wrap;
   }
 
   .chips button {
     font: inherit;
-    font-size: 11px;
-    padding: 5px 11px;
-    border: 1px solid var(--line);
+    font-size: 14px;
+    padding: 0 14px;
+    border: 1px solid var(--line2);
     background: none;
-    color: var(--muted);
+    color: var(--text);
     cursor: pointer;
     border-radius: 99px;
+    min-height: 36px;
   }
 
   .chips button.active {
-    border-color: var(--accent);
-    color: var(--text);
-    background: var(--accent-soft);
+    border-color: var(--text);
+    color: var(--bg);
+    background: var(--text);
+    font-weight: 600;
   }
 
   /* Lists of people: a search box and chips above a table, which on phones becomes one block
@@ -404,8 +420,8 @@
 
   .tag {
     display: inline-block;
-    font-size: 11px;
-    padding: 0 6px;
+    font-size: 14px;
+    padding: 0 8px;
     border: 1px solid var(--amber);
     color: var(--amber);
     margin-left: 6px;
@@ -429,7 +445,7 @@
   }
 
   .status {
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 700;
     padding: 2px 8px;
     border: 1px solid;
@@ -466,8 +482,8 @@
   }
 
   .side {
-    font-size: 10px;
-    padding: 1px 6px;
+    font-size: 14px;
+    padding: 0 8px;
     border: 1px solid;
     margin-right: 6px;
     border-radius: 99px;
@@ -544,7 +560,7 @@
     padding: 8px 12px;
     border: 1px solid var(--amber);
     color: var(--amber);
-    font-size: 13px;
+    font-size: 16px;
     border-radius: 12px;
   }
 
@@ -590,21 +606,18 @@
   .kpis {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 12px;
+    gap: 16px;
     margin-bottom: 18px;
   }
 
   .kpi {
-    border: 1px solid var(--line);
-    clip-path: none;
-    border-radius: 20px;
-    box-shadow: var(--shadow);
+    border-radius: 16px;
     background: var(--card);
-    padding: 16px;
+    padding: 18px 20px;
   }
 
   .kpi .v {
-    font: 700 26px/1.2 "Segoe UI", system-ui, sans-serif;
+    font: 700 28px/1.2 "Segoe UI", system-ui, sans-serif;
     color: var(--text);
     margin-top: 8px;
     display: flex;
@@ -616,14 +629,14 @@
 
   .kpi .k {
     color: var(--muted);
-    font-size: 12px;
+    font-size: 14px;
     display: flex;
     align-items: center;
     gap: 8px;
   }
 
   .kpi .h {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
     margin-top: 2px;
   }
@@ -635,7 +648,7 @@
     border-radius: 8px;
     display: grid;
     place-items: center;
-    font-size: 12px;
+    font-size: 14px;
     background: var(--accent-soft);
   }
 
@@ -648,12 +661,9 @@
   /* System cards */
 
   .sys {
-    border: 1px solid var(--line);
     padding: 16px;
     position: relative;
-    clip-path: none;
-    border-radius: 20px;
-    box-shadow: var(--shadow);
+    border-radius: 16px;
     overflow: hidden;
     background: var(--card);
   }
@@ -662,24 +672,23 @@
     content: "";
     position: absolute;
     inset: 0 0 auto 0;
-    height: 2px;
+    height: 3px;
     background: var(--c);
   }
 
   .sys.site {
     margin-bottom: 14px;
     padding: 20px 22px;
-    background: linear-gradient(135deg, var(--deep2), var(--deep));
-    border-color: transparent;
-    color: var(--text);
+  }
+
+  .sys.site:before {
+    inset: 0 auto 0 0;
+    width: 4px;
+    height: auto;
   }
 
   .sys.site .big {
-    font-size: 40px;
-  }
-
-  .sys.quiet {
-    opacity: 0.72;
+    font-size: 28px;
   }
 
   .sys h2 {
@@ -689,7 +698,7 @@
   }
 
   .sys .state {
-    font-size: 11px;
+    font-size: 14px;
     margin: 4px 0 12px;
     color: var(--c);
   }

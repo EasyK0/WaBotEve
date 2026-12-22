@@ -697,6 +697,24 @@
 
   #mapChatSlot .chatform {
     flex: none;
+    gap: 6px 4px;
+  }
+
+  /* Five buttons and Send stay on one line in the window. */
+  @media (min-width: 861px) {
+    #mapChatSlot .chaticon {
+      width: 40px;
+      height: 40px;
+    }
+
+    #mapChatSlot #chatSend {
+      padding: 0 12px;
+    }
+
+    /* An open picker takes the place of the messages: the window is too low for both. */
+    #mapChatSlot .chat:has(> :is(.chatpings, .chatemoji, .chatgifs):not(.hidden)) :is(.chatlist, .chatonline) {
+      display: none;
+    }
   }
 
   #mapChatSlot .chatgrip,

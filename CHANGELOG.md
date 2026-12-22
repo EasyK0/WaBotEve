@@ -4,6 +4,15 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.0] - 2026-12-22
+
+The other pages get the look of the new map.
+
+- **Page:** larger text (16 px, nothing important below 14), stronger contrast, flat cards without frames and shadows, fields and buttons at least 44 px high, tables that mark the row under the mouse. The same in the dark and the light theme.
+- **Live:** on a wide screen the chat is always in view on the right, next to the site and the tables. The message field has its own line.
+- **Account:** the forms are in two columns on a wide screen; tables use the full width. Lines in Settings are no longer longer than comfortable.
+- **Phone:** the bot's state is no longer in the header (it is on the Bot page), so your name and "View as" fit in one line.
+
 ## [2.13.0] - 2026-12-22
 
 - **Map:** players on the map. Connect an EVE character under **My characters** and share where you are; approved players then see each other: name, system, ship, status and the time of the last update. Several people in one system are a group with a number. Who is elsewhere in New Eden is in the list "Outside Pochven".
