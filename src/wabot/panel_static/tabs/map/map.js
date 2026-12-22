@@ -46,20 +46,20 @@ const TINY_K = 0.55;  // below this zoom a card's text would be too small to rea
 class PochvenMap {
   constructor() {
     this.layout = null; this.version = null; this.notes = []; this.canWrite = false; this.hidden = false;
-    this.sel = null; this.sysPane = 'pilots';  // the selected system and what its window shows
+    this.sel = null; this.sysPane = 'pilots';  // the selected system and what its window shows now
     this.nodes = {}; this.gates = []; this.gatePings = null;  // what is drawn: systems, gate lines, gate pings
     this.view = {k: 1, x: 0, y: 0}; this.moved = false;  // zoom and place; moved by hand
-    this.kind = 'hostile'; this.labels = true; this.pane = 'players';  // kept in this browser
+    this.kind = 'hostile'; this.labels = true; this.pane = 'players'; this.sysTab = 'pilots';  // kept in this browser
     // The windows (map-windows.js): top z-index, being placed, the map's last size, timers.
     this.windows = {z: 4, placing: false, placed: null, wrapW: 0, wrapH: 0, resize: null, outside: false};
     // The kills (kills.js): the feed and when it came, gangs already pulsed, the card being shared.
     this.kills = {data: null, at: 0, pulsed: new Set(), pulsing: new Set(), drawn: false, share: null};
   }
   init() {
-    // Only these three are kept: a stored name never replaces a method.
+    // Only these four are kept: a stored name never replaces a method.
     try {
-      const {labels = this.labels, pane = this.pane, kind = this.kind} = JSON.parse(localStorage.getItem('wabotMap') || '{}') || {};
-      Object.assign(this, {labels, pane, kind});
+      const {labels = this.labels, pane = this.pane, kind = this.kind, sysTab = this.sysTab} = JSON.parse(localStorage.getItem('wabotMap') || '{}') || {};
+      Object.assign(this, {labels, pane, kind, sysTab});
     } catch { /* private window */ }
     this.initStage();
     $('#mapIn').onclick = () => this.zoomCentre(1.3);
@@ -154,7 +154,7 @@ class PochvenMap {
     new ResizeObserver(() => { if (tab === 'map' && !this.moved) this.fit(false); }).observe(stage);
   }
   savePrefs() {
-    try { localStorage.setItem('wabotMap', JSON.stringify({labels: this.labels, pane: this.pane, kind: this.kind})); } catch { /* private window */ }
+    try { localStorage.setItem('wabotMap', JSON.stringify({labels: this.labels, pane: this.pane, kind: this.kind, sysTab: this.sysTab})); } catch { /* private window */ }
   }
   system(name) { return this.layout && this.layout.systems.find(s => s.name === name); }
   neighbours(name) { return this.layout.gates.filter(g => g.includes(name)).map(g => g[0] === name ? g[1] : g[0]); }
@@ -336,7 +336,7 @@ class PochvenMap {
     if (!s) { bar.replaceChildren(); return; }
     const tabsHere = this.sysPanes(s.name).map(([key, word, n]) => {
       const b = el('button', {type: 'button', role: 'tab', class: 'mwtab' + (key === this.sysPane ? ' on' : ''), 'aria-selected': String(key === this.sysPane)}, el('span', {text: word}), ' ' + n);
-      b.onclick = () => { this.sysPane = key; this.renderSide(); };
+      b.onclick = () => { this.sysPane = this.sysTab = key; this.savePrefs(); this.renderSide(); };
       return b;
     });
     const canPing = roomAllowed('map') && !this.hidden && !me.preview, here = canPing ? pingsIn(s.name) : 0;
@@ -401,13 +401,14 @@ class PochvenMap {
     };
     return form;
   }
-  // `pane`: what its window shows; without it the first of players, kills and notes there is.
+  // `pane`: what its window shows this time; without it the tab the person used last.
+  // `centre`: true moves the map only to a system out of sight, 'aim' always.
   selectSystem(name, centre, pane) {
     const was = this.sel;
     this.sel = name && this.system(name) ? name : null;
     if (this.sel && (pane || this.sel !== was)) {
-      const panes = this.sysPanes(this.sel), has = key => panes.some(p => p[0] === key), full = key => panes.some(p => p[0] === key && p[2]);
-      this.sysPane = pane && has(pane) ? pane : ['pilots', 'kills', 'notes'].find(full) || (has('notes') ? 'notes' : 'pilots');
+      const panes = this.sysPanes(this.sel), has = key => panes.some(p => p[0] === key);
+      this.sysPane = [pane, this.sysTab].find(has) || 'pilots';
     }
     for (const [n, node] of Object.entries(this.nodes)) node.g.classList.toggle('sel', n === this.sel);
     for (const [a, b, line] of this.gates) line.classList.toggle('lit', !!this.sel && (a === this.sel || b === this.sel));
@@ -416,11 +417,14 @@ class PochvenMap {
     tabs.mapPlayers.drawPlayers?.();  // the invitation makes room for the System window
     if (this.sel && centre) {
       if (mwPhone()) $('#mapWrap').scrollIntoView({block: 'nearest'});
-      // Only a system out of sight moves the map; it lands above the System window.
-      const s = this.system(this.sel), r = stageSize(), {k, x, y} = this.view;
+      // It lands above the System window, which on a phone is under the map.
+      const s = this.system(this.sel), r = stageSize(), aim = centre === 'aim', {x, y} = this.view;
+      const k = aim ? Math.max(1, this.view.k) : this.view.k;
       const at = [s.x * MAP_SCALE * k + x, s.y * MAP_SCALE * k + y];
-      if (at[0] < 40 || at[0] > r.width - 40 || at[1] < 50 || at[1] > r.height - 40)
-        this.setView(k, r.width / 2 - s.x * MAP_SCALE * k, r.height * 0.3 - s.y * MAP_SCALE * k, true);
+      if (aim || at[0] < 40 || at[0] > r.width - 40 || at[1] < 50 || at[1] > r.height - 40) {
+        this.setView(k, r.width / 2 - s.x * MAP_SCALE * k, r.height * (mwPhone() ? 0.55 : 0.3) - s.y * MAP_SCALE * k, true);
+        this.moved = true;
+      }
     }
     if (this.sel && !$('#chatPings').classList.contains('hidden')) { $('#pingSystem').value = this.sel; fillPingGates(); }
   }
