@@ -20,6 +20,8 @@ const STATUS_SHAPES = {
   invisible: {d: 'M8 2.4a5.6 5.6 0 1 0 0 11.2A5.6 5.6 0 0 0 8 2.4Z', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.4, 'stroke-dasharray': '3.2 2.7'},
   offline: {d: 'M8 2.6a5.4 5.4 0 1 0 0 10.8A5.4 5.4 0 0 0 8 2.6Z', fill: 'none', stroke: 'currentColor', 'stroke-width': 2.6},
   nodata: {d: 'M3 6.9h10v2.2H3Z', fill: 'currentColor'},
+  // The skull of the kills on the map.
+  kill: {d: 'M8 1C4.1 1 1.3 3.7 1.3 7.2c0 2.1 1 3.8 2.7 4.8v2a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-2c1.7-1 2.7-2.7 2.7-4.8C14.7 3.7 11.9 1 8 1ZM5.3 6a1.8 1.8 0 1 1 0 3.6A1.8 1.8 0 0 1 5.3 6Zm5.4 0a1.8 1.8 0 1 1 0 3.6A1.8 1.8 0 0 1 10.7 6ZM8 9.5l1 2H7Z', fill: 'currentColor', 'fill-rule': 'evenodd'},
   warn: {d: 'M8 1 15.5 14.5H.5ZM7.1 6v4.2h1.8V6ZM7.1 11.4v1.7h1.8v-1.7Z', fill: 'currentColor', 'fill-rule': 'evenodd'},
 };
 function statusIcon(status, size = 16) {

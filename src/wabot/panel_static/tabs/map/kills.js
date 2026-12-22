@@ -1,6 +1,7 @@
 import { me, sysName, tab, tr } from '/core/i18n.js';
 import { api, el, isStale, isk, notice, now, viewApi } from '/core/dom.js';
 import { canSee, openTab } from '/core/roles.js';
+import { statusIcon } from '/core/player-status.js';
 import { groupText, killName, systemName } from '/tabs/intel/intel.js';
 import { tabs } from '/core/tabs.js';
 import { chat, roomAllowed } from '/tabs/chat/chat.js';
@@ -79,7 +80,7 @@ function mkDraw() {
 }
 // The mark above a system's card.
 function mkMark(s) {
-  return el('span', {class: 'mark kill' + (s.gang ? ' gang' : '') + (s.old ? ' old' : ''), text: (s.gang ? '⚔ ' : '☠ ') + s.kills.length});
+  return el('span', {class: 'mark kill' + (s.gang ? ' gang' : '') + (s.old ? ' old' : '')}, statusIcon('kill', 17), String(s.kills.length));
 }
 
 // The kills' part of the Show menu (map-windows.js).
@@ -111,8 +112,8 @@ function mkSysCard(name) {
   const top = (counts, n) => Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, n);
   const pilots = Math.max(seen.size, s.most), value = s.kills.reduce((sum, k) => sum + (k.value || 0), 0);
   const biggest = s.kills.length > 1 ? s.kills.reduce((a, b) => ((b.value || 0) > (a.value || 0) ? b : a)) : null;
-  const card = el('div', {class: 'mkc' + (s.gang ? ' gang' : ''), style: '--k:' + (s.gang ? 'var(--amber)' : 'var(--danger)')});
-  const head = el('div', {class: 'mkhd'}, el('span', {class: 't', text: s.gang ? '⚔ Gang' : '☠ Kills'}),
+  const card = el('div', {class: 'mkc', style: '--k:var(--kill)'});
+  const head = el('div', {class: 'mkhd'}, statusIcon('kill', 20), el('span', {class: 't', text: s.gang ? 'Gang' : 'Kills'}),
     el('span', {class: 'ago', text: (s.gang ? tr('active {0} ago') : tr('last kill {0} ago')).replace('{0}', mkAgo(s.last))}));
   if (roomAllowed('map') && !me.preview) {
     const share = el('button', {type: 'button', class: 'mapbtn small', 'aria-expanded': String(map.kills.share === name), title: 'Share in the map chat', 'data-ic': '📡'}, 'Share');

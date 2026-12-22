@@ -194,6 +194,10 @@
     color: var(--st-offline);
   }
 
+  .psi.kill {
+    color: var(--kill);
+  }
+
   .psi.warn,
   .ps-warn {
     color: var(--amber);

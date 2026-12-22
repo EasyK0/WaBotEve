@@ -1,5 +1,6 @@
 import { $, $$, me, sysName, tab, tr, withSystemNames } from '/core/i18n.js';
 import { api, el, notice, now, viewApi, when } from '/core/dom.js';
+import { statusIcon } from '/core/player-status.js';
 import { chat, roomAllowed } from '/tabs/chat/chat.js';
 import {
   PINGS, SEV_COLOURS, clearPings, fillPingGates, fillPingSystems, openPingMenu, pingLine, pingsIn
@@ -65,6 +66,7 @@ class PochvenMap {
     $('#mapIn').onclick = () => this.zoomCentre(1.3);
     $('#mapOut').onclick = () => this.zoomCentre(1 / 1.3);
     $('#mapFit').onclick = () => this.fit(true);
+    $('#mapLegendKills').prepend(statusIcon('kill'));
   }
   // Dragging, pinching, the wheel and long presses on the map.
   initStage() {
@@ -247,7 +249,8 @@ class PochvenMap {
       const useNote = notes.length && !(here && here.count > 1);
       node.line.textContent = useNote ? notes[0].text : here ? here.line : node.krai;
       node.line.classList.toggle('nt', !!useNote);
-      node.dot.textContent = here ? here.count : ping ? pingSign : kills[name] ? (kills[name].gang ? '⚔' : '☠') : notes.length ? '📌' : '';
+      node.dot.replaceChildren(here ? here.count : ping ? pingSign : kills[name] ? statusIcon('kill') : notes.length ? '📌' : '',
+        kills[name] && (here || ping) ? el('i', {class: 'dkill'}, statusIcon('kill')) : '');
       node.dot.className = 'dotn' + (here ? '' : ping ? ' ping' : kills[name] ? ' kill' : notes.length ? ' pin' : ' none');
       node.g.title = [sysName(name), ...notes.map(n => mapKind(n.kind)[2] + ' ' + tr(mapKind(n.kind)[0]) + ': ' + n.text), ...(ping ? [pingLine(ping.ping) + ' · ' + ping.name] : [])].join('\n');
       node.g.setAttribute('aria-label', sysName(name) + ': ' + node.line.textContent);
