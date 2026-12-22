@@ -89,7 +89,7 @@ def view(viewer: str, full: bool, accounts: dict, esi, names: dict) -> dict:
     else:
         rows = _normal(viewer, sharing if you == "ok" else {}, mine, accounts, esi, names)
         # Only from what this viewer sees: the time must not tell of anybody else.
-        shown = mine + [esi.characters[r["id"]] for r in rows]
+        shown = [esi.characters[r["id"]] for r in rows]
     answer = {
         "you": you,
         "full": full,
@@ -102,13 +102,10 @@ def view(viewer: str, full: bool, accounts: dict, esi, names: dict) -> dict:
 
 
 def _normal(viewer: str, sharing: dict, mine: list, accounts: dict, esi, names: dict) -> list:
-    """The viewer's own character, and one of each approved player who is in game and not
-    Invisible. An offline and an Invisible player are left out by the same line."""
+    """All of the viewer's own characters, and one of each approved player who is in game and
+    not Invisible. An offline and an Invisible player are left out by the same line."""
     silent = esi.silent()
-    good = [c for c in mine if not c.needs_login]
-    heard = [c for c in good if c.character_id not in silent]
-    own = pick(heard, esi.shown.get(viewer)) or max(heard or good, key=lambda c: c.last_login or 0)
-    rows = [{**_row(own, _state(own, accounts[viewer], silent), names), "you": True}]
+    rows = [{**_row(c, _state(c, accounts[viewer], silent), names), "you": True} for c in mine]
     for account, characters in sharing.items():
         entry = accounts[account]
         if account == viewer or not approved(entry):
