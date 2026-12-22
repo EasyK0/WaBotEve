@@ -4,6 +4,12 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.12] - 2026-12-22
+
+The eighth round of the bug hunt.
+
+- **Russian:** the numbers of pilots, notes and kills in the System window are no longer cut off, and the headings of the 7.62 list no longer run into each other.
+
 ## [2.14.11] - 2026-12-22
 
 The seventh round of the bug hunt.

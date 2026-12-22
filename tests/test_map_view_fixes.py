@@ -287,6 +287,11 @@ def test_the_notes_are_drawn_again_only_when_they_changed():
     assert "for (const w of ['main', 'sys', 'out']) mwState(w);" in code
 
 
+def test_the_russian_counts_and_headings_are_readable():
+    assert "#mapSysBar .mwtab:lang(ru) {" in read("tabs/map/map.css")
+    assert "#listTable th:lang(ru) {" in read("tabs/list762/list762.css")
+
+
 def test_the_docked_map_keeps_its_room():
     assert "14px min(var(--side, 380px), 60%)" in read("tabs/map/map.css")
     invite = read("tabs/map/players.css").split(".mapinvite {")[1].split("}")[0]
