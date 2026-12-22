@@ -2,8 +2,8 @@ import { $, I18N, clockSkew, guild, previewRole } from '/core/i18n.js';
 import { showLogin } from '/core/login.js';
 import { control } from '/core/status.js';
 export {
-  api, clearNotice, countdown, dateLang, dateOnly, el, hm, initDom, isStale, isk, notice, now, pad, q, qp,
-  stamp, viewApi, viewChanged, when
+  api, clearNotice, countdown, dateLang, dateOnly, el, hm, initDom, isStale, isk, keepFocus, notice, now, pad, q,
+  qp, stamp, viewApi, viewChanged, when
 };
 
 function el(tag, attrs={}, ...children) {
@@ -13,6 +13,16 @@ function el(tag, attrs={}, ...children) {
   }
   node.append(...children.filter(c => c !== null && c !== undefined));
   return node;
+}
+
+// Drawing a list again keeps the keyboard where it was: on the same row or button (data-key),
+// else on the one in the same place.
+function keepFocus(box, draw) {
+  const all = () => [...box.querySelectorAll('button, input, select, [tabindex]')], was = document.activeElement, at = all().indexOf(was);
+  draw();
+  if (at < 0 || box.contains(document.activeElement)) return;
+  const next = all(), same = was.dataset.key && next.find(x => x.dataset.key === was.dataset.key);
+  (same || next[Math.min(at, next.length - 1)])?.focus({preventScroll: true});
 }
 
 // A question that never gets an answer (a phone changing networks) ends after 30 s, so the
@@ -52,7 +62,8 @@ function notice(text, kind='info', withRestart=false) {
   box.className = 'notice show ' + kind;
   box.textContent = text;
   const spot = box.getBoundingClientRect();
-  const float = spot.top < 0 || spot.bottom > window.innerHeight;
+  // On the map it always floats, so an error does not stay over the systems.
+  const float = spot.top < 0 || spot.bottom > window.innerHeight || document.body.classList.contains('widemain');
   if (float) box.classList.add('float');
   if (withRestart) {
     const b = el('button', {class: 'btn', text: 'Restart bot now'});

@@ -24,7 +24,10 @@ def test_the_home_map_card_fits_the_role():
 def test_the_map_leaves_room_for_the_preview_bar_and_the_windows():
     windows = read("tabs/map/map-windows.js")
     assert "#previewBar" in windows and "- barH" in windows
-    assert "return {x: (W - width) / 2, y: H * 0.475, w: width, h: mwClamp(230, H * 0.365, 460)};" in windows
+    assert (
+        "return {x: (W - mid) / 2, y: H * 0.475, w: mid, h: mwClamp(230, H * 0.365, 460)};"
+        in windows
+    )
     # The map fits the whole stage again: fitting it between the windows made it too small.
     assert "#mapWrap.float .mw" not in read("tabs/map/map.js")
 
@@ -53,7 +56,11 @@ def test_the_map_windows_keep_only_a_size_the_person_chose():
 def test_notes_chat_and_players_share_one_window():
     # Before 2.13.0 they were windows of their own and could cover each other.
     page = html()
-    assert [w for w in ("sys", "main", "out", "notes", "chat") if f'data-w="{w}"' in page] == ["sys", "main", "out"]
+    assert [w for w in ("sys", "main", "out", "notes", "chat") if f'data-w="{w}"' in page] == [
+        "sys",
+        "main",
+        "out",
+    ]
     assert all(f'data-pane="{pane}"' in page for pane in ("players", "chat", "notes"))
 
 
@@ -77,3 +84,64 @@ def test_kills_have_their_own_colour_and_one_skull_everywhere():
     assert "kills[name] ? statusIcon('kill')" in read("tabs/map/map.js")
     assert "background: var(--kill);" in css.split(".mark.kill {")[1].split("}")[0]
     assert read("core/tokens.css").count("#ff7a1a") == 1
+
+
+# The bug hunt before the first deploy (2.14.5) ------------------------------------------
+
+
+def test_the_languages_start_whatever_a_menu_button_holds():
+    # "My characters" is a <span>, not a text: reading its .data stopped the whole start-up.
+    assert "b.lastChild.textContent.trim()" in read("core/i18n.js")
+
+
+def test_a_click_on_a_system_always_opens_its_window():
+    windows = read("tabs/map/map-windows.js")
+    assert "toggle('na', !map.sel);" in windows
+    assert "sys: 'System'" not in windows  # no switch that keeps it closed
+    assert "UI.windows = mwPlain(UI.windows)" in windows  # a broken stored layout too
+
+
+def test_one_place_decides_about_the_window_outside_pochven():
+    windows, players = read("tabs/map/map-windows.js"), read("tabs/map/players.js")
+    assert windows.count("mwOf('out').classList") == 1
+    assert "showOutside(out.length > 0);" in players and "data-w=out" not in players
+
+
+def test_a_phone_shows_the_invitation_in_the_list():
+    assert "(big ? ' onphone' : '')" in read("tabs/map/players.js")
+    phone = read("tabs/map/players.css").split("@media (max-width: 860px) {")[1]
+    assert ".invite.onphone {" in phone and "display: block;" in phone
+
+
+def test_another_role_or_account_starts_with_an_empty_map():
+    assert "map.forget();" in read("core/roles.js") and "map.forget();" in read("core/login.js")
+    assert "forget() {\n    this.version = null; this.notes = [];" in read("tabs/map/map.js")
+
+
+def test_escape_closes_only_the_topmost_thing():
+    assert "if (e.defaultPrevented || tab !== 'map'" in read("core/page.js")
+    assert "closePingMenu()) e.preventDefault();" in read("tabs/chat/pings.js")
+    assert "$('#me').focus(); e.preventDefault(); return;" in read("core/player-status.js")
+    assert "$(open[0]).focus(); e.preventDefault();" in read("tabs/map/map-windows.js")
+    assert "document.addEventListener('keydown', esc, true);" in read("tabs/chat/chat-view.js")
+
+
+def test_an_open_menu_scrolls_instead_of_zooming_the_map():
+    wheel = read("tabs/map/map.js").split("addEventListener('wheel', e => {")[1]
+    assert wheel.index("closest('.maptools, .mapinvite')) return;") < wheel.index("preventDefault")
+
+
+def test_the_map_chat_is_read_only_when_it_can_be_seen():
+    assert "$('#mapChatSlot').offsetParent !== null" in read("tabs/chat/chat.js")
+
+
+def test_full_screen_holds_the_menus_and_notices_too():
+    js = read("tabs/map/map.js")
+    assert "document.documentElement.requestFullscreen" in js and "wrap.requestFullscreen" not in js
+
+
+def test_players_that_cannot_be_loaded_are_said_on_the_map():
+    players = read("tabs/map/players.js")
+    assert "++failed >= FAILS_SHOWN" in players
+    for lang in ("ru", "zh"):
+        assert '"The players cannot be loaded right now."' in read(f"i18n/{lang}.json")

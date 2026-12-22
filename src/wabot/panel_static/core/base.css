@@ -17,7 +17,7 @@
     margin: 0;
     color: var(--text);
     font: 16px/1.45 "Segoe UI", system-ui, -apple-system, sans-serif;
-    min-height: 100vh;
+    min-height: calc(100vh / var(--zoom, 1));
     background: none;
   }
 

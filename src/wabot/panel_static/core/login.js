@@ -9,8 +9,12 @@ import { refreshTab } from '/core/refresh.js';
 import { refreshStatus, restoreDraft } from '/core/status.js';
 import { tabs } from '/core/tabs.js';
 import { loadGuilds } from '/core/guilds.js';
+import { closeStatusMenu } from '/core/player-status.js';
 import { chat } from '/tabs/chat/chat.js';
 import { dropPhoto, setChatMode } from '/tabs/chat/chat-view.js';
+import { closePingMenu } from '/tabs/chat/pings.js';
+import { map } from '/tabs/map/map.js';
+import { closeMapMenus } from '/tabs/map/map-windows.js';
 export { initLogin, langOptions, showApp, showLogin };
 
 // Login ---------------------------------------------------------------------
@@ -26,7 +30,8 @@ function showLogin(expired) {
   viewChanged();
   // Nothing of the last account stays in the page for the next one (audit 3).
   setMe(null); chat.reset(); setRoles(null); setRealAdmin(false);
-  tabs.mapPlayers.resetPlayers?.(); tabs.activity.resetActivity?.();
+  map.forget(); map.leaveFull(); tabs.mapPlayers.resetPlayers?.(); tabs.activity.resetActivity?.();
+  closeStatusMenu(); closePingMenu(); closeMapMenus();
   // ... and none of its admin views either (audit 4, C-2): logs, audit, users, invites.
   tabs.log.resetLog?.();
   for (const id of ['#log', '#audit', '#users', '#inviteList', '#blocks', '#mapRightsLog', '#esiCharacters']) { const box = $(id); if (box) box.textContent = ''; }

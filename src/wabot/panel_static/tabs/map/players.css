@@ -15,8 +15,17 @@
     border-top: 0;
   }
 
+  .prow b,
+  .prow small {
+    overflow-wrap: anywhere;
+  }
+
   .prow b {
     font-weight: 600;
+  }
+
+  .invite.onphone {
+    display: none;
   }
 
   .prow small {
@@ -89,8 +98,13 @@
   }
 
   @media (max-width: 860px) {
-    .mapinvite {
+    .mapinvite,
+    #mapPlayers .offphone {
       display: none;
+    }
+
+    .invite.onphone {
+      display: block;
     }
 
     .prow {

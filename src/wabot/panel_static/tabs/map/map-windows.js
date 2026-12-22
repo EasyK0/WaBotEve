@@ -1,26 +1,31 @@
 import { $, $$ } from '/core/i18n.js';
-import { el } from '/core/dom.js';
+import { el, keepFocus } from '/core/dom.js';
 import { chat, roomAllowed } from '/tabs/chat/chat.js';
 import { placeChat } from '/tabs/chat/chat-view.js';
 import { UI, applyUi, map, pageZoom, saveUi } from '/tabs/map/map.js';
 import { tabs } from '/core/tabs.js';
-export { applyWidgets, initMapWindows, mwFloat, mwPhone, renderShowMenu, sizeMapToPage };
+export { applyWidgets, closeMapMenus, initMapWindows, mwFloat, mwPhone, raise, renderShowMenu, showOutside, sizeMapToPage };
 
 // Windows on the map (like Wanderer): they float over the map, are dragged by their bar (and snap
 // to the edges and to each other), resized from the corner or folded (double-click on the bar).
 // Players, chat and notes share one window, which can also sit in a side panel. Each viewer's
 // layout is kept in this browser.
-const MW_NAMES = {sys: 'System', main: 'Players, chat, notes', out: 'Outside Pochven'};
+// The System window opens with a click on a system and has its own ×, so it is not listed here.
+const MW_NAMES = {main: 'Players, chat, notes', out: 'Outside Pochven'};
 const mwOf = w => $(`#mapWrap .mw[data-w="${w}"]`);
 const mwPhone = () => window.innerWidth <= 860;  // there the windows sit under the map
 const mwFloat = () => !mwPhone() && (UI.float === true || (UI.float !== false && window.innerWidth > 1000));
-function mwState(w) { UI.windows = UI.windows || {}; return (UI.windows[w] = UI.windows[w] || {}); }
+const mwPlain = v => (v && typeof v === 'object' ? v : {});  // whatever this browser stored
+function mwState(w) { UI.windows = mwPlain(UI.windows); return (UI.windows[w] = mwPlain(UI.windows[w])); }
 const mwClamp = (low, v, high) => Math.round(Math.max(low, Math.min(v, high)));
 // Pochven is a triangle: its upper corners and its middle are free, so the windows start there.
 function mwDefault(w, W, H, top) {
   if (w === 'out') return {x: 14, y: top, w: mwClamp(250, W * 0.186, 330), max: Math.max(120, H * 0.56 - top)};
-  if (w === 'sys') { const width = mwClamp(430, W * 0.39, 660); return {x: (W - width) / 2, y: H * 0.475, w: width, h: mwClamp(230, H * 0.365, 460)}; }
+  const mid = mwClamp(520, W * 0.39, 660);
+  if (w === 'sys') return {x: (W - mid) / 2, y: H * 0.475, w: mid, h: mwClamp(230, H * 0.365, 460)};
   const width = map.pane === 'chat' ? mwClamp(330, W * 0.23, 440) : mwClamp(270, W * 0.195, 360);
+  // On a narrow map the System window reaches under this one: it ends above it.
+  if ((W + mid) / 2 > W - width - 14) return {x: W - width - 14, y: top, w: width, h: Math.max(230, H * 0.475 - 8 - top)};
   return {x: W - width - 14, y: top, w: width, h: Math.max(300, H * (map.pane === 'chat' ? 0.52 : 0.565) - top)};
 }
 const mwTop0 = () => { const t = $('#mapStage .maptools'); return t.offsetTop + t.offsetHeight + 10; };
@@ -34,6 +39,11 @@ function mwPlace(w) {
   // What was placed here is not the person's choice: the size observer saves only a size they changed.
   box.dataset.placed = Math.round(width) + 'x' + height;
 }
+// The only place that decides about this window: two of them made the docked map jump.
+function showOutside(any) {
+  map.windows.outside = any;
+  mwOf('out').classList.toggle('na', !any || !mwFloat());
+}
 function applyWidgets() {
   const float = mwFloat(), phone = mwPhone(), dock = !float && !phone, wrap = $('#mapWrap');
   const main = mwState('main');
@@ -42,11 +52,11 @@ function applyWidgets() {
   wrap.classList.toggle('dock', dock);
   wrap.classList.toggle('noside', dock && !!main.off);
   wrap.classList.toggle('picked', !!map.sel);
-  mwOf('sys').classList.toggle('na', !map.sel || (!phone && !!mwState('sys').off));
-  mwOf('out').classList.toggle('na', !float || !map.windows.outside);
+  mwOf('sys').classList.toggle('na', !map.sel);
+  showOutside(map.windows.outside);
   for (const box of $$('#mapWrap .mw')) {
     const st = mwState(box.dataset.w), loose = float || (dock && box.dataset.w === 'sys');
-    box.classList.toggle('off', !phone && !!st.off);
+    box.classList.toggle('off', !phone && !!st.off && box.dataset.w !== 'sys');
     box.classList.toggle('min', loose && !!st.min);
     if (loose) mwPlace(box.dataset.w); else box.removeAttribute('style');
   }
@@ -90,7 +100,8 @@ function menuPick(items, value, change) {
     return b;
   }));
 }
-function renderShowMenu() {
+function renderShowMenu() { keepFocus($('#mapShowMenu'), fillShowMenu); }
+function fillShowMenu() {
   const menu = $('#mapShowMenu');
   if (menu.classList.contains('hidden')) return;
   const parts = [el('h3', {text: 'Show'}),
@@ -112,7 +123,7 @@ function renderMoreMenu() {
     b.onclick = () => { closeMapMenus(); click(); };
     return b;
   };
-  const full = document.fullscreenElement || $('#mapWrap').classList.contains('full');
+  const full = $('#mapWrap').classList.contains('full');
   $('#mapMoreMenu').replaceChildren(el('h3', {text: 'More'}), ...(mwPhone() ? [] : [
     menuCheck('Dock windows in a side panel', !mwFloat(), on => { UI.float = !on; saveUi(); applyWidgets(); }),
     item('Open in a new window', '', () => window.open(location.origin + '/#map', 'pochvenMap', 'popup,width=1500,height=900'))]),
@@ -135,12 +146,18 @@ function sizeMapToPage() {
   document.documentElement.style.setProperty('--map-h', Math.max(360, Math.floor(innerHeight / zoom - headH - dockH - barH)) + 'px');
 }
 
+// The clicked window comes to the front, below the map's buttons and menus (z-index 900).
+function raise(box = mwOf('sys')) {
+  if (!box.style.left || Number(box.style.zIndex) === map.windows.z) return;
+  if (map.windows.z > 800) { for (const other of $$('#mapWrap .mw')) other.style.zIndex = ''; map.windows.z = 4; }
+  box.style.zIndex = String(++map.windows.z);
+}
 function initMapWindows() {
   for (const box of $$('#mapWrap .mw')) {
     const w = box.dataset.w, bar = box.querySelector('.mwbar');
     bar.title = 'Drag to move, double-click to fold';
     bar.addEventListener('dblclick', e => { if (e.target.closest('button') || !box.style.left) return; const st = mwState(w); st.min = !st.min; saveUi(); applyWidgets(); });
-    box.addEventListener('pointerdown', () => { if (box.style.left) box.style.zIndex = String(++map.windows.z); }, true);
+    box.addEventListener('pointerdown', () => raise(box), true);
     bar.addEventListener('pointerdown', e => {
       if (e.button !== 0 || e.target.closest('button') || !box.style.left) return;
       e.preventDefault(); bar.setPointerCapture(e.pointerId); box.classList.add('moving');
@@ -179,6 +196,10 @@ function initMapWindows() {
     render();
   };
   document.addEventListener('pointerdown', e => { if (!e.target.closest('.mwmenuwrap')) closeMapMenus(); });
+  document.addEventListener('keydown', e => {
+    const open = e.key === 'Escape' && !e.defaultPrevented && MAP_MENUS.find(([, menu]) => !$(menu).classList.contains('hidden'));
+    if (open) { closeMapMenus(); $(open[0]).focus(); e.preventDefault(); }
+  });
   // The map's own size changes when its tab opens, in full screen and when the window is resized.
   new ResizeObserver(() => {
     const stage = $('#mapStage'), st = map.windows;

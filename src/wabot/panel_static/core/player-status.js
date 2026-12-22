@@ -2,8 +2,9 @@ import { $, me } from '/core/i18n.js';
 import { api, el, notice } from '/core/dom.js';
 import { applyAccess, openTab } from '/core/roles.js';
 import { refreshTab } from '/core/refresh.js';
+import { tabs } from '/core/tabs.js';
 import { svgEl } from '/tabs/map/map.js';
-export { STATUS_ORDER, STATUS_WORDS, initStatusMenu, statusIcon };
+export { STATUS_ORDER, STATUS_WORDS, closeStatusMenu, initStatusMenu, learnMine, statusIcon };
 
 // Statuses (2.13.0), like Discord's: each one is a shape, a colour and a word, so nobody has
 // to tell them apart by colour alone. The menu opens from the own picture, top right.
@@ -34,6 +35,17 @@ function closeStatusMenu() {
   const menu = $('#statusMenu');
   if (menu) menu.remove();
   $('#me').setAttribute('aria-expanded', 'false');
+}
+// The own status and rights as the server has them: the status may be changed in another
+// window, and FC given or taken, while this page is open. `was`: the status when the question
+// was sent; an answer from before a change made here does not undo it.
+function learnMine(mine, was) {
+  if (!me || me.preview || !mine) return;
+  const status = me.status === was ? mine.status : me.status, lost = me.sees_everyone && !mine.sees_everyone;
+  if (status === me.status && mine.sees_everyone === me.sees_everyone) return;
+  Object.assign(me, {status, sees_everyone: mine.sees_everyone});
+  if (lost) tabs.mapPlayers.resetPlayers?.();
+  applyAccess();
 }
 async function saveStatus(status) {
   closeStatusMenu();
@@ -67,7 +79,7 @@ function initStatusMenu() {
   document.addEventListener('keydown', e => {
     const menu = $('#statusMenu');
     if (!menu) return;
-    if (e.key === 'Escape') { closeStatusMenu(); $('#me').focus(); return; }
+    if (e.key === 'Escape') { closeStatusMenu(); $('#me').focus(); e.preventDefault(); return; }
     const step = {ArrowDown: 1, ArrowUp: -1}[e.key];
     if (!step) return;
     const all = [...menu.querySelectorAll('button')], at = all.indexOf(document.activeElement);

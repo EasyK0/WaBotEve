@@ -22,7 +22,7 @@ function initPage() {
     };
     if (input.form) input.form.addEventListener('submit', hide);
   }
-  document.addEventListener('fullscreenchange', () => setTimeout(applyWidgets, 60));
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) map.leaveFull(); setTimeout(applyWidgets, 60); });
   $('#mapFind').addEventListener('change', () => {
     const name = $('#mapFind').value.trim().toLowerCase();
     const en = SYSNAMES.alias.get(name) || name;
@@ -35,13 +35,13 @@ function initPage() {
     $('#mapFind').value = ''; $('#mapFind').blur();
   });
   document.addEventListener('keydown', e => {
-    if (tab !== 'map' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,[contenteditable]') || e.target.isContentEditable) return;
+    if (e.defaultPrevented || tab !== 'map' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,[contenteditable]') || e.target.isContentEditable) return;
     if (e.key === '+' || e.key === '=') map.zoomCentre(1.3);
     else if (e.key === '-' || e.key === '_') map.zoomCentre(1 / 1.3);
     else if (e.key === '0') map.fit(true);
     else if (e.key === 'f' || e.key === 'F') map.toggleFull();
     else if ((e.key === 'k' || e.key === 'K') && tabs.mapKills.mkAllowed?.()) tabs.mapKills.mkToggle();
-    else if (e.key === 'Escape') { if ($('#mapWrap').classList.contains('full')) { $('#mapWrap').classList.remove('full'); } else map.selectSystem(null); }
+    else if (e.key === 'Escape') { if (!map.leaveFull()) map.selectSystem(null); }
     else return;
     e.preventDefault();
   });

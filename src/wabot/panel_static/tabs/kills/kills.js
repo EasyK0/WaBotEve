@@ -263,7 +263,7 @@ function renderKillDetail(kill, names) {
 
 function initKills() {
   $('#killShade').onclick = closeKill;
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && killOpen && !$('#killDetail').classList.contains('hidden')) closeKill(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !e.defaultPrevented && killOpen && !$('#killDetail').classList.contains('hidden')) closeKill(); });
   $$('#killViews button').forEach(b => b.onclick = () => {
     killView = b.dataset.view; killOpen = null; viewChanged(); iskMonth = '';
     $$('#killViews button').forEach(x => x.classList.toggle('active', x === b));

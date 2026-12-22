@@ -204,7 +204,7 @@
         <div id="mapView" class="mapview" role="group" aria-label="Pochven map: 27 systems and their gates"><svg id="mapSvg" class="mapsvg" aria-hidden="true"></svg><div id="mapCards"></div></div>
         <div class="maptools">
           <p id="mapOutage" class="mapoutage hidden" role="status"></p>
-          <input id="mapFind" type="text" list="mapNames" placeholder="Find a system or player" autocomplete="off" aria-label="Find a system or player">
+          <input id="mapFind" type="text" list="mapNames" placeholder="System or player" autocomplete="off" aria-label="Find a system or player">
           <datalist id="mapNames"></datalist>
           <span class="gap"></span>
           <button type="button" class="mapbtn wide" id="mapOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
@@ -242,7 +242,7 @@
       <p class="muted">Choose what to use. EVE asks you only for that.</p>
       <div id="esiFeatures"></div>
       <table class="facts">
-        <tr><th>Approved players</th><td>See your system and ship while you are in game and not Invisible.</td></tr>
+        <tr><th>Approved players</th><td>See your system and ship while you are in game.</td></tr>
         <tr><th>Admin and chosen FCs</th><td>See your connected characters: system, ship, last login, time in game and how often you open the map.</td></tr>
         <tr><th>What we keep</th><td>Only your last position, no history. Daily activity numbers are deleted after 30 days, not when you disconnect.</td></tr>
       </table>
@@ -473,7 +473,7 @@
     <div class="card">
       <p class="label">EVE login · characters on the map</p>
       <p class="muted small">Players connect their characters with EVE's own login. Register an app at developers.eveonline.com with the callback address below and the scopes esi-location.read_location.v1, esi-location.read_ship_type.v1 and esi-location.read_online.v1, then paste its Client ID and Client Secret here. Saving with an empty secret keeps the saved one.</p>
-      <p>Callback address: <code id="esiCallback" translate="no"></code></p>
+      <p>Callback address: <code id="esiCallback" class="long" translate="no"></code></p>
       <div class="fields">
         <div><label for="esiClientId">Client ID</label><input id="esiClientId" type="text" autocomplete="off" spellcheck="false"></div>
         <div><label for="esiSecret">Client Secret</label><input id="esiSecret" type="password" autocomplete="off" spellcheck="false"></div>

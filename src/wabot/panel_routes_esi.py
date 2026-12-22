@@ -39,6 +39,13 @@ class EsiRoutes:
     def user_status(self, name: str) -> str:
         return panel_players.status_of(self.store.account(name) or {})
 
+    def own_state(self, request: web.Request) -> dict:
+        """What every open window of a person keeps up with (core/player-status.js)."""
+        return {
+            "status": self.user_status(request[PANEL_USER]),
+            "sees_everyone": self.sees_everyone(request),
+        }
+
     def _esi_names(self) -> dict:
         ids = {
             i
@@ -147,8 +154,9 @@ class EsiRoutes:
             c, new = await self.esi.connect(name, code, state)
         except EsiProblem as exc:
             return error(str(exc), 400)
+        name = c.account  # an admin may have renamed it meanwhile
         self.audit(request, f"connected the character {c.name}" if new else f"renewed {c.name}")
-        if new and not (self.store.account(name) or {}).get("map_approved"):
+        if new and not panel_players.approved(self.store.account(name) or {}):
             self.alert_admin(
                 f"🗺️ Web panel: {name} connected the character {c.name} and waits for your "
                 "approval to see the players on the map (Account → Accounts)."
@@ -160,7 +168,7 @@ class EsiRoutes:
         c = next((c for c in self.esi.of(name) if str(c.character_id) == wanted), None)
         if c is None:
             return error("No such character.", 404)
-        await self.esi.disconnect(c)
+        self.esi.disconnect(c)
         self.audit(request, f"disconnected the character {c.name}")
         return web.json_response(self._esi_view(name))
 

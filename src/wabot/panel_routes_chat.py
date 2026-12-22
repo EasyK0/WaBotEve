@@ -356,9 +356,10 @@ class ChatRoutes:
                     "same": True,
                     "online": self._online(room),
                     "online_avatars": self._online_avatars(room),
+                    "mine": self.own_state(request),
                 }
             )
-        return web.json_response(self._chat_view(request))
+        return web.json_response({**self._chat_view(request), "mine": self.own_state(request)})
 
     def _chat_guard(self, request: web.Request) -> web.Response | None:
         if request.get(PANEL_PREVIEW):

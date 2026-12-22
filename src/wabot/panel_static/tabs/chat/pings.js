@@ -7,7 +7,7 @@ import { enablePush } from '/tabs/chat/push.js';
 import { chatCall, renderChat, setChatMode } from '/tabs/chat/chat-view.js';
 import { UI, map, saveUi } from '/tabs/map/map.js';
 export {
-  PINGS, SEV_COLOURS, answersView, bodyWithMentions, clearPings, fillPingGates, fillPingSystems,
+  PINGS, SEV_COLOURS, answersView, bodyWithMentions, clearPings, closePingMenu, fillPingGates, fillPingSystems,
   initPings, noticeAnswers, openPingMenu, openPings, pingLine, pingView, pingsIn, renderBell
 };
 
@@ -106,7 +106,7 @@ function buildPings() {
 function fillPingSystems() {
   const select = $('#pingSystem');
   if (select.options.length || !map.layout) return;
-  select.append(el('option', {value: '', text: 'No system (whole map)'}),
+  select.append(el('option', {value: '', text: 'Whole map'}),
     ...[...map.layout.systems].sort((a, b) => a.name.localeCompare(b.name)).map(x => el('option', {value: x.name, text: sysName(x.name) === x.name ? x.name : sysName(x.name) + ' · ' + x.name, translate: 'no'})));
 }
 // Gate camp and bubbles can sit on one gate of the system (2026-12-01).
@@ -155,7 +155,7 @@ async function sendPing(kind, quick) {
 }
 // Right-click (or long-press) on a system: a small menu to ping it at once.
 const PING_GROUPS = {red: 'Danger', amber: 'Calls', info: 'Calls', ok: 'All good'};
-function closePingMenu() { const m = $('#pingMenu'); if (m) m.remove(); }
+function closePingMenu() { const m = $('#pingMenu'); if (m) m.remove(); return !!m; }
 // `gate`: opened from a gate line, so only the gate pings, on that gate.
 function openPingMenu(system, clientX, clientY, gate) {
   closePingMenu();
@@ -258,7 +258,7 @@ function initPings() {
     openPings(map.sel || $('#pingSystem').value);
   };
   document.addEventListener('pointerdown', e => { if ($('#pingMenu') && !e.target.closest('#pingMenu')) closePingMenu(); }, true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePingMenu(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && closePingMenu()) e.preventDefault(); });
   // The 🔔 in the chat title, and one next to the input (the map's chat window hides the title).
   $('#chatBell').onclick = $('#chatSoundOpen').onclick = () => {
     sounds.unlock();  // lets this page play sounds from now on

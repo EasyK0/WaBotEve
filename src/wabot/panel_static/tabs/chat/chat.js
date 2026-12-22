@@ -1,6 +1,7 @@
 import { $, $$, me, tab, tr } from '/core/i18n.js';
 import { el, viewApi } from '/core/dom.js';
 import { canSee } from '/core/roles.js';
+import { learnMine } from '/core/player-status.js';
 import { restoreDraft } from '/core/status.js';
 import { showNote, sounds } from '/tabs/chat/sounds.js';
 import { PINGS, noticeAnswers, pingLine } from '/tabs/chat/pings.js';
@@ -58,7 +59,9 @@ class Chat {
   async pollOnce(room, st, force) {
     const here = room === this.room && tab === roomTab(room) && !document.hidden ? '&live=1' : '';
     const seen = document.hidden ? '' : '&seen=1';
+    const was = me.status;
     const data = await viewApi(roomApi(room) + '?' + (st.version !== null && !force ? 'since=' + st.version : '') + here + seen);
+    learnMine(data.mine, was);  // Do Not Disturb set in another window silences this one too
     if (room === this.room && data.online) renderOnline(data.online, data.online_avatars);
     if (data.same) return;
     if (room === this.room) { renderChat(data); return; }
@@ -66,8 +69,9 @@ class Chat {
     this.pingMentions(room);
     if (room === 'map') { map.drawPings(); noticeAnswers(data); }
   }
-  // The map's chat can sit behind another tab of its window: then nothing of it is read.
-  inSight() { return this.room !== 'map' || !$('#mapChatSlot').classList.contains('hidden'); }
+  // The map's chat can sit behind another tab of its window, and the window can be folded or
+  // closed: then nothing of it is read.
+  inSight() { return this.room !== 'map' || $('#mapChatSlot').offsetParent !== null; }
   seenId(room) { return storeGet(roomKey(CHAT_SEEN_KEY, room)); }
   markSeen() {
     const below = $('#chatNewBelow');

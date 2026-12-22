@@ -33,7 +33,7 @@ def test_a_refresh_keeps_the_note_being_typed_and_keys_in_fields_never_move_the_
 
 def test_a_notice_floats_when_its_spot_is_out_of_sight_and_info_goes_away():
     dom = read("core/dom.js")
-    assert "const float = spot.top < 0 || spot.bottom > window.innerHeight;" in dom
+    assert "const float = spot.top < 0 || spot.bottom > window.innerHeight ||" in dom
     assert "window.scrollY > 120" not in dom
     assert "withRestart ? (float ? 7000 : 0) : 8000" in dom
 

@@ -4,6 +4,23 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.5] - 2026-12-22
+
+Fixes from a bug hunt over the whole page.
+
+- **Languages:** Chinese and Russian work again, and system names in the chat are links again (broken since 2.13.0).
+- **Map:** a click on a system always opens its window, and that window lies in front. Windows no longer cover each other on a narrow map, a folded chat window really folds, and the docked map no longer jumps.
+- **Map:** on a phone the invitation to connect a character is in the list under the map. After "View as" the notes are the ones of your own role again.
+- **Map:** full screen shows the ping menu, photos and notices too. Esc closes only the topmost thing. The mouse wheel scrolls an open menu instead of zooming the map. Notices no longer cover Kino, and errors go away after 12 seconds.
+- **Map:** when the players cannot be loaded, the map says so. The legend is readable over the systems, long names stay inside the list, and the keyboard stays on its row when the lists refresh.
+- **Map chat:** messages count as read only when the chat can be seen.
+- **Status:** a change in one window reaches your other open windows within seconds, Do Not Disturb too. A notification already on its way is dropped as well.
+- **FC:** given or taken away, it shows on every open page within seconds.
+- **EVE login:** one character EVE refuses no longer looks online for hours, a new signing key of EVE needs no restart, a character bought from another player can be connected, and a slow or failing EVE is asked less often. A login finished while an admin renames or removes the account ends up in the right place.
+- **Accounts:** admins need no approval to be seen on the map.
+- **Activity:** a character 60 days old says "60 days"; unknown ages come last.
+- **Page:** nothing of the last account stays on the page after the session ends. The page has no needless scroll bar when it is enlarged. My characters and Activity are in the menu of Ops.
+
 ## [2.14.4] - 2026-12-22
 
 - **Chat:** a kill card shared from the map has the same orange skull as the map. The mark it leaves on the system is a skull too; crossed swords now always mean the Fight ping.

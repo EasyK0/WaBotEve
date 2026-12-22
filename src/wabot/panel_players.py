@@ -35,6 +35,11 @@ def sees_everyone(entry: dict) -> bool:
     return bool(entry.get("admin") or entry.get("fc"))
 
 
+def approved(entry: dict) -> bool:
+    """An admin needs nobody's approval."""
+    return bool(entry.get("admin") or entry.get("map_approved"))
+
+
 def pick(characters: list, kept: int | None):
     """The one character other players see: the same as before while it is in game, else
     another one in game, first in Pochven, then the last to log in. None: nobody in game."""
@@ -57,8 +62,8 @@ def _row(c, status: str, names: dict) -> dict:
     }
 
 
-def _state(c, entry: dict) -> str:
-    if c.online is None or c.needs_login:
+def _state(c, entry: dict, silent: set) -> str:
+    if c.online is None or c.needs_login or c.character_id in silent:
         return "nodata"
     return status_of(entry) if c.online else "offline"
 
@@ -76,17 +81,19 @@ def view(viewer: str, full: bool, accounts: dict, esi, names: dict) -> dict:
     elif all(c.needs_login for c in mine):
         you = "login"
     else:
-        you = "ok" if own.get("map_approved") else "waiting"
+        you = "ok" if approved(own) else "waiting"
     if full:
-        rows = _full(sharing, accounts, names, viewer)
+        rows, shown = _full(sharing, accounts, esi, names, viewer), esi.characters.values()
     elif you in ("none", "login"):
-        rows = []
+        rows, shown = [], []
     else:
         rows = _normal(viewer, sharing if you == "ok" else {}, mine, accounts, esi, names)
+        # Only from what this viewer sees: the time must not tell of anybody else.
+        shown = mine + [esi.characters[r["id"]] for r in rows]
     answer = {
         "you": you,
         "full": full,
-        "outage": esi.outage() if full or you in ("ok", "waiting") else None,
+        "outage": esi.outage(shown),
         "players": sorted(rows, key=lambda r: (r["character"].casefold(), r["id"])),
     }
     text = json.dumps(answer, sort_keys=True)
@@ -97,14 +104,17 @@ def view(viewer: str, full: bool, accounts: dict, esi, names: dict) -> dict:
 def _normal(viewer: str, sharing: dict, mine: list, accounts: dict, esi, names: dict) -> list:
     """The viewer's own character, and one of each approved player who is in game and not
     Invisible. An offline and an Invisible player are left out by the same line."""
+    silent = esi.silent()
     good = [c for c in mine if not c.needs_login]
-    own = pick(good, esi.shown.get(viewer)) or max(good, key=lambda c: c.last_login or 0)
-    rows = [{**_row(own, _state(own, accounts[viewer]), names), "you": True}]
+    heard = [c for c in good if c.character_id not in silent]
+    own = pick(heard, esi.shown.get(viewer)) or max(heard or good, key=lambda c: c.last_login or 0)
+    rows = [{**_row(own, _state(own, accounts[viewer], silent), names), "you": True}]
     for account, characters in sharing.items():
         entry = accounts[account]
-        if account == viewer or not entry.get("map_approved"):
+        if account == viewer or not approved(entry):
             continue
-        c = pick([c for c in characters if not c.needs_login], esi.shown.get(account))
+        heard = [c for c in characters if not c.needs_login and c.character_id not in silent]
+        c = pick(heard, esi.shown.get(account))
         if c is None or status_of(entry) == "invisible":
             continue
         esi.shown[account] = c.character_id
@@ -112,12 +122,13 @@ def _normal(viewer: str, sharing: dict, mine: list, accounts: dict, esi, names: 
     return rows
 
 
-def _full(sharing: dict, accounts: dict, names: dict, viewer: str) -> list:
+def _full(sharing: dict, accounts: dict, esi, names: dict, viewer: str) -> list:
+    silent = esi.silent()
     return [
         {
-            **_row(c, _state(c, accounts[account]), names),
+            **_row(c, _state(c, accounts[account], silent), names),
             "player": shown_name(accounts, account),
-            "approved": bool(accounts[account].get("map_approved")),
+            "approved": approved(accounts[account]),
             **({"you": True} if account == viewer else {}),
         }
         for account, characters in sharing.items()
@@ -157,8 +168,8 @@ def _reasons(entry: dict, characters: list, days: list, groups: dict, now: float
             )
         if c.birthday and now - c.birthday < YOUNG_SECONDS:
             out.append({"key": "young", "who": c.name, "n": int((now - c.birthday) // DAY)})
-        approved = entry.get("map_approved")
-        if approved and c.connected_at > approved:
+        since = entry.get("map_approved")
+        if since and c.connected_at > since:
             out.append({"key": "changed", "who": c.name})
         if groups and c.public_at and not {c.corporation_id, c.alliance_id} & groups.keys():
             out.append({"key": "foreign", "who": c.name})
@@ -168,7 +179,7 @@ def _reasons(entry: dict, characters: list, days: list, groups: dict, now: float
 def activity(accounts: dict, esi, names: dict, now: float) -> dict:
     days, groups = esi.days(), esi.groups()
     today = int(now // DAY)
-    outage = esi.outage()
+    outage = esi.outage(esi.characters.values())
     owned: dict[str, list] = {}
     for c in esi.characters.values():
         if c.account in accounts:
@@ -195,7 +206,7 @@ def activity(accounts: dict, esi, names: dict, now: float) -> dict:
                 "account": account,
                 "player": shown_name(accounts, account),
                 "role": "admin" if entry.get("admin") else entry.get("role") or DEFAULT_ROLE,
-                "approved": bool(entry.get("map_approved")),
+                "approved": approved(entry),
                 "character": c.name,
                 "others": sorted(o.name for o in characters if o is not c),
                 "corporation": names.get(c.corporation_id) or "",

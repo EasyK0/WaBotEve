@@ -1,5 +1,5 @@
 import { $, $$, me, sysName, tab, tr, withSystemNames } from '/core/i18n.js';
-import { api, el, notice, now, viewApi, when } from '/core/dom.js';
+import { api, el, keepFocus, notice, now, viewApi, when } from '/core/dom.js';
 import { statusIcon } from '/core/player-status.js';
 import { chat, roomAllowed } from '/tabs/chat/chat.js';
 import {
@@ -7,7 +7,7 @@ import {
 } from '/tabs/chat/pings.js';
 import { renderChat } from '/tabs/chat/chat-view.js';
 import { duration } from '/tabs/intel/intel.js';
-import { applyWidgets, mwPhone, sizeMapToPage } from '/tabs/map/map-windows.js';
+import { applyWidgets, mwPhone, raise, sizeMapToPage } from '/tabs/map/map-windows.js';
 import { tabs } from '/core/tabs.js';
 export { UI, applyUi, initUi, map, pageZoom, saveUi, svgEl };
 
@@ -60,7 +60,7 @@ class PochvenMap {
     // Only these four are kept: a stored name never replaces a method.
     try {
       const {labels = this.labels, pane = this.pane, kind = this.kind, sysTab = this.sysTab} = JSON.parse(localStorage.getItem('wabotMap') || '{}') || {};
-      Object.assign(this, {labels, pane, kind, sysTab});
+      Object.assign(this, {labels, pane, kind: MAP_KINDS[kind] ? kind : this.kind, sysTab});
     } catch { /* private window */ }
     this.initStage();
     $('#mapIn').onclick = () => this.zoomCentre(1.3);
@@ -148,6 +148,7 @@ class PochvenMap {
       start.menu = true; clearTimeout(start.timer);  // the browser's came first: ours stays off
     }, true);
     stage.addEventListener('wheel', e => {
+      if (e.target.closest('.maptools, .mapinvite')) return;  // an open menu scrolls itself
       e.preventDefault();
       const [x, y] = local(e);
       this.zoomAt(Math.pow(1.0018, -e.deltaY * (e.deltaMode === 1 ? 30 : 1)), x, y);
@@ -166,11 +167,22 @@ class PochvenMap {
     const first = !this.layout;
     const data = await viewApi('/api/map?' + (first ? 'layout=1' : 'since=' + (force ? '' : this.version ?? '')));
     if (data.layout) { this.layout = data.layout; this.build(); }
-    if (!data.same) { this.version = data.version; this.notes = data.notes; this.canWrite = data.can_write; const was = this.hidden; this.hidden = !!data.notes_hidden; applyWidgets(); if (!first && was !== this.hidden) this.renderSide(); }
+    if (!data.same) {
+      const was = this.hidden, could = this.canWrite;
+      this.version = data.version; this.notes = data.notes; this.canWrite = data.can_write; this.hidden = !!data.notes_hidden;
+      applyWidgets();
+      if (!first && (was !== this.hidden || could !== this.canWrite)) this.renderSide();
+    }
     this.notes = this.notes.filter(n => !n.until || n.until > now());
     this.drawNotes();
     if (first) requestAnimationFrame(() => this.fit(false));
     tabs.mapKills.mkRefresh?.().catch(() => {});
+  }
+  // Another account or role: nothing the last one saw stays on the map or in its windows.
+  forget() {
+    this.version = null; this.notes = [];
+    Object.assign(this.kills, {data: null, at: 0, drawn: false, share: null});
+    this.selectSystem(null); this.drawNotes();
   }
   // "Perun" on the cards: the word Krai is the same on all of them.
   kraiName(key) { return sysName(this.layout.krai[key]).replace(/^(Krai|Край)\s+/, ''); }
@@ -334,7 +346,8 @@ class PochvenMap {
       ...(tabs.mapKills.mkAllowed?.() ? [['kills', 'Kills', ((tabs.mapKills.mkBySystem()[name] || {}).kills || []).length]] : [])];
   }
   // The System window's bar: the name, what there is in it, Ping and Close.
-  drawSysBar() {
+  drawSysBar() { keepFocus($('#mapSysBar'), () => this.fillSysBar()); }
+  fillSysBar() {
     const bar = $('#mapSysBar'), s = this.sel && this.system(this.sel);
     if (!s) { bar.replaceChildren(); return; }
     const tabsHere = this.sysPanes(s.name).map(([key, word, n]) => {
@@ -351,16 +364,18 @@ class PochvenMap {
     close.onclick = () => this.selectSystem(null);
     bar.replaceChildren(el('b', {class: 'sn', text: sysName(s.name), title: s.name, translate: 'no'}), ...tabsHere, el('span', {class: 'gap'}), clear, ping, close);
   }
-  drawSide() {
-    const box = $('#mapSys'); box.textContent = '';
+  drawSide() { keepFocus($('#mapSys'), () => this.fillSide()); }
+  fillSide() {
+    const box = $('#mapSys'), s = this.sel && this.system(this.sel); box.textContent = '';
+    // The role may have lost the tab that is open.
+    if (s && !this.sysPanes(s.name).some(p => p[0] === this.sysPane)) this.sysPane = 'pilots';
     this.drawSysBar();
-    const s = this.sel && this.system(this.sel);
     if (!s) return;
     if (this.sysPane === 'kills') {
       box.append(tabs.mapKills.mkSysCard?.(s.name) || el('p', {class: 'empty', text: 'No kills here lately.'}));
       return;
     }
-    const gates = el('div', {class: 'gates'}, el('span', {text: sysName(this.layout.krai[s.krai]), translate: 'no'}), el('span', {text: s.home ? ' · home system' : ''}), ' · ', el('span', {text: 'Gates to'}), ' ');
+    const gates = el('div', {class: 'gates'}, el('span', {text: sysName(this.layout.krai[s.krai]), translate: 'no'}), s.home ? ' · ' : '', el('span', {text: s.home ? 'home system' : ''}), ' · ', el('span', {text: 'Gates to'}), ' ');
     this.neighbours(s.name).forEach((n, i) => {
       if (i) gates.append(' · ');
       const b = el('button', {type: 'button', text: sysName(n), translate: 'no'}); b.onclick = () => this.selectSystem(n, true); gates.append(b);
@@ -417,6 +432,7 @@ class PochvenMap {
     for (const [a, b, line] of this.gates) line.classList.toggle('lit', !!this.sel && (a === this.sel || b === this.sel));
     this.renderSide();
     applyWidgets();
+    if (this.sel !== was) raise();
     tabs.mapPlayers.drawPlayers?.();  // the invitation makes room for the System window
     if (this.sel && centre) {
       if (mwPhone()) $('#mapWrap').scrollIntoView({block: 'nearest'});
@@ -476,11 +492,17 @@ class PochvenMap {
   }
   zoomCentre(factor) { const r = stageSize(); this.zoomAt(factor, r.width / 2, r.height / 2); }
   toggleFull() {
-    const wrap = $('#mapWrap');
-    if (document.fullscreenElement) document.exitFullscreen();
-    else if (wrap.classList.contains('full')) wrap.classList.remove('full');
-    else if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => wrap.classList.add('full'));
-    else wrap.classList.add('full');
+    if (this.leaveFull()) return;
+    // The whole page goes full screen with the map over it: the ping menu, a photo and the
+    // notices sit outside the map and would not show in a full screen of the map alone.
+    $('#mapWrap').classList.add('full');
+    document.documentElement.requestFullscreen?.().catch(() => {});
+  }
+  leaveFull() {
+    const was = $('#mapWrap').classList.contains('full');
+    $('#mapWrap').classList.remove('full');
+    if (was && document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    return was;
   }
 }
 const map = new PochvenMap();
@@ -492,6 +514,7 @@ function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(UI)); } ca
 function applyUi() {
   const scale = Math.min(1.6, Math.max(0.7, UI.scale || 1));
   document.documentElement.style.zoom = scale === 1 ? '' : String(scale);
+  document.documentElement.style.setProperty('--zoom', scale);
   $('#uiReset').textContent = Math.round(scale * 100) + '%';
   if (UI.side) $('#mapWrap').style.setProperty('--side', UI.side + 'px');
   if (UI.chat) document.documentElement.style.setProperty('--chat-h', UI.chat + 'px');

@@ -504,7 +504,7 @@
   .lightbox {
     position: fixed;
     inset: 0;
-    z-index: 20;
+    z-index: 70;
     background: var(--overlay);
     display: flex;
     align-items: center;
@@ -864,8 +864,17 @@
   }
 
   .pingwhere input {
-    width: 96px;
+    width: 122px;
     flex: none;
+  }
+
+  /* With the gates there are three fields: the system takes a line of its own. */
+  .pingwhere:has(#pingGate:not(.hidden)) {
+    flex-wrap: wrap;
+  }
+
+  .pingwhere:has(#pingGate:not(.hidden)) #pingSystem {
+    flex-basis: 100%;
   }
 
   .pinghead {
@@ -901,7 +910,7 @@
   }
 
   .pingmenu .pmhead input {
-    width: 92px;
+    width: 122px;
   }
 
   .pingmenu .pmclear {

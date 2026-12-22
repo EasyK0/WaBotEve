@@ -1,5 +1,5 @@
 import { $, LANGS, me, roles, tr, useLang } from '/core/i18n.js';
-import { api, dateOnly, el, hm, notice, stamp, when } from '/core/dom.js';
+import { api, dateOnly, el, hm, keepFocus, notice, stamp, when } from '/core/dom.js';
 import { langOptions } from '/core/login.js';
 import { STATUS_WORDS, statusIcon } from '/core/player-status.js';
 import { avatarImg } from '/tabs/chat/chat.js';
@@ -33,11 +33,11 @@ function renderUsers(users) {
   const head = (text, hint) => el('th', {}, el('span', {text}), hint ? el('small', {text: hint}) : null);
   const cols = me.admin ? 6 : 4, title = text => el('tr', {class: 'part'}, el('td', {colspan: String(cols)}, el('span', {text})));
   const first = me.admin ? rows.filter(waitsForMap) : [], rest = rows.filter(u => !first.includes(u));
-  $('#users').replaceChildren(
+  keepFocus($('#users'), () => $('#users').replaceChildren(
     me.admin ? el('tr', {}, head('Player'), head('Character'), head('ESI'), head('Approved', 'sees other players'), head('FC', 'sees everyone, map only'), el('th'))
       : el('tr', {}, head('Player'), head('Role'), head('Language'), el('th')),
     ...(first.length ? [title('Waiting for approval'), ...first.flatMap(userRow), title('Everyone else')] : []), ...rest.flatMap(userRow),
-    ...(rows.length ? [] : [el('tr', {}, el('td', {colspan: String(cols), class: 'empty', text: 'Nobody matches.'}))]));
+    ...(rows.length ? [] : [el('tr', {}, el('td', {colspan: String(cols), class: 'empty', text: 'Nobody matches.'}))])));
 }
 
 function userRow(user) {
@@ -49,7 +49,7 @@ function userRow(user) {
   if (!me.admin) return [el('tr', {}, name, el('td', {}, rolePick), el('td', {}, langPick), el('td', {class: 'n'}, el('div', {class: 'row end'}, ...buttons)))];
   const state = esiState(user), chars = user.characters || [], fetched = Math.max(0, ...chars.map(c => c.fetched || 0));
   const cell = (label, ...kids) => el('td', {'data-label': tr(label)}, el('div', {}, ...kids));
-  const more = el('button', {type: 'button', class: 'mwx', 'aria-expanded': String(openUser === user.username), title: 'More', 'aria-label': tr('More about {0}').replace('{0}', () => user.username), text: '⋯'});
+  const more = el('button', {type: 'button', 'data-key': 'more:' + user.username, class: 'mwx', 'aria-expanded': String(openUser === user.username), title: 'More', 'aria-label': tr('More about {0}').replace('{0}', () => user.username), text: '⋯'});
   more.onclick = () => { openUser = openUser === user.username ? null : user.username; renderUsers(knownUsers); };
   const row = el('tr', {}, name,
     cell('Character', ...(chars.length ? chars.map(c => el('div', {}, el('span', {text: c.name, translate: 'no'}), el('small', {text: tr('Map, since {0}').replace('{0}', dateOnly(c.connected))}))) : [el('span', {class: 'muted', text: 'None'})])),
@@ -62,7 +62,7 @@ function userRow(user) {
 // Approved and FC: only an admin gives them, one person at a time (the server checks it).
 function mapSwitch(user, what, on) {
   if (user.admin) return el('span', {class: 'muted', text: 'Always'});
-  const b = el('button', {type: 'button', class: 'switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!on), 'aria-label': user.username + ': ' + tr(what === 'fc' ? 'FC' : 'Approved')}, el('i'), el('span', {text: on ? 'On' : 'Off'}));
+  const b = el('button', {type: 'button', 'data-key': what + ':' + user.username, class: 'switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!on), 'aria-label': user.username + ': ' + tr(what === 'fc' ? 'FC' : 'Approved')}, el('i'), el('span', {text: on ? 'On' : 'Off'}));
   b.onclick = async () => {
     b.disabled = true;
     try { const data = await api('/api/users/' + encodeURIComponent(user.username) + '/map', {method: 'PUT', body: {[what]: !on}}); renderUsers(data.users); renderRightsLog(data.map_rights_log); loadAudit(); }
