@@ -538,6 +538,11 @@
     box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
   }
 
+  /* Its tabs, Ping and × need more room. */
+  .mapwrap:is(.float, .dock) .mw[data-w=sys] {
+    min-width: 340px;
+  }
+
   .mapwrap.dock .mapsplit {
     display: block;
     position: relative;
@@ -612,7 +617,38 @@
 
   .mwbar .sn {
     flex: none;
+  }
+
+  #mapSysBar {
+    container-type: inline-size;
+  }
+
+  #mapSysBar .sn {
     max-width: 40%;
+  }
+
+  @media (min-width: 861px) {
+    @container (max-width: 480px) {
+      #mapSysBar .sn {
+        padding: 0 4px;
+      }
+
+      #mapSysBar .mwtab {
+        padding: 0 6px;
+        font-size: 14px;
+      }
+
+      /* Only its picture. */
+      #mapSysBar .mapbtn[data-ic] {
+        padding: 0 8px;
+        font-size: 0;
+      }
+
+      #mapSysBar .mapbtn[data-ic]::before {
+        margin: 0;
+        font-size: 16px;
+      }
+    }
   }
 
   .mwbar .mapbtn {

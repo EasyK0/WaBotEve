@@ -952,3 +952,85 @@ async def test_the_other_windows_of_a_person_learn_their_status_and_fc(site):
         assert (await site.get("mira", path))["mine"] == {"status": "dnd", "sees_everyone": False}
     await site.send("boss", "PUT", "/api/users/mira/map", {"fc": True})
     assert (await site.get("mira", "/api/status"))["mine"]["sees_everyone"] is True
+
+
+# The second round of the hunt (2.14.6) ---------------------------------------------------
+
+
+async def two_players(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("plus", 2, "Orin Vask")
+    await site.approve("mira", "plus")
+
+
+async def test_nobody_vanishes_when_an_outage_ends(site):
+    await two_players(site)
+    await site.pass_time(60, 10)
+    site.eve.status = 502
+    await site.pass_time(900, 10)
+    site.eve.status = None
+    for _ in range(12):
+        await site.pass_time(5, 5)
+        assert len(await site.seen("mira")) == 2
+
+
+async def test_nobody_vanishes_while_only_the_eve_login_is_down(site):
+    await two_players(site)
+    real, down = site.eve.http, []
+
+    async def http(method, url, **options):
+        if down and "/v2/oauth/token" in url:
+            return 502, {}, None
+        return await real(method, url, **options)
+
+    site.panel.esi.http = http
+    await site.pass_time(60)
+    site.panel.esi.live[2].expires -= 600  # tokens of different age, as in real life
+    down.append(1)
+    for _ in range(2):
+        await site.pass_time(1000, 20)
+        assert len(await site.seen("mira")) == 2
+
+
+async def test_a_short_wait_does_not_cut_a_long_one(site):
+    esi = site.panel.esi
+    esi._wait({"retry-after": "300"})
+    esi._wait({"x-esi-error-limit-reset": "5"})
+    assert esi.pause_until == site.clock[0] + 300
+
+
+async def test_a_character_that_could_not_be_deleted_stays_and_can_be_deleted_again(
+    site, monkeypatch
+):
+    await site.connect("mira", 1, "Mira Vexx")
+    esi, write = site.panel.esi, site.panel.store.write
+    monkeypatch.setattr(site.panel.store, "write", lambda: 1 / 0)
+    with pytest.raises(ZeroDivisionError):
+        await esi.disconnect(esi.of("mira"))
+    assert [c.name for c in esi.of("mira")] == ["Mira Vexx"]
+    monkeypatch.setattr(site.panel.store, "write", write)
+    await site.send("mira", "DELETE", "/api/esi/1")
+    esi._chars = None  # as after a restart
+    assert esi.of("mira") == []
+
+
+async def test_a_character_disconnected_while_it_waited_is_not_asked_about(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    esi = site.panel.esi
+    c = esi.characters[1]
+    await site.send("mira", "DELETE", "/api/esi/1")
+    site.eve.asked.clear()
+    site.clock[0] += 1300
+    assert await esi.update(c) is False
+    assert site.eve.asked == [] and 1 not in esi.live
+
+
+async def test_a_deleted_account_takes_its_eve_login_and_its_place_in_the_chat(site, monkeypatch):
+    await two_players(site)
+    await site.send("plus", "PUT", "/api/me/status", {"status": "invisible"})
+    await site.get("plus", "/api/chat")
+    monkeypatch.setattr(site.panel, "_forget_links", lambda name: 1 / 0)
+    # The rest of the deletion fails: the EVE login is gone all the same.
+    await (await site.as_("boss")).delete("/api/users/plus", headers=HEADERS)
+    assert site.panel.esi.of("plus") == []
+    assert (await site.get("mira", "/api/chat"))["online"] == ["mira"]

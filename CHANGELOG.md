@@ -4,6 +4,18 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.6] - 2026-12-22
+
+The second round of the bug hunt.
+
+- **Login:** when the session ends on the map, the login form comes for everybody. Without a connected character the page stayed open and dead.
+- **EVE login:** nobody disappears from the map in the minute after an outage, or while only EVE's login server is down. A short wait EVE asks for no longer cuts a longer one.
+- **Accounts:** a deleted account loses its EVE login first, whatever happens to the rest, and leaves the online list of the chat at once.
+- **Map chat:** unfolded, or after a picker is closed, the chat stands at the newest message, and what came in meanwhile is under "New messages" instead of silently read.
+- **Map chat:** Esc closes the open emoji, GIF, ping or sound panel, not the System window behind it.
+- **Map:** the title "Outside Pochven" is no longer cut, the System window always has room for its × and Ping, and on a low, narrow map the chat keeps its Send button.
+- **Page:** the keyboard stays where it was after the status menu and the ping menu. My characters are there again after a new login. Pressing F twice quickly no longer leaves the browser in full screen.
+
 ## [2.14.5] - 2026-12-22
 
 Fixes from a bug hunt over the whole page.

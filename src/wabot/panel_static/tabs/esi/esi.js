@@ -9,7 +9,8 @@ let own = null;
 
 async function refreshEsi() {
   const data = await viewApi('/api/esi');
-  if (JSON.stringify(data) !== JSON.stringify(own)) renderEsi(data);
+  // An empty box: a login that ended emptied it (core/login.js).
+  if (JSON.stringify(data) !== JSON.stringify(own) || !$('#esiCharacters').firstChild) renderEsi(data);
 }
 function renderEsi(data) {
   own = data;

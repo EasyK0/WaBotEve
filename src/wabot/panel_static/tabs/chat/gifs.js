@@ -81,7 +81,6 @@ function initGifs() {
       renderGifs();
     }, 400);
   });
-  $('#gifSearch').addEventListener('keydown', ev => { if (ev.key === 'Escape') closeGifs(); });
   // A click outside the picker (not on its GIF button) closes it.
   document.addEventListener('pointerdown', ev => {
     if (!$('#chatGifs').classList.contains('hidden') && !ev.target.closest('#chatGifs, #chatGifOpen')) closeGifs();

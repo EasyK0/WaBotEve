@@ -356,7 +356,7 @@ class PochvenMap {
       return b;
     });
     const canPing = roomAllowed('map') && !this.hidden && !me.preview, here = canPing ? pingsIn(s.name) : 0;
-    const ping = canPing ? el('button', {class: 'mapbtn small', type: 'button', text: '📡 Ping', title: 'Send an intel ping about this system'}) : '';
+    const ping = canPing ? el('button', {class: 'mapbtn small', type: 'button', 'data-ic': '📡', text: 'Ping', title: 'Send an intel ping about this system'}) : '';
     if (ping) ping.onclick = () => { const r = ping.getBoundingClientRect(); openPingMenu(s.name, r.left, r.bottom); };
     const clear = here ? el('button', {class: 'mapbtn small', type: 'button', text: '🧹 ' + here, title: 'Clear the pings here'}) : '';
     if (clear) clear.onclick = () => clearPings(s.name);
@@ -496,7 +496,9 @@ class PochvenMap {
     // The whole page goes full screen with the map over it: the ping menu, a photo and the
     // notices sit outside the map and would not show in a full screen of the map alone.
     $('#mapWrap').classList.add('full');
-    document.documentElement.requestFullscreen?.().catch(() => {});
+    // Left again before the browser was done: it goes back too.
+    document.documentElement.requestFullscreen?.()
+      .then(() => { if (!$('#mapWrap').classList.contains('full')) return document.exitFullscreen(); }).catch(() => {});
   }
   leaveFull() {
     const was = $('#mapWrap').classList.contains('full');

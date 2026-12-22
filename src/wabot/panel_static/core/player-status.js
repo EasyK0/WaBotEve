@@ -48,7 +48,7 @@ function learnMine(mine, was) {
   applyAccess();
 }
 async function saveStatus(status) {
-  closeStatusMenu();
+  closeStatusMenu(); $('#me').focus();
   try {
     me.status = (await api('/api/me/status', {method: 'PUT', body: {status}})).status;
     applyAccess(); refreshTab();

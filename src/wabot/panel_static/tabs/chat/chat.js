@@ -69,9 +69,9 @@ class Chat {
     this.pingMentions(room);
     if (room === 'map') { map.drawPings(); noticeAnswers(data); }
   }
-  // The map's chat can sit behind another tab of its window, and the window can be folded or
-  // closed: then nothing of it is read.
-  inSight() { return this.room !== 'map' || $('#mapChatSlot').offsetParent !== null; }
+  // The map's chat can sit behind another tab of its window, the window can be folded or
+  // closed and an open picker takes the place of the list: then nothing of it is read.
+  inSight() { return $('#chatList').offsetParent !== null; }
   seenId(room) { return storeGet(roomKey(CHAT_SEEN_KEY, room)); }
   markSeen() {
     const below = $('#chatNewBelow');

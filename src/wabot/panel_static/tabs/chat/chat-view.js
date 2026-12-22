@@ -223,6 +223,21 @@ function topReactions(all) {
   return [...all].map((e, i) => [e, use[e] || 0, i]).sort((a, b) => b[1] - a[1] || a[2] - b[2]).slice(0, 3).map(x => x[0]);
 }
 function closeReactMenu() { const open = $('.reactmenu'); if (!open) return null; const opener = open.opener; open.remove(); return opener; }
+// Escape closes the menu or panel that is open in the chat, and nothing behind it.
+const CHAT_PANELS = {'#chatEmoji': '#chatEmojiOpen', '#chatPings': '#chatPingOpen', '#chatGifs': '#chatGifOpen', '#chatSound': '#chatSoundOpen, #chatBell'};
+function closePanel(e) {
+  if (e.key !== 'Escape' || e.defaultPrevented) return;
+  let buttons = [closeReactMenu()];
+  if (!buttons[0]) {
+    const panel = Object.keys(CHAT_PANELS).find(id => $(id).offsetParent);
+    if (!panel) return;
+    $(panel).classList.add('hidden');
+    buttons = $$(CHAT_PANELS[panel]);
+    buttons.forEach(b => b.classList.remove('on'));
+  }
+  [...buttons].find(b => b.offsetParent)?.focus();
+  e.preventDefault();
+}
 function openPhoto(src) {
   const box = el('div', {class: 'lightbox', role: 'dialog', 'aria-label': 'Photo'}, el('img', {src, alt: 'Photo'}));
   const close = () => { box.remove(); document.removeEventListener('keydown', esc, true); };
@@ -340,6 +355,16 @@ function initChatView() {
     if (list.clientHeight) chat.follow = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
     if (chat.follow !== was) chat.updateUnread();  // reached the bottom: now it is read
   }, {passive: true});
+  // The list comes back (its window unfolded, a picker closed) or changes its size: it stays
+  // at the newest message, and what came in meanwhile gets the "New messages" line.
+  new ResizeObserver(() => {
+    const list = $('#chatList');
+    if (!list.clientHeight || !chat.follow || !chat.data) return;
+    const seen = chat.seenId(chat.room);
+    if (chat.data.messages.some(m => m.id > seen && !m.mine)) placeChat(seen);
+    list.scrollTop = list.scrollHeight; chat.updateUnread();
+  }).observe($('#chatList'));
+  document.addEventListener('keydown', closePanel);
   $('#chatNewBelow').onclick = () => {
     const list = $('#chatList');
     list.scrollTop = list.scrollHeight; chat.follow = true; chat.updateUnread();
@@ -381,13 +406,13 @@ function initChatView() {
     renderSuggest();
   });
   $('#chatText').addEventListener('keydown', ev => {
-    if (!suggest.list.length) { if (ev.key === 'Escape' && chat.mode) { $('#chatBarDrop').click(); } return; }
+    if (!suggest.list.length) { if (ev.key === 'Escape' && chat.mode) { $('#chatBarDrop').click(); ev.preventDefault(); } return; }
     if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
       ev.preventDefault();
       suggest.index = (suggest.index + (ev.key === 'ArrowDown' ? 1 : -1) + suggest.list.length) % suggest.list.length;
       renderSuggest();
     } else if (ev.key === 'Enter' || ev.key === 'Tab') { ev.preventDefault(); useSuggest(); }
-    else if (ev.key === 'Escape') { suggest.list = []; renderSuggest(); }
+    else if (ev.key === 'Escape') { suggest.list = []; renderSuggest(); ev.preventDefault(); }
   });
   $('#chatText').addEventListener('blur', () => setTimeout(() => { suggest.list = []; renderSuggest(); }, 150));
   $('#chatEmojiOpen').onclick = () => { tabs.gifs.closeGifs?.(); const box = $('#chatEmoji'); box.classList.toggle('hidden'); $('#chatEmojiOpen').classList.toggle('on', !box.classList.contains('hidden')); $('#chatPings').classList.add('hidden'); $('#chatPingOpen').classList.remove('on'); };

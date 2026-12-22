@@ -25,7 +25,7 @@ def test_the_map_leaves_room_for_the_preview_bar_and_the_windows():
     windows = read("tabs/map/map-windows.js")
     assert "#previewBar" in windows and "- barH" in windows
     assert (
-        "return {x: (W - mid) / 2, y: H * 0.475, w: mid, h: mwClamp(230, H * 0.365, 460)};"
+        "y: Math.max(H * 0.475, under), w: mid, h: mwClamp(230, H * 0.365, 460)};"
         in windows
     )
     # The map fits the whole stage again: fitting it between the windows made it too small.
@@ -120,7 +120,7 @@ def test_another_role_or_account_starts_with_an_empty_map():
 
 def test_escape_closes_only_the_topmost_thing():
     assert "if (e.defaultPrevented || tab !== 'map'" in read("core/page.js")
-    assert "closePingMenu()) e.preventDefault();" in read("tabs/chat/pings.js")
+    assert "closePingMenu()) { opener.focus(); e.preventDefault(); }" in read("tabs/chat/pings.js")
     assert "$('#me').focus(); e.preventDefault(); return;" in read("core/player-status.js")
     assert "$(open[0]).focus(); e.preventDefault();" in read("tabs/map/map-windows.js")
     assert "document.addEventListener('keydown', esc, true);" in read("tabs/chat/chat-view.js")
@@ -132,7 +132,7 @@ def test_an_open_menu_scrolls_instead_of_zooming_the_map():
 
 
 def test_the_map_chat_is_read_only_when_it_can_be_seen():
-    assert "$('#mapChatSlot').offsetParent !== null" in read("tabs/chat/chat.js")
+    assert "return $('#chatList').offsetParent !== null;" in read("tabs/chat/chat.js")
 
 
 def test_full_screen_holds_the_menus_and_notices_too():
@@ -145,3 +145,35 @@ def test_players_that_cannot_be_loaded_are_said_on_the_map():
     assert "++failed >= FAILS_SHOWN" in players
     for lang in ("ru", "zh"):
         assert '"The players cannot be loaded right now."' in read(f"i18n/{lang}.json")
+
+
+# The second round of the hunt (2.14.6) --------------------------------------------------
+
+
+def test_the_login_form_comes_when_the_session_ends_on_the_map():
+    # The invitation asks canSee() while nobody is logged in any more: that stopped showLogin.
+    assert "!!me?.tabs.includes(name)" in read("core/roles.js")
+
+
+def test_escape_closes_an_open_chat_panel_first():
+    view = read("tabs/chat/chat-view.js")
+    for panel in ("#chatEmoji", "#chatPings", "#chatGifs", "#chatSound"):
+        assert f"'{panel}': '" in view
+    main = read("main.js")
+    assert main.index("start(initChatView)") < main.index("start(initPage)")
+
+
+def test_a_chat_list_that_comes_back_stands_at_the_newest_message():
+    view = read("tabs/chat/chat-view.js")
+    assert "}).observe($('#chatList'));" in view
+    assert "if (!list.clientHeight || !chat.follow || !chat.data) return;" in view
+
+
+def test_my_characters_are_drawn_again_after_a_new_login():
+    assert "!$('#esiCharacters').firstChild) renderEsi(data);" in read("tabs/esi/esi.js")
+
+
+def test_the_system_window_keeps_room_for_its_buttons():
+    css = read("tabs/map/map.css")
+    assert "#mapSysBar .sn {\n    max-width: 40%;" in css.replace("\r\n", "\n")
+    assert "w === 'sys' ? 340 : 240" in read("tabs/map/map-windows.js")
