@@ -55,3 +55,13 @@ def test_notes_chat_and_players_share_one_window():
     page = html()
     assert [w for w in ("sys", "main", "out", "notes", "chat") if f'data-w="{w}"' in page] == ["sys", "main", "out"]
     assert all(f'data-pane="{pane}"' in page for pane in ("players", "chat", "notes"))
+
+
+def test_a_click_on_a_player_always_moves_the_map_and_the_system_tab_is_kept():
+    players, js = read("tabs/map/players.js"), read("tabs/map/map.js")
+    assert players.count("map.selectSystem(p.system, 'aim')") == 2  # the lists and the find box
+    assert "if (aim || at[0] < 40" in js
+    # The tab the person used last opens for the next system, unless a link asks for another one.
+    assert "this.sysPane = this.sysTab = key; this.savePrefs();" in js
+    assert "this.sysPane = [pane, this.sysTab].find(has) || 'pilots';" in js
+    assert "sysTab: this.sysTab}" in js

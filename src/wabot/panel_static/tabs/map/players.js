@@ -54,7 +54,7 @@ function playerRow(p, inSystem) {
   const row = el('div', {class: 'prow'}, statusIcon(p.status), name, side);
   if (!inSystem && p.pochven) {
     row.classList.add('go'); row.tabIndex = 0; row.setAttribute('role', 'button');
-    row.onclick = () => map.selectSystem(p.system, true);
+    row.onclick = () => map.selectSystem(p.system, 'aim');
     row.onkeydown = e => { if (e.key === 'Enter') row.onclick(); };
   }
   return row;
@@ -116,7 +116,7 @@ function findPlayer(text) {
   const name = text.toLowerCase(), has = test => shown.players.find(p => test(p.character.toLowerCase()) || test((p.player || '').toLowerCase()));
   const p = has(n => n === name) || has(n => n.startsWith(name));
   if (!p) return false;
-  if (p.pochven) map.selectSystem(p.system, true);
+  if (p.pochven) map.selectSystem(p.system, 'aim');
   else notice(tr('{0} is outside Pochven: {1}').replace('{0}', () => p.character).replace('{1}', () => sysName(p.system) || '–'));
   return true;
 }

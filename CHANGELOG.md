@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.1] - 2026-12-22
+
+- **Map:** a click on a player in the list, or a player found with the find box, always moves the map to the system they are in, and zooms in when the cards are too small.
+- **Map:** the window of a system remembers its tab: after a change from Pilots to Kills or Notes, the next systems open on that tab too, also after the page is loaded again.
+
 ## [2.14.0] - 2026-12-22
 
 The other pages get the look of the new map.
