@@ -10,6 +10,7 @@ from aiohttp import web
 
 from wabot import panel_players
 from wabot.panel_core import (
+    PANEL_ACCESS,
     PANEL_PREVIEW,
     PANEL_USER,
     choice,
@@ -41,7 +42,10 @@ class EsiRoutes:
 
     def own_state(self, request: web.Request) -> dict:
         """What every open window of a person keeps up with (core/player-status.js)."""
+        role, tabs = request[PANEL_ACCESS]
         return {
+            "role": role,
+            "tabs": list(tabs),
             "status": self.user_status(request[PANEL_USER]),
             "sees_everyone": self.sees_everyone(request),
         }

@@ -294,6 +294,11 @@
     margin: 0;
   }
 
+  /* An enlarged page or a long language: the table scrolls, nothing of it is cut off. */
+  .peoplewrap {
+    overflow-x: auto;
+  }
+
   .people small {
     display: block;
     font-size: 14px;
@@ -708,6 +713,11 @@
     margin: 0;
     font-size: 17px;
     color: var(--c, var(--text));
+  }
+
+  /* A long language breaks the words on the left; the name and time beside them stay whole. */
+  .sys dl {
+    grid-template-columns: fit-content(55%) 1fr;
   }
 
   .sys .state {

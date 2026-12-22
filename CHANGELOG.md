@@ -4,6 +4,17 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.7] - 2026-12-22
+
+The third round of the bug hunt.
+
+- **Map:** nobody disappears when only a part of EVE's data is missing, or when EVE's login server refuses the panel for a while. A character EVE has refused for long does not come back with its old place.
+- **Map:** on an enlarged page the System window opens at a useful height. The Russian cards leave out the word "Край", and a kill less than a minute old says "1m ago", not "now ago".
+- **Roles:** a new role, or other pages for a role, shows on every open page within seconds, without F5.
+- **Chat:** Esc closes an open panel and leaves the cursor in the message being written.
+- **Page:** on an enlarged page, a narrow window or in Russian the tables of Activity and Live and the cards of the three systems are no longer cut off.
+- **Languages:** the numbers on Home, the hint about linking Discord on Live and the tooltips of the Statistics bars are translated in full.
+
 ## [2.14.6] - 2026-12-22
 
 The second round of the bug hunt.

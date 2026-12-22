@@ -184,8 +184,8 @@ class PochvenMap {
     Object.assign(this.kills, {data: null, at: 0, drawn: false, share: null});
     this.selectSystem(null); this.drawNotes();
   }
-  // "Perun" on the cards: the word Krai is the same on all of them.
-  kraiName(key) { return sysName(this.layout.krai[key]).replace(/^(Krai|Край)\s+/, ''); }
+  // "Perun" on the cards: the word Krai is the same on all of them (in Russian it comes last).
+  kraiName(key) { return sysName(this.layout.krai[key]).replace(/^Krai\s+|\s+Край$/, ''); }
   build() {
     const lines = $('#mapSvg'), cards = $('#mapCards');
     lines.textContent = ''; cards.textContent = '';

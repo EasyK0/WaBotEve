@@ -25,7 +25,7 @@ def test_the_map_leaves_room_for_the_preview_bar_and_the_windows():
     windows = read("tabs/map/map-windows.js")
     assert "#previewBar" in windows and "- barH" in windows
     assert (
-        "y: Math.max(H * 0.475, under), w: mid, h: mwClamp(230, H * 0.365, 460)};"
+        "y: Math.max(H * 0.475, Math.min(under, H - 236)), w: mid, h: mwClamp(230, H * 0.365, 460)};"
         in windows
     )
     # The map fits the whole stage again: fitting it between the windows made it too small.
@@ -177,3 +177,39 @@ def test_the_system_window_keeps_room_for_its_buttons():
     css = read("tabs/map/map.css")
     assert "#mapSysBar .sn {\n    max-width: 40%;" in css.replace("\r\n", "\n")
     assert "w === 'sys' ? 340 : 240" in read("tabs/map/map-windows.js")
+
+
+def test_a_pattern_does_not_swallow_the_sentence_around_an_icon_or_link():
+    # "{0} days" took the whole of "<i>icon</i>Sites, last 7 days" and left it half English.
+    i18n = read("core/i18n.js")
+    guard = "/[A-Za-z]/.test(v.replace(/<(\\w+)[^>]*>[^<]*<\\/\\1>|<br>/g, ''))"
+    assert guard in i18n and i18n.index(guard) < i18n.index("out = p.value.replace(")
+    for lang in ("zh", "ru"):
+        assert '"{0}: {1} sites":' in read(f"i18n/{lang}.json")
+
+
+def test_escape_leaves_the_cursor_in_the_message_being_written():
+    view = read("tabs/chat/chat-view.js")
+    assert "const back = (menu || $(panel)).contains(document.activeElement);" in view
+    assert "if (back) buttons.find(b => b.offsetParent)?.focus();" in view
+
+
+def test_an_open_page_learns_its_new_role():
+    learn = read("core/player-status.js").split("function learnMine(")[1]
+    assert "if (!me || me.preview || previewRole || !mine) return;" in learn  # not while viewing as
+    assert "String(mine.tabs) !== String(me.tabs))) { location.reload(); return; }" in learn
+
+
+def test_nothing_is_cut_off_on_an_enlarged_page():
+    assert '<div class="peoplewrap"><table id="activityTable"' in read("index.html")
+    assert ".peoplewrap {" in read("core/components.css")
+    assert "[data-panel=live] .grid2 .card {" in read("tabs/live/live.css")
+
+
+def test_the_russian_cards_leave_out_the_word_krai_too():
+    assert "replace(/^Krai\\s+|\\s+Край$/, '')" in read("tabs/map/map.js")
+
+
+def test_no_kill_was_now_ago():
+    kills = read("tabs/map/kills.js")
+    assert kills.count("mkAge(s.") == 3 and "mkAgo(s." not in kills

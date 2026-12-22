@@ -69,6 +69,9 @@ function tr(text) {
       if (p.literal && !key.includes(p.literal)) continue;
       const m = key.match(p.re);
       if (!m) continue;
+      // "<i>icon</i>Sites, last 7 days" is not "{0} days": English words next to an element
+      // inside a {0} would stay English. Then each part is translated by itself.
+      if (m.slice(1).some(v => /<\w/.test(v) && /[A-Za-z]/.test(v.replace(/<(\w+)[^>]*>[^<]*<\/\1>|<br>/g, '')))) continue;
       out = p.value.replace(/\{(\d)\}/g, (_, n) => {
         const v = m[p.order.indexOf(+n) + 1];
         return v === undefined ? '' : (I18N.exact.get(v) ?? v);

@@ -110,6 +110,17 @@
     }
   }
 
+  /* An enlarged page: the tables scroll, nothing of them is cut off. */
+  [data-panel=live] .grid2 .card {
+    overflow-x: auto;
+  }
+
+  @media (max-width: 1000px) {
+    [data-panel=live] .grid2 {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+
   /* Room for the two columns of tables next to the chat. */
   @media (min-width: 1600px) {
     [data-panel=live] .grid2 {

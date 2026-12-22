@@ -1050,6 +1050,8 @@
  "Busiest hour (EVE)": "最忙时段（EVE）",
  "sites done by hour, last 7 days": "最近 7 天各小时完成的站点",
  "{0} per day": "每天 {0}",
+ "{0}: {1} sites": "{0}：{1} 个站点",
+ "{0}: {1} site": "{0}：{1} 个站点",
  "Top crab this week: place {0}": "本周最佳螃蟹：第 {0} 名",
  "Slow down a little.": "请慢一点。",
  "The GIF search does not answer right now.": "GIF 搜索暂时没有响应。",

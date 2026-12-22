@@ -61,6 +61,7 @@ function mkBySystem() {
   return out;
 }
 const mkAgo = ts => { const m = Math.floor((now() - ts) / 60); return m < 1 ? tr('now') : m + 'm'; };
+const mkAge = ts => Math.max(1, Math.floor((now() - ts) / 60)) + 'm';  // before "ago"
 
 function mkDraw() {
   if (!map.layout) return;
@@ -114,7 +115,7 @@ function mkSysCard(name) {
   const biggest = s.kills.length > 1 ? s.kills.reduce((a, b) => ((b.value || 0) > (a.value || 0) ? b : a)) : null;
   const card = el('div', {class: 'mkc', style: '--k:var(--kill)'});
   const head = el('div', {class: 'mkhd'}, statusIcon('kill', 20), el('span', {class: 't', text: s.gang ? 'Gang' : 'Kills'}),
-    el('span', {class: 'ago', text: (s.gang ? tr('active {0} ago') : tr('last kill {0} ago')).replace('{0}', mkAgo(s.last))}));
+    el('span', {class: 'ago', text: (s.gang ? tr('active {0} ago') : tr('last kill {0} ago')).replace('{0}', mkAge(s.last))}));
   if (roomAllowed('map') && !me.preview) {
     const share = el('button', {type: 'button', class: 'mapbtn small', 'aria-expanded': String(map.kills.share === name), title: 'Share in the map chat', 'data-ic': '📡'}, 'Share');
     share.onclick = () => { map.kills.share = map.kills.share === name ? null : name; map.renderSide(); };
@@ -124,13 +125,13 @@ function mkSysCard(name) {
   if (map.kills.share === name) card.append(mkShareBox(name, s, ships, groups, names, pilots, value));
   const fight = Math.max(1, Math.round((s.last - s.first) / 60));
   const kpis = [[s.kills.length, s.kills.length === 1 ? 'kill' : 'kills'], [isk(value), 'ISK lost'], [(s.kills.length > 1 ? '~' : '') + pilots, 'pilots'],
-    s.kills.length > 1 ? [fight + ' min', 'fight'] : [mkAgo(s.last), 'ago']];
+    s.kills.length > 1 ? [fight + ' min', 'fight'] : [mkAge(s.last), 'ago']];
   card.append(el('div', {class: 'mkk'}, ...kpis.map(([b, t]) => el('div', {}, el('b', {text: String(b)}), el('span', {text: t})))));
   const span = Math.max(60, now() - s.first), line = el('div', {class: 'ln'});
   for (const kill of s.kills)
     line.append(el('i', {class: biggest && kill === biggest ? 'mkbig' : '', style: 'left:' + ((kill.time - s.first) / span * 100).toFixed(1) + '%',
       title: killName(names, (kill.victim || {}).ship, 'Kill') + ' · ' + mkAgo(kill.time)}));
-  card.append(el('div', {class: 'mktl'}, el('span', {text: tr('{0} ago').replace('{0}', mkAgo(s.first))}), line, el('span', {text: 'now'})));
+  card.append(el('div', {class: 'mktl'}, el('span', {text: tr('{0} ago').replace('{0}', mkAge(s.first))}), line, el('span', {text: 'now'})));
   const shipList = top(ships, 6);
   if (shipList.length) {
     const most = shipList[0][1];

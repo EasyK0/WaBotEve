@@ -1050,6 +1050,8 @@
  "Busiest hour (EVE)": "Самый активный час (EVE)",
  "sites done by hour, last 7 days": "сайты по часам за 7 дней",
  "{0} per day": "{0} в день",
+ "{0}: {1} sites": "{0}: сайтов {1}",
+ "{0}: {1} site": "{0}: сайтов {1}",
  "Top crab this week: place {0}": "Лучший краб недели: место {0}",
  "Slow down a little.": "Чуть помедленнее.",
  "The GIF search does not answer right now.": "Поиск GIF сейчас не отвечает.",
