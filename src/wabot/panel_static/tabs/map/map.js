@@ -138,7 +138,7 @@ class PochvenMap {
         start = null;
       } else if (pointers.size === 1) {
         const p = [...pointers.values()][0];
-        start = {p, view: {...this.view}, sys: null, moved: true};
+        start = {p, view: {...this.view}, sys: null, moved: true, target: stage};
       }
     };
     stage.addEventListener('pointerup', end); stage.addEventListener('pointercancel', end);
@@ -468,7 +468,7 @@ class PochvenMap {
     // The top system sits between the find box and the buttons; on a narrow map it goes below
     // them. The windows float in the corners and the middle, which Pochven's triangle leaves free.
     const tools = $('#mapStage .maptools'), legend = $('#mapLegend').offsetHeight;
-    const top = r.width < 760 ? tools.offsetTop + tools.offsetHeight + 4 : tools.offsetTop + 2, bottom = legend ? legend + 16 : 10;
+    const top = r.width < 760 ? tools.offsetTop + tools.offsetHeight + 4 : tools.offsetTop + 2, bottom = legend ? legend + (mwPhone() ? 30 : 16) : 10;  // on a phone two names stand below the dots
     const pad = CARD_W / 2 + 12;
     const x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - CARD_H / 2 - MARKS_H, y1 = Math.max(...ys) + CARD_H / 2 + 4;
     const k = Math.min(r.width / (x1 - x0), (r.height - top - bottom) / (y1 - y0));

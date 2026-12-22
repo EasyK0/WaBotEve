@@ -14,11 +14,12 @@ const modRole = name => !!(roles && roles[name || 'trusted'] && roles[name || 't
 
 // The state of a player's EVE logins: a broken one counts before the working ones.
 const esiState = user => !(user.characters || []).length ? 'none' : user.characters.some(c => c.needs_login) ? 'broken' : 'ok';
-const waitsForMap = user => !user.admin && !user.map_approved && esiState(user) !== 'none';
+// A new account, or a character of someone who does not see the others on the map yet.
+const waits = user => user.pending || (!user.admin && !user.map_approved && esiState(user) !== 'none');
 
 function renderUsers(users) {
   knownUsers = users;
-  const connected = users.filter(u => esiState(u) !== 'none'), waiting = users.filter(waitsForMap).length;
+  const connected = users.filter(u => esiState(u) !== 'none'), waiting = users.filter(waits).length;
   $('#usersCount').classList.toggle('hidden', !me.admin);
   $('#usersCount').replaceChildren(el('span', {text: tr('{0} of {1} have a character connected.').replace('{0}', connected.length).replace('{1}', users.length)}), ' ',
     waiting ? el('b', {class: 'todo', text: tr(waiting === 1 ? '{0} waits for your approval.' : '{0} wait for your approval.').replace('{0}', waiting)}) : '');
@@ -32,7 +33,7 @@ function renderUsers(users) {
     (!wanted || [u.username, ...(u.characters || []).map(c => c.name)].some(n => n.toLowerCase().includes(wanted))));
   const head = (text, hint) => el('th', {}, el('span', {text}), hint ? el('small', {text: hint}) : null);
   const cols = me.admin ? 6 : 4, title = text => el('tr', {class: 'part'}, el('td', {colspan: String(cols)}, el('span', {text})));
-  const first = me.admin ? rows.filter(waitsForMap) : [], rest = rows.filter(u => !first.includes(u));
+  const first = rows.filter(waits), rest = rows.filter(u => !first.includes(u));
   keepFocus($('#users'), () => $('#users').replaceChildren(
     me.admin ? el('tr', {}, head('Player'), head('Character'), head('ESI'), head('Approved', 'sees other players'), head('FC', 'sees everyone, map only'), el('th'))
       : el('tr', {}, head('Player'), head('Role'), head('Language'), el('th')),
@@ -63,10 +64,12 @@ function userRow(user) {
 function mapSwitch(user, what, on) {
   if (user.admin) return el('span', {class: 'muted', text: 'Always'});
   const b = el('button', {type: 'button', 'data-key': what + ':' + user.username, class: 'switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!on), 'aria-label': user.username + ': ' + tr(what === 'fc' ? 'FC' : 'Approved')}, el('i'), el('span', {text: on ? 'On' : 'Off'}));
+  let busy = false;  // not b.disabled: that takes the keyboard away from it
   b.onclick = async () => {
-    b.disabled = true;
+    if (busy) return;
+    busy = true;
     try { const data = await api('/api/users/' + encodeURIComponent(user.username) + '/map', {method: 'PUT', body: {[what]: !on}}); renderUsers(data.users); renderRightsLog(data.map_rights_log); loadAudit(); }
-    catch (e) { b.disabled = false; notice(e.message, 'error'); }
+    catch (e) { busy = false; notice(e.message, 'error'); }
   };
   return b;
 }

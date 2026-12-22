@@ -238,6 +238,32 @@ def test_offline_is_said_in_the_language_of_the_page():
     assert all('"No connection.":' in read(f"i18n/{lang}.json") for lang in ("zh", "ru"))
 
 
+def test_the_legend_never_covers_the_systems():
+    assert "room.observe($('#mapLegend'));" in read("tabs/map/map-windows.js")
+    assert "legend ? legend + (mwPhone() ? 30 : 16) : 10;" in read("tabs/map/map.js")
+
+
+def test_a_pinch_ends_without_an_error():
+    assert "sys: null, moved: true, target: stage};" in read("tabs/map/map.js")
+
+
+def test_a_new_account_is_among_those_who_wait():
+    accounts = read("tabs/account/accounts.js")
+    assert "const waits = user => user.pending ||" in accounts
+    assert "const first = rows.filter(waits)" in accounts
+
+
+def test_the_keyboard_stays_where_it_was_on_the_accounts_and_in_the_chat():
+    switch = read("tabs/account/accounts.js").split("function mapSwitch(")[1].split("\n}\n")[0]
+    assert "b.disabled =" not in switch and "if (busy) return;" in switch
+    assert "again[heldAt])?.focus({preventScroll: true});" in read("tabs/chat/chat-view.js")
+
+
+def test_uploads_say_no_connection_too():
+    for name in ("chat/chat-view", "account/avatar"):
+        assert "await fetch(" not in read(f"tabs/{name}.js")
+
+
 def test_the_docked_map_keeps_its_room():
     assert "14px min(var(--side, 380px), 60%)" in read("tabs/map/map.css")
     invite = read("tabs/map/players.css").split(".mapinvite {")[1].split("}")[0]
