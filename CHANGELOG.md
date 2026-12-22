@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.4] - 2026-12-22
+
+- **Chat:** a kill card shared from the map has the same orange skull as the map. The mark it leaves on the system is a skull too; crossed swords now always mean the Fight ping.
+
 ## [2.14.3] - 2026-12-22
 
 - **Map:** kills are easy to see: a larger orange mark with a skull, a colour nothing else on the map has. A gang has a white frame and a glow, kills older than 15 minutes only an orange frame. The same skull is in the legend, in the window of a system and on the map zoomed far out.

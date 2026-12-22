@@ -633,10 +633,10 @@
 
   .chatmsg .mkcard {
     margin: 4px 0 2px;
-    border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
-    border-left: 3px solid var(--amber);
+    border: 1px solid color-mix(in srgb, var(--kill) 45%, transparent);
+    border-left: 3px solid var(--kill);
     border-radius: 12px;
-    background: linear-gradient(90deg, color-mix(in srgb, var(--amber) 14%, transparent), transparent 70%);
+    background: linear-gradient(90deg, color-mix(in srgb, var(--kill) 14%, transparent), transparent 70%);
     padding: 8px 10px;
     white-space: normal;
   }
@@ -650,7 +650,7 @@
 
   .chatmsg .mkcard .pl {
     font-weight: 700;
-    color: var(--amber);
+    color: var(--kill);
   }
 
   .chatmsg .mkcard .sys {
@@ -665,7 +665,7 @@
   }
 
   .chatmsg .mkcard .sys:hover {
-    color: var(--amber);
+    color: var(--kill);
   }
 
   .chatmsg .mkcard .st {
