@@ -415,7 +415,7 @@
   #killDetail {
     position: sticky;
     top: calc(var(--hh, 60px) + 12px);
-    max-height: calc(100vh - var(--hh, 60px) - 24px);
+    max-height: calc(100vh / var(--zoom, 1) - var(--hh, 60px) - 24px);
     overflow-y: auto;
     overscroll-behavior: contain;
   }

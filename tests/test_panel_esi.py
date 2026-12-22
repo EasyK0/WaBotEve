@@ -3,6 +3,7 @@
 import asyncio
 import base64
 import json
+import random
 import time
 
 import pytest
@@ -1090,3 +1091,47 @@ async def test_a_refused_character_does_not_come_back_with_its_old_place(site, g
     for _ in range(6):
         await site.pass_time(60, 10)
         assert set(await site.seen("mira")) == {"Mira Vexx"}
+
+
+# The fourth round of the hunt (2.14.8) ---------------------------------------------------
+
+
+async def test_nobody_vanishes_while_esi_answers_only_now_and_then(site):
+    for number, name in enumerate(ACCOUNTS, 1):
+        await site.connect(name, number, f"Pilot {number}")
+    await site.approve("mira", "plus", "mod", "low")
+    await site.pass_time(60, 10)
+    everybody, chance = len(await site.seen("mira")), random.Random(1)
+    real = site.eve.http
+
+    async def http(method, url, **options):
+        if "/characters/" in url and chance.random() < 0.6:
+            return 502, {}, None
+        return await real(method, url, **options)
+
+    site.panel.esi.http = http
+    for _ in range(90):
+        await site.pass_time(60, 10)
+        assert len(await site.seen("mira")) == everybody
+
+
+@pytest.mark.parametrize("status", [401, 403, 404])
+async def test_nobody_vanishes_after_esi_refused_everybody(site, status):
+    await two_players(site)
+    await site.pass_time(60, 5)
+    site.eve.broken[1] = status  # it reaches the two some seconds apart, as in real life
+    await site.pass_time(30, 5)
+    site.eve.status = status
+    await site.pass_time(900, 5)
+    site.eve.status = None
+    site.eve.broken.clear()
+    for _ in range(24):
+        await site.pass_time(5, 5)
+        assert len(await site.seen("mira")) == len(await site.seen("plus")) == 2
+
+
+async def test_view_as_says_nothing_about_the_own_role(site):
+    client = await site.as_("boss")
+    answer = await client.get("/api/status", headers={"X-Wabot-View-As": "user"})
+    assert (await answer.json())["mine"] is None
+    assert (await site.get("boss", "/api/status"))["mine"]["role"] is None

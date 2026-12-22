@@ -2,6 +2,7 @@ import { $, me, previewRole } from '/core/i18n.js';
 import { api, el, notice } from '/core/dom.js';
 import { applyAccess, openTab } from '/core/roles.js';
 import { refreshTab } from '/core/refresh.js';
+import { reloadPage } from '/core/status.js';
 import { tabs } from '/core/tabs.js';
 import { svgEl } from '/tabs/map/map.js';
 export { STATUS_ORDER, STATUS_WORDS, closeStatusMenu, initStatusMenu, learnMine, statusIcon };
@@ -42,7 +43,7 @@ function closeStatusMenu() {
 function learnMine(mine, was) {
   if (!me || me.preview || previewRole || !mine) return;
   // Another role, or other pages for it: the page starts again with what is allowed now.
-  if (mine.tabs && (mine.role !== me.role || String(mine.tabs) !== String(me.tabs))) { location.reload(); return; }
+  if (mine.tabs && (mine.role !== me.role || String(mine.tabs) !== String(me.tabs))) reloadPage();
   const status = me.status === was ? mine.status : me.status, lost = me.sees_everyone && !mine.sees_everyone;
   if (status === me.status && mine.sees_everyone === me.sees_everyone) return;
   Object.assign(me, {status, sees_everyone: mine.sees_everyone});

@@ -197,13 +197,26 @@ def test_escape_leaves_the_cursor_in_the_message_being_written():
 def test_an_open_page_learns_its_new_role():
     learn = read("core/player-status.js").split("function learnMine(")[1]
     assert "if (!me || me.preview || previewRole || !mine) return;" in learn  # not while viewing as
-    assert "String(mine.tabs) !== String(me.tabs))) { location.reload(); return; }" in learn
+    assert "String(mine.tabs) !== String(me.tabs))) reloadPage();" in learn
+    # It waits for someone who is typing and keeps the unsent chat message, like after an update.
+    assert "function reloadPage() { pageOutdated = true; reloadWhenFree(); }" in read("core/status.js")
 
 
 def test_nothing_is_cut_off_on_an_enlarged_page():
-    assert '<div class="peoplewrap"><table id="activityTable"' in read("index.html")
+    for table in ("activityTable", "users"):
+        assert f'<div class="peoplewrap"><table id="{table}"' in read("index.html")
     assert ".peoplewrap {" in read("core/components.css")
-    assert "[data-panel=live] .grid2 .card {" in read("tabs/live/live.css")
+    live = read("tabs/live/live.css")
+    assert "[data-panel=live] .grid2 .card {" in live and "minmax(0, 1fr) min(460px, 45%)" in live
+    # What is as high as the window counts in the page size: 100vh alone reaches below the window.
+    for name in ("live/live", "kills/kills", "list762/list762", "chat/chat"):
+        assert "calc(100vh - " not in read(f"tabs/{name}.css")
+
+
+def test_the_docked_map_keeps_its_room():
+    assert "14px min(var(--side, 380px), 60%)" in read("tabs/map/map.css")
+    invite = read("tabs/map/players.css").split(".mapinvite {")[1].split("}")[0]
+    assert "max-width: calc(100% - 28px);" in invite
 
 
 def test_the_russian_cards_leave_out_the_word_krai_too():
@@ -213,3 +226,9 @@ def test_the_russian_cards_leave_out_the_word_krai_too():
 def test_no_kill_was_now_ago():
     kills = read("tabs/map/kills.js")
     assert kills.count("mkAge(s.") == 3 and "mkAgo(s." not in kills
+
+
+def test_the_windows_are_docked_until_someone_undocks_them():
+    windows = read("tabs/map/map-windows.js")
+    assert "const mwFloat = () => !mwPhone() && UI.float === true;" in windows
+    assert "delete UI.float;" in windows  # Reset layout: docked again

@@ -549,7 +549,13 @@ class Esi:
             LOG.info("ESI: nothing new for character %s: %s", c.character_id, exc)
             live.failed += 1
             live.failed_at = now
-            if exc.own:
+            others = [
+                self.live[n].failed > 0
+                for n, one in self.characters.items()
+                if one is not c and not one.needs_login and n in self.live
+            ]
+            # Its own trouble only while most of the others get their answers.
+            if exc.own and sum(others) * 2 < len(others):
                 live.alone = live.alone or now
             elif now - (live.alone or now) <= STALE_SECONDS:
                 live.alone = None  # an outage; who was refused long before it stays refused
