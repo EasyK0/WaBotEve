@@ -13,9 +13,8 @@
   }
 
   #users img.av {
-    width: 24px;
-    height: 24px;
-    margin-right: 8px;
+    width: 36px;
+    height: 36px;
   }
 
   .avpick {
@@ -87,8 +86,8 @@
       width: auto;
     }
 
-    [data-panel=account] table:not(.roles) td,
-    [data-panel=account] table:not(.roles) th {
+    [data-panel=account] table:not(.roles):not(.people) td,
+    [data-panel=account] table:not(.roles):not(.people) th {
       white-space: nowrap;
     }
   }

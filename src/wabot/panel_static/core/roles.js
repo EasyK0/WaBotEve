@@ -5,6 +5,7 @@ import {
 import { api, clearNotice, el, notice, viewChanged } from '/core/dom.js';
 import { refreshTab } from '/core/refresh.js';
 import { tabs } from '/core/tabs.js';
+import { statusIcon } from '/core/player-status.js';
 import {
   CHAT_SEEN_KEY, avatarImg, chat, roomAllowed, roomKey, roomTab, storeGet
 } from '/tabs/chat/chat.js';
@@ -22,12 +23,14 @@ function canSee(name) { return !ROLE_CHOICES.includes(name) || me.tabs.includes(
 function applyAccess() {
   $('#me').textContent = '';
   // The name stays as written; only " · admin" and " · viewing as" are page words (audit 5, 5C-4).
-  $('#me').append(avatarImg(me.avatar), el('span', {text: me.username, translate: 'no'}),
-    document.createTextNode(me.preview ? ' · viewing as ' + me.preview : me.admin ? ' · admin' : me.role !== 'trusted' ? ' · ' + me.role : ''));
+  $('#me').append(el('span', {class: 'avstatus'}, avatarImg(me.avatar), me.preview ? '' : statusIcon(me.status)), el('span', {class: 'hide-sm', text: me.username, translate: 'no'}),
+    el('span', {class: 'hide-sm', text: me.preview ? ' · viewing as ' + me.preview : me.admin ? ' · admin' : (me.role !== 'trusted' ? ' · ' + me.role : '') + (me.sees_everyone ? ' · FC' : '')}));
   $('#appVersion').textContent = me.version ? 'v' + me.version : '';
   $('#homeHello').replaceChildren('Welcome back, ', el('em', {text: me.username, translate: 'no'}));
   $$('.admin-only').forEach(node => node.classList.toggle('hidden', !(me.admin || (me.moderator && node.classList.contains('mod-ok')))));
   $$('button[data-tab]').forEach(b => { if (ROLE_TABS.includes(b.dataset.tab)) b.classList.toggle('hidden', !canSee(b.dataset.tab)); });
+  $$('.sees-all').forEach(node => node.classList.toggle('hidden', !me.sees_everyone));
+  if (tab === 'activity' && !me.sees_everyone) { tabs.activity.resetActivity?.(); openTab('home'); }
   $$('[data-needs]').forEach(node => node.classList.toggle('hidden', !canSee(node.dataset.needs)));
   $$('[data-lacks]').forEach(node => node.classList.toggle('hidden', canSee(node.dataset.lacks)));
   $('#previewBar').classList.toggle('hidden', !me.preview);
@@ -39,7 +42,7 @@ async function setPreview(role) {
   try { setMe(await api('/api/me')); } catch (e) { setPreviewRole(null); viewChanged(); setMe(await api('/api/me')); notice(e.message, 'error'); }
   applyAccess();
   $('#viewAs').value = previewRole || '';
-  setLive(null); tabs.live.setActionKey?.(null); chat.reset();
+  setLive(null); tabs.live.setActionKey?.(null); chat.reset(); tabs.mapPlayers.resetPlayers?.();
   openTab(tab);
 }
 function renderViewAs() {
@@ -86,7 +89,7 @@ function renderRoles() {
 }
 
 function openTab(name) {
-  if (!$('[data-panel="' + name + '"]') || (!me.admin && (name === 'bot' || name === 'settings'))) name = 'home';
+  if (!$('[data-panel="' + name + '"]') || (!me.admin && (name === 'bot' || name === 'settings')) || (name === 'activity' && !me.sees_everyone)) name = 'home';
   const seenBefore = {live: storeGet(CHAT_SEEN_KEY), map: storeGet(roomKey(CHAT_SEEN_KEY, 'map'))};
   if (!canSee(name)) name = ROLE_TABS.find(t => me.tabs.includes(t)) || 'account';
   // Another tab starts at its top, not where the last one was scrolled to (2.9.3).
@@ -108,8 +111,7 @@ function openTab(name) {
   if (name === 'map') sizeMapToPage();
   if (name === 'map') requestAnimationFrame(() => { if (!map.moved) map.fit(false); });
   if (name === 'map' && roomAllowed('map')) chat.setRoom('map');
-  if (name === 'map' && innerWidth <= 860 && !location.hash) setTimeout(() => { $('#mapWrap').scrollIntoView({block: 'start'}); if (!map.moved) map.fit(false); }, 150);
-  else if (name === 'live') chat.setRoom('live');
+  if (name === 'live') chat.setRoom('live');
   if (name === roomTab(chat.room)) { placeChat(seenBefore[chat.room]); chat.updateUnread(); }
   refreshTab();
 }
@@ -142,7 +144,6 @@ function initRoles() {
     }
   };
   $$('button[data-tab]').forEach(b => b.onclick = () => openTab(b.dataset.tab));
-  $('#me').onclick = () => openTab('account');
   $('#themeBtn').onclick = () => { try { localStorage.setItem(THEME_KEY, document.documentElement.classList.contains('light') ? 'dark' : 'light'); } catch { /* private mode */ } applyTheme(); };
   $('#homeLogo').onclick = ev => { ev.preventDefault(); openTab('home'); };
 }

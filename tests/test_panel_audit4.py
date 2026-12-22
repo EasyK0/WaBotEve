@@ -201,6 +201,12 @@ PERSONAL_ROUTES = {
     "/api/me/password",
     "/api/me/board-name",
     "/api/me/lang",
+    "/api/me/status",
+    "/api/activity",  # the handler lets only admins and FCs in (2.13.0)
+    "/api/esi",
+    "/api/esi/login",
+    "/api/esi/finish",
+    "/api/esi/{character}",  # only the own characters
     "/api/push",
     "/api/push/remove",
     "/api/push/test",

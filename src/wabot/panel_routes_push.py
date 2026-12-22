@@ -74,7 +74,7 @@ class PushRoutes:
             # Looking at the page right now: it rings by itself.
             if now - self.page_seen.get(user, 0) < PUSH_QUIET_SECONDS:
                 continue
-            if not self._sees_room(user, room):
+            if not self._sees_room(user, room) or self.user_status(user) == "dnd":
                 continue
             # "@bob @bob @bob…" from one person wakes bob's phone twice a minute at most.
             if not loud and not self._spend(
@@ -138,6 +138,8 @@ class PushRoutes:
         center = self.push_center()
         if request.get(PANEL_PREVIEW) or not center.enabled:
             return error("Notifications are not set up on this server.", 503)
+        if self.user_status(name) == "dnd":
+            return error("Do Not Disturb is on: no notifications.", 409)
         now = self.clock()
         if now - self.push_tests.get(name, 0) < 20:
             return error("Too many tests. Try again in a minute.", 429)

@@ -544,6 +544,8 @@ class AuthRoutes:
                 "lang": self.user_lang(name),
                 "languages": LANGUAGES,
                 "version": __version__,
+                "status": self.user_status(name),
+                "sees_everyone": self.sees_everyone(request),
                 **self.avatar_info(name),
             }
         )

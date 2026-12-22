@@ -27,7 +27,7 @@ async function api(path, options={}) {
   const response = await fetch(path, init).catch(e => { throw noAnswer(e); });
   const data = await response.json().catch(e => { if (e.name === 'TimeoutError') throw noAnswer(e); return {}; });
   if (response.status === 401 && path !== '/api/login') { showLogin(true); throw new Error('Please log in.'); }
-  if (!response.ok) throw new Error(data.error || ('Error ' + response.status));
+  if (!response.ok) throw Object.assign(new Error(data.error || ('Error ' + response.status)), {status: response.status});
   return data;
 }
 // An answer asked for before the view changed (server, killboard filter, "View as" role,

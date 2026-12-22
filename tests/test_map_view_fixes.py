@@ -24,21 +24,13 @@ def test_the_home_map_card_fits_the_role():
 def test_the_map_leaves_room_for_the_preview_bar_and_the_windows():
     windows = read("tabs/map/map-windows.js")
     assert "#previewBar" in windows and "- barH" in windows
-    assert "sys: {x: 10, w: 360, h: 480}" in windows
+    assert "return {x: (W - width) / 2, y: H * 0.475, w: width, h: mwClamp(230, H * 0.365, 460)};" in windows
     # The map fits the whole stage again: fitting it between the windows made it too small.
     assert "#mapWrap.float .mw" not in read("tabs/map/map.js")
 
 
-def test_a_saved_short_system_window_takes_the_new_size_once():
-    windows = read("tabs/map/map-windows.js")
-    # Once more (tall = 2): automatic heights were saved as if the person had chosen them.
-    assert "if (sys.tall !== 2) { if (sys.h < MW_DEFAULT.sys.h) delete sys.h; sys.tall = 2; saveUi(); }" in windows
-    # Short without map notes, and only as tall as leaves room for "What's happening" below it.
-    assert "map.hidden ? 330 : Math.max(330, Math.min(d.h, H - y - MW_DEFAULT.notes.h - 130))" in windows
-
-
 def test_the_floating_windows_stay_dark_on_the_dark_map_in_the_light_theme():
-    assert ".light .mapwrap.float .mw," in read("core/tokens.css")
+    assert ".light .mapwrap .mw," in read("core/tokens.css")
 
 
 def test_the_gif_picker_closes_on_a_click_outside_and_keeps_the_message_row():
@@ -53,11 +45,13 @@ def test_the_gif_picker_closes_on_a_click_outside_and_keeps_the_message_row():
 def test_the_map_windows_keep_only_a_size_the_person_chose():
     windows = read("tabs/map/map-windows.js")
     # mwPlace remembers what it set; the observer skips that size (tab shown again, clamped height).
-    assert "box.dataset.placed = Math.round(width) + 'x' + Math.round(height);" in windows
+    assert "box.dataset.placed = Math.round(width) + 'x' + height;" in windows
     assert "if (box.dataset.placed === size.w + 'x' + size.h) return;" in windows
     assert "!box.offsetHeight" in windows
 
 
-def test_whats_happening_moves_below_the_system_window_when_they_overlap():
-    windows = read("tabs/map/map-windows.js")
-    assert "y = Math.min(sys.offsetTop + sys.offsetHeight + 6, H - 34)" in windows
+def test_notes_chat_and_players_share_one_window():
+    # Before 2.13.0 they were windows of their own and could cover each other.
+    page = html()
+    assert [w for w in ("sys", "main", "out", "notes", "chat") if f'data-w="{w}"' in page] == ["sys", "main", "out"]
+    assert all(f'data-pane="{pane}"' in page for pane in ("players", "chat", "notes"))

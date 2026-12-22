@@ -1,4 +1,4 @@
-import { $, $$, SYSNAMES, me, sysName, tab } from '/core/i18n.js';
+import { $, $$, SYSNAMES, me, sysName, tab, tr } from '/core/i18n.js';
 import { el, notice } from '/core/dom.js';
 import { refreshTab } from '/core/refresh.js';
 import { refreshStatus } from '/core/status.js';
@@ -22,15 +22,17 @@ function initPage() {
     };
     if (input.form) input.form.addEventListener('submit', hide);
   }
-  document.addEventListener('fullscreenchange', () => { map.updateFullButton(); setTimeout(applyWidgets, 60); });
+  document.addEventListener('fullscreenchange', () => setTimeout(applyWidgets, 60));
   $('#mapFind').addEventListener('change', () => {
     const name = $('#mapFind').value.trim().toLowerCase();
     const en = SYSNAMES.alias.get(name) || name;
     const all = map.layout ? map.layout.systems : [];
     const s = all.find(x => x.name.toLowerCase() === en.toLowerCase())
       || all.find(x => x.name.toLowerCase().startsWith(name) || sysName(x.name).toLowerCase().startsWith(name));
-    if (name && s) { map.selectSystem(s.name, true); $('#mapFind').value = ''; $('#mapFind').blur(); }
-    else if (name) notice('No Pochven system called {0}.'.replace('{0}', $('#mapFind').value.trim()));
+    if (!name) return;
+    if (s) map.selectSystem(s.name, true);
+    else if (!tabs.mapPlayers.findPlayer?.(name)) { notice(tr('No system or player called {0}.').replace('{0}', () => $('#mapFind').value.trim())); return; }
+    $('#mapFind').value = ''; $('#mapFind').blur();
   });
   document.addEventListener('keydown', e => {
     if (tab !== 'map' || e.ctrlKey || e.metaKey || e.altKey || e.target.closest('input,textarea,select,[contenteditable]') || e.target.isContentEditable) return;
@@ -39,7 +41,7 @@ function initPage() {
     else if (e.key === '0') map.fit(true);
     else if (e.key === 'f' || e.key === 'F') map.toggleFull();
     else if ((e.key === 'k' || e.key === 'K') && tabs.mapKills.mkAllowed?.()) tabs.mapKills.mkToggle();
-    else if (e.key === 'Escape') { if ($('#mapWrap').classList.contains('full')) { $('#mapWrap').classList.remove('full'); map.updateFullButton(); } else map.selectSystem(null); }
+    else if (e.key === 'Escape') { if ($('#mapWrap').classList.contains('full')) { $('#mapWrap').classList.remove('full'); } else map.selectSystem(null); }
     else return;
     e.preventDefault();
   });

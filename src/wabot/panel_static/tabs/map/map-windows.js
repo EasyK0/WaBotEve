@@ -1,68 +1,73 @@
 import { $, $$ } from '/core/i18n.js';
 import { el } from '/core/dom.js';
-import { roomAllowed } from '/tabs/chat/chat.js';
+import { chat, roomAllowed } from '/tabs/chat/chat.js';
+import { placeChat } from '/tabs/chat/chat-view.js';
 import { UI, applyUi, map, pageZoom, saveUi } from '/tabs/map/map.js';
-export { applyWidgets, initMapWindows, mwFloat, mwState, sizeMapToPage };
+import { tabs } from '/core/tabs.js';
+export { applyWidgets, initMapWindows, mwFloat, mwPhone, renderShowMenu, sizeMapToPage };
 
 // Windows on the map (like Wanderer): they float over the map, are dragged by their bar (and snap
-// to the edges and to each other), resized from the corner, folded or hidden; or they sit docked in
-// the side panel as before. Each viewer's layout is kept in this browser.
-const MW_NAMES = {sys: 'System', chat: 'Map chat', notes: "What's happening"};
-// The System window is tall enough for the note form (kind, text, how long, Pin note) at once.
-const MW_DEFAULT = {sys: {x: 10, w: 360, h: 480}, notes: {x: 10, below: 'sys', w: 360, h: 260}, chat: {r: 10, w: 390, h: 560}};
+// to the edges and to each other), resized from the corner or folded (double-click on the bar).
+// Players, chat and notes share one window, which can also sit in a side panel. Each viewer's
+// layout is kept in this browser.
+const MW_NAMES = {sys: 'System', main: 'Players, chat, notes', out: 'Outside Pochven'};
 const mwOf = w => $(`#mapWrap .mw[data-w="${w}"]`);
-// Floating windows cover the map on a narrow screen: there they are the person's own choice.
-const mwFloat = () => window.innerWidth > 860 && (UI.float === true || (UI.float !== false && window.innerWidth > 1300));
-function mwState(w) { UI.widgets = UI.widgets || {}; return (UI.widgets[w] = UI.widgets[w] || {}); }
-function mwAvailable(w) { return w === 'chat' ? roomAllowed('map') : w === 'notes' ? !map.hidden : true; }
-const mwTop0 = () => { const t = $('#mapStage .maptools'); return t.offsetTop + t.offsetHeight + 8; };
+const mwPhone = () => window.innerWidth <= 860;  // there the windows sit under the map
+const mwFloat = () => !mwPhone() && (UI.float === true || (UI.float !== false && window.innerWidth > 1000));
+function mwState(w) { UI.windows = UI.windows || {}; return (UI.windows[w] = UI.windows[w] || {}); }
+const mwClamp = (low, v, high) => Math.round(Math.max(low, Math.min(v, high)));
+// Pochven is a triangle: its upper corners and its middle are free, so the windows start there.
+function mwDefault(w, W, H, top) {
+  if (w === 'out') return {x: 14, y: top, w: mwClamp(250, W * 0.186, 330), max: Math.max(120, H * 0.56 - top)};
+  if (w === 'sys') { const width = mwClamp(430, W * 0.39, 660); return {x: (W - width) / 2, y: H * 0.475, w: width, h: mwClamp(230, H * 0.365, 460)}; }
+  const width = map.pane === 'chat' ? mwClamp(330, W * 0.23, 440) : mwClamp(270, W * 0.195, 360);
+  return {x: W - width - 14, y: top, w: width, h: Math.max(300, H * (map.pane === 'chat' ? 0.52 : 0.565) - top)};
+}
+const mwTop0 = () => { const t = $('#mapStage .maptools'); return t.offsetTop + t.offsetHeight + 10; };
 function mwPlace(w) {
-  const box = mwOf(w), st = mwState(w), d = MW_DEFAULT[w], wrap = $('#mapWrap');
-  const W = wrap.clientWidth, H = wrap.clientHeight;
+  const box = mwOf(w), st = mwState(w), W = $('#mapStage').clientWidth, H = $('#mapStage').clientHeight;
   if (!W || !H) return;
-  const width = Math.max(300, Math.min(st.w || d.w, W - 20));
-  let y = st.y;
-  if (y == null) y = d.below && mwOf(d.below).offsetParent ? mwOf(d.below).offsetTop + mwOf(d.below).offsetHeight + 6 : mwTop0();
-  let x = st.x ?? (d.r != null ? W - width - d.r : d.x);
-  x = Math.max(0, Math.min(x, W - 80)); y = Math.max(0, Math.min(y, H - 34));
-  // "What's happening" saved before the System window grew may sit on it: then it goes just below.
-  const sys = mwOf('sys');
-  if (w === 'notes' && st.y != null && sys.offsetParent && x < sys.offsetLeft + sys.offsetWidth && x + width > sys.offsetLeft
-    && y < sys.offsetTop + sys.offsetHeight && y + (st.h || d.h) > sys.offsetTop) y = Math.min(sys.offsetTop + sys.offsetHeight + 6, H - 34);
-  // The System window grows for the note form only where "What's happening" still fits under it
-  // above the bottom row of systems; without map notes it shows gates and help, so it stays short.
-  const fallback = w !== 'sys' ? d.h : map.hidden ? 330 : Math.max(330, Math.min(d.h, H - y - MW_DEFAULT.notes.h - 130));
-  const height = Math.max(120, Math.min(st.h || fallback, H - y - 6));
-  Object.assign(box.style, {left: x + 'px', top: y + 'px', width: width + 'px', height: height + 'px'});
+  const d = mwDefault(w, W, H, mwTop0()), width = Math.max(240, Math.min(st.w || d.w, W - 20));
+  const x = Math.max(0, Math.min(st.x ?? d.x, W - 80)), y = Math.max(0, Math.min(st.y ?? d.y, H - 44));
+  const height = st.h || d.h ? Math.round(Math.max(120, Math.min(st.h || d.h, H - y - 6))) : 0;
+  Object.assign(box.style, {left: x + 'px', top: y + 'px', width: width + 'px', height: height ? height + 'px' : '', maxHeight: height ? '' : Math.min(d.max, H - y - 6) + 'px'});
   // What was placed here is not the person's choice: the size observer saves only a size they changed.
-  box.dataset.placed = Math.round(width) + 'x' + Math.round(height);
+  box.dataset.placed = Math.round(width) + 'x' + height;
 }
 function applyWidgets() {
-  const float = mwFloat(), wrap = $('#mapWrap');
+  const float = mwFloat(), phone = mwPhone(), dock = !float && !phone, wrap = $('#mapWrap');
+  const main = mwState('main');
   map.windows.placing = true;
   wrap.classList.toggle('float', float);
-  $('#mapSideBtn').classList.toggle('hidden', float);
+  wrap.classList.toggle('dock', dock);
+  wrap.classList.toggle('noside', dock && !!main.off);
+  wrap.classList.toggle('picked', !!map.sel);
+  mwOf('sys').classList.toggle('na', !map.sel || (!phone && !!mwState('sys').off));
+  mwOf('out').classList.toggle('na', !float || !map.windows.outside);
   for (const box of $$('#mapWrap .mw')) {
-    const w = box.dataset.w, st = mwState(w);
-    box.classList.toggle('na', !mwAvailable(w));
-    box.classList.toggle('off', float && !!st.off);
-    box.classList.toggle('min', float && !!st.min);
-    box.querySelector('.mwmin').textContent = st.min ? '▢' : '–';
-    box.querySelector('.mwmin').title = st.min ? 'Unfold' : 'Fold';
+    const st = mwState(box.dataset.w), loose = float || (dock && box.dataset.w === 'sys');
+    box.classList.toggle('off', !phone && !!st.off);
+    box.classList.toggle('min', loose && !!st.min);
+    if (loose) mwPlace(box.dataset.w); else box.removeAttribute('style');
   }
-  // A System window saved shorter than the note form needs (before 2.7.0, or an automatic height
-  // saved by mistake when the map tab came back) takes the default size once more.
-  const sys = mwState('sys');
-  if (sys.tall !== 2) { if (sys.h < MW_DEFAULT.sys.h) delete sys.h; sys.tall = 2; saveUi(); }
-  // Placed in order, so a window that sits below another by default finds it already placed.
-  if (float) for (const w of ['sys', 'chat', 'notes']) mwPlace(w);
-  else for (const box of $$('#mapWrap .mw')) box.removeAttribute('style');
-  if (float) wrap.classList.remove('noside'); else map.applySide();
+  showPane(map.pane);
   clearTimeout(map.windows.placed); map.windows.placed = setTimeout(() => { map.windows.placing = false; }, 250);
 }
+// Players, Chat or Notes in the shared window; a role without the map chat or notes gets no tab.
+function showPane(pane) {
+  const may = {players: true, chat: roomAllowed('map'), notes: !map.hidden};
+  if (!may[pane]) pane = 'players';
+  for (const b of $$('#mapPanes [data-pane]')) {
+    const on = b.dataset.pane === pane;
+    b.classList.toggle('hidden', !may[b.dataset.pane]); b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
+  }
+  $('#mapPlayers').classList.toggle('hidden', pane !== 'players');
+  $('#mapChatSlot').classList.toggle('hidden', pane !== 'chat');
+  $('#mapNotes').classList.toggle('hidden', pane !== 'notes');
+}
 function mwSnap(box, x, y) {
-  const gap = 6, near = 12, w = box.offsetWidth, h = box.offsetHeight, wrap = $('#mapWrap');
-  const xs = [0, wrap.clientWidth - w], ys = [0, wrap.clientHeight - h];
+  const gap = 6, near = 12, w = box.offsetWidth, h = box.offsetHeight, stage = $('#mapStage');
+  const xs = [0, stage.clientWidth - w], ys = [0, stage.clientHeight - h];
   for (const o of $$('#mapWrap .mw')) {
     if (o === box || !o.offsetParent) continue;
     const l = o.offsetLeft, t = o.offsetTop, r = l + o.offsetWidth, b = t + o.offsetHeight;
@@ -71,23 +76,53 @@ function mwSnap(box, x, y) {
   const pick = (v, list) => { let best = v, dist = near; for (const c of list) if (Math.abs(c - v) < dist) { dist = Math.abs(c - v); best = c; } return best; };
   return [pick(x, xs), pick(y, ys)];
 }
-function renderWidgetsMenu() {
-  const menu = $('#mapWidgetsMenu'), float = mwFloat();
-  menu.textContent = '';
-  if (window.innerWidth <= 860) menu.append(el('p', {class: 'small muted', style: 'margin:4px 8px', text: 'On a small screen the windows sit under the map.'}));
-  for (const w of Object.keys(MW_NAMES)) {
-    if (!mwAvailable(w)) continue;
-    const box = el('input', {type: 'checkbox'});
-    box.checked = !mwState(w).off; box.disabled = !float;
-    box.onchange = () => { Object.assign(mwState(w), {off: !box.checked, min: false}); saveUi(); applyWidgets(); };
-    menu.append(el('label', {'data-ic': {sys: '🛰️', chat: '💬', notes: '📌'}[w]}, box, el('span', {text: MW_NAMES[w]})));
+
+// The Show and More menus.
+function menuCheck(text, checked, change, key) {
+  const box = el('input', {type: 'checkbox'});
+  box.checked = checked; box.onchange = () => change(box.checked);
+  return el('label', {}, box, el('span', {text}), key ? el('kbd', {text: key, translate: 'no'}) : null);
+}
+function menuPick(items, value, change) {
+  return el('div', {class: 'mkrow'}, ...items.map(([label, v]) => {
+    const b = el('button', {type: 'button', class: v === value ? 'on' : '', 'aria-pressed': String(v === value), text: label});
+    b.onclick = () => change(v);
+    return b;
+  }));
+}
+function renderShowMenu() {
+  const menu = $('#mapShowMenu');
+  if (menu.classList.contains('hidden')) return;
+  const parts = [el('h3', {text: 'Show'}),
+    menuCheck('Players', UI.mapPlayers !== false, on => { UI.mapPlayers = on; saveUi(); map.draw(); map.sideChanged('pilots'); })];
+  if (!map.hidden) parts.push(menuCheck('Notes on map', map.labels, on => { map.labels = on; map.savePrefs(); map.draw(); }));
+  parts.push(...(tabs.mapKills.mkOptions?.(menuCheck, menuPick) || []));
+  if (!mwPhone()) {
+    parts.push(el('hr'), el('p', {class: 'mkh', text: 'Windows'}));
+    for (const [w, name] of Object.entries(MW_NAMES)) {
+      if (w === 'out' && !mwFloat()) continue;
+      parts.push(menuCheck(name, !mwState(w).off, on => { Object.assign(mwState(w), {off: !on, min: false}); saveUi(); applyWidgets(); }));
+    }
   }
-  const fl = el('input', {type: 'checkbox'});
-  fl.checked = mwFloat(); fl.disabled = window.innerWidth <= 860;
-  fl.onchange = () => { UI.float = fl.checked; saveUi(); applyWidgets(); renderWidgetsMenu(); };
-  const reset = el('button', {type: 'button', 'data-ic': '↺', text: 'Reset layout'});
-  reset.onclick = () => { delete UI.widgets; UI.float = undefined; saveUi(); applyWidgets(); renderWidgetsMenu(); };
-  menu.append(el('hr'), el('label', {}, fl, el('span', {text: 'Floating windows over the map'})), reset);
+  menu.replaceChildren(...parts);
+}
+function renderMoreMenu() {
+  const item = (text, key, click) => {
+    const b = el('button', {type: 'button'}, el('span', {text}), key ? el('kbd', {text: key, translate: 'no'}) : null);
+    b.onclick = () => { closeMapMenus(); click(); };
+    return b;
+  };
+  const full = document.fullscreenElement || $('#mapWrap').classList.contains('full');
+  $('#mapMoreMenu').replaceChildren(el('h3', {text: 'More'}), ...(mwPhone() ? [] : [
+    menuCheck('Dock windows in a side panel', !mwFloat(), on => { UI.float = !on; saveUi(); applyWidgets(); }),
+    item('Open in a new window', '', () => window.open(location.origin + '/#map', 'pochvenMap', 'popup,width=1500,height=900'))]),
+  item(full ? 'Exit full screen' : 'Full screen', 'F', () => map.toggleFull()),
+  ...(mwPhone() ? [] : [item('Reset layout', '', () => { delete UI.windows; delete UI.float; delete UI.side; delete UI.inviteOff; saveUi(); applyUi(); applyWidgets(); tabs.mapPlayers.drawPlayers?.(); map.fit(true); })]),
+  el('p', {class: 'mknote', text: 'Drag to move, scroll or pinch to zoom. Keys: + − zoom, 0 fit, Esc close. Right-click a system (or hold it on a phone) to ping it.'}));
+}
+const MAP_MENUS = [['#mapShow', '#mapShowMenu', renderShowMenu], ['#mapMore', '#mapMoreMenu', renderMoreMenu]];
+function closeMapMenus() {
+  for (const [button, menu] of MAP_MENUS) { $(menu).classList.add('hidden'); $(button).setAttribute('aria-expanded', 'false'); }
 }
 // The map takes the whole window under the menu: its height is the window's, in CSS pixels
 // (the page size setting zooms everything), minus the menu bar.
@@ -103,21 +138,16 @@ function sizeMapToPage() {
 function initMapWindows() {
   for (const box of $$('#mapWrap .mw')) {
     const w = box.dataset.w, bar = box.querySelector('.mwbar');
-    const fold = el('button', {type: 'button', class: 'mwmin', title: 'Fold', text: '–'});
-    const hide = el('button', {type: 'button', class: 'mwx', title: 'Hide (show it again under Windows)', text: '×'});
-    bar.textContent = '';
-    bar.append(el('span', {class: 't'}, el('span', {text: MW_NAMES[w]}), w === 'notes' ? el('span', {class: 'n', id: 'mapCountBar'}) : ''), fold, hide);
-    fold.onclick = () => { const st = mwState(w); st.min = !st.min; saveUi(); applyWidgets(); };
-    hide.onclick = () => { mwState(w).off = true; saveUi(); applyWidgets(); };
-    bar.addEventListener('dblclick', e => { if (!e.target.closest('button')) fold.onclick(); });
-    box.addEventListener('pointerdown', () => { if (mwFloat()) box.style.zIndex = String(++map.windows.z); }, true);
+    bar.title = 'Drag to move, double-click to fold';
+    bar.addEventListener('dblclick', e => { if (e.target.closest('button') || !box.style.left) return; const st = mwState(w); st.min = !st.min; saveUi(); applyWidgets(); });
+    box.addEventListener('pointerdown', () => { if (box.style.left) box.style.zIndex = String(++map.windows.z); }, true);
     bar.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('button') || !mwFloat()) return;
+      if (e.button !== 0 || e.target.closest('button') || !box.style.left) return;
       e.preventDefault(); bar.setPointerCapture(e.pointerId); box.classList.add('moving');
-      const wrap = $('#mapWrap'), zoom = pageZoom(box), sx = e.clientX, sy = e.clientY, ox = box.offsetLeft, oy = box.offsetTop;
+      const stage = $('#mapStage'), zoom = pageZoom(box), sx = e.clientX, sy = e.clientY, ox = box.offsetLeft, oy = box.offsetTop;
       const move = ev => {
-        let x = Math.max(0, Math.min(ox + (ev.clientX - sx) / zoom, wrap.clientWidth - 80));
-        let y = Math.max(0, Math.min(oy + (ev.clientY - sy) / zoom, wrap.clientHeight - 34));
+        let x = Math.max(0, Math.min(ox + (ev.clientX - sx) / zoom, stage.clientWidth - 80));
+        let y = Math.max(0, Math.min(oy + (ev.clientY - sy) / zoom, stage.clientHeight - 44));
         [x, y] = mwSnap(box, Math.round(x), Math.round(y));
         box.style.left = x + 'px'; box.style.top = y + 'px';
         Object.assign(mwState(w), {x, y});
@@ -128,34 +158,36 @@ function initMapWindows() {
     // The corner handle (CSS resize) changes the size; keep it.
     let saveSoon = null;
     new ResizeObserver(() => {
-      if (map.windows.placing || !mwFloat() || box.classList.contains('min') || !box.offsetWidth || !box.offsetHeight || !box.style.width) return;
+      if (map.windows.placing || box.classList.contains('min') || !box.offsetHeight || !box.style.width || !box.style.height) return;
       const size = {w: Math.round(parseFloat(box.style.width)), h: Math.round(parseFloat(box.style.height))};
       if (box.dataset.placed === size.w + 'x' + size.h) return;
       box.dataset.placed = size.w + 'x' + size.h;
+      box.style.maxHeight = '';
       Object.assign(mwState(w), size);
       clearTimeout(saveSoon); saveSoon = setTimeout(saveUi, 300);
     }).observe(box);
   }
-  $('#mapWidgetsBtn').onclick = e => {
-    e.stopPropagation();
-    const menu = $('#mapWidgetsMenu'), open = menu.classList.contains('hidden');
-    if (open) renderWidgetsMenu();
-    menu.classList.toggle('hidden', !open);
-    $('#mapWidgetsBtn').setAttribute('aria-expanded', String(open));
-    $('#mapWidgetsBtn').classList.toggle('on', open);
+  for (const b of $$('#mapPanes [data-pane]')) b.onclick = () => {
+    map.pane = b.dataset.pane; map.savePrefs(); applyWidgets();
+    if (map.pane === 'chat') { placeChat(chat.seenId('map')); chat.updateUnread(); }
   };
-  document.addEventListener('pointerdown', e => {
-    if (!e.target.closest('.mwmenuwrap') && !$('#mapWidgetsMenu').classList.contains('hidden')) {
-      $('#mapWidgetsMenu').classList.add('hidden'); $('#mapWidgetsBtn').setAttribute('aria-expanded', 'false'); $('#mapWidgetsBtn').classList.remove('on');
-    }
-  });
+  for (const [button, menu, render] of MAP_MENUS) $(button).onclick = () => {
+    const open = $(menu).classList.contains('hidden');
+    closeMapMenus();
+    if (!open) return;
+    $(menu).classList.remove('hidden'); $(button).setAttribute('aria-expanded', 'true');
+    render();
+  };
+  document.addEventListener('pointerdown', e => { if (!e.target.closest('.mwmenuwrap')) closeMapMenus(); });
   // The map's own size changes when its tab opens, in full screen and when the window is resized.
   new ResizeObserver(() => {
-    const wrap = $('#mapWrap'), st = map.windows;
-    if (wrap.clientWidth === st.wrapW && wrap.clientHeight === st.wrapH) return;
-    st.wrapW = wrap.clientWidth; st.wrapH = wrap.clientHeight;
+    const stage = $('#mapStage'), st = map.windows;
+    if (stage.clientWidth === st.wrapW && stage.clientHeight === st.wrapH) return;
+    st.wrapW = stage.clientWidth; st.wrapH = stage.clientHeight;
     clearTimeout(st.resize); st.resize = setTimeout(applyWidgets, 60);
-  }).observe($('#mapWrap'));
+  }).observe($('#mapStage'));
+  // The message about missing EVE data takes a line above the buttons: the rest moves down.
+  new ResizeObserver(() => { applyWidgets(); if (!map.moved) map.fit(); }).observe($('#mapStage .maptools'));
   window.addEventListener('resize', () => { clearTimeout(map.windows.resize); map.windows.resize = setTimeout(applyWidgets, 150); });
   if ($('header')) new ResizeObserver(sizeMapToPage).observe($('header'));
   window.addEventListener('resize', sizeMapToPage);

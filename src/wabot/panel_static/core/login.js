@@ -26,9 +26,10 @@ function showLogin(expired) {
   viewChanged();
   // Nothing of the last account stays in the page for the next one (audit 3).
   setMe(null); chat.reset(); setRoles(null); setRealAdmin(false);
+  tabs.mapPlayers.resetPlayers?.(); tabs.activity.resetActivity?.();
   // ... and none of its admin views either (audit 4, C-2): logs, audit, users, invites.
   tabs.log.resetLog?.();
-  for (const id of ['#log', '#audit', '#users', '#inviteList', '#blocks']) { const box = $(id); if (box) box.textContent = ''; }
+  for (const id of ['#log', '#audit', '#users', '#inviteList', '#blocks', '#mapRightsLog', '#esiCharacters']) { const box = $(id); if (box) box.textContent = ''; }
   const shared = $('#signupCode'); if (shared) shared.value = '';
   $('#chatList').textContent = ''; $('#chatOnline').classList.add('hidden'); $('#chatText').value = '';
   const below = $('#chatNewBelow'); if (below) below.classList.add('hidden');
@@ -88,9 +89,12 @@ async function showApp() {
   if (me !== who) return;
   refreshStatus();
   const wanted = location.hash.slice(1);
-  if (wanted === 'map') setTab('map');  // also the map's own window (second monitor)
+  const fromEve = wanted.startsWith('esi=');  // back from EVE's own login page
+  if (fromEve) setTab('esi');
+  else if (wanted === 'map') setTab('map');  // also the map's own window (second monitor)
   else if (/^[a-z0-9]+$/.test(wanted) && canSee(wanted)) setTab(wanted);  // F5 keeps the tab
   openTab(tab);
+  if (fromEve) tabs.esi.finishEsi?.(wanted.slice(4));
   restoreDraft();
 }
 

@@ -1,86 +1,141 @@
 import { $, LANGS, me, roles, tr, useLang } from '/core/i18n.js';
-import { api, el, hm, notice, stamp } from '/core/dom.js';
+import { api, dateOnly, el, hm, notice, stamp, when } from '/core/dom.js';
 import { langOptions } from '/core/login.js';
+import { STATUS_WORDS, statusIcon } from '/core/player-status.js';
 import { avatarImg } from '/tabs/chat/chat.js';
 export { initAccounts, loadAudit, loadUsers };
 
 // Accounts ----------------------------------------------------------------------
 
-let knownUsers = [], shownCode = null;
+let knownUsers = [], shownCode = null, esiFilter = 'all', openUser = null;
 // A role with the Moderator right: only an admin gives it, takes it, or changes such an
 // account, the moderator's own included (the server refuses it, tester report 2026-12-21).
 const modRole = name => !!(roles && roles[name || 'trusted'] && roles[name || 'trusted'].tabs.includes('users'));
 
+// The state of a player's EVE logins: a broken one counts before the working ones.
+const esiState = user => !(user.characters || []).length ? 'none' : user.characters.some(c => c.needs_login) ? 'broken' : 'ok';
+const waitsForMap = user => !user.admin && !user.map_approved && esiState(user) !== 'none';
+
 function renderUsers(users) {
-  const table = $('#users'); table.textContent = '';
   knownUsers = users;
-  for (const user of users) {
-    const cell = el('td', {class: 'n'});
-    if (!me.admin && (user.admin || modRole(user.role))) {
-      cell.textContent = user.username === me.username ? 'you' : 'admin only'; cell.className = 'n muted';
-      table.append(el('tr', {}, el('td', {translate: 'no'}, avatarImg(user.avatar), document.createTextNode(user.username)), el('td', {class: 'muted', text: user.admin ? 'admin' : user.role, translate: 'no'}), el('td', {class: 'muted', text: (LANGS[user.lang] || user.lang), translate: 'no'}), cell));
-      continue;
-    }
-    if (user.username !== me.username) {
-      const del = el('button', {class: 'btn danger', text: user.pending ? 'Reject' : 'Remove'});
-      del.onclick = async () => {
-        if (!confirm('Remove the account ' + user.username + '? It is logged out at once.')) return;
-        try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username), {method: 'DELETE'})).users); loadAudit(); }
-        catch (e) { notice(e.message, 'error'); }
-      };
-      cell.append(del);
-    } else { cell.textContent = 'you'; cell.className = 'n muted'; }
-    if (user.pending) {
-      const ok = el('button', {class: 'btn', text: 'Approve', style: 'margin-right:6px'});
-      ok.onclick = async () => {
-        try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/approve', {method: 'POST'})).users); loadAudit(); }
-        catch (e) { notice(e.message, 'error'); }
-      };
-      cell.prepend(ok);
-    }
-    if (user.own_avatar) {
-      const reset = el('button', {class: 'btn secondary', text: 'Reset avatar', style: 'margin-right:6px', title: 'Remove the picture this account uploaded'});
-      reset.onclick = async () => {
-        if (!confirm('Remove the picture ' + user.username + ' uploaded? They get their Discord avatar or the default one.')) return;
-        try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/avatar', {method: 'DELETE'})).users); notice('Avatar reset.'); }
-        catch (e) { notice(e.message, 'error'); }
-      };
-      cell.prepend(reset);
-    }
-    const rename = el('button', {class: 'btn secondary', text: 'Rename', style: 'margin-right:6px', title: 'Change the login name'});
-    rename.onclick = async () => {
-      const name = prompt('New login name for ' + user.username + ' (letters, digits, . - _). Their role, Discord link, watchlist and chat move along.', user.username);
-      if (name === null || name.trim() === user.username) return;
-      try {
-        const data = await api('/api/users/' + encodeURIComponent(user.username) + '/name', {method: 'PUT', body: {username: name}});
-        if (user.username === me.username) { location.reload(); return; }
-        renderUsers(data.users); loadAudit(); notice(user.username + ' is now ' + name.trim() + '.');
-      } catch (e) { notice(e.message, 'error'); }
+  const connected = users.filter(u => esiState(u) !== 'none'), waiting = users.filter(waitsForMap).length;
+  $('#usersCount').classList.toggle('hidden', !me.admin);
+  $('#usersCount').replaceChildren(el('span', {text: tr('{0} of {1} have a character connected.').replace('{0}', connected.length).replace('{1}', users.length)}), ' ',
+    waiting ? el('b', {class: 'todo', text: tr(waiting === 1 ? '{0} waits for your approval.' : '{0} wait for your approval.').replace('{0}', waiting)}) : '');
+  $('#usersFilter').replaceChildren(...(me.admin ? [['all', 'All'], ['ok', 'Connected'], ['broken', 'Needs a new login'], ['none', 'Not connected']] : []).map(([key, text]) => {
+    const b = el('button', {type: 'button', class: esiFilter === key ? 'active' : '', 'aria-pressed': String(esiFilter === key), text});
+    b.onclick = () => { esiFilter = key; renderUsers(knownUsers); };
+    return b;
+  }));
+  const wanted = $('#usersFind').value.trim().toLowerCase();
+  const rows = users.filter(u => (!me.admin || esiFilter === 'all' || esiState(u) === esiFilter) &&
+    (!wanted || [u.username, ...(u.characters || []).map(c => c.name)].some(n => n.toLowerCase().includes(wanted))));
+  const head = (text, hint) => el('th', {}, el('span', {text}), hint ? el('small', {text: hint}) : null);
+  const cols = me.admin ? 6 : 4, title = text => el('tr', {class: 'part'}, el('td', {colspan: String(cols)}, el('span', {text})));
+  const first = me.admin ? rows.filter(waitsForMap) : [], rest = rows.filter(u => !first.includes(u));
+  $('#users').replaceChildren(
+    me.admin ? el('tr', {}, head('Player'), head('Character'), head('ESI'), head('Approved', 'sees other players'), head('FC', 'sees everyone, map only'), el('th'))
+      : el('tr', {}, head('Player'), head('Role'), head('Language'), el('th')),
+    ...(first.length ? [title('Waiting for approval'), ...first.flatMap(userRow), title('Everyone else')] : []), ...rest.flatMap(userRow),
+    ...(rows.length ? [] : [el('tr', {}, el('td', {colspan: String(cols), class: 'empty', text: 'Nobody matches.'}))]));
+}
+
+function userRow(user) {
+  const kindText = user.pending ? el('span', {class: 'todo', text: 'waiting for approval'}) : el('span', {text: user.admin ? 'admin' : user.role || 'trusted', translate: 'no'});
+  const name = el('td', {}, el('div', {class: 'who3'}, avatarImg(user.avatar), el('div', {}, el('b', {text: user.username, translate: 'no'}), me.admin ? el('small', {}, kindText) : null)));
+  if (!me.admin && (user.admin || modRole(user.role)))
+    return [el('tr', {}, name, el('td', {class: 'muted'}, kindText), el('td', {class: 'muted', text: LANGS[user.lang] || user.lang, translate: 'no'}), el('td', {class: 'n muted', text: user.username === me.username ? 'you' : 'admin only'}))];
+  const buttons = accountButtons(user), langPick = accountLang(user), rolePick = user.pending || user.admin ? kindText : accountRole(user);
+  if (!me.admin) return [el('tr', {}, name, el('td', {}, rolePick), el('td', {}, langPick), el('td', {class: 'n'}, el('div', {class: 'row end'}, ...buttons)))];
+  const state = esiState(user), chars = user.characters || [], fetched = Math.max(0, ...chars.map(c => c.fetched || 0));
+  const cell = (label, ...kids) => el('td', {'data-label': tr(label)}, el('div', {}, ...kids));
+  const more = el('button', {type: 'button', class: 'mwx', 'aria-expanded': String(openUser === user.username), title: 'More', 'aria-label': tr('More about {0}').replace('{0}', () => user.username), text: '⋯'});
+  more.onclick = () => { openUser = openUser === user.username ? null : user.username; renderUsers(knownUsers); };
+  const row = el('tr', {}, name,
+    cell('Character', ...(chars.length ? chars.map(c => el('div', {}, el('span', {text: c.name, translate: 'no'}), el('small', {text: tr('Map, since {0}').replace('{0}', dateOnly(c.connected))}))) : [el('span', {class: 'muted', text: 'None'})])),
+    cell('ESI', statusIcon({ok: 'online', broken: 'warn', none: 'offline'}[state]), ' ', el('span', {text: {ok: 'Connected', broken: STATUS_WORDS.warn, none: 'Not connected'}[state]}), fetched ? el('small', {text: tr('Updated {0}').replace('{0}', when(fetched))}) : null),
+    cell('Approved', mapSwitch(user, 'approved', user.map_approved)), cell('FC', mapSwitch(user, 'fc', user.fc)), el('td', {class: 'n'}, more));
+  if (openUser !== user.username && !user.pending) return [row];
+  return [row, el('tr', {class: 'more'}, el('td', {colspan: '6'}, el('div', {class: 'row'},
+    el('label', {}, el('span', {text: 'Role'}), rolePick), el('label', {}, el('span', {text: 'Language'}), langPick), el('span', {class: 'gap'}), ...buttons)))];
+}
+// Approved and FC: only an admin gives them, one person at a time (the server checks it).
+function mapSwitch(user, what, on) {
+  if (user.admin) return el('span', {class: 'muted', text: 'Always'});
+  const b = el('button', {type: 'button', class: 'switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!on), 'aria-label': user.username + ': ' + tr(what === 'fc' ? 'FC' : 'Approved')}, el('i'), el('span', {text: on ? 'On' : 'Off'}));
+  b.onclick = async () => {
+    b.disabled = true;
+    try { const data = await api('/api/users/' + encodeURIComponent(user.username) + '/map', {method: 'PUT', body: {[what]: !on}}); renderUsers(data.users); renderRightsLog(data.map_rights_log); loadAudit(); }
+    catch (e) { b.disabled = false; notice(e.message, 'error'); }
+  };
+  return b;
+}
+function renderRightsLog(lines) {
+  const words = {approved: ['{0} approved {1}', '{0} removed the approval of {1}'], fc: ['{0} made {1} an FC', '{0} took FC from {1}']};
+  $('#mapRightsLog').replaceChildren(...(lines.length ? lines.map(l => el('p', {}, el('span', {translate: 'no', text: tr((words[l.what] || ['{0} · {1}', '{0} · {1}'])[l.given ? 0 : 1]).replace('{0}', () => l.admin).replace('{1}', () => l.account)}), ' ', el('span', {class: 'muted', text: stamp(l.at)})))
+    : [el('p', {class: 'empty', text: 'No changes yet.'})]));
+}
+function accountButtons(user) {
+  const cell = el('div');
+  const rename = el('button', {class: 'btn secondary', text: 'Rename', title: 'Change the login name'});
+  rename.onclick = async () => {
+    const name = prompt('New login name for ' + user.username + ' (letters, digits, . - _). Their role, Discord link, watchlist and chat move along.', user.username);
+    if (name === null || name.trim() === user.username) return;
+    try {
+      const data = await api('/api/users/' + encodeURIComponent(user.username) + '/name', {method: 'PUT', body: {username: name}});
+      if (user.username === me.username) { location.reload(); return; }
+      renderUsers(data.users); loadAudit(); notice(user.username + ' is now ' + name.trim() + '.');
+    } catch (e) { notice(e.message, 'error'); }
+  };
+  cell.append(rename);
+  if (user.own_avatar) {
+    const reset = el('button', {class: 'btn secondary', text: 'Reset avatar', title: 'Remove the picture this account uploaded'});
+    reset.onclick = async () => {
+      if (!confirm('Remove the picture ' + user.username + ' uploaded? They get their Discord avatar or the default one.')) return;
+      try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/avatar', {method: 'DELETE'})).users); notice('Avatar reset.'); }
+      catch (e) { notice(e.message, 'error'); }
     };
-    cell.prepend(rename);
-    let kind;
-    if (user.pending) kind = el('td', {style: 'color:var(--amber)', text: 'waiting for approval'});
-    else if (user.admin) kind = el('td', {class: 'muted', text: 'admin'});
-    else {
-      const select = el('select', {'aria-label': 'Role of ' + user.username});
-      for (const name of Object.keys(roles || {trusted: 1})) if (me.admin || !modRole(name)) select.append(el('option', {value: name, text: name}));
-      select.value = user.role || 'trusted';
-      select.onchange = async () => {
-        try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/role', {method: 'PUT', body: {role: select.value}})).users); loadAudit(); notice(user.username + ' is now ' + select.value + '.'); }
-        catch (e) { select.value = user.role || 'trusted'; notice(e.message, 'error'); }
-      };
-      kind = el('td', {}, select);
-    }
-    const lang = el('select', {'aria-label': 'Page language of ' + user.username, translate: 'no'});
-    langOptions(lang, user.lang);
-    lang.onchange = async () => {
-      try {
-        renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/lang', {method: 'PUT', body: {lang: lang.value}})).users); loadAudit();
-        if (user.username === me.username) { me.lang = lang.value; langOptions($('#myLang'), lang.value); useLang(lang.value); }
-      } catch (e) { lang.value = user.lang; notice(e.message, 'error'); }
-    };
-    table.append(el('tr', {}, el('td', {text: user.username, translate: 'no'}), kind, el('td', {}, lang), cell));
+    cell.append(reset);
   }
+  if (user.pending) {
+    const ok = el('button', {class: 'btn', text: 'Approve', style: 'margin-right:6px'});
+    ok.onclick = async () => {
+      try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/approve', {method: 'POST'})).users); loadAudit(); }
+      catch (e) { notice(e.message, 'error'); }
+    };
+    cell.prepend(ok);
+  }
+  if (user.username !== me.username) {
+    const del = el('button', {class: 'btn danger', text: user.pending ? 'Reject' : 'Remove'});
+    del.onclick = async () => {
+      if (!confirm('Remove the account ' + user.username + '? It is logged out at once.')) return;
+      try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username), {method: 'DELETE'})).users); loadAudit(); }
+      catch (e) { notice(e.message, 'error'); }
+    };
+    cell.append(del);
+  } else cell.append(el('span', {class: 'muted', text: 'you'}));
+  return [...cell.childNodes];
+}
+function accountRole(user) {
+  const select = el('select', {'aria-label': 'Role of ' + user.username});
+  for (const name of Object.keys(roles || {trusted: 1})) if (me.admin || !modRole(name)) select.append(el('option', {value: name, text: name}));
+  select.value = user.role || 'trusted';
+  select.onchange = async () => {
+    try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/role', {method: 'PUT', body: {role: select.value}})).users); loadAudit(); notice(user.username + ' is now ' + select.value + '.'); }
+    catch (e) { select.value = user.role || 'trusted'; notice(e.message, 'error'); }
+  };
+  return select;
+}
+function accountLang(user) {
+  const lang = el('select', {'aria-label': 'Page language of ' + user.username, translate: 'no'});
+  langOptions(lang, user.lang);
+  lang.onchange = async () => {
+    try {
+      renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/lang', {method: 'PUT', body: {lang: lang.value}})).users); loadAudit();
+      if (user.username === me.username) { me.lang = lang.value; langOptions($('#myLang'), lang.value); useLang(lang.value); }
+    } catch (e) { lang.value = user.lang; notice(e.message, 'error'); }
+  };
+  return lang;
 }
 
 function renderBlocks(blocks) {
@@ -114,6 +169,7 @@ async function loadUsers() {
     const data = await api('/api/users');
     renderUsers(data.users);
     if (!me.admin) return;
+    renderRightsLog(data.map_rights_log || []);
     loadBlocks();
     $('#signupMode').value = data.signup; $('#signupCode').value = data.signup_code;
     langOptions($('#signupCodeLang'), data.signup_code_lang || 'en');
@@ -174,6 +230,7 @@ const auditLine = line => line.replace(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d
 async function loadAudit() { if (!me || !me.admin) return; try { $('#audit').textContent = (await api('/api/audit')).lines.map(auditLine).join('\n'); } catch { /* admins only */ } }
 
 function initAccounts() {
+  $('#usersFind').oninput = () => renderUsers(knownUsers);
   $('#makeInvite').onclick = async () => {
     try {
       const lang = $('#inviteLang').value || 'en';

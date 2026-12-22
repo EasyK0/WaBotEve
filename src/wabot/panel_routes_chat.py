@@ -163,11 +163,19 @@ class ChatRoutes:
         for user, (seen, _) in list(seen_here.items()):
             if now - seen > CHAT_ONLINE_SECONDS:
                 del seen_here[user]
-        return sorted({shown for _, shown in seen_here.values()}, key=str.lower)
+        return sorted({shown for _, shown in self._shown_online().values()}, key=str.lower)
+
+    def _shown_online(self) -> dict:
+        """Who the online list may name: not the people who are Invisible."""
+        return {
+            login: seen
+            for login, seen in self.chat_seen.get("page", {}).items()
+            if self.user_status(login) != "invisible"
+        }
 
     def _online_avatars(self, room: str = "live") -> dict:
         """Shown name -> avatar for the people in the online list."""
-        seen = self.chat_seen.get("page", {})
+        seen = self._shown_online()
         # Every chat poll asked for every online person's picture (n polls x n people,
         # load test 2026-12-16): the same list is answered from memory for 10 s.
         key = tuple(sorted((login, shown) for login, (_, shown) in seen.items()))
@@ -568,7 +576,7 @@ class ChatRoutes:
             k: t for k, t in self.answer_pushes.items() if now - t < ANSWER_PUSH_SECONDS
         }
         self.answer_pushes[key] = now
-        if not self._sees_room(owner, "map"):
+        if not self._sees_room(owner, "map") or self.user_status(owner) == "dnd":
             return
         center.notify(
             [owner],

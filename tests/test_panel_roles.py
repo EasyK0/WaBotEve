@@ -81,6 +81,9 @@ async def test_roles_limit_tabs_and_admins_preview_them(tmp_path):
             "own_avatar": False,
             "role": "scout",
             "lang": "en",
+            "map_approved": False,
+            "fc": False,
+            "characters": [],
         } in users["users"]
 
         # Preview: the admin gets exactly the scout's rights.
@@ -100,6 +103,8 @@ async def test_roles_limit_tabs_and_admins_preview_them(tmp_path):
             "avatar_mode": "",
             "discord_avatar": False,
             "linked": False,
+            "status": "online",
+            "sees_everyone": False,
         }
         assert (await client.get("/api/kills", headers=view)).status == 200
         assert (await client.get("/api/intel", headers=view)).status == 403

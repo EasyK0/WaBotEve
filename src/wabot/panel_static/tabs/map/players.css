@@ -1,0 +1,100 @@
+/* Players on the map (2.13.0): status colours, the lists of players and the invitation. */
+
+@layer tabs {
+  .prow {
+    display: grid;
+    grid-template-columns: 18px minmax(0, 1fr) auto;
+    gap: 0 9px;
+    align-items: center;
+    padding: 6px 0;
+    border-top: 1px solid var(--row);
+    line-height: 1.3;
+  }
+
+  .prow:first-child {
+    border-top: 0;
+  }
+
+  .prow b {
+    font-weight: 600;
+  }
+
+  .prow small {
+    display: block;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .prow .who2 {
+    color: var(--muted);
+  }
+
+  .prow .r {
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .prow.go {
+    cursor: pointer;
+  }
+
+  .prow.go:hover b,
+  .prow.go:focus-visible b {
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  #mapPlayers .chips {
+    margin: 8px 0 4px;
+  }
+
+  #mapPlayers .count {
+    margin: 6px 0 2px;
+    font-size: 14px;
+  }
+
+  .invite h3 {
+    margin: 10px 0 6px;
+    font-size: 20px;
+  }
+
+  .invite p {
+    margin: 0 0 14px;
+    font-size: 16px;
+  }
+
+  .invite .muted {
+    margin: 14px 0 6px;
+    font-size: 14px;
+  }
+
+  .mapinvite {
+    position: absolute;
+    left: 50%;
+    top: 48%;
+    width: 480px;
+    max-width: 40%;
+    transform: translateX(-50%);
+    padding: 12px 22px 10px;
+    border: 1px solid var(--line2);
+    border-radius: 12px;
+    background: var(--card);
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.5);
+    cursor: default;
+  }
+
+  .mapinvite .mwx {
+    float: right;
+    margin: -4px -14px 0 0;
+  }
+
+  @media (max-width: 860px) {
+    .mapinvite {
+      display: none;
+    }
+
+    .prow {
+      padding: 9px 0;
+    }
+  }
+}
