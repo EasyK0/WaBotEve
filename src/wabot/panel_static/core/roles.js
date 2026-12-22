@@ -19,7 +19,8 @@ export { applyAccess, canSee, initRoles, loadRoles, openTab };
 
 // Roles and the admin's "View as" preview -------------------------------------
 
-function canSee(name) { return !ROLE_CHOICES.includes(name) || me.tabs.includes(name); }
+// Also asked while the session ends and nobody is logged in any more: then nothing.
+function canSee(name) { return !ROLE_CHOICES.includes(name) || !!me?.tabs.includes(name); }
 function applyAccess() {
   $('#me').textContent = '';
   // The name stays as written; only " · admin" and " · viewing as" are page words (audit 5, 5C-4).

@@ -196,6 +196,7 @@ function openPingMenu(system, clientX, clientY, gate) {
     clear.onclick = () => { closePingMenu(); clearPings(system, gate); };
     menu.append(clear);
   }
+  menu.opener = document.activeElement;
   document.body.append(menu);
   // Place it next to the pointer, inside the window (CSS pixels: the page size setting is taken out).
   const zoom = parseFloat(document.documentElement.style.zoom) || 1;
@@ -258,7 +259,10 @@ function initPings() {
     openPings(map.sel || $('#pingSystem').value);
   };
   document.addEventListener('pointerdown', e => { if ($('#pingMenu') && !e.target.closest('#pingMenu')) closePingMenu(); }, true);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape' && closePingMenu()) e.preventDefault(); });
+  document.addEventListener('keydown', e => {
+    const opener = $('#pingMenu')?.opener;
+    if (e.key === 'Escape' && closePingMenu()) { opener.focus(); e.preventDefault(); }
+  });
   // The 🔔 in the chat title, and one next to the input (the map's chat window hides the title).
   $('#chatBell').onclick = $('#chatSoundOpen').onclick = () => {
     sounds.unlock();  // lets this page play sounds from now on

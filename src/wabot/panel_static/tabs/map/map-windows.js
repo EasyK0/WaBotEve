@@ -21,18 +21,18 @@ const mwClamp = (low, v, high) => Math.round(Math.max(low, Math.min(v, high)));
 // Pochven is a triangle: its upper corners and its middle are free, so the windows start there.
 function mwDefault(w, W, H, top) {
   if (w === 'out') return {x: 14, y: top, w: mwClamp(250, W * 0.186, 330), max: Math.max(120, H * 0.56 - top)};
-  const mid = mwClamp(520, W * 0.39, 660);
-  if (w === 'sys') return {x: (W - mid) / 2, y: H * 0.475, w: mid, h: mwClamp(230, H * 0.365, 460)};
   const width = map.pane === 'chat' ? mwClamp(330, W * 0.23, 440) : mwClamp(270, W * 0.195, 360);
-  // On a narrow map the System window reaches under this one: it ends above it.
-  if ((W + mid) / 2 > W - width - 14) return {x: W - width - 14, y: top, w: width, h: Math.max(230, H * 0.475 - 8 - top)};
-  return {x: W - width - 14, y: top, w: width, h: Math.max(300, H * (map.pane === 'chat' ? 0.52 : 0.565) - top)};
+  const height = Math.max(300, H * (map.pane === 'chat' ? 0.52 : 0.565) - top);
+  if (w === 'main') return {x: W - width - 14, y: top, w: width, h: height};
+  // The System window. On a narrow map it would reach under the one above: it starts below it.
+  const mid = mwClamp(520, W * 0.39, 660), under = (W + mid) / 2 > W - width - 14 && !mwState('main').off && mwFloat() ? top + height + 8 : 0;
+  return {x: (W - mid) / 2, y: Math.max(H * 0.475, under), w: mid, h: mwClamp(230, H * 0.365, 460)};
 }
 const mwTop0 = () => { const t = $('#mapStage .maptools'); return t.offsetTop + t.offsetHeight + 10; };
 function mwPlace(w) {
   const box = mwOf(w), st = mwState(w), W = $('#mapStage').clientWidth, H = $('#mapStage').clientHeight;
   if (!W || !H) return;
-  const d = mwDefault(w, W, H, mwTop0()), width = Math.max(240, Math.min(st.w || d.w, W - 20));
+  const d = mwDefault(w, W, H, mwTop0()), width = Math.max(w === 'sys' ? 340 : 240, Math.min(st.w || d.w, W - 20));
   const x = Math.max(0, Math.min(st.x ?? d.x, W - 80)), y = Math.max(0, Math.min(st.y ?? d.y, H - 44));
   const height = st.h || d.h ? Math.round(Math.max(120, Math.min(st.h || d.h, H - y - 6))) : 0;
   Object.assign(box.style, {left: x + 'px', top: y + 'px', width: width + 'px', height: height ? height + 'px' : '', maxHeight: height ? '' : Math.min(d.max, H - y - 6) + 'px'});

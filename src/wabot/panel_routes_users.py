@@ -661,7 +661,11 @@ class UsersRoutes:
         gone = users.pop(name)
         if not any(user.get("admin") for user in users.values()):
             return error("At least one account must be an admin.", 400)
+        # First: if a later step fails, no EVE login stays behind without its account.
+        self.esi.forget(name)
         save_users(self.store, users)
+        for seen in (self.page_seen, self.chat_seen.get("page", {})):
+            seen.pop(name, None)
         # The name is retired before anything waits: a sign-up cannot take it in between
         # (audit 3, M1).
         self._retire(name, gone)
@@ -674,7 +678,6 @@ class UsersRoutes:
         self._rename_in_chat(name, DELETED_PREFIX + name, keep_name=True)
         self.audit(request, f"removed account {name}")
         self.save_bug_rights()  # who may press Site bugged on Discord
-        self.esi.forget(name)
         if self.market_watch is not None:
             await asyncio.to_thread(self.market_watch.forget, name)
         return await self.users(request)

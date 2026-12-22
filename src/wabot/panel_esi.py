@@ -76,6 +76,10 @@ class EsiProblem(Exception):
 class EsiDown(Exception):
     """No usable answer this time; nothing is known, nothing changes."""
 
+    def __init__(self, why: str, own: bool = False):
+        super().__init__(why)
+        self.own = own  # only this character has the trouble, EVE answers for others
+
 
 class NeedsLogin(Exception):
     """EVE refused the stored login, or it no longer covers the chosen features."""
@@ -121,6 +125,8 @@ class Live:
     place_due: float = 0.0
     public_due: float = 0.0
     failed: int = 0  # answers in a row that did not come
+    alone: float | None = None  # since when it fails although EVE answers for others
+    failed_at: float = 0.0
     measured: tuple | None = None  # (time, in game) of the last answer
     busy: bool = False
 
@@ -446,7 +452,7 @@ class Esi:
         if status == 400 and body.get("error") == "invalid_grant":
             raise NeedsLogin
         if status != 200:
-            raise EsiDown(f"SSO {status}")
+            raise EsiDown(f"SSO {status}", own=status < 500)
         renewed = body.get("refresh_token")
         if isinstance(renewed, str) and renewed and renewed != refresh:
             c.token = self.encrypt(renewed, f"token:{c.character_id}")
@@ -468,8 +474,9 @@ class Esi:
         few of its allowed errors are left, or after some failed answers in a row."""
         try:
             status, headers, body = await self._ask("GET", ESI_URL + path, **options)
-        except EsiDown:
+        except EsiDown as exc:
             self._failed()
+            exc.own = self.failures < FAILURES
             raise
         found = {key.lower(): value for key, value in headers.items()}
         left = str(found.get("x-esi-error-limit-remain", ""))
@@ -489,7 +496,8 @@ class Esi:
     def _wait(self, found: dict) -> None:
         seconds = found.get("retry-after") or found.get("x-esi-error-limit-reset") or "60"
         seconds = int(seconds) if str(seconds).isdigit() else 60
-        self.pause_until = self.panel.clock() + min(max(seconds, 1), 900)
+        until = self.panel.clock() + min(max(seconds, 1), 900)
+        self.pause_until = max(self.pause_until, until)
 
     async def _get(self, c: Character, live: Live, what: str) -> dict:
         for _ in range(2):  # a refused access token is renewed once
@@ -504,12 +512,15 @@ class Esi:
             if status not in (401, 403):
                 break
             live.access = ""
-        raise EsiDown(f"ESI {status}")
+        slow = status in (420, 429) or (status >= 500 and self.failures >= FAILURES)
+        raise EsiDown(f"ESI {status}", own=not slow)
 
     # One character -------------------------------------------------------------------
 
     async def update(self, c: Character) -> bool:
         """Ask what is due; True when something was asked."""
+        if self.characters.get(c.character_id) is not c:  # disconnected while it waited
+            return False
         now = self.panel.clock()
         live = self.live.setdefault(c.character_id, Live())
         if live.busy or c.needs_login or now < self.pause_until:
@@ -527,7 +538,7 @@ class Esi:
                 live.place_due = now + PLACE_SECONDS
                 location = await self._get(c, live, "location")
                 self._place(c, location, await self._get(c, live, "ship"))
-            live.failed = 0
+            live.failed, live.alone = 0, None
             if now >= live.public_due and now - (c.public_at or 0) >= PUBLIC_SECONDS:
                 live.public_due = now + STALE_SECONDS  # not at every question when it fails
                 await self._public(c)
@@ -536,6 +547,8 @@ class Esi:
         except EsiDown as exc:
             LOG.info("ESI: nothing new for character %s: %s", c.character_id, exc)
             live.failed += 1
+            live.failed_at = now
+            live.alone = (live.alone or now) if exc.own else None
             wait = now + min(PLACE_SECONDS * 2 ** min(live.failed, 9), RETRY_SECONDS)
             live.place_due, live.online_due = wait, max(wait, live.online_due)
         finally:
@@ -647,13 +660,17 @@ class Esi:
             await self._session.close()
 
     def silent(self) -> set[int]:
-        """Characters EVE has said nothing about for some minutes while it answers for
-        others: what is known of them is too old. In an outage there is none."""
+        """Characters EVE keeps refusing for some minutes while it answers for others: what
+        is known of them is too old. An outage of ESI or of EVE's login makes nobody silent,
+        also not in the minute after it, when the answers come back one by one."""
         newest = max((c.fetched_at or 0 for c in self.characters.values()), default=0)
         return {
             number
-            for number, c in self.characters.items()
-            if newest - max(c.fetched_at or 0, c.connected_at, self.started) > STALE_SECONDS
+            for number, live in self.live.items()
+            if live.alone is not None
+            and live.failed >= FAILURES
+            and live.failed_at - live.alone > STALE_SECONDS
+            and newest > live.alone
         }
 
     def outage(self, characters) -> float | None:
@@ -756,16 +773,16 @@ class Esi:
 
     def disconnect(self, *characters: Character) -> None:
         """The login, position and ship are deleted here at once; EVE is told after that."""
-        for c in characters:
-            self.characters.pop(c.character_id, None)
-            self.live.pop(c.character_id, None)
-            if self.shown.get(c.account) == c.character_id:
-                del self.shown[c.account]
         with self.panel.store.write() as db:
             db.executemany(
                 "DELETE FROM esi_characters WHERE character_id = ?",
                 [(c.character_id,) for c in characters],
             )
+        for c in characters:
+            self.characters.pop(c.character_id, None)
+            self.live.pop(c.character_id, None)
+            if self.shown.get(c.account) == c.character_id:
+                del self.shown[c.account]
         for c in characters:
             refresh = self.decrypt(c.token, f"token:{c.character_id}")
             if refresh:  # nobody waits for EVE here
