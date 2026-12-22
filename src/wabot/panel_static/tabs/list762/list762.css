@@ -456,6 +456,12 @@
     padding: 0 8px 8px;
   }
 
+  /* Longer headings take two lines instead of running into the next one. */
+  #listTable th:lang(ru) {
+    white-space: normal;
+    vertical-align: bottom;
+  }
+
   #listTable tr:not(:first-child):hover td {
     background: var(--row);
   }

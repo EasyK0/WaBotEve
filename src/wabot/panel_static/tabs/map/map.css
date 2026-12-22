@@ -673,6 +673,24 @@
         font-size: 16px;
       }
     }
+
+    /* The Russian words need the same a little earlier. */
+    @container (max-width: 560px) {
+      #mapSysBar .mwtab:lang(ru) {
+        padding: 0 6px;
+        font-size: 14px;
+      }
+
+      #mapSysBar .mapbtn[data-ic]:lang(ru) {
+        padding: 0 8px;
+        font-size: 0;
+      }
+
+      #mapSysBar .mapbtn[data-ic]:lang(ru)::before {
+        margin: 0;
+        font-size: 16px;
+      }
+    }
   }
 
   .mwbar .mapbtn {
