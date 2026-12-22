@@ -42,6 +42,7 @@ const stageSize = () => ({width: $('#mapStage').clientWidth, height: $('#mapStag
 const MAP_MIN_K = 0.1, MAP_MAX_K = 4;
 const mapZoom = k => Math.min(MAP_MAX_K, Math.max(MAP_MIN_K, k));
 const TINY_K = 0.55;  // below this zoom a card's text would be too small to read: dots
+const NAMED_K = 0.36;  // from this zoom on there is room for the names beside the dots
 // One PochvenMap, `map`: the map's state, also that of its windows (map-windows.js) and of the
 // kills on it (kills.js), and what draws, moves and zooms it.
 class PochvenMap {
@@ -206,9 +207,10 @@ class PochvenMap {
     }
     this.gatePings = el('div');
     this.nodes = {};
+    const low = Math.max(...this.layout.systems.map(s => s.y));  // the row at the bottom
     for (const s of this.layout.systems) {
       const marks = el('div', {class: 'marks'}), line = el('div', {class: 'line'}), dot = el('span', {class: 'dotn'});
-      const g = el('div', {class: 'sysg' + (s.home ? ' home' : ''), 'data-sys': s.name, tabindex: '0', role: 'button', translate: 'no',
+      const g = el('div', {class: 'sysg' + (s.home ? ' home' : ''), 'data-sys': s.name, ...(s.y === low ? {'data-low': ''} : {}), tabindex: '0', role: 'button', translate: 'no',
         style: `left:${s.x * MAP_SCALE}px;top:${s.y * MAP_SCALE}px;--k:${KRAI_COLOURS[s.krai]}`}, marks, el('b', {text: sysName(s.name)}), line, dot);
       g.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.selectSystem(s.name, true); } });
       g.addEventListener('contextmenu', e => { if (openPingMenu(s.name, e.clientX, e.clientY)) e.preventDefault(); });
@@ -456,6 +458,7 @@ class PochvenMap {
     view.style.setProperty('--fs', Math.min(20.5, Math.max(16, 14.3 / this.view.k)).toFixed(2) + 'px');
     view.style.setProperty('--px', (1 / this.view.k).toFixed(3) + 'px');  // one pixel of the screen
     $('#mapStage').classList.toggle('tiny', this.view.k < TINY_K);
+    $('#mapStage').classList.toggle('named', this.view.k >= NAMED_K);
   }
   fit(animate) {
     if (!this.layout) return;
@@ -512,13 +515,24 @@ const map = new PochvenMap();
 // Page size, side panel width and chat height: each viewer sets them for this browser.
 const UI_KEY = 'wabotUi';
 const UI = {};  // filled by initUi
-function saveUi() { try { localStorage.setItem(UI_KEY, JSON.stringify(UI)); } catch { /* private window */ } }
+let uiSaved = {};  // each setting as this window last read or wrote it
+function readUi() { try { return JSON.parse(localStorage.getItem(UI_KEY)) || {}; } catch { return {}; } }
+function saveUi() {
+  // Only what changed in this window: another one may have saved something else meanwhile.
+  const all = readUi();
+  for (const key of new Set([...Object.keys(UI), ...Object.keys(uiSaved)])) {
+    const now = JSON.stringify(UI[key]);
+    if (now === uiSaved[key]) continue;
+    all[key] = UI[key]; uiSaved[key] = now;
+  }
+  try { localStorage.setItem(UI_KEY, JSON.stringify(all)); } catch { /* private window */ }
+}
 function applyUi() {
   const scale = Math.min(1.6, Math.max(0.7, UI.scale || 1));
   document.documentElement.style.zoom = scale === 1 ? '' : String(scale);
   document.documentElement.style.setProperty('--zoom', scale);
   $('#uiReset').textContent = Math.round(scale * 100) + '%';
-  if (UI.side) $('#mapWrap').style.setProperty('--side', UI.side + 'px');
+  $('#mapWrap').style.setProperty('--side', UI.side ? UI.side + 'px' : '');
   if (UI.chat) document.documentElement.style.setProperty('--chat-h', UI.chat + 'px');
 }
 function uiScale(step) { UI.scale = step ? Math.round(Math.min(1.6, Math.max(0.7, (UI.scale || 1) + step)) * 10) / 10 : 1; saveUi(); applyUi(); sizeMapToPage(); }
@@ -535,7 +549,8 @@ function dragHandle(handle, onMove) {
 }
 
 function initUi() {
-  try { Object.assign(UI, JSON.parse(localStorage.getItem(UI_KEY)) || {}); } catch { /* private window */ }
+  Object.assign(UI, readUi());
+  uiSaved = Object.fromEntries(Object.entries(UI).map(([key, value]) => [key, JSON.stringify(value)]));
   $('#uiSmaller').onclick = () => uiScale(-0.1);
   $('#uiBigger').onclick = () => uiScale(0.1);
   $('#uiReset').onclick = () => uiScale(0);

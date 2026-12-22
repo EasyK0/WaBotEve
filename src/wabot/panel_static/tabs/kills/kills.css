@@ -401,7 +401,12 @@
   }
 
   .kgrid.open {
-    grid-template-columns: minmax(0, 1fr) 430px;
+    grid-template-columns: minmax(0, 1fr) min(430px, 50%);
+  }
+
+  /* An enlarged page: the table scrolls beside the open kill, not under it. */
+  .kgrid.open #kills {
+    overflow-x: auto;
   }
 
   .kgrid.open .kb .hide-open {

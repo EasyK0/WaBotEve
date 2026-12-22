@@ -70,6 +70,17 @@
     white-space: nowrap;
   }
 
+  /* Russian labels are longer: one pair to a row where two do not fit. */
+  .witem {
+    container-type: inline-size;
+  }
+
+  @container (max-width: 420px) {
+    .witem dl:lang(ru) {
+      grid-template-columns: max-content 1fr;
+    }
+  }
+
   @media (max-width: 480px) {
     .witem dl {
       grid-template-columns: max-content 1fr;

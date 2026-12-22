@@ -573,6 +573,13 @@
     overflow-wrap: anywhere;
   }
 
+  /* Narrower than this the last columns would be cut off: the table scrolls. */
+  @media (min-width: 861px) {
+    #listTable {
+      min-width: 940px;
+    }
+  }
+
   @media (min-width: 861px) and (max-width: 1400px) {
     .lgrid {
       grid-template-columns: minmax(0, 1fr);

@@ -452,8 +452,7 @@ class Esi:
         if status == 400 and body.get("error") == "invalid_grant":
             raise NeedsLogin
         if status != 200:
-            # 401, 403 and 429 are about this panel, not about one character.
-            raise EsiDown(f"SSO {status}", own=status == 400)
+            raise EsiDown(f"SSO {status}")  # about this panel or EVE, not about one character
         renewed = body.get("refresh_token")
         if isinstance(renewed, str) and renewed and renewed != refresh:
             c.token = self.encrypt(renewed, f"token:{c.character_id}")
@@ -475,9 +474,8 @@ class Esi:
         few of its allowed errors are left, or after some failed answers in a row."""
         try:
             status, headers, body = await self._ask("GET", ESI_URL + path, **options)
-        except EsiDown as exc:
+        except EsiDown:
             self._failed()
-            exc.own = self.failures < FAILURES
             raise
         found = {key.lower(): value for key, value in headers.items()}
         left = str(found.get("x-esi-error-limit-remain", ""))
@@ -513,8 +511,8 @@ class Esi:
             if status not in (401, 403):
                 break
             live.access = ""
-        slow = status in (420, 429) or (status >= 500 and self.failures >= FAILURES)
-        raise EsiDown(f"ESI {status}", own=not slow)
+        # 5xx, 420 and 429 are ESI's own trouble, however few characters they reach.
+        raise EsiDown(f"ESI {status}", own=status < 500 and status not in (420, 429))
 
     # One character -------------------------------------------------------------------
 
@@ -691,9 +689,11 @@ class Esi:
         if not known:
             return None
         last = max(known)
-        if self.panel.clock() - max(last, self.started) < OUTAGE_SECONDS:
+        # Nothing could come before the panel ran and the first of them was connected.
+        since = max(self.started, min(c.connected_at for c in characters if not c.needs_login))
+        if self.panel.clock() - max(last, since) < OUTAGE_SECONDS:
             return None
-        return last or self.started
+        return last or since
 
     # Connecting ----------------------------------------------------------------------
 

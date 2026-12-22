@@ -4,6 +4,16 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.9] - 2026-12-22
+
+The fifth round of the bug hunt.
+
+- **Map:** on a laptop, beside the docked panel, the systems have their names again. Reset layout resets the width of the side panel at once.
+- **Map:** an error of EVE's servers makes nobody disappear, however few characters it reaches. Someone who has just connected a character is not told of an outage from before.
+- **Page:** two open windows no longer undo each other's settings (sounds, page size, layout). The page that starts again by itself waits for a half-filled password form.
+- **Page:** the Russian Market shows its prices in full. On an enlarged page an open kill no longer covers the killboard, and the 7.62 list scrolls instead of being cut off. Without a connection the page says so in its own language.
+- **Settings:** when two admins save the EVE login settings at the same time, the second one is told to reload the page.
+
 ## [2.14.8] - 2026-12-22
 
 The windows of the map are docked from the start, and the fourth round of the bug hunt.

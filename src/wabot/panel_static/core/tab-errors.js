@@ -9,7 +9,7 @@ function tabFailed(e, which = tab) {
   if (which !== tab || isStale(e)) return;
   const box = $('#tabError');
   const at = tabLoaded[which];
-  const msg = (e && e.message) || 'No connection';
+  const msg = (e && e.message) || 'No connection.';
   box.textContent = at
     ? tr('Could not refresh this tab: {0} Shown: data from {1}.').replace('{0}', tr(msg)).replace('{1}', hm(at.getTime() / 1000))
     : tr('Could not load this tab: {0} It tries again in a few seconds.').replace('{0}', tr(msg));
