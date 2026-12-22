@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.12.2] - 2026-12-22
+
+- **Page:** Account (avatar, Discord, language, password, log out) is now in the sidebar for every role. Your name in the top right corner still opens it too.
+
 ## [2.12.1] - 2026-12-22
 
 - **Map:** a note typed for one system no longer moves to the next system you click, and a sent note no longer comes back into the field.

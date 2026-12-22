@@ -1,3 +1,6 @@
+import re
+from pathlib import Path
+
 from aiohttp.test_utils import TestClient, TestServer
 from panel_accounts import store_at
 
@@ -146,3 +149,13 @@ async def test_role_lists_go_from_lowest_to_highest(tmp_path):
         assert list(roles) == ["user", "user+", "trusted", "trusted+", "editor", "scout"]
     finally:
         await client.close()
+
+
+def test_account_is_in_the_sidebar_for_every_role():
+    static = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
+    html = (static / "index.html").read_text(encoding="utf-8")
+    nav = re.search(r'<nav id="topnav".*?</nav>', html, re.S).group()
+    tags = re.findall(r'<button[^>]*data-tab="account"[^>]*>', nav)
+    # No admin-only, hidden or data-needs: nothing takes it away from a role.
+    assert tags == ['<button type="button" data-tab="account">']
+    assert "account" not in ROLE_TABS
