@@ -84,18 +84,20 @@ function drawPlayers() {
   // A phone has no room for the invitation on the map: there it is always in the list.
   if (invite) parts.push(el('div', {class: 'invite' + (big ? ' onphone' : '')}, ...inviteText()));
   if (big && !all.length) parts.push(el('p', {class: 'empty offphone', text: 'No players to show yet.'}));
-  if (shown.full) {
-    const chips = el('div', {class: 'chips'});
-    for (const [key, text, n] of [['all', 'All {0}', all.length], ['live', 'In game {0}', live.length], ['off', 'Offline {0}', off.length]]) {
-      const b = el('button', {type: 'button', class: filter === key ? 'active' : '', 'aria-pressed': String(filter === key), text: tr(text).replace('{0}', n)});
-      b.onclick = () => { filter = key; drawPlayers(); };
-      chips.append(b);
-    }
-    parts.push(chips);
-  } else if (shown.you === 'ok') parts.push(el('p', {class: 'muted count', text: tr('{0} in game').replace('{0}', live.length)}));
-  const rows = shown.full ? {all, live, off}[filter] : all;
+  let rows = all;
+  if (shown.full || shown.you === 'ok') {
+    // Without the full view the offline ones are only the viewer's own: no list of them.
+    const lists = [['all', 'All {0}', all], ['live', 'In game {0}', live], ...(shown.full ? [['off', 'Offline {0}', off]] : []), ['mine', 'My characters {0}', all.filter(p => p.you)]];
+    const open = lists.find(([key]) => key === filter) || lists[0];
+    rows = open[2];
+    parts.push(el('div', {class: 'chips'}, ...lists.map(list => {
+      const b = el('button', {type: 'button', class: list === open ? 'active' : '', 'aria-pressed': String(list === open), text: tr(list[1]).replace('{0}', list[2].length)});
+      b.onclick = () => { filter = list[0]; drawPlayers(); };
+      return b;
+    })));
+  }
   parts.push(...rows.map(p => playerRow(p)));
-  if (shown.full && !rows.length) parts.push(el('p', {class: 'empty', text: 'Nobody here.'}));
+  if (shown.you && !rows.length && !invite) parts.push(el('p', {class: 'empty', text: 'Nobody here.'}));
   keepFocus(list, () => list.replaceChildren(...parts)); list.scrollTop = at;
 
   const out = all.filter(p => !p.pochven && p.system);
@@ -115,7 +117,7 @@ function drawPlayers() {
     loaded ? el('span', {text: tr('You see the state from {0}.').replace('{0}', when(loaded))}) : '');
   else if (shown.outage) outage.replaceChildren(el('b', {text: 'EVE is not sending data.'}), ' ',
     el('span', {text: tr('You see the state from {0}. Nobody was marked offline because of this.').replace('{0}', when(shown.outage))}));
-  const legend = STATUS_ORDER.slice(0, shown.full ? 6 : 3).map(s => [s, all.filter(p => p.status === s).length]).filter(([s, n]) => n || s !== 'nodata');
+  const legend = STATUS_ORDER.map(s => [s, all.filter(p => p.status === s).length]).filter(([, n], i) => n || i < (shown.full ? 5 : 3));
   $('#mapLegendPlayers').replaceChildren(...(shown.players.length ? legend.map(([s, n]) => el('span', {}, statusIcon(s), el('span', {text: STATUS_WORDS[s]}), ' ' + n)) : []));
   map.fillNames();
 }

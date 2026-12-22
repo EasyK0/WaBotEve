@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.15.0] - 2026-12-22
+
+- **Map:** you see all of your own connected characters, also the offline ones, with their last system and ship. Before, it was only one of them. Other players still see one of your characters, and only while it is in game.
+- **Map:** the list of players can be filtered for everybody, also by **My characters**.
+
 ## [2.14.12] - 2026-12-22
 
 The eighth round of the bug hunt.

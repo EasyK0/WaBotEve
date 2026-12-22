@@ -211,6 +211,36 @@ async def test_offline_and_invisible_viewers_still_see_the_others(site):
     assert "Orin Vask" in seen and seen["Mira Vexx"]["status"] == "offline"
 
 
+async def test_a_player_sees_all_their_own_characters_and_others_only_one(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("mira", 11, "Mira Hauler", online=False, system=JITA, ship=HELIOS)
+    await site.connect("mira", 12, "Mira Scout", system=NIARJA)
+    await site.connect("plus", 2, "Orin Vask")
+    await site.connect("plus", 21, "Orin Alt", online=False)
+    await site.approve("plus")
+    own = {"Mira Vexx", "Mira Hauler", "Mira Scout"}
+    assert set(await site.seen("mira")) == own  # not approved yet: only their own
+    await site.approve("mira")
+    seen = await site.seen("mira")
+    assert set(seen) == own | {"Orin Vask"}
+    hauler = seen["Mira Hauler"]
+    assert (hauler["status"], hauler["system"], hauler["ship"]) == ("offline", "Jita", "Helios")
+    assert {name for name, row in seen.items() if row.get("you")} == own
+    others = await site.seen("plus")
+    assert len(others) == 3 and "Mira Hauler" not in others  # one of mira's, and in game
+    await site.send("mira", "PUT", "/api/me/status", {"status": "invisible"})
+    assert (await site.seen("mira"))["Mira Scout"]["status"] == "invisible"
+    assert set(await site.seen("plus")) == {"Orin Vask", "Orin Alt"}
+
+
+async def test_an_own_character_without_a_login_stays_on_the_own_map(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("mira", 11, "Mira Hauler")
+    site.panel.esi.characters[11].needs_login = 1
+    seen = await site.seen("mira")
+    assert (seen["Mira Vexx"]["status"], seen["Mira Hauler"]["status"]) == ("online", "nodata")
+
+
 async def test_admin_and_fc_see_every_character(site):
     await site.connect("mira", 1, "Mira Vexx")
     await site.connect("mira", 11, "Mira Hauler", online=False, system=JITA)
