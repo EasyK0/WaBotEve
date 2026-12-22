@@ -82,7 +82,7 @@
     left: 50%;
     top: 48%;
     width: 480px;
-    max-width: 40%;
+    max-width: calc(100% - 28px);
     transform: translateX(-50%);
     padding: 12px 22px 10px;
     border: 1px solid var(--line2);

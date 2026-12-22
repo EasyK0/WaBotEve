@@ -10,7 +10,7 @@
   }
 
   .mapwrap.dock:not(.noside) {
-    grid-template-columns: minmax(0, 1fr) 14px var(--side, 380px);
+    grid-template-columns: minmax(0, 1fr) 14px min(var(--side, 380px), 60%);
   }
 
   .mapwrap.full {

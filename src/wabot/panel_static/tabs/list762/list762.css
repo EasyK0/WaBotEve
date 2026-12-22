@@ -42,7 +42,7 @@
   .lside {
     position: sticky;
     top: 12px;
-    max-height: calc(100vh - 24px);
+    max-height: calc(100vh / var(--zoom, 1) - 24px);
     overflow: auto;
   }
 

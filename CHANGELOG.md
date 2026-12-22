@@ -4,6 +4,16 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.8] - 2026-12-22
+
+The windows of the map are docked from the start, and the fourth round of the bug hunt.
+
+- **Map:** players, chat and notes sit in the side panel from the start. "Dock windows in a side panel" under ··· lets them float again; the choice is kept in the browser.
+- **Map:** nobody disappears while EVE answers only now and then, or after it refused everybody for a while.
+- **Map:** the side panel never takes more than 60% of the map, also when a wide one was set on a bigger screen. The invitation to connect a character always shows its button.
+- **Roles:** the page that starts again for a new role waits until you have finished typing and keeps an unsent chat message. Leaving "View as" no longer reloads the page.
+- **Page:** on an enlarged page the message box of Live stays in the window, the site card keeps its room, and the accounts table scrolls instead of being cut off. The kill details, the 7.62 list and the ping menu fit the window too.
+
 ## [2.14.7] - 2026-12-22
 
 The third round of the bug hunt.

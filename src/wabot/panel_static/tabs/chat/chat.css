@@ -888,7 +888,7 @@
     position: fixed;
     z-index: 80;
     width: min(440px, calc(100vw - 12px));
-    max-height: calc(100vh - 12px);
+    max-height: calc(100vh / var(--zoom, 1) - 12px);
     overflow-y: auto;
     background: var(--card);
     border: 1px solid var(--line2);

@@ -6,15 +6,15 @@ import { UI, applyUi, map, pageZoom, saveUi } from '/tabs/map/map.js';
 import { tabs } from '/core/tabs.js';
 export { applyWidgets, closeMapMenus, initMapWindows, mwFloat, mwPhone, raise, renderShowMenu, showOutside, sizeMapToPage };
 
-// Windows on the map (like Wanderer): they float over the map, are dragged by their bar (and snap
+// Windows on the map (like Wanderer): they can float over the map, are dragged by their bar (and snap
 // to the edges and to each other), resized from the corner or folded (double-click on the bar).
-// Players, chat and notes share one window, which can also sit in a side panel. Each viewer's
+// Players, chat and notes share one window; it sits in a side panel until it is undocked. Each viewer's
 // layout is kept in this browser.
 // The System window opens with a click on a system and has its own ×, so it is not listed here.
 const MW_NAMES = {main: 'Players, chat, notes', out: 'Outside Pochven'};
 const mwOf = w => $(`#mapWrap .mw[data-w="${w}"]`);
 const mwPhone = () => window.innerWidth <= 860;  // there the windows sit under the map
-const mwFloat = () => !mwPhone() && (UI.float === true || (UI.float !== false && window.innerWidth > 1000));
+const mwFloat = () => !mwPhone() && UI.float === true;
 const mwPlain = v => (v && typeof v === 'object' ? v : {});  // whatever this browser stored
 function mwState(w) { UI.windows = mwPlain(UI.windows); return (UI.windows[w] = mwPlain(UI.windows[w])); }
 const mwClamp = (low, v, high) => Math.round(Math.max(low, Math.min(v, high)));

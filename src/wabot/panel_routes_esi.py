@@ -40,8 +40,11 @@ class EsiRoutes:
     def user_status(self, name: str) -> str:
         return panel_players.status_of(self.store.account(name) or {})
 
-    def own_state(self, request: web.Request) -> dict:
-        """What every open window of a person keeps up with (core/player-status.js)."""
+    def own_state(self, request: web.Request) -> dict | None:
+        """What every open window of a person keeps up with (core/player-status.js). Not in
+        "View as": a late answer with that role must not reach the admin's own page."""
+        if request.get(PANEL_PREVIEW):
+            return None
         role, tabs = request[PANEL_ACCESS]
         return {
             "role": role,

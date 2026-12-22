@@ -2,7 +2,7 @@ import { $, $$, me, tr } from '/core/i18n.js';
 import { api, notice } from '/core/dom.js';
 import { learnMine } from '/core/player-status.js';
 import { chat } from '/tabs/chat/chat.js';
-export { control, initStatus, refreshStatus, restoreDraft };
+export { control, initStatus, refreshStatus, reloadPage, restoreDraft };
 
 // Bot status ----------------------------------------------------------------
 
@@ -46,6 +46,8 @@ function reloadWhenFree() {
   saveDraft();
   location.reload();
 }
+// The same for a new role: at once, or when nobody is typing any more.
+function reloadPage() { pageOutdated = true; reloadWhenFree(); }
 async function refreshStatus() {
   const was = me && me.status;
   try {
