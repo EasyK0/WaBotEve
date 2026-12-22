@@ -452,7 +452,8 @@ class Esi:
         if status == 400 and body.get("error") == "invalid_grant":
             raise NeedsLogin
         if status != 200:
-            raise EsiDown(f"SSO {status}", own=status < 500)
+            # 401, 403 and 429 are about this panel, not about one character.
+            raise EsiDown(f"SSO {status}", own=status == 400)
         renewed = body.get("refresh_token")
         if isinstance(renewed, str) and renewed and renewed != refresh:
             c.token = self.encrypt(renewed, f"token:{c.character_id}")
@@ -548,7 +549,10 @@ class Esi:
             LOG.info("ESI: nothing new for character %s: %s", c.character_id, exc)
             live.failed += 1
             live.failed_at = now
-            live.alone = (live.alone or now) if exc.own else None
+            if exc.own:
+                live.alone = live.alone or now
+            elif now - (live.alone or now) <= STALE_SECONDS:
+                live.alone = None  # an outage; who was refused long before it stays refused
             wait = now + min(PLACE_SECONDS * 2 ** min(live.failed, 9), RETRY_SECONDS)
             live.place_due, live.online_due = wait, max(wait, live.online_due)
         finally:
@@ -671,6 +675,7 @@ class Esi:
             and live.failed >= FAILURES
             and live.failed_at - live.alone > STALE_SECONDS
             and newest > live.alone
+            and newest - (self.characters[number].fetched_at or 0) > STALE_SECONDS
         }
 
     def outage(self, characters) -> float | None:

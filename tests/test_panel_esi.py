@@ -949,7 +949,10 @@ async def test_a_renamed_admin_is_renamed_in_the_log_too(site):
 async def test_the_other_windows_of_a_person_learn_their_status_and_fc(site):
     await site.send("mira", "PUT", "/api/me/status", {"status": "dnd"})
     for path in ("/api/status", "/api/map-chat", "/api/map-chat?since=0"):
-        assert (await site.get("mira", path))["mine"] == {"status": "dnd", "sees_everyone": False}
+        mine = (await site.get("mira", path))["mine"]
+        assert (mine["status"], mine["sees_everyone"]) == ("dnd", False)
+        me = await site.get("mira", "/api/me")
+        assert (mine["role"], mine["tabs"]) == (me["role"], me["tabs"])
     await site.send("boss", "PUT", "/api/users/mira/map", {"fc": True})
     assert (await site.get("mira", "/api/status"))["mine"]["sees_everyone"] is True
 
@@ -1034,3 +1037,56 @@ async def test_a_deleted_account_takes_its_eve_login_and_its_place_in_the_chat(s
     await (await site.as_("boss")).delete("/api/users/plus", headers=HEADERS)
     assert site.panel.esi.of("plus") == []
     assert (await site.get("mira", "/api/chat"))["online"] == ["mira"]
+
+
+# The third round of the hunt (2.14.7) ----------------------------------------------------
+
+
+def answers(site, status, *paths):
+    """These addresses of EVE answer with this error from now on."""
+    real = site.eve.http
+
+    async def http(method, url, **options):
+        if any(path in url for path in paths):
+            return status, {}, {"error": "test"}
+        return await real(method, url, **options)
+
+    site.panel.esi.http = http
+
+
+@pytest.mark.parametrize("path", ["/location/", "/ship/", "/online/"])
+async def test_nobody_vanishes_when_one_address_of_esi_is_down(site, path):
+    await two_players(site)
+    await site.pass_time(60, 10)
+    answers(site, 502, path)
+    for _ in range(12):
+        await site.pass_time(60, 10)
+        assert len(await site.seen("mira")) == 2
+
+
+@pytest.mark.parametrize("status", [401, 403, 429])
+async def test_nobody_vanishes_when_the_eve_login_refuses_the_panel(site, status):
+    await two_players(site)
+    await site.pass_time(60)
+    site.panel.esi.live[2].expires -= 600
+    answers(site, status, "/v2/oauth/token")
+    for _ in range(30):
+        await site.pass_time(60, 20)
+        assert len(await site.seen("mira")) == 2
+
+
+@pytest.mark.parametrize("general", [429, 502])
+async def test_a_refused_character_does_not_come_back_with_its_old_place(site, general):
+    await two_players(site)
+    site.eve.broken[2] = 403
+    await site.pass_time(900, 10)
+    assert set(await site.seen("mira")) == {"Mira Vexx"}
+    if general == 429:
+        site.eve.broken[2] = 429
+    else:
+        site.eve.status = general
+    await site.pass_time(120, 10)
+    site.eve.status, site.eve.broken[2] = None, 403
+    for _ in range(6):
+        await site.pass_time(60, 10)
+        assert set(await site.seen("mira")) == {"Mira Vexx"}

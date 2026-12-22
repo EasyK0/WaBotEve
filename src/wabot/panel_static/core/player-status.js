@@ -1,4 +1,4 @@
-import { $, me } from '/core/i18n.js';
+import { $, me, previewRole } from '/core/i18n.js';
 import { api, el, notice } from '/core/dom.js';
 import { applyAccess, openTab } from '/core/roles.js';
 import { refreshTab } from '/core/refresh.js';
@@ -40,7 +40,9 @@ function closeStatusMenu() {
 // window, and FC given or taken, while this page is open. `was`: the status when the question
 // was sent; an answer from before a change made here does not undo it.
 function learnMine(mine, was) {
-  if (!me || me.preview || !mine) return;
+  if (!me || me.preview || previewRole || !mine) return;
+  // Another role, or other pages for it: the page starts again with what is allowed now.
+  if (mine.tabs && (mine.role !== me.role || String(mine.tabs) !== String(me.tabs))) { location.reload(); return; }
   const status = me.status === was ? mine.status : me.status, lost = me.sees_everyone && !mine.sees_everyone;
   if (status === me.status && mine.sees_everyone === me.sees_everyone) return;
   Object.assign(me, {status, sees_everyone: mine.sees_everyone});

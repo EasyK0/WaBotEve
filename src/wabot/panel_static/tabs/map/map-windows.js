@@ -24,9 +24,10 @@ function mwDefault(w, W, H, top) {
   const width = map.pane === 'chat' ? mwClamp(330, W * 0.23, 440) : mwClamp(270, W * 0.195, 360);
   const height = Math.max(300, H * (map.pane === 'chat' ? 0.52 : 0.565) - top);
   if (w === 'main') return {x: W - width - 14, y: top, w: width, h: height};
-  // The System window. On a narrow map it would reach under the one above: it starts below it.
+  // The System window. On a narrow map it would reach under the one above: it starts below it,
+  // but never so low that nothing of it is left (an enlarged page).
   const mid = mwClamp(520, W * 0.39, 660), under = (W + mid) / 2 > W - width - 14 && !mwState('main').off && mwFloat() ? top + height + 8 : 0;
-  return {x: (W - mid) / 2, y: Math.max(H * 0.475, under), w: mid, h: mwClamp(230, H * 0.365, 460)};
+  return {x: (W - mid) / 2, y: Math.max(H * 0.475, Math.min(under, H - 236)), w: mid, h: mwClamp(230, H * 0.365, 460)};
 }
 const mwTop0 = () => { const t = $('#mapStage .maptools'); return t.offsetTop + t.offsetHeight + 10; };
 function mwPlace(w) {

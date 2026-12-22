@@ -227,15 +227,13 @@ function closeReactMenu() { const open = $('.reactmenu'); if (!open) return null
 const CHAT_PANELS = {'#chatEmoji': '#chatEmojiOpen', '#chatPings': '#chatPingOpen', '#chatGifs': '#chatGifOpen', '#chatSound': '#chatSoundOpen, #chatBell'};
 function closePanel(e) {
   if (e.key !== 'Escape' || e.defaultPrevented) return;
-  let buttons = [closeReactMenu()];
-  if (!buttons[0]) {
-    const panel = Object.keys(CHAT_PANELS).find(id => $(id).offsetParent);
-    if (!panel) return;
-    $(panel).classList.add('hidden');
-    buttons = $$(CHAT_PANELS[panel]);
-    buttons.forEach(b => b.classList.remove('on'));
-  }
-  [...buttons].find(b => b.offsetParent)?.focus();
+  const menu = $('.reactmenu'), panel = !menu && Object.keys(CHAT_PANELS).find(id => $(id).offsetParent);
+  if (!menu && !panel) return;
+  // The keyboard goes back to the button, but not away from a message being written.
+  const back = (menu || $(panel)).contains(document.activeElement);
+  const buttons = menu ? [closeReactMenu()] : [...$$(CHAT_PANELS[panel])];
+  if (panel) { $(panel).classList.add('hidden'); buttons.forEach(b => b.classList.remove('on')); }
+  if (back) buttons.find(b => b.offsetParent)?.focus();
   e.preventDefault();
 }
 function openPhoto(src) {
