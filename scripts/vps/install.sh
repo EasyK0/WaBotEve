@@ -280,6 +280,14 @@ fi
 # -h: the wabot user can write in $SETTINGS, so never follow a symlink as root (audit 3).
 chown -h wabot:wabot "$SETTINGS/config.json"
 
+# The key of the EVE logins in the panel database (panel_esi.py), made once and kept. The
+# nightly backup leaves it out: without it the stored logins are of no use to anyone.
+if [ ! -s "$ETC/esi.key" ]; then
+  (umask 077; head -c 32 /dev/urandom | base64 > "$ETC/esi.key")
+fi
+chown root:wabot "$ETC/esi.key"
+chmod 640 "$ETC/esi.key"
+
 echo "== Checking settings and database"
 wabot-cli check
 
@@ -376,6 +384,7 @@ Environment=DATABASE_PATH=/var/lib/wabot/bot.sqlite3
 Environment=PANEL_AUTH_PATH=/etc/wabot/bot/panel-auth.json
 Environment=PANEL_PUBLIC=$PANEL_PUBLIC
 Environment=PANEL_ORIGIN=$PANEL_ORIGIN
+Environment=PANEL_ESI_KEY_PATH=/etc/wabot/esi.key
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONSAFEPATH=1
 ExecStart=/opt/wabot/venv/bin/python -P -m wabot.panel serve $PANEL_LISTEN
@@ -503,6 +512,7 @@ name="$dest/wabot-full-$(date -u +%Y%m%d-%H%M%S).tar.gz"
 # Chat photos are left out: up to 2 GB, and they are removed after 30 days anyway.
 tar -czf "$name.part" --exclude=var/lib/wabot/panel/chat-images \
   --exclude=var/lib/wabot/panel/map-chat-images --exclude='var/lib/wabot/panel/panel.sqlite3*' \
+  --exclude=etc/wabot/esi.key \
   -C / etc/wabot var/lib/wabot/panel "${db[@]}"
 mv "$name.part" "$name"
 ls -1t "$dest"/wabot-full-*.tar.gz | tail -n +15 | xargs -r rm -f --

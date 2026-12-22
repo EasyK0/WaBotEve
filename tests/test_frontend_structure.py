@@ -83,7 +83,7 @@ def test_every_style_file_is_linked_and_in_a_cascade_layer():
         assert re.match(r"@layer (base|layout|components|tabs) \{", text), name
         depth = list(accumulate(1 if c == "{" else -1 for c in text if c in "{}"))
         assert depth[-1] == 0 and 0 not in depth[:-1], name
-    assert sorted(important) == [*["display: none !important;"] * 3, "height: auto !important;"]
+    assert sorted(important) == ["display: none !important;", "height: auto !important;"]
 
 
 # What a top-level statement of a module may be: imports, exports and declarations.

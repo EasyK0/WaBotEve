@@ -1,4 +1,4 @@
-import { $, $$, me, sysName, tab, tr } from '/core/i18n.js';
+import { me, sysName, tab, tr } from '/core/i18n.js';
 import { api, el, isStale, isk, notice, now, viewApi } from '/core/dom.js';
 import { canSee, openTab } from '/core/roles.js';
 import { groupText, killName, systemName } from '/tabs/intel/intel.js';
@@ -7,12 +7,13 @@ import { chat, roomAllowed } from '/tabs/chat/chat.js';
 import { sounds } from '/tabs/chat/sounds.js';
 import { bodyWithMentions } from '/tabs/chat/pings.js';
 import { renderChat } from '/tabs/chat/chat-view.js';
-import { UI, cutBox, map, saveUi, svgEl } from '/tabs/map/map.js';
-export { initMapKills, mkAllowed, mkChatCard, mkLegend, mkRefresh, mkSysCard, mkToggle };
+import { UI, map, saveUi } from '/tabs/map/map.js';
+import { renderShowMenu } from '/tabs/map/map-windows.js';
+export { mkAllowed, mkBySystem, mkChatCard, mkMark, mkOptions, mkRefresh, mkSysCard, mkToggle };
 
 // Kills on the Pochven map (1.29.0): the Killboard's zKillboard feed drawn on the systems, a
-// card in the System window and "Share" into the map chat (and so to Discord). Off with the
-// Kills button or K; each browser keeps its own choice, like the chat sounds.
+// card in the System window and "Share" into the map chat (and so to Discord). Off in the
+// Show menu or with K; each browser keeps its own choice, like the chat sounds.
 // A gang is 3+ kills within 10 minutes or 8+ pilots on one kill (panel_data.kill_share too).
 const MK_GANG_KILLS = 3, MK_GANG_WINDOW = 10 * 60, MK_GANG_PILOTS = 8, MK_FADE = 15 * 60, MK_REFRESH = 30;
 const MK_KEEP = [15, 30, 60];
@@ -24,21 +25,18 @@ function mkPrefs() {
 }
 function mkSet(change) {
   UI.mapKills = {...mkPrefs(), ...change}; saveUi();
-  mkDraw(); mkMenu();
-  if (map.sel) map.renderSide();
+  mkDraw(); renderShowMenu();
 }
 function mkAllowed() { return !!me && canSee('kills'); }
 function mkToggle() { const on = !mkPrefs().on; mkSet({on}); if (on) mkRefresh(true).catch(() => {}); }
 
 async function mkRefresh(force) {
-  $('#mkWrap').classList.toggle('hidden', !mkAllowed());
   if (!mkAllowed() || !mkPrefs().on) { mkDraw(); return; }
   if (force || now() - map.kills.at >= MK_REFRESH) {
     map.kills.at = now();
     try { map.kills.data = await viewApi('/api/kills'); } catch (e) { if (!isStale(e)) map.kills.at = 0; return; }
-    if (map.sel) map.renderSide();
   }
-  mkDraw();  // the minutes on the marks move on between two loads
+  mkDraw();  // a kill grows old between two loads
 }
 
 // The kills of each system in the chosen time, newest first.
@@ -65,57 +63,34 @@ const mkAgo = ts => { const m = Math.floor((now() - ts) / 60); return m < 1 ? tr
 
 function mkDraw() {
   if (!map.layout) return;
-  const p = mkPrefs(), all = mkBySystem();
-  $('#mkBtn').classList.toggle('on', p.on);
-  $$('#mapLegend .mkl').forEach(n => n.classList.toggle('hidden', !p.on || !mkAllowed()));
+  const p = mkPrefs();
   let newGang = false;
-  for (const [name, node] of Object.entries(map.nodes)) {
-    node.killG.textContent = '';
-    const s = all[name];
-    node.g.classList.toggle('haskill', !!s);
-    if (!s) continue;
-    if (!s.old) node.killG.append(svgEl('polygon', {class: 'kheat', points: cutBox(node.w + 6, node.h + 6)}));
+  for (const [name, s] of Object.entries(mkBySystem())) {
     const key = name + ':' + s.kills[s.kills.length - 1].id;
-    if (s.gang && !s.old && !map.kills.pulsed.has(key)) {
-      map.kills.pulsed.add(key);
-      if (map.kills.drawn) {  // only gangs that show up while the page is open
-        newGang = true;
-        if (p.pulse) node.killG.append(svgEl('polygon', {class: 'kring', points: cutBox(node.w + 14, node.h + 14)}));
-      }
-    }
-    const text = (s.gang ? '⚔ ' : '☠ ') + s.kills.length + (s.gang && s.most ? ' · ' + tr('{0} pilots').replace('{0}', s.most) : '') + ' · ' + mkAgo(s.last);
-    const w = text.length * 6.1 + 14;
-    node.killG.append(svgEl('g', {class: 'kpill' + (s.old ? ' old' : s.gang ? ' gang' : ''), transform: `translate(${node.w / 2 - w / 2 + 6},${node.h / 2 + 2})`},
-      svgEl('rect', {x: -w / 2, y: -9, width: w, height: 18, rx: 9}), svgEl('text', {x: 0, y: 0.5, text})));
+    if (!s.gang || s.old || map.kills.pulsed.has(key)) continue;
+    map.kills.pulsed.add(key);
+    if (!map.kills.drawn) continue;  // only gangs that show up while the page is open
+    newGang = true;
+    if (p.pulse) { map.kills.pulsing.add(name); setTimeout(() => { map.kills.pulsing.delete(name); map.draw(); }, 5000); }
   }
   if (newGang && p.sound) sounds.beep(2);
   if (map.kills.data) map.kills.drawn = true;
+  map.draw(); map.sideChanged('kills');
 }
-function mkLegend(legend) {
-  legend.append(el('span', {class: 'nk mkl'}, el('i', {class: 'kz'}), 'Kill · zKill'), el('span', {class: 'nk mkl'}, el('i', {class: 'kg'}), 'Gang'));
+// The mark above a system's card.
+function mkMark(s) {
+  return el('span', {class: 'mark kill' + (s.gang ? ' gang' : '') + (s.old ? ' old' : ''), text: (s.gang ? '⚔ ' : '☠ ') + s.kills.length});
 }
 
-// The Kills menu, made like the Windows menu next to it.
-function mkMenu() {
-  const menu = $('#mkMenu'), p = mkPrefs();
-  if (menu.classList.contains('hidden')) return;
-  menu.textContent = '';
-  const check = (text, key) => {
-    const box = el('input', {type: 'checkbox'}); box.checked = p[key];
-    box.onchange = () => { mkSet({[key]: box.checked}); if (key === 'on' && box.checked) mkRefresh(true).catch(() => {}); };
-    return el('label', {}, box, el('span', {text}));
-  };
-  const pick = (items, value, key) => el('div', {class: 'mkrow'}, ...items.map(([label, v]) => {
-    const b = el('button', {type: 'button', class: v === value ? 'on' : '', text: label});
-    b.onclick = () => mkSet({[key]: v});
-    return b;
-  }));
-  menu.append(check('Show kills on the map', 'on'),
-    el('p', {class: 'mkh', text: 'What to show'}), pick([['All kills', false], ['Only gangs', true]], p.gangs, 'gangs'),
-    el('p', {class: 'mkh', text: 'Keep on the map for'}), pick(MK_KEEP.map(m => [m + ' min', m]), p.keep, 'keep'),
-    el('hr'), check('Short pulse when a gang shows up', 'pulse'), check('Sound for a gang (beep)', 'sound'),
-    check('Hide kills of our alliances and 7.62 pilots', 'ours'), el('hr'),
-    el('p', {class: 'mknote', text: 'Gang = 3+ kills in 10 min or 8+ pilots on one kill. From zKillboard, about a minute late. Saved for you on this browser. Key K turns it on or off.'}));
+// The kills' part of the Show menu (map-windows.js).
+function mkOptions(check, pick) {
+  if (!mkAllowed()) return [];
+  const p = mkPrefs(), box = (text, key) => check(text, p[key], on => mkSet({[key]: on}));
+  return [check('Kills on the map', p.on, on => { mkSet({on}); if (on) mkRefresh(true).catch(() => {}); }, 'K'),
+    el('p', {class: 'mkh', text: 'Which kills'}), pick([['All kills', false], ['Only gangs', true]], p.gangs, gangs => mkSet({gangs})),
+    el('p', {class: 'mkh', text: 'Keep on the map for'}), pick(MK_KEEP.map(m => [m + ' min', m]), p.keep, keep => mkSet({keep})),
+    el('hr'), box('Short pulse when a gang shows up', 'pulse'), box('Sound for a gang', 'sound'), box('Hide our kills', 'ours'),
+    el('p', {class: 'mknote', text: 'Gang: 3+ kills in 10 min or 8+ pilots on one kill. From zKillboard, about a minute late.'})];
 }
 
 // The card in the System window: numbers, a time line from the first kill to now, what the
@@ -140,7 +115,7 @@ function mkSysCard(name) {
   const head = el('div', {class: 'mkhd'}, el('span', {class: 't', text: s.gang ? '⚔ Gang' : '☠ Kills'}),
     el('span', {class: 'ago', text: (s.gang ? tr('active {0} ago') : tr('last kill {0} ago')).replace('{0}', mkAgo(s.last))}));
   if (roomAllowed('map') && !me.preview) {
-    const share = el('button', {type: 'button', class: 'sh' + (map.kills.share === name ? ' on' : ''), title: 'Share in the map chat', 'data-ic': '📡'}, 'Share');
+    const share = el('button', {type: 'button', class: 'mapbtn small', 'aria-expanded': String(map.kills.share === name), title: 'Share in the map chat', 'data-ic': '📡'}, 'Share');
     share.onclick = () => { map.kills.share = map.kills.share === name ? null : name; map.renderSide(); };
     head.append(share);
   }
@@ -150,12 +125,11 @@ function mkSysCard(name) {
   const kpis = [[s.kills.length, s.kills.length === 1 ? 'kill' : 'kills'], [isk(value), 'ISK lost'], [(s.kills.length > 1 ? '~' : '') + pilots, 'pilots'],
     s.kills.length > 1 ? [fight + ' min', 'fight'] : [mkAgo(s.last), 'ago']];
   card.append(el('div', {class: 'mkk'}, ...kpis.map(([b, t]) => el('div', {}, el('b', {text: String(b)}), el('span', {text: t})))));
-  const span = Math.max(60, now() - s.first), line = el('div', {class: 'mktl'});
+  const span = Math.max(60, now() - s.first), line = el('div', {class: 'ln'});
   for (const kill of s.kills)
     line.append(el('i', {class: biggest && kill === biggest ? 'mkbig' : '', style: 'left:' + ((kill.time - s.first) / span * 100).toFixed(1) + '%',
       title: killName(names, (kill.victim || {}).ship, 'Kill') + ' · ' + mkAgo(kill.time)}));
-  line.append(el('em', {class: 'l', text: s.kills.length > 1 ? tr('first kill · {0} ago').replace('{0}', mkAgo(s.first)) : mkAgo(s.first)}), el('em', {class: 'r', text: 'now'}));
-  card.append(line);
+  card.append(el('div', {class: 'mktl'}, el('span', {text: tr('{0} ago').replace('{0}', mkAgo(s.first))}), line, el('span', {text: 'now'})));
   const shipList = top(ships, 6);
   if (shipList.length) {
     const most = shipList[0][1];
@@ -168,15 +142,13 @@ function mkSysCard(name) {
   for (const kill of s.kills.slice(0, 5)) {
     const v = kill.victim || {};
     const row = el('div', {class: 'mkrow' + (biggest && kill === biggest ? ' mktop' : ''), role: 'button', tabindex: '0'},
-      el('span', {class: 's'}),
       el('div', {}, el('b', {translate: 'no', text: v.ship ? killName(names, v.ship) : 'Ship'}), v.character ? ' · ' : '', el('span', {translate: 'no', text: v.character ? killName(names, v.character) : ''}),
         el('div', {class: 'g', translate: 'no', text: groupText(names, v) || ' '})),
-      el('div', {class: 'r'}, el('div', {text: isk(kill.value)}), el('div', {class: 'g', text: mkAgo(kill.time)})),
-      el('span', {class: 'ch', text: '›'}));
+      el('div', {class: 'r'}, el('div', {text: isk(kill.value)}), el('div', {class: 'g', text: mkAgo(kill.time)})));
     row.onclick = row.onkeydown = e => { if (e.type === 'keydown' && e.key !== 'Enter') return; tabs.kills.setKillOpen?.(kill.id); openTab('kills'); };
     card.append(row);
   }
-  const all = el('button', {type: 'button', text: 'Open on the Killboard →'});
+  const all = el('button', {type: 'button', class: 'mapbtn small', text: 'Open on the Killboard'});
   all.onclick = () => openTab('kills');
   card.append(el('div', {class: 'mkft'}, el('span', {text: s.kills.length > 5 ? tr('+ {0} more').replace('{0}', s.kills.length - 5) : tr('last {0} min').replace('{0}', keep)}), all));
   return card;
@@ -218,19 +190,4 @@ function mkChatCard(card, note) {
     card.ships.length ? el('div', {class: 'ships', translate: 'no'}, ...card.ships.slice(0, 6).map(([ship, n]) => el('span', {}, el('b', {text: n + '×'}), ' ' + ship))) : null,
     card.groups.length ? el('div', {class: 'st', translate: 'no', text: card.groups.map(([g, n]) => g + ' (' + n + ')').join(' · ')}) : null,
     note ? bodyWithMentions(note) : null);
-}
-
-function initMapKills() {
-  $('#mkBtn').onclick = e => {
-    e.stopPropagation();
-    const menu = $('#mkMenu'), open = menu.classList.contains('hidden');
-    menu.classList.toggle('hidden', !open);
-    $('#mkBtn').setAttribute('aria-expanded', String(open));
-    mkMenu();
-  };
-  document.addEventListener('click', e => {
-    if (!e.target.closest('#mkWrap') && !$('#mkMenu').classList.contains('hidden')) {
-      $('#mkMenu').classList.add('hidden'); $('#mkBtn').setAttribute('aria-expanded', 'false');
-    }
-  });
 }

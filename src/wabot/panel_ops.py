@@ -174,7 +174,8 @@ class Ops:
         self._cpu_last = now
 
     async def sample_slow(self) -> None:
-        self.online.append(len(self.panel._online()))
+        self.panel._online()  # forgets who left
+        self.online.append(len(self.panel.chat_seen.get("page", {})))
         base = self.panel.public_base or ""
         if base.startswith("https://"):
             from aiohttp import ClientSession, ClientTimeout
@@ -341,7 +342,7 @@ class Ops:
             if 0 <= ago < 12:
                 per_hour[11 - ago] += 1
         recent_5xx = sum(1 for at in self.errors_5xx if at > time.time() - 86400)
-        online = self.panel._online()
+        self.panel._online()  # forgets who left
         seen = self.panel.chat_seen.get("page", {})
         now = self.panel.clock()
         avatars = self.panel.avatar_urls(seen)  # the profile pictures, as in the chat
@@ -368,7 +369,7 @@ class Ops:
             "visits": today.get("visits", 0),
             "people": len(today.get("people", [])),
             "visitsTrend": week["visits"],
-            "online": len(online),
+            "online": len(seen),
             "onlineTrend": list(self.online),
             "errors": len(log_errors) + recent_5xx,
             "errorNote": f"{len(log_errors)} in bot log · {recent_5xx} × HTTP 500",

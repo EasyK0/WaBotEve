@@ -40,6 +40,8 @@ async function refreshOnce(which) {
     else if (tab === 'home') { $('#homeKpis').replaceChildren(); $('#homeLive').textContent = ''; }
     else if (tab === 'live') await tabs.live.refreshLive();
     else if (tab === 'map') await map.refresh();
+    else if (tab === 'esi') await tabs.esi.refreshEsi();
+    else if (tab === 'activity') await tabs.activity.refreshActivity();
     else if (tab === 'ranking') await tabs.ranking.refreshRanking();
     else if (tab === 'history') await tabs.ranking.refreshHistory('#history', 30);
     else if (tab === 'kills') await tabs.kills.refreshKills('#kills', 150);

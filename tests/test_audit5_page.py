@@ -121,7 +121,7 @@ def test_the_status_and_the_account_name_are_drawn_for_translating():
     assert "text: STATUS_TEXT[p.status] || p.status" in SCRIPT
     assert "const STATUS_TEXT = {active: 'Active', inactive: 'Inactive', banned: 'Banned'};" in SCRIPT
     access = _function("applyAccess")
-    assert "el('span', {text: me.username, translate: 'no'})" in access
+    assert "text: me.username, translate: 'no'}" in access
     assert "me.username +" not in access
 
 

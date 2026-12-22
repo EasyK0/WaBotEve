@@ -124,6 +124,9 @@ async def test_new_accounts_wait_for_admin_approval(client):
         "own_avatar": False,
         "role": "user",
         "lang": "en",
+        "map_approved": False,
+        "fc": False,
+        "characters": [],
     } in users["users"]
     assert (await post(client, "/api/users/pilot/approve", {})).status == 200
     await post(client, "/api/logout", {})

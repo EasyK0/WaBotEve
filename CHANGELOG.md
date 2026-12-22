@@ -4,6 +4,17 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.13.0] - 2026-12-22
+
+- **Map:** players on the map. Connect an EVE character under **My characters** and share where you are; approved players then see each other: name, system, ship, status and the time of the last update. Several people in one system are a group with a number. Who is elsewhere in New Eden is in the list "Outside Pochven".
+- **Map:** a new look: every system is a card with its players, kills, notes and pings on it, readable at any zoom. Players, chat and notes share one window; a click on a system opens its pilots, notes and kills. What the map shows is under **Show**, everything else under **...**.
+- **My characters:** connect, change and disconnect up to 5 characters with EVE's own login. You choose what a character is used for, and EVE asks only for that. Disconnecting deletes the login, position and ship at once.
+- **Status:** click your name in the top right corner: Online, Idle (AFK), Do Not Disturb (no notifications and sounds from the page) or Invisible.
+- **Accounts:** the list shows who has connected a character, with a counter, a search and a filter. Admins approve players for the map and choose FCs; both are off at first, and every change is written down.
+- **Activity:** a new page for admins and FCs: who plays, when they last logged in and who is worth a check, always with the reason.
+- **Settings:** EVE login (Client ID and Client Secret of an app from developers.eveonline.com) and our corporations and alliances.
+- **Server:** `install.sh` makes a key for the stored EVE logins, `/etc/wabot/esi.key`. The nightly backup leaves it out.
+
 ## [2.12.2] - 2026-12-22
 
 - **Page:** Account (avatar, Discord, language, password, log out) is now in the sidebar for every role. Your name in the top right corner still opens it too.

@@ -1,0 +1,719 @@
+"""EVE characters, who sees whom on the map, statuses and the Activity window (2.13.0)."""
+
+import base64
+import json
+import time
+
+import pytest
+import pytest_asyncio
+from aiohttp.test_utils import TestClient, TestServer
+from fake_eve import CLIENT, HELIOS, JITA, KINO, LESHAK, NAMES, NIARJA, SECRET, FakeEve, key
+from panel_accounts import store_at
+
+from wabot.panel import Panel, create_app
+from wabot.panel_core import load_users, save_users, set_user
+from wabot.panel_esi import FEATURES, scopes_of
+from wabot.panel_names import NameCache, Names
+
+HEADERS = {"X-Wabot-Panel": "1"}
+DAY = 86400
+NOW = 1_797_950_000.0  # 2026-12-22, afternoon in EVE
+PASSWORD = "correct horse battery"
+ACCOUNTS = {"boss": None, "mira": "trusted", "plus": "trusted+", "mod": "editor", "low": "user"}
+MAP_SCOPES = scopes_of(["map"])
+
+
+class Site:
+    """The panel with EVE replaced, and one browser per account."""
+
+    def __init__(self, panel, server, clock):
+        self.panel, self.server, self.clock = panel, server, clock
+        self.eve = FakeEve(panel.clock)
+        panel.esi.http = self.eve.http
+        self.browsers = {}
+
+    async def as_(self, name) -> TestClient:
+        if name not in self.browsers:
+            browser = TestClient(self.server)
+            body = {"username": name, "password": PASSWORD}
+            answer = await browser.post("/api/login", json=body, headers=HEADERS)
+            assert answer.status == 200
+            self.browsers[name] = browser
+        return self.browsers[name]
+
+    async def get(self, name, path, status=200, **headers):
+        answer = await (await self.as_(name)).get(path, headers=headers)
+        assert answer.status == status, await answer.text()
+        return await answer.json()
+
+    async def send(self, name, method, path, body=None, status=200, **headers):
+        browser = await self.as_(name)
+        answer = await browser.request(method, path, json=body, headers={**HEADERS, **headers})
+        assert answer.status == status, await answer.text()
+        return await answer.json()
+
+    async def connect(self, name, number, character=None, status=200, **known):
+        if character:
+            self.eve.pilot(number, character, **known)
+        url = (await self.send(name, "POST", "/api/esi/login", {"features": ["map"]}))["url"]
+        back = self.eve.opened(url, number)
+        return await self.send(name, "POST", "/api/esi/finish", back, status)
+
+    async def approve(self, *names, **rights):
+        for name in names:
+            await self.send("boss", "PUT", f"/api/users/{name}/map", rights or {"approved": True})
+
+    async def pass_time(self, seconds, step=60):
+        """Time goes on with a round of questions every `step` seconds."""
+        for _ in range(int(seconds // step)):
+            self.clock[0] += step
+            await self.panel.esi.round()
+
+    async def seen(self, name) -> dict:
+        """{character: row} on the map of `name`."""
+        return {r["character"]: r for r in (await self.get(name, "/api/players"))["players"]}
+
+    def entry(self, name) -> dict:
+        return self.panel.store.account(name)
+
+
+@pytest_asyncio.fixture
+async def site(tmp_path):
+    (tmp_path / "config.json").write_text("{}", encoding="utf-8")
+    (tmp_path / "esi.key").write_text(base64.b64encode(b"k" * 32).decode(), encoding="ascii")
+    store = store_at(tmp_path / "panel-auth.json")
+    for name in ACCOUNTS:
+        set_user(store, name, PASSWORD, admin=name == "boss")
+    users = load_users(store)
+    for name, role in ACCOUNTS.items():
+        if role not in (None, "trusted"):
+            users[name]["role"] = role
+    save_users(store, users)
+    clock = [NOW]
+
+    async def names(ids):
+        return Names({i: NAMES.get(i, f"#{i}") for i in ids})
+
+    panel = Panel(
+        config_path=tmp_path / "config.json",
+        log_path=tmp_path / "wabot.log",
+        auth_path=tmp_path / "panel-auth.json",
+        control_path=tmp_path / "request",
+        audit_path=tmp_path / "audit.log",
+        options_path=tmp_path / "options.json",
+        link_folder=tmp_path / "panel",
+        esi_key_path=tmp_path / "esi.key",
+        names=NameCache(None, fetch=names),
+        clock=lambda: clock[0],
+    )
+    server = TestServer(create_app(panel))
+    await server.start_server()
+    found = Site(panel, server, clock)
+    body = {"client_id": CLIENT, "secret": SECRET, "groups": []}
+    await found.send("boss", "PUT", "/api/admin-esi", body)
+    yield found
+    for browser in found.browsers.values():
+        await browser.close()
+    await server.close()
+
+
+# Who sees whom -------------------------------------------------------------------------
+
+
+async def test_without_a_shared_position_nobody_is_sent(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.approve("mira", "plus")
+    for name in ("plus", "mod", "low"):
+        answer = await site.get(name, "/api/players")
+        assert answer["you"] == "none" and answer["players"] == []
+        assert "Mira" not in json.dumps(answer)
+
+
+async def test_an_unapproved_player_gets_only_their_own_character(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("plus", 2, "Orin Vask")
+    await site.approve("mira")
+    answer = await site.get("plus", "/api/players")
+    assert answer["you"] == "waiting"
+    assert [(p["character"], p["system"]) for p in answer["players"]] == [("Orin Vask", "Kino")]
+    assert list(await site.seen("mira")) == ["Mira Vexx"]  # and nobody sees them
+
+
+async def test_approved_players_see_each_other(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("plus", 2, "Orin Vask", system=NIARJA, ship=HELIOS)
+    await site.approve("mira", "plus")
+    row = (await site.seen("mira"))["Orin Vask"]
+    assert (row["system"], row["ship"], row["status"]) == ("Niarja", "Helios", "online")
+    assert row["at"] == NOW and row["pochven"] is True
+    assert "player" not in row  # whose login it is stays with the admin and FCs
+
+
+@pytest.mark.parametrize("viewer", ["mira", "plus", "mod"])
+async def test_the_normal_view_has_no_invisible_and_no_offline_player(site, viewer):
+    others = [n for n in ("mira", "plus", "mod", "low") if n != viewer]
+    await site.connect(viewer, 1, "Viewer")
+    for number, name in enumerate(others, 2):
+        await site.connect(name, number, f"Pilot {name}", online=number != 2)
+    await site.approve(*others, viewer)
+    await site.send(others[1], "PUT", "/api/me/status", {"status": "invisible"})
+    answer = await site.get(viewer, "/api/players")
+    assert {p["character"] for p in answer["players"]} == {"Viewer", f"Pilot {others[2]}"}
+    assert f"Pilot {others[0]}" not in json.dumps(answer)
+    assert f"Pilot {others[1]}" not in json.dumps(answer)
+    assert set(answer) == {"you", "full", "outage", "players", "version"}  # and no counts
+
+
+async def test_invisible_works_at_once_and_looks_like_logging_out(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("plus", 2, "Orin Vask")
+    await site.approve("mira", "plus")
+    assert "Orin Vask" in await site.seen("mira")
+    await site.send("plus", "PUT", "/api/me/status", {"status": "invisible"})
+    invisible = await site.get("mira", "/api/players")
+    await site.send("plus", "PUT", "/api/me/status", {"status": "online"})
+    site.eve.pilots[2]["online"] = False
+    site.panel.esi.live[2].online_due = 0
+    await site.panel.esi.round()
+    assert await site.get("mira", "/api/players") == invisible
+
+
+async def test_movement_of_an_invisible_player_changes_nothing_for_others(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("plus", 2, "Orin Vask")
+    await site.approve("mira", "plus")
+    await site.send("plus", "PUT", "/api/me/status", {"status": "invisible"})
+    before = await site.get("mira", "/api/players")
+    c = site.panel.esi.characters[2]
+    c.system_id, c.place_at = NIARJA, NOW + 30
+    path = f"/api/players?since={before['version']}"
+    assert await site.get("mira", path) == {"version": before["version"], "same": True}
+
+
+async def test_the_online_list_of_the_chat_leaves_invisible_out(site):
+    await site.get("mira", "/api/chat")
+    assert (await site.get("plus", "/api/chat"))["online"] == ["mira", "plus"]
+    await site.send("mira", "PUT", "/api/me/status", {"status": "invisible"})
+    for name in ("plus", "mira"):
+        answer = await site.get(name, "/api/chat")
+        assert answer["online"] == ["plus"] and list(answer["online_avatars"]) == ["plus"]
+    assert "invisible" not in json.dumps(await site.get("plus", "/api/chat"))
+
+
+async def test_offline_and_invisible_viewers_still_see_the_others(site):
+    await site.connect("mira", 1, "Mira Vexx", online=False)
+    await site.connect("plus", 2, "Orin Vask")
+    await site.approve("mira", "plus")
+    await site.send("mira", "PUT", "/api/me/status", {"status": "invisible"})
+    seen = await site.seen("mira")
+    assert "Orin Vask" in seen and seen["Mira Vexx"]["status"] == "offline"
+
+
+async def test_admin_and_fc_see_every_character(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("mira", 11, "Mira Hauler", online=False, system=JITA)
+    await site.connect("plus", 2, "Orin Vask", system=NIARJA)  # not approved
+    await site.send("mira", "PUT", "/api/me/status", {"status": "invisible"})
+    await site.approve("low", fc=True)
+    for name in ("boss", "low"):  # neither has a character
+        answer = await site.get(name, "/api/players")
+        assert answer["full"] is True and answer["you"] == "none"
+        rows = {p["character"]: p for p in answer["players"]}
+        assert rows["Mira Vexx"]["status"] == "invisible"
+        assert rows["Mira Vexx"]["system"] == "Kino" and rows["Mira Vexx"]["at"] == NOW
+        assert rows["Mira Hauler"]["status"] == "offline"
+        assert rows["Mira Hauler"]["system"] == "Jita"  # the last one
+        assert rows["Orin Vask"]["approved"] is False
+        assert rows["Orin Vask"]["player"] == "plus"
+
+
+async def test_fc_is_only_about_the_map(site):
+    before = await site.get("low", "/api/me")
+    await site.approve("low", fc=True)
+    after = await site.get("low", "/api/me")
+    assert after.pop("sees_everyone") is True and before.pop("sees_everyone") is False
+    assert after == before
+    await site.get("low", "/api/users", 403)
+    assert "approved" not in site.entry("low")
+
+
+async def test_view_as_shows_what_the_role_would_see(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    answer = await site.get("boss", "/api/players", **{"X-Wabot-View-As": "trusted"})
+    assert answer["full"] is False and answer["players"] == []
+    await site.get("boss", "/api/activity", 403, **{"X-Wabot-View-As": "trusted"})
+
+
+async def test_the_shown_character_stays_while_it_is_in_game(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("plus", 2, "Outside", system=JITA, last_login="2026-12-22T15:00:00Z")
+    await site.connect("plus", 3, "Inside", system=KINO, last_login="2026-12-22T09:00:00Z")
+    await site.approve("mira", "plus")
+    assert set(await site.seen("mira")) == {"Mira Vexx", "Inside"}  # Pochven first
+    site.panel.esi.characters[3].system_id = JITA
+    assert set(await site.seen("mira")) == {"Mira Vexx", "Inside"}  # kept
+    site.panel.esi.characters[3].online = False
+    assert set(await site.seen("mira")) == {"Mira Vexx", "Outside"}
+
+
+# Rights --------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("name", ["mira", "plus", "mod", "low"])
+async def test_only_an_admin_gives_map_rights(site, name):
+    await site.approve("low", fc=True)
+    for body in ({"approved": True}, {"fc": True}):
+        await site.send(name, "PUT", "/api/users/mira/map", body, 403)
+        await site.send(name, "PUT", f"/api/users/{name}/map", body, 403)
+    assert "map_approved" not in site.entry("mira") and "fc" not in site.entry("mira")
+    await site.get(name, "/api/admin-esi", 403)
+
+
+async def test_taking_a_right_away_works_on_an_open_map(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("plus", 2, "Orin Vask")
+    await site.approve("mira", "plus")
+    assert len(await site.seen("mira")) == 2
+    await site.approve("mira", approved=False)
+    assert list(await site.seen("mira")) == ["Mira Vexx"]
+    assert list(await site.seen("plus")) == ["Orin Vask"]
+    await site.approve("low", fc=True)
+    assert len(await site.seen("low")) == 2
+    await site.get("low", "/api/activity")
+    await site.approve("low", fc=False)
+    assert await site.seen("low") == {}
+    await site.get("low", "/api/activity", 403)
+
+
+async def test_rights_are_off_at_first_and_changes_are_logged_for_admins(site):
+    rows = {u["username"]: u for u in (await site.get("boss", "/api/users"))["users"]}
+    assert not any(u["map_approved"] or u["fc"] for u in rows.values())
+    await site.approve("mira", approved=True, fc=True)
+    await site.approve("mira", fc=False)
+    log = (await site.get("boss", "/api/users"))["map_rights_log"]
+    assert [(e["account"], e["what"], e["given"]) for e in log] == [
+        ("mira", "fc", False),
+        ("mira", "fc", True),
+        ("mira", "approved", True),
+    ]
+    assert log[0]["admin"] == "boss" and log[0]["at"] == NOW
+    seen_by_moderator = await site.get("mod", "/api/users")
+    assert seen_by_moderator["map_rights_log"] == []
+    assert not {"map_approved", "fc", "characters"} & seen_by_moderator["users"][0].keys()
+
+
+async def test_a_wrong_right_is_refused(site):
+    for body in ({}, {"approved": "yes"}, {"admin": True}):
+        await site.send("boss", "PUT", "/api/users/mira/map", body, 400)
+    await site.send("boss", "PUT", "/api/users/nobody/map", {"fc": True}, 404)
+
+
+async def test_approved_stays_when_the_character_changes(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.approve("mira", approved=True, fc=True)
+    site.clock[0] += 60
+    await site.send("mira", "DELETE", "/api/esi/1")
+    await site.connect("mira", 2, "Mira Two")
+    assert site.entry("mira")["map_approved"] and site.entry("mira")["fc"]
+    row = (await site.get("boss", "/api/activity"))["rows"][0]
+    assert {"key": "changed", "who": "Mira Two"} in row["reasons"]
+
+
+# Connecting ----------------------------------------------------------------------------
+
+
+async def test_map_asks_for_its_three_scopes_and_nothing_else(site):
+    assert set(FEATURES) == {"map"}
+    answer = await site.send("mira", "POST", "/api/esi/login", {"features": ["map"]})
+    asked = answer["url"].split("scope=")[1].split("&")[0].split("+")
+    assert asked == [
+        "esi-location.read_location.v1",
+        "esi-location.read_online.v1",
+        "esi-location.read_ship_type.v1",
+    ]
+    for features in ([], ["skills"], "map", None):
+        await site.send("mira", "POST", "/api/esi/login", {"features": features}, 400)
+
+
+@pytest.mark.parametrize("missing", MAP_SCOPES)
+async def test_all_three_permissions_are_needed(site, missing):
+    site.eve.pilot(1, "Mira Vexx")
+    site.eve.scopes = [scope for scope in MAP_SCOPES if scope != missing]
+    answer = await site.connect("mira", 1, status=400)
+    assert "all the permissions" in answer["error"]
+    assert not site.panel.esi.characters and len(site.eve.revoked) == 1
+
+
+async def test_the_login_state_works_once_and_for_one_account(site):
+    site.eve.pilot(1, "Mira Vexx")
+
+    async def start():
+        url = (await site.send("mira", "POST", "/api/esi/login", {"features": ["map"]}))["url"]
+        return site.eve.opened(url, 1)
+
+    back = await start()
+    await site.send("plus", "POST", "/api/esi/finish", back, 400)
+    await site.send("mira", "POST", "/api/esi/finish", back, 400)  # used up by that try
+    back = await start()
+    site.clock[0] += 16 * 60
+    await site.send("mira", "POST", "/api/esi/finish", back, 400)
+    back = await start()
+    await site.send("mira", "POST", "/api/esi/finish", back)
+    await site.send("mira", "POST", "/api/esi/finish", back, 400)
+
+
+@pytest.mark.parametrize(
+    "claims",
+    [
+        {"iss": "https://evil.example"},
+        {"aud": ["another-app", "EVE Online"]},
+        {"aud": CLIENT},
+        {"exp": NOW - 1},
+        {"sub": "CORPORATION:EVE:1"},
+    ],
+)
+async def test_a_token_that_is_not_for_this_panel_is_refused(site, claims):
+    site.eve.pilot(1, "Mira Vexx")
+    site.eve.claims = claims
+    await site.connect("mira", 1, status=400)
+    assert not site.panel.esi.characters
+
+
+async def test_a_token_signed_by_someone_else_is_refused(site):
+    site.eve.pilot(1, "Mira Vexx")
+    site.eve.private = key(1)
+    await site.connect("mira", 1, status=400)
+    assert not site.panel.esi.characters
+
+
+async def test_the_way_back_from_eve(site):
+    browser = await site.as_("mira")
+    answer = await browser.get("/esi/callback?code=abc.d&state=xy-z", allow_redirects=False)
+    assert (answer.status, answer.headers["Location"]) == (302, "/#esi=abc.d&xy-z")
+    for query in ("error=access_denied", "code=%3Cscript%3E&state=x", ""):
+        answer = await browser.get("/esi/callback?" + query, allow_redirects=False)
+        assert answer.headers["Location"] == "/#esi=none"
+
+
+async def test_five_characters_and_one_account_each(site):
+    for number in range(1, 6):
+        await site.connect("mira", number, f"Mira {number}")
+    assert "At most 5" in (await site.connect("mira", 6, "Mira 6", status=400))["error"]
+    assert "another account" in (await site.connect("plus", 1, status=400))["error"]
+    assert site.panel.esi.characters[1].account == "mira"
+
+
+async def test_disconnecting_deletes_the_login_position_and_ship(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.send("plus", "DELETE", "/api/esi/1", status=404)
+    answer = await site.send("mira", "DELETE", "/api/esi/1")
+    assert answer["characters"] == [] and len(site.eve.revoked) == 1
+    rows = site.panel.store.db.execute("SELECT count(*) FROM esi_characters").fetchone()
+    assert rows == (0,)
+    await site.panel.esi.round()
+    assert not site.panel.esi.characters
+
+
+async def test_logins_are_encrypted_and_never_shown(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    token = f"refresh-1-{'+'.join(MAP_SCOPES)}"
+    stored = site.panel.store.db.execute("SELECT token FROM esi_characters").fetchone()[0]
+    assert b"refresh" not in stored
+    assert site.panel.esi.decrypt(stored, "token:1") == token
+    assert site.panel.esi.decrypt(stored, "token:2") is None  # not another character's
+    options = json.dumps(site.panel.options())
+    assert SECRET not in options
+    shown = []
+    for path in ("/api/users", "/api/admin-esi", "/api/players", "/api/activity", "/api/audit"):
+        shown.append(json.dumps(await site.get("boss", path)))
+    shown.append(json.dumps(await site.get("mira", "/api/esi")))
+    sealed = site.panel.options()["esi"]["secret"]
+    for secret in ("refresh-1", SECRET, sealed, site.panel.esi.live[1].access):
+        assert not any(secret in text for text in shown)
+    assert "refresh-1" not in repr(site.panel.esi.characters[1])
+
+
+async def test_without_a_key_file_nothing_can_be_connected(site):
+    site.panel.esi_key_path.unlink()
+    assert (await site.get("mira", "/api/esi"))["ready"] is False
+    await site.send("mira", "POST", "/api/esi/login", {"features": ["map"]}, 503)
+
+
+async def test_the_admin_hears_about_a_player_who_waits(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.approve("mira")
+    await site.connect("mira", 2, "Mira Two")
+    alerts = list((site.panel.link_folder / "admin-alerts").glob("*.json"))
+    assert len(alerts) == 1
+    assert "mira connected the character Mira Vexx" in alerts[0].read_text(encoding="utf-8")
+
+
+# What EVE answers ------------------------------------------------------------------------
+
+
+async def test_changes_come_without_a_new_page(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("plus", 2, "Orin Vask")
+    await site.approve("mira", "plus")
+    version = (await site.get("mira", "/api/players"))["version"]
+    site.eve.pilots[2].update(system=NIARJA, ship=HELIOS)
+    await site.pass_time(10, 10)
+    await site.send("plus", "PUT", "/api/me/status", {"status": "idle"})
+    answer = await site.get("mira", f"/api/players?since={version}")
+    row = next(p for p in answer["players"] if p["character"] == "Orin Vask")
+    assert (row["system"], row["ship"], row["status"]) == ("Niarja", "Helios", "idle")
+    site.eve.pilots[2]["online"] = False
+    await site.pass_time(60)
+    assert "Orin Vask" not in await site.seen("mira")
+    assert (await site.seen("boss"))["Orin Vask"]["system"] == "Niarja"
+
+
+@pytest.mark.parametrize("status", [500, 502, 504, 420, 429])
+async def test_an_outage_is_said_and_nobody_goes_offline(site, status):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("plus", 2, "Orin Vask")
+    await site.approve("mira", "plus")
+    await site.pass_time(60)
+    good = site.clock[0]
+    site.eve.status, site.eve.headers = status, {"Retry-After": "30"}
+    await site.pass_time(8 * DAY, 6 * 3600)
+    answer = await site.get("mira", "/api/players")
+    assert answer["outage"] == good
+    assert {p["character"]: p["status"] for p in answer["players"]} == {
+        "Mira Vexx": "online",
+        "Orin Vask": "online",
+    }
+    activity = await site.get("boss", "/api/activity")
+    assert activity["outage"] == good
+    for row in activity["rows"]:
+        assert row["known"] is False and row["playing"] is None
+        assert not {"no_login", "watching"} & {r["key"] for r in row["reasons"]}
+    site.eve.status = None
+    await site.pass_time(1000, 500)
+    assert (await site.get("mira", "/api/players"))["outage"] is None
+
+
+async def test_esi_is_left_alone_as_long_as_it_asks(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    site.eve.status, site.eve.headers = 429, {"Retry-After": "300"}
+    await site.pass_time(60)
+    asked = len(site.eve.asked)
+    await site.pass_time(240)
+    assert len(site.eve.asked) == asked
+    await site.pass_time(120)
+    assert len(site.eve.asked) > asked
+
+
+async def test_the_place_is_only_asked_for_in_game(site):
+    await site.connect("mira", 1, "Mira Vexx", online=False)
+    assert site.panel.esi.characters[1].system_id == KINO  # once, for the last place
+    site.eve.asked.clear()
+    await site.pass_time(300, 10)
+    assert {path.split("/")[-2] for path in site.eve.asked} == {"online"}
+    assert len(site.eve.asked) == 5
+
+
+async def test_a_login_taken_back_in_eve_is_no_data_not_offline(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("plus", 2, "Orin Vask")
+    await site.approve("mira", "plus")
+    site.eve.refused.add(2)
+    await site.pass_time(60)
+    assert "Orin Vask" not in await site.seen("mira")
+    row = (await site.seen("boss"))["Orin Vask"]
+    assert row["status"] == "nodata" and row["system"] == "Kino"
+    answer = await site.get("plus", "/api/players")  # no shared position: sees nobody
+    assert answer["you"] == "login" and answer["players"] == []
+    assert (await site.get("plus", "/api/esi"))["characters"][0]["needs_login"] is True
+    site.eve.refused.clear()
+    connected = site.panel.esi.characters[2].connected_at
+    await site.connect("plus", 2)
+    assert "Orin Vask" in await site.seen("mira")
+    assert site.panel.esi.characters[2].connected_at == connected
+
+
+async def test_a_sold_character_needs_a_new_login(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    site.eve.pilots[1]["owner"] = "somebody-else"
+    await site.pass_time(1300)
+    assert site.panel.esi.characters[1].needs_login is True
+
+
+async def test_a_restart_keeps_the_characters(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    esi = site.panel.esi
+    before = esi.characters[1]
+    esi._chars = None
+    assert esi.characters[1] == before and before.ship_type_id == LESHAK
+
+
+# Statuses --------------------------------------------------------------------------------
+
+
+async def test_the_status_is_kept_with_the_account(site):
+    assert (await site.get("mira", "/api/me"))["status"] == "online"
+    for status in ("idle", "dnd", "invisible", "online", "dnd"):
+        await site.send("mira", "PUT", "/api/me/status", {"status": status})
+        assert (await site.get("mira", "/api/me"))["status"] == status
+    await site.send("mira", "POST", "/api/logout")
+    del site.browsers["mira"]
+    assert (await site.get("mira", "/api/me"))["status"] == "dnd"
+    await site.send("mira", "PUT", "/api/me/status", {"status": "offline"}, 400)
+
+
+async def test_do_not_disturb_gets_no_push(site, monkeypatch):
+    sent = []
+
+    class Center:
+        enabled = True
+
+        def subscribed(self):
+            return {"mira", "plus"}
+
+        def notify(self, users, item):
+            sent.append(sorted(users))
+
+    monkeypatch.setattr(site.panel, "push_center", Center)
+    await site.send("mira", "PUT", "/api/me/status", {"status": "dnd"})
+    ping = {"kind": "fight", "system": "Kino"}
+    message = {"id": 1, "user": "boss", "name": "boss", "text": "", "ping": ping, "at": NOW}
+    site.panel._push_message(message, "map")
+    assert sent == [["plus"]]
+    for number, owner in enumerate(("mira", "plus")):
+        site.panel._push_answer({**message, "id": number, "user": owner}, "boss", "omw")
+    assert sent == [["plus"], ["plus"]]
+    await site.send("mira", "POST", "/api/push/test", {}, 409)
+
+
+# Activity --------------------------------------------------------------------------------
+
+
+async def activity_row(site, name="mira"):
+    answer = await site.get("boss", "/api/activity")
+    return next(r for r in answer["rows"] if r["account"] == name)
+
+
+@pytest.mark.parametrize("name", ["mira", "plus", "mod", "low"])
+async def test_activity_is_for_admins_and_fcs(site, name):
+    await site.approve(name)
+    await site.get(name, "/api/activity", 403)
+    await site.approve(name, fc=True)
+    await site.get(name, "/api/activity")
+
+
+async def test_time_in_game_is_counted_once_per_player(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("mira", 2, "Mira Two")
+    await site.pass_time(3600)
+    row = await activity_row(site)
+    assert row["online7"] == row["online30"] == 3600
+    site.eve.status = 502
+    await site.pass_time(3600)
+    site.eve.status = None
+    await site.pass_time(600)
+    assert 3600 <= (await activity_row(site))["online7"] <= 4200  # the hole is not counted
+
+
+async def test_old_numbers_go_after_thirty_days(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.pass_time(3600)
+    site.eve.pilots[1]["online"] = False
+    await site.pass_time(60)
+    site.clock[0] += 8 * DAY
+    row = await activity_row(site)
+    assert (row["online7"], row["online30"]) == (0, 3600)
+    site.clock[0] += 22 * DAY
+    await site.panel.esi.round()
+    left = site.panel.store.db.execute("SELECT count(*) FROM esi_days").fetchone()
+    assert left == (0,)
+
+
+async def test_numbers_stay_when_a_character_is_disconnected(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.pass_time(3600)
+    await site.send("mira", "DELETE", "/api/esi/1")
+    await site.connect("mira", 1)
+    assert (await activity_row(site))["online30"] == 3600
+
+
+async def test_map_opens_are_counted_by_looks_not_by_refreshes(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    for _ in range(20):
+        site.clock[0] += 5
+        await site.get("mira", "/api/players")
+    assert (await activity_row(site))["opens"] == 1
+    site.clock[0] += 700
+    await site.get("mira", "/api/players")
+    row = await activity_row(site)
+    assert row["opens"] == 2 and row["opened"] == site.clock[0]
+
+
+async def reasons(site, name="mira"):
+    return {r["key"]: r for r in (await activity_row(site, name))["reasons"]}
+
+
+async def test_someone_who_watches_but_does_not_play(site):
+    old = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 6 * DAY))
+    await site.connect("mira", 1, "Mira Vexx", online=False, last_login=old)
+    for _ in range(3):
+        site.clock[0] += DAY
+        await site.get("mira", "/api/players")
+        await site.panel.esi.round()
+    found = await reasons(site)
+    assert found["watching"]["n"] == 3 and found["no_login"]["n"] == 9
+    site.eve.pilots[1]["online"] = True
+    await site.pass_time(120)
+    assert not {"watching", "no_login"} & (await reasons(site)).keys()
+
+
+async def test_same_system_since_connecting(site):
+    await site.connect("mira", 1, "Mira Vexx", system=JITA)
+    await site.connect("plus", 2, "Orin Vask", system=JITA)
+    await site.pass_time(3 * 3600)
+    site.eve.pilots[2]["system"] = KINO
+    await site.pass_time(3 * 3600)
+    site.clock[0] += 7 * DAY
+    await site.panel.esi.round()
+    found = (await reasons(site))["same_system"]
+    assert (found["system"], found["n"], found["who"]) == ("Jita", 7, "Mira Vexx")
+    assert "same_system" not in await reasons(site, "plus")
+
+
+async def test_young_and_foreign_characters(site):
+    young = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(NOW - 41 * DAY))
+    await site.connect("mira", 1, "Mira Vexx", birthday=young, corporation=5, alliance=None)
+    await site.connect("plus", 2, "Orin Vask")
+    found = await reasons(site)
+    assert found["young"]["n"] == 41 and "foreign" not in found  # no list yet
+    body = {"client_id": CLIENT, "secret": "", "groups": ["Night Shift"]}
+    assert (await site.send("boss", "PUT", "/api/admin-esi", body))["has_secret"] is True
+    assert "foreign" in await reasons(site)
+    assert "foreign" not in await reasons(site, "plus")
+    body["groups"] = ["No Such Corp"]
+    answer = await site.send("boss", "PUT", "/api/admin-esi", body, 400)
+    assert "No Such Corp" in answer["error"]
+
+
+# Accounts --------------------------------------------------------------------------------
+
+
+async def test_a_renamed_account_keeps_its_characters(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.approve("mira")
+    await site.pass_time(3600)
+    await site.send("boss", "PUT", "/api/users/mira/name", {"username": "Mirka"})
+    site.browsers["Mirka"] = site.browsers.pop("mira")
+    assert list(await site.seen("Mirka")) == ["Mira Vexx"]
+    row = await activity_row(site, "Mirka")
+    assert row["online7"] == 3600 and row["approved"] is True
+
+
+async def test_removing_an_account_deletes_its_logins(site):
+    await site.connect("mira", 1, "Mira Vexx")
+    await site.connect("mira", 2, "Mira Two")
+    await site.pass_time(600)
+    await site.send("boss", "DELETE", "/api/users/mira")
+    assert len(site.eve.revoked) == 2 and not site.panel.esi.characters
+    for table in ("esi_characters", "esi_days"):
+        rows = site.panel.store.db.execute(f"SELECT count(*) FROM {table}").fetchone()
+        assert rows == (0,)

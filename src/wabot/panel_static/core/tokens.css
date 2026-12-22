@@ -4,22 +4,22 @@
 @layer base, layout, components, tabs;
 
 @layer base {
-  /* Dark is the default. The map (with the windows floating over it), the bot log and the site
+  /* Dark is the default. The map (with its windows), the bot log and the site
      banner stay dark in the light theme too. */
   :root,
   .light .mapstage,
-  .light .mapwrap.float .mw,
+  .light .mapwrap .mw,
   .light pre.log,
   .light .sys.site {
     color-scheme: dark;
 
     /* Surfaces */
-    --bg: #0d0a0c;
-    --card: #1a1215;
-    --card2: #21171b;
-    --raised: #2a1a1f;
-    --raised-hover: #38242a;
-    --field: rgba(255, 255, 255, 0.04);
+    --bg: #0d0a0b;
+    --card: #1b1417;
+    --card2: #241b1f;
+    --raised: #2a2024;
+    --raised-hover: #38292f;
+    --field: #140e10;
     --glass: rgba(20, 13, 16, 0.88);
     --sidebar: #120a0c;
     --deep: #070506;
@@ -30,17 +30,17 @@
     --shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
 
     /* Text */
-    --text: #f2e9ea;
-    --muted: #9a8a8d;
-    --dim: #7a6b6e;
+    --text: #f4eef0;
+    --muted: #c3b6b9;
+    --dim: #a89a9e;
     --on-accent: #fff4f2;
     --on-amber: #1a0d00;
     --ink: #111;
 
     /* Lines */
-    --line: rgba(255, 255, 255, 0.08);
-    --line2: rgba(255, 255, 255, 0.15);
-    --row: rgba(255, 255, 255, 0.07);
+    --line: #33282c;
+    --line2: #4a3c41;
+    --row: #33282c;
 
     /* Accent (red in dark, indigo in light) */
     --accent: #c8323c;
@@ -52,32 +52,48 @@
     --accent-glow: rgba(224, 38, 46, 0.5);
 
     /* Amber: ISK, names, warnings */
-    --amber: #f2a93b;
+    --amber: #ffc266;
     --amber-soft: rgba(242, 169, 59, 0.08);
     --amber-faint: rgba(255, 180, 60, 0.06);
     --amber-glow: rgba(242, 169, 59, 0.35);
     --amber-line: #6b4513;
 
     /* States */
-    --ok: #22c55e;
+    --ok: #3ddc7c;
     --ok-line: #1f5a3d;
-    --danger: #ef4444;
+    --danger: #ff7b7b;
     --danger-line: #6e1d20;
-    --danger-bg: #5c0b10;
+    --danger-bg: #a3242e;
     --info-bg: #2a1a0b;
     --error-bg: #3a1012;
     --error-line: #8e1218;
 
     /* Pochven systems */
-    --kino: #4d9fff;
+    --kino: #7db8ff;
     --kino-line: #1d3f6e;
-    --niarja: #ff4d55;
-    --archee: #4cd17a;
+    --niarja: #ff8a90;
+    --archee: #7fe0a0;
     --archee-line: #1f5a35;
 
+    /* Map */
+    --map-bg: #110b0d;
+    --map-dot: #4b3c41;
+    --map-gate: #7b666d;
+    --map-card: #1f1719;
+    --krai-perun: #5f9be0;
+    --krai-svarog: #d9656d;
+    --krai-veles: #58b57b;
+
+    /* Player statuses */
+    --st-online: #3ddc7c;
+    --st-idle: #ffb84d;
+    --st-dnd: #ff8080;
+    --st-invisible: #c4a5ff;
+    --st-offline: #a89a9e;
+
     /* Ranking medals */
-    --silver: #b9a6a3;
-    --bronze: #a4562a;
+    --silver: #d5c8cb;
+    --bronze: #e0986b;
 
     /* Messages from Discord */
     --discord: #9fb2ff;
@@ -104,14 +120,14 @@
 
     /* Text */
     --text: #141428;
-    --muted: #6b6d88;
-    --dim: #9092aa;
+    --muted: #4d4f69;
+    --dim: #5d5f7a;
     --on-accent: #fff;
     --on-amber: #fff;
 
     /* Lines */
     --line: rgba(30, 30, 80, 0.1);
-    --line2: rgba(30, 30, 80, 0.2);
+    --line2: #b9bcd0;
     --row: rgba(30, 30, 80, 0.08);
 
     /* Accent (red in dark, indigo in light) */
@@ -124,17 +140,17 @@
     --accent-glow: rgba(79, 70, 229, 0.35);
 
     /* Amber: ISK, names, warnings */
-    --amber: #b45309;
+    --amber: #8a4300;
     --amber-soft: rgba(217, 119, 6, 0.1);
     --amber-glow: rgba(217, 119, 6, 0.3);
     --amber-line: #ecd2a4;
 
     /* States */
-    --ok: #16a34a;
+    --ok: #12803c;
     --ok-line: #b5e3c4;
-    --danger: #dc2626;
+    --danger: #c81e1e;
     --danger-line: #f3b8b8;
-    --danger-bg: #dc2626;
+    --danger-bg: #c81e1e;
     --info-bg: #fdf3dc;
     --error-bg: #fde2e4;
     --error-line: #f1a5ab;
@@ -145,6 +161,13 @@
     --niarja: #dc2626;
     --archee: #16a34a;
     --archee-line: #b5e3c4;
+
+    /* Player statuses */
+    --st-online: #12803c;
+    --st-idle: #a35200;
+    --st-dnd: #c81e1e;
+    --st-invisible: #6d28d9;
+    --st-offline: #62647c;
 
     /* Ranking medals */
     --silver: #9aa0b5;

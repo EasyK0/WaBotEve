@@ -48,12 +48,14 @@ from wabot.panel_core import (
     printable,
     set_user,
 )
+from wabot.panel_esi import Esi
 from wabot.panel_names import NameCache
 from wabot.panel_ops import Ops
 from wabot.panel_routes_apps import AppsRoutes
 from wabot.panel_routes_auth import AuthRoutes
 from wabot.panel_routes_bot import BotRoutes, systemctl_show
 from wabot.panel_routes_chat import ChatRoutes, discord_chat
+from wabot.panel_routes_esi import EsiRoutes
 from wabot.panel_routes_map import MapRoutes
 from wabot.panel_routes_market import MarketRoutes, close_market, item_catalog
 from wabot.panel_routes_media import MediaRoutes
@@ -126,7 +128,7 @@ TAB_PATHS = {
     ),
     # The Pochven map and the notes people pin on its systems (2026-12-01).
     # The map chat needs the map too (audit 2), not only the map notes right.
-    "map": ("/api/map", "/api/map/", "/api/map-chat", "/api/map-chat/"),
+    "map": ("/api/map", "/api/map/", "/api/map-chat", "/api/map-chat/", "/api/players"),
     # The chat on the map with its intel pings goes with the map notes.
     "mapnotes": ("/api/map-chat", "/api/map-chat/"),
     "ranking": ("/api/ranking",),
@@ -156,6 +158,7 @@ class Panel(
     AppsRoutes,
     PushRoutes,
     MapRoutes,
+    EsiRoutes,
     MarketRoutes,
     RosterRoutes,
     PageRoutes,
@@ -214,6 +217,13 @@ class Panel(
     crabs_at: float = 0.0
     gif_cache: dict = field(default_factory=dict)  # (words, page) -> (time, answer)
     ops: Ops | None = field(default=None, repr=False)  # admin Ops dashboard, made by create_app
+
+    # The key for the EVE logins, a file outside the backup (install.sh makes it).
+    esi_key_path: Path | None = None
+    esi: Esi = field(init=False, repr=False)
+
+    def __post_init__(self) -> None:
+        self.esi = Esi(self)
 
     # The panel's own database (2.0.0, ADR 0002): data/panel/panel.sqlite3 on a server.
     # The accounts file older versions kept is read in when it is first opened.
@@ -583,6 +593,7 @@ def create_app(panel: Panel) -> web.Application:
     if panel.market_watch is not None:
         app.cleanup_ctx.append(item_catalog)
     app.cleanup_ctx.append(discord_chat)
+    app.cleanup_ctx.append(panel.esi.run)
     panel.ops = Ops(panel)
     app.cleanup_ctx.append(panel.ops.run)
     app.add_routes(
@@ -632,6 +643,7 @@ def create_app(panel: Panel) -> web.Application:
             web.put("/api/servers/{guild_id}", panel.save_server),
             web.put("/api/admin", panel.save_admin),
             web.get("/api/me", panel.me),
+            web.put("/api/me/status", panel.save_status),
             web.put("/api/me/password", panel.change_own_password),
             web.put("/api/me/board-name", panel.save_board_name),
             web.get("/api/users", panel.users),
@@ -699,6 +711,16 @@ def create_app(panel: Panel) -> web.Application:
             web.get("/api/chat/gif-favourites", panel.gif_favourites),
             web.put("/api/chat/gif-favourites", panel.gif_favourite_put),
             web.get("/api/chat/image/{name}", panel.chat_image_get),
+            web.get("/api/players", panel.players),
+            web.get("/api/activity", panel.activity),
+            web.get("/api/esi", panel.esi_get),
+            web.post("/api/esi/login", panel.esi_login),
+            web.post("/api/esi/finish", panel.esi_finish),
+            web.delete("/api/esi/{character}", panel.esi_disconnect),
+            web.get("/esi/callback", panel.esi_callback),
+            web.put("/api/users/{username}/map", panel.set_map_rights),
+            web.get("/api/admin-esi", panel.esi_settings),
+            web.put("/api/admin-esi", panel.esi_settings_put),
             web.get("/api/map", panel.map_get),
             web.post("/api/map/notes", panel.map_note_post),
             web.delete("/api/map/notes/{note_id}", panel.map_note_delete),
@@ -744,6 +766,9 @@ def panel_from_env() -> Panel:
         chat_path=database.parent / "panel" / "chat.json",
         map_chat_path=database.parent / "panel" / "map-chat.json",
         map_path=database.parent / "panel" / "map-notes.json",
+        esi_key_path=Path(
+            os.environ.get("PANEL_ESI_KEY_PATH", str(config_path.parent / "esi.key"))
+        ).expanduser(),
         service=os.environ.get("PANEL_SERVICE", "wabot"),
         public=os.environ.get("PANEL_PUBLIC", "") == "1",
     )

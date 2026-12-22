@@ -206,6 +206,7 @@ class UsersRoutes:
         self._rename_in_chat(old, new)
         self._move_gif_favourites(old, new)
         self.push_center().rename(old, new)
+        self.esi.rename(old, new)
         for store in (self.action_times, self.page_seen, *self.chat_seen.values()):
             if old in store:
                 store[new] = store.pop(old)
@@ -416,9 +417,19 @@ class UsersRoutes:
                         "lang": entry.get("lang")
                         if entry.get("lang") in LANGUAGES
                         else DEFAULT_LANG,
+                        **(
+                            {
+                                "map_approved": bool(entry.get("map_approved")),
+                                "fc": bool(entry.get("fc")),
+                                "characters": [self._character(c) for c in self.esi.of(name)],
+                            }
+                            if admin
+                            else {}
+                        ),
                     }
                     for name, entry in sorted(users.items())
                 ],
+                "map_rights_log": self.map_rights_log() if admin else [],
                 "signup": self.signup_mode(),
                 "signup_code": (self.options().get("signup_code") or "") if admin else "",
                 "signup_code_role": self.options().get("signup_code_role") or DEFAULT_ROLE,
@@ -663,6 +674,7 @@ class UsersRoutes:
         self._rename_in_chat(name, DELETED_PREFIX + name, keep_name=True)
         self.audit(request, f"removed account {name}")
         self.save_bug_rights()  # who may press Site bugged on Discord
+        await self.esi.forget(name)
         if self.market_watch is not None:
             await asyncio.to_thread(self.market_watch.forget, name)
         return await self.users(request)

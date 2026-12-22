@@ -59,13 +59,14 @@ def test_chat_counts_its_500_characters_instead_of_cutting_them():
 
 
 def test_map_search_says_when_nothing_matches_and_tabs_start_at_the_top():
-    assert "notice('No Pochven system called {0}.'" in read("core/page.js")
+    assert "notice(tr('No system or player called {0}.')" in read("core/page.js")
     for lang in ("zh", "ru"):
         words = json.loads(read(f"i18n/{lang}.json"))
-        assert "No Pochven system called {0}." in words
+        assert "No system or player called {0}." in words
         assert "You sent this ping a moment ago: it is still in the map chat." in words
     assert "if (name !== tab) window.scrollTo(0, 0);" in read("core/roles.js")
-    assert "if (mwFloat()) for (const box of " in read("tabs/map/map.js")
+    # Fit leaves room for the buttons and the legend; the windows start where no system is (2.13.0).
+    assert "(r.height - top - bottom) / (y1 - y0)" in read("tabs/map/map.js")
 
 
 async def test_the_same_quiet_ping_twice_within_two_minutes_is_refused(tmp_path, monkeypatch):

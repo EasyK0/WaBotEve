@@ -1,3 +1,4 @@
+import { me } from '/core/i18n.js';
 import { UI } from '/tabs/map/map.js';
 export { showNote, sounds };
 
@@ -23,6 +24,7 @@ class SoundPlayer {
     return {at: s.at !== false, alarm: s.alarm !== false, red: s.red !== false, all: !!s.all, vol: typeof s.vol === 'number' ? s.vol : 70};
   }
   tone(ctx, freq, at, length, volume, type = 'sine') {
+    if (me && me.status === 'dnd') return;  // Do Not Disturb: every sound and note of the site
     volume = Math.max(0.0002, volume * this.settings().vol / 70);
     const osc = ctx.createOscillator(), gain = ctx.createGain();
     osc.type = type; osc.frequency.value = freq;
@@ -51,6 +53,7 @@ class SoundPlayer {
 const sounds = new SoundPlayer();
 
 async function showNote(title, options) {
+  if (me && me.status === 'dnd') return;
   try {
     const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
     if (reg) await reg.showNotification(title, options);  // phones only allow this way

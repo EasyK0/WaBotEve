@@ -110,16 +110,158 @@
     margin-right: 7px;
   }
 
-  #me {
-    cursor: pointer;
-    background: var(--card);
-    border: 1px solid var(--line2);
-    border-radius: 99px;
-    padding: 4px 14px 4px 5px;
+  .mewrap {
+    position: relative;
   }
 
-  #me:hover {
+  #me {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 4px 14px 4px 7px;
+    border: 1px solid var(--line2);
+    border-radius: 99px;
+    background: var(--card);
     color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    white-space: pre;
+    cursor: pointer;
+  }
+
+  #me:hover,
+  #me[aria-expanded=true] {
+    background: var(--raised);
+  }
+
+  .avstatus {
+    position: relative;
+    display: inline-flex;
+    margin-right: 10px;
+  }
+
+  #me .avstatus img.av {
+    width: 28px;
+    height: 28px;
+    margin: 0;
+  }
+
+  .avstatus .psi {
+    position: absolute;
+    right: -4px;
+    bottom: -4px;
+    padding: 1px;
+    border-radius: 50%;
+    background: var(--card);
+  }
+
+  /* Statuses: a shape, a colour and a word */
+
+  .psi {
+    flex: none;
+    vertical-align: -2px;
+  }
+
+  .psi.online,
+  .ps-online {
+    color: var(--st-online);
+  }
+
+  .psi.idle,
+  .ps-idle {
+    color: var(--st-idle);
+  }
+
+  .psi.dnd,
+  .ps-dnd {
+    color: var(--st-dnd);
+  }
+
+  .psi.invisible,
+  .ps-invisible {
+    color: var(--st-invisible);
+  }
+
+  .psi.offline,
+  .ps-offline,
+  .psi.nodata,
+  .ps-nodata {
+    color: var(--st-offline);
+  }
+
+  .psi.warn,
+  .ps-warn {
+    color: var(--amber);
+  }
+
+  .statusmenu {
+    position: absolute;
+    right: 0;
+    top: 52px;
+    z-index: 1000;
+    width: 360px;
+    padding: 10px;
+    border: 1px solid var(--line2);
+    border-radius: 16px;
+    background: var(--card);
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.6);
+  }
+
+  .statusmenu button {
+    display: grid;
+    grid-template-columns: 20px 1fr 20px;
+    gap: 0 12px;
+    align-items: center;
+    width: 100%;
+    padding: 11px 12px;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 16px;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .statusmenu button:hover,
+  .statusmenu button.on {
+    background: var(--raised);
+  }
+
+  .statusmenu b {
+    font-weight: 600;
+  }
+
+  .statusmenu .d {
+    grid-column: 2 / 4;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .statusmenu hr {
+    border: 0;
+    border-top: 1px solid var(--line2);
+    margin: 8px 0;
+  }
+
+  @media (max-width: 860px) {
+    #me {
+      padding: 4px 6px;
+    }
+
+    #me .avstatus {
+      margin: 0 2px;
+    }
+
+    .statusmenu {
+      position: fixed;
+      top: auto;
+      left: 8px;
+      right: 8px;
+      bottom: calc(8px + env(safe-area-inset-bottom));
+      width: auto;
+    }
   }
 
   @media (max-width: 480px) {

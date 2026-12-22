@@ -109,7 +109,7 @@
 
   @media (max-width: 860px) {
     /* Wide tables scroll sideways on phones; the shadows show there is more. */
-    .card table:not(.kb):not(.ptab):not(#listTable) {
+    .card table:not(.kb):not(.ptab):not(#listTable):not(.people):not(.facts) {
       display: block;
       overflow-x: auto;
       background:
@@ -143,6 +143,14 @@
 
   button.btn.secondary:hover {
     background: var(--raised-hover);
+  }
+
+  button.btn.quiet {
+    background: transparent;
+    border-color: transparent;
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
 
   button.btn.danger {
@@ -248,6 +256,150 @@
     border-color: var(--accent);
     color: var(--text);
     background: var(--accent-soft);
+  }
+
+  /* Lists of people: a search box and chips above a table, which on phones becomes one block
+     per person with its column names. */
+
+  .listtools {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    align-items: center;
+    margin: 14px 0;
+  }
+
+  .listtools input[type=text] {
+    width: 320px;
+    max-width: 100%;
+  }
+
+  .listtools .chips {
+    margin: 0;
+  }
+
+  .people small {
+    display: block;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--muted);
+  }
+
+  .people .who3 {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .people .part td {
+    padding-top: 24px;
+    border-top: 0;
+    font-weight: 600;
+  }
+
+  .people .more td {
+    border-top: 0;
+  }
+
+  .people .more label {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+  }
+
+  .people .row .gap {
+    flex: 1;
+  }
+
+  .people .row.end {
+    justify-content: flex-end;
+  }
+
+  .todo {
+    color: var(--amber);
+  }
+
+  b + .todo,
+  small .todo {
+    margin-left: 8px;
+    font-size: 14px;
+  }
+
+  .switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    cursor: pointer;
+  }
+
+  .switch i {
+    position: relative;
+    width: 48px;
+    height: 28px;
+    border: 2px solid var(--st-offline);
+    border-radius: 99px;
+  }
+
+  .switch i::after {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 4px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: var(--st-offline);
+  }
+
+  .switch.on i {
+    border-color: var(--st-online);
+    background: var(--st-online);
+  }
+
+  .switch.on i::after {
+    left: 24px;
+    background: var(--card);
+  }
+
+  @media (max-width: 860px) {
+    .listtools input[type=text] {
+      width: 100%;
+    }
+
+    .people tr {
+      display: block;
+      padding: 12px 0;
+      border-top: 1px solid var(--row);
+    }
+
+    .people td {
+      display: block;
+      padding: 4px 0;
+      border: 0;
+    }
+
+    .people td[data-label] {
+      display: grid;
+      grid-template-columns: 120px minmax(0, 1fr);
+      gap: 12px;
+    }
+
+    .people td[data-label]::before {
+      content: attr(data-label);
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .people tr:has(> th) {
+      display: none;
+    }
   }
 
   .tag {

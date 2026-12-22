@@ -37,7 +37,9 @@ People create their own account on the login page. By default it waits until an 
 ## Live chat, map and notifications
 
 - **Live chat**: everyone who sees Live can write. Messages stay on the server (last 500). Photos (📎 or paste, made smaller in the browser, at most 2 MB, removed after 30 days), emoji (`:fire:` or `:` for suggestions), reactions, replies with a quote, and editing or removing your own message in its first 5 minutes. `@name` highlights the message for that person. "Online" lists everyone who has the page open.
-- **Map**: the 27 Pochven systems of Krai Perun, Svarog and Veles with their gates. Drag to move, scroll or pinch to zoom, full screen or a separate window. Click a system for its gates and pin a note (Hostiles, Caution, Friendly, Info) for 1, 3, 6 or 24 hours. System, chat and notes are floating windows (drag, resize, fold, hide; kept per browser); on a phone the panel sits under the map.
+- **Map**: the 27 Pochven systems of Krai Perun, Svarog and Veles with their gates. Drag to move, scroll or pinch to zoom, full screen or a separate window. Click a system for its gates and pin a note (Hostiles, Caution, Friendly, Info) for 1, 3, 6 or 24 hours. The system window and the shared window with players, chat and notes float over the map (drag, resize, fold, hide, or dock them at the side; kept per browser); on a phone they sit under the map.
+- **Players on the map** (since 2.13.0): see [EVE characters](#eve-characters).
+- **Status**: a click on your name sets Online, Idle (AFK), Do Not Disturb (no sounds and notifications from the page) or Invisible. It stays until you change it.
 - **Map chat and intel pings**: 📡 Ping (or right-click a system or gate, long-press on a phone) sends one of 17 Pochven pings for a system or a gate (fight, hostiles, gate camp, bubbles, tackled, need help, reinforcements needed, site taken by hostiles, ...) or one of 6 general pings (fleet forming, undock now, get on comms, reship, stand down, FC ping). The system blinks for 5 minutes and keeps a mark for 20. Every ping has quick answers fitted to it (for example Fight: On my way / Sending tackle / Can't come); one answer per person, everyone sees who answered what. "Clear the pings here" removes the pings of a system or gate.
 - **Sounds and push**: `@your name` plays a chime, Fight, Need help, I'm tackled and Reinforcements needed play an alarm, other red pings beep. 🔔 Sounds sets this per browser and sends a test. With notifications on, the browser also gets these as Web Push notifications (encrypted per browser) when the page is minimized or closed.
 - **Languages**: the page is in English, Chinese or Russian. The language comes with the invite code or the shared sign-up code, invite links open the page in it, and everyone can change it under Account → Language. System names show as the EVE client shows them in that language; chat messages and notes stay as written.
@@ -49,6 +51,18 @@ People create their own account on the login page. By default it waits until an 
 - **trusted**: every tab except the admin parts (default for normal accounts). **editor**: trusted plus the right *Edit 7.62 list*.
 - **trusted+**: trusted plus the site buttons on Live without linking Discord; the bot posts on Discord under the pilot's name from Account. Admins can give this right ("Site buttons without Discord") to other roles too.
 - Admins add their own roles and tick their tabs. A hidden tab's data answers 403.
+
+## EVE characters
+
+Since 2.13.0 a player can connect up to 5 EVE characters under **My characters** and share where they are.
+
+- **Set up once**: register an application at [developers.eveonline.com](https://developers.eveonline.com) with the callback address `https://<server name>/esi/callback` and the scopes `esi-location.read_location.v1`, `esi-location.read_ship_type.v1` and `esi-location.read_online.v1`. Paste its Client ID and Client Secret under Settings → EVE login.
+- **Connecting**: the player ticks what the character is used for (now only the map) and logs in on EVE's own page. EVE is asked only for the scopes of the ticked uses.
+- **Approval**: an admin approves each player (Account → Accounts). Approved players who share their position see each other while they are in game. Without approval a player sees only themselves. **FC** is a second switch for the map only: an FC sees the map as an admin does and can open **Activity**. Neither depends on the role, and both can be taken back at any time.
+- **Fresh data**: whether a character is in game is asked every minute, its system and ship every 10 seconds while it is. When EVE sends nothing for two minutes, the map says so and keeps the last state.
+- **Activity**: time in game, last login, last system and how often someone opened the map, with a mark on accounts worth a check and the reason for it. The mark blocks nobody. Settings → *Our corporations and alliances* adds a mark for characters from elsewhere.
+- **What is kept**: the last position and ship, never a history. Daily numbers are deleted after 30 days. Disconnecting a character deletes its login, position and ship and tells EVE to end the login.
+- **Stored logins** are encrypted with `/etc/wabot/esi.key`; no page, log or answer of the server shows them. The key is not in the nightly backup: after a restore on another server, save the Client Secret again and the players log in again.
 
 ## What admins do (stage 1)
 
@@ -133,6 +147,7 @@ The new database reads the restored files at the first start. An archive made on
 | `/opt/wabot/app`, `/opt/wabot/venv` | code and Python environment |
 | `/etc/wabot/wabot.env` | `DISCORD_TOKEN` (root only) |
 | `/etc/wabot/bot/config.json` | settings (edited by the panel) |
+| `/etc/wabot/esi.key` | key of the stored EVE logins, made by `install.sh`; not in the nightly backup |
 | `/etc/wabot/panel-domain` | public panel address (absent = Tailscale only) |
 | `/var/lib/wabot/panel/audit.log` | panel activity log |
 | `/var/lib/wabot/panel/panel.sqlite3` | the panel's own database: accounts (password hashes), logins, chats, map notes, push subscriptions, watchlists, panel settings (mode 600). The JSON files older versions kept there and `/etc/wabot/bot/panel-auth.json` are read in once and left as they were (see the update to 2.0.0) |

@@ -151,3 +151,12 @@ def test_the_control_helper_reads_in_place_without_following_links():
     assert "mv " not in CTL
     assert 'dd if="$request" iflag=nofollow,nonblock bs=64 count=1' in CTL
     assert '[ -f "$request" ] && [ ! -L "$request" ]' in CTL
+
+
+def test_the_key_of_the_eve_logins_is_made_once_and_not_backed_up():
+    # 2.13.0: the backup has the encrypted logins, so the key must not be next to them.
+    assert 'if [ ! -s "$ETC/esi.key" ]; then' in TEXT
+    assert 'chown root:wabot "$ETC/esi.key"\nchmod 640 "$ETC/esi.key"\n' in TEXT
+    assert "Environment=PANEL_ESI_KEY_PATH=/etc/wabot/esi.key" in PANEL.splitlines()
+    backup = heredoc("cat > /usr/local/sbin/wabot-fullbackup <<'FULL'", "FULL")
+    assert "--exclude=etc/wabot/esi.key" in backup

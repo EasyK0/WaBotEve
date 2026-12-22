@@ -5,15 +5,18 @@ export { loadTabs, tabs };
 // others call them through tabs.<name>, which is empty when its module did not load.
 const TAB_MODULES = {
   accounts: '/tabs/account/accounts.js',
+  activity: '/tabs/activity/activity.js',
   apps: '/tabs/apps/apps.js',
   discord: '/tabs/account/discord.js',
   log: '/tabs/bot/log.js',
+  esi: '/tabs/esi/esi.js',
   gifs: '/tabs/chat/gifs.js',
   home: '/tabs/home/home.js',
   kills: '/tabs/kills/kills.js',
   list762: '/tabs/list762/list762.js',
   live: '/tabs/live/live.js',
   mapKills: '/tabs/map/kills.js',
+  mapPlayers: '/tabs/map/players.js',
   market: '/tabs/market/market.js',
   ranking: '/tabs/ranking/ranking.js',
   settings: '/tabs/settings/settings.js',

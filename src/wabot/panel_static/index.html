@@ -16,6 +16,7 @@
 <link rel="stylesheet" href="/tabs/live/live.css">
 <link rel="stylesheet" href="/tabs/chat/chat.css">
 <link rel="stylesheet" href="/tabs/map/map.css">
+<link rel="stylesheet" href="/tabs/map/players.css">
 <link rel="stylesheet" href="/tabs/map/kills.css">
 <link rel="stylesheet" href="/tabs/ranking/ranking.css">
 <link rel="stylesheet" href="/tabs/kills/kills.css">
@@ -24,6 +25,8 @@
 <link rel="stylesheet" href="/tabs/market/market.css">
 <link rel="stylesheet" href="/tabs/watchlist/watchlist.css">
 <link rel="stylesheet" href="/tabs/account/account.css">
+<link rel="stylesheet" href="/tabs/esi/esi.css">
+<link rel="stylesheet" href="/tabs/activity/activity.css">
 <link rel="stylesheet" href="/tabs/apps/apps.css">
 </head>
 <body>
@@ -57,6 +60,8 @@
     <button type="button" data-tab="home"><i>🏠</i>Home</button>
     <button type="button" data-tab="live"><i>📡</i>Live</button>
     <button type="button" data-tab="map"><i>🗺️</i>Map</button>
+    <button type="button" data-tab="esi" data-needs="map"><i>🔗</i><span>My characters</span></button>
+    <button type="button" data-tab="activity" class="sees-all hidden"><i>📈</i>Activity</button>
     <button type="button" data-tab="kills"><i>💀</i>Killboard</button>
     <button type="button" data-tab="list762"><i>📋</i>7.62 list</button>
     <button type="button" data-tab="ranking"><i>🏆</i>Ranking</button>
@@ -73,7 +78,7 @@
     <select id="viewAs" class="hidden" aria-label="View the page as" title="See the page as another role sees it"></select>
     <select id="guild" class="hidden" aria-label="Discord server"></select>
     <span class="pill"><span id="dot" class="dot"></span><span id="botState">Bot …</span></span>
-    <span id="me" class="who hide-sm"></span>
+    <span class="mewrap"><button type="button" id="me" class="who" aria-haspopup="menu" aria-expanded="false"></button></span>
   </div>
 </header>
 <button type="button" id="themeBtn" title="Light / dark" aria-label="Light / dark"></button>
@@ -96,6 +101,8 @@
     <div class="tiles">
       <button type="button" data-tab="live" data-ic="📡" class="tile"><b>Live</b><span class="d">Where the site is now, the three systems and the chat</span><span id="homeLive" class="st"></span></button>
       <button type="button" data-tab="map" data-ic="🗺️" class="tile"><b>Map</b><span class="d" data-needs="mapnotes">Pochven map with notes, pings and the map chat</span><span class="d" data-lacks="mapnotes">Pochven map with its gates and kills</span></button>
+      <button type="button" data-tab="esi" data-ic="🔗" class="tile" data-needs="map"><b>My characters</b><span class="d">Connect your EVE characters to be on the map</span></button>
+      <button type="button" data-tab="activity" data-ic="📈" class="tile sees-all hidden"><b>Activity</b><span class="d">Who plays, who only looks, and whom to check</span></button>
       <button type="button" data-tab="ranking" data-ic="🏆" class="tile"><b>Ranking</b><span class="d">Pilot ranking from finished sites</span></button>
       <button type="button" data-tab="history" data-ic="📜" class="tile"><b>History</b><span class="d">Finished sites and payouts</span></button>
       <button type="button" data-tab="kills" data-ic="💀" class="tile"><b>Killboard</b><span class="d">Kills and losses, Pochven only</span></button>
@@ -194,34 +201,65 @@
   <section data-panel="map" class="hidden">
     <div class="mapwrap" id="mapWrap">
       <div class="mapstage" id="mapStage">
-        <svg id="mapSvg" class="mapsvg" aria-label="Pochven map: 27 systems and their gates"><g id="mapView"></g></svg>
+        <div id="mapView" class="mapview" role="group" aria-label="Pochven map: 27 systems and their gates"><svg id="mapSvg" class="mapsvg" aria-hidden="true"></svg><div id="mapCards"></div></div>
         <div class="maptools">
-          <input id="mapFind" type="text" list="mapNames" placeholder="Find a system…" autocomplete="off" aria-label="Find a system">
+          <p id="mapOutage" class="mapoutage hidden" role="status"></p>
+          <input id="mapFind" type="text" list="mapNames" placeholder="Find a system or player" autocomplete="off" aria-label="Find a system or player">
           <datalist id="mapNames"></datalist>
-          <button type="button" class="mapbtn big" id="mapIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
-          <button type="button" class="mapbtn big" id="mapOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
-          <button type="button" class="mapbtn" id="mapFit" title="Show all of Pochven (0)" data-ic="⤢">Fit</button>
-          <button type="button" class="mapbtn on" id="mapLabels" title="Show the newest note under each system" data-ic="📌">Notes on map</button>
-          <span class="mwmenuwrap hidden" id="mkWrap"><button type="button" class="mapbtn" id="mkBtn" title="Kills from zKillboard on the map (K)" data-ic="☠" aria-expanded="false">Kills</button>
-            <span class="mwmenu mkmenu hidden" id="mkMenu" role="menu"></span></span>
           <span class="gap"></span>
-          <button type="button" class="mapbtn wide" id="mapSideBtn" title="Hide or show the side panel" data-ic="☰">Panel</button>
-          <span class="mwmenuwrap wide"><button type="button" class="mapbtn" id="mapWidgetsBtn" title="Windows on the map: show, hide, float or dock" data-ic="▦" aria-expanded="false">Windows</button>
-            <span class="mwmenu hidden" id="mapWidgetsMenu" role="menu"></span></span>
-          <button type="button" class="mapbtn wide" id="mapWindow" title="Open the map in its own window, e.g. on a second monitor">New window ↗</button>
-          <button type="button" class="mapbtn" id="mapFull" title="Full screen (F)" data-ic="⛶">Full screen</button>
+          <button type="button" class="mapbtn wide" id="mapOut" title="Zoom out (−)" aria-label="Zoom out">−</button>
+          <button type="button" class="mapbtn wide" id="mapIn" title="Zoom in (+)" aria-label="Zoom in">+</button>
+          <button type="button" class="mapbtn" id="mapFit" title="Show all of Pochven (0)">Fit</button>
+          <span class="mwmenuwrap"><button type="button" class="mapbtn" id="mapShow" title="What the map shows" aria-expanded="false">Show</button>
+            <div class="mwmenu hidden" id="mapShowMenu"></div></span>
+          <span class="mwmenuwrap"><button type="button" class="mapbtn" id="mapMore" title="More" aria-label="More" aria-expanded="false">⋯</button>
+            <div class="mwmenu hidden" id="mapMoreMenu"></div></span>
         </div>
-        <div class="maplegend" id="mapLegend"></div>
+        <div class="mapinvite invite hidden" id="mapInvite"></div>
+        <div class="maplegend" id="mapLegend"><span id="mapLegendPlayers"></span><span data-needs="kills">☠ Kills</span><span data-needs="mapnotes">📌 Notes</span></div>
       </div>
       <div class="mapsplit" id="mapSplit" role="separator" aria-orientation="vertical" title="Drag to make the side panel wider or narrower (double-click resets)"></div>
       <aside class="mapside">
-        <div class="mw" data-w="sys"><div class="mwbar" data-ic="🛰️">System</div><div class="mwbody"><div class="card mapsys" id="mapSys"></div></div></div>
-        <div class="mw" data-w="chat"><div class="mwbar" data-ic="💬">Map chat</div><div class="mwbody"><div id="mapChatSlot"></div></div></div>
-        <div class="mw" data-w="notes"><div class="mwbar" data-ic="📌">What's happening</div><div class="mwbody"><div class="card" id="mapNotesCard">
-          <p class="label" data-ic="📌">What's happening · <span id="mapCount">0</span> notes</p>
-          <div class="notes" id="mapNotes"></div>
-        </div></div></div>
+        <div class="mw na" data-w="sys"><div class="mwbar" id="mapSysBar" role="tablist"></div><div class="mwbody" id="mapSys"></div></div>
+        <div class="mw" data-w="main"><div class="mwbar" id="mapPanes" role="tablist">
+            <button type="button" role="tab" class="mwtab" data-pane="players">Players</button>
+            <button type="button" role="tab" class="mwtab" data-pane="chat">Chat</button>
+            <button type="button" role="tab" class="mwtab" data-pane="notes"><span>Notes</span> <span id="mapCount" translate="no"></span></button></div>
+          <div class="mwbody"><div id="mapPlayers"></div><div id="mapChatSlot" class="hidden"></div><div class="notes hidden" id="mapNotes"></div></div></div>
+        <div class="mw na" data-w="out"><div class="mwbar"><b class="sn">Outside Pochven</b><span class="gap"></span><span id="mapOutCount" class="muted" translate="no"></span></div><div class="mwbody" id="mapOutside"></div></div>
       </aside>
+    </div>
+  </section>
+
+  <section data-panel="esi" class="hidden narrow">
+    <div class="card">
+      <p class="label">My characters</p>
+      <p class="muted">Up to 5. Other players see the one that is in game.</p>
+      <div id="esiCharacters"></div>
+    </div>
+    <div class="card">
+      <p class="label">Connect a character</p>
+      <p class="muted">Choose what to use. EVE asks you only for that.</p>
+      <div id="esiFeatures"></div>
+      <table class="facts">
+        <tr><th>Approved players</th><td>See your system and ship while you are in game and not Invisible.</td></tr>
+        <tr><th>Admin and chosen FCs</th><td>See your connected characters: system, ship, last login, time in game and how often you open the map.</td></tr>
+        <tr><th>What we keep</th><td>Only your last position, no history. Daily activity numbers are deleted after 30 days, not when you disconnect.</td></tr>
+      </table>
+      <button type="button" class="btn" id="esiLogin">Log in with EVE Online</button>
+      <p class="muted">You log in on EVE's own page. We never see your password.</p>
+    </div>
+    <p>You can also remove our access on EVE's site: <a href="https://developers.eveonline.com/authorized-apps" target="_blank" rel="noopener noreferrer">authorized applications</a></p>
+  </section>
+
+  <section data-panel="activity" class="hidden">
+    <div class="card">
+      <p class="label">Activity</p>
+      <div id="activityCounts" class="facts-strip"></div>
+      <div class="listtools"><input id="activityFind" type="text" placeholder="Find a player or corporation" autocomplete="off" aria-label="Find a player or corporation"><div id="activityFilter" class="chips"></div></div>
+      <p class="muted">A reason to check is only a hint. It blocks nobody, and the player does not see it.</p>
+      <p id="activityOutage" class="mapoutage hidden" role="status"></p>
+      <table id="activityTable" class="people"></table>
     </div>
   </section>
 
@@ -433,6 +471,18 @@
       <div class="row" style="margin-top:12px"><button class="btn" id="saveRoster">Save list</button><span class="muted small" id="rosterCount"></span></div>
     </div>
     <div class="card">
+      <p class="label">EVE login · characters on the map</p>
+      <p class="muted small">Players connect their characters with EVE's own login. Register an app at developers.eveonline.com with the callback address below and the scopes esi-location.read_location.v1, esi-location.read_ship_type.v1 and esi-location.read_online.v1, then paste its Client ID and Client Secret here. Saving with an empty secret keeps the saved one.</p>
+      <p>Callback address: <code id="esiCallback" translate="no"></code></p>
+      <div class="fields">
+        <div><label for="esiClientId">Client ID</label><input id="esiClientId" type="text" autocomplete="off" spellcheck="false"></div>
+        <div><label for="esiSecret">Client Secret</label><input id="esiSecret" type="password" autocomplete="off" spellcheck="false"></div>
+      </div>
+      <label for="esiGroups">Our corporations and alliances, one per line. Characters from others are marked "To check" in Activity. Empty = no such mark.</label>
+      <textarea id="esiGroups" rows="4" spellcheck="false" style="width:100%"></textarea>
+      <div class="row" style="margin-top:12px"><button class="btn" id="saveEsi">Save</button></div>
+    </div>
+    <div class="card">
       <p class="label">EVE apps page</p>
       <p class="muted small">The public page /apps lists our EVE tools and is open without a login. Untick an app to hide it there; tick it to show it again.</p>
       <div id="appsList"></div>
@@ -579,9 +629,10 @@
       </div>
     </div>
     <div class="card admin-only mod-ok hidden">
-      <p class="label">Panel accounts</p>
-      <p class="muted small">Everyone gets their own login. Normal accounts can only look; admins can also run the bot, change settings and manage accounts. A removed account is logged out at once.</p>
-      <div style="overflow-x:auto"><table id="users"></table></div>
+      <p class="label">Accounts</p>
+      <p id="usersCount" class="hidden"></p>
+      <div class="listtools"><input id="usersFind" type="text" placeholder="Find a login or character" autocomplete="off" aria-label="Find a login or character"><div id="usersFilter" class="chips"></div></div>
+      <table id="users" class="people"></table>
       <div class="admin-only hidden">
       <p class="label" style="margin-top:18px">Add an account or set a new password</p>
       <div class="fields">
@@ -596,7 +647,11 @@
       </div>
     </div>
     <div class="card admin-only hidden">
-      <p class="label">Activity</p>
+      <p class="label">Changes to Approved and FC</p>
+      <div id="mapRightsLog"></div>
+    </div>
+    <div class="card admin-only hidden">
+      <p class="label">Logins and changes</p>
       <p class="muted small">Logins and changes, newest first: time, login, address, action.</p>
       <pre id="audit" class="log audit" translate="no"></pre>
     </div>

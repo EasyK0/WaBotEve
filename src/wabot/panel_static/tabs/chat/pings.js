@@ -154,16 +154,20 @@ async function sendPing(kind, quick) {
   chat.sending = false;
 }
 // Right-click (or long-press) on a system: a small menu to ping it at once.
+const PING_GROUPS = {red: 'Danger', amber: 'Calls', info: 'Calls', ok: 'All good'};
 function closePingMenu() { const m = $('#pingMenu'); if (m) m.remove(); }
 // `gate`: opened from a gate line, so only the gate pings, on that gate.
 function openPingMenu(system, clientX, clientY, gate) {
   closePingMenu();
   if (!roomAllowed('map') || me.preview) return false;
   const count = el('input', {type: 'text', inputmode: 'numeric', maxlength: '3', placeholder: 'How many?', 'aria-label': 'How many'});
-  const grid = el('div', {class: 'pinggrid'});
+  const grid = el('div');
+  const groups = {};
   const send = (kind, at) => { sendPing(kind, {system, gate: at, count: parseInt(count.value, 10)}); closePingMenu(); };
   for (const [kind, def] of Object.entries(PINGS)) {
     if (def.general || def.shared || (gate && !GATE_PINGS.has(kind))) continue;
+    const group = PING_GROUPS[def.sev];
+    if (!groups[group]) { groups[group] = el('div', {class: 'pinggrid'}); grid.append(el('p', {class: 'pinghead', text: group}), groups[group]); }
     const b = el('button', {type: 'button', style: '--k:' + SEV_COLOURS[def.sev]}, el('span', {class: 'e', text: def.e}), el('span', {text: def.label}));
     b.onclick = () => {
       if (gate || !GATE_PINGS.has(kind)) { send(kind, gate); return; }
@@ -179,10 +183,10 @@ function openPingMenu(system, clientX, clientY, gate) {
       pick.append(whole);
       grid.replaceWith(el('div', {}, el('p', {class: 'pinghead', 'data-ic': def.e, text: 'Which gate?'}), pick));
     };
-    grid.append(b);
+    groups[group].append(b);
   }
   const note = el('button', {type: 'button', class: 'chatbell', text: 'Pin a note', 'data-ic': '📌'});
-  note.onclick = () => { closePingMenu(); map.selectSystem(system, true); setTimeout(() => { const t = $('#mapNoteText'); if (t) t.focus(); }, 400); };
+  note.onclick = () => { closePingMenu(); map.selectSystem(system, true, 'notes'); setTimeout(() => { const t = $('#mapNoteText'); if (t) t.focus(); }, 400); };
   const title = gate ? tr('In {0}, gate to {1}').replace('{0}', sysName(system)).replace('{1}', sysName(gate)) : sysName(system);
   const menu = el('div', {id: 'pingMenu', class: 'pingmenu', role: 'menu'},
     el('div', {class: 'pmhead'}, el('b', {text: title, translate: 'no'}), count, gate ? null : note), grid);

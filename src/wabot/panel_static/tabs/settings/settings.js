@@ -82,6 +82,7 @@ async function loadSettings() {
   try {
     api('/api/admin-translate').then(showTranslate, () => {});
     api('/api/admin-apps').then(showApps, () => {});
+    api('/api/admin-esi').then(showEsiLogin, () => {});
     api('/api/admin-gifs').then(g => { $('#gifKey').placeholder = tr(g.set ? 'A key is saved' : 'No key yet'); }, () => {});
     const payout = await api('/api/isk');
     for (const n of SYSTEMS) {
@@ -95,6 +96,13 @@ async function loadSettings() {
     $('#alertListChannel').value = settings.list_channel_id || '';
     $('#alertListPochven').checked = !!settings.list_pochven;
   } catch (e) { notice(e.message, 'error'); }
+}
+
+// The app registered at developers.eveonline.com that lets players connect a character.
+function showEsiLogin(d) {
+  $('#esiClientId').value = d.client_id; $('#esiSecret').value = '';
+  $('#esiSecret').placeholder = tr(d.has_secret ? 'A key is saved' : 'No key yet');
+  $('#esiCallback').textContent = new URL(d.callback, location.href).href; $('#esiGroups').value = d.groups.join('\n');
 }
 
 // EVE apps page: one tick per app, ticked = shown on /apps.
@@ -122,6 +130,11 @@ async function saveTranslate(body, done) {
 }
 
 function initSettings() {
+  $('#saveEsi').onclick = async () => {
+    const groups = $('#esiGroups').value.split('\n').map(l => l.trim()).filter(Boolean);
+    try { showEsiLogin(await api('/api/admin-esi', {method: 'PUT', body: {client_id: $('#esiClientId').value, secret: $('#esiSecret').value, groups}})); notice('EVE login saved.'); }
+    catch (e) { notice(e.message, 'error'); }
+  };
   $('#saveApps').onclick = async () => {
     const hidden = [...$('#appsList').querySelectorAll('input[data-app]')].filter(b => !b.checked).map(b => b.dataset.app);
     try { showApps(await api('/api/admin-apps', {method: 'PUT', body: {hidden}})); notice('EVE apps page saved.'); }

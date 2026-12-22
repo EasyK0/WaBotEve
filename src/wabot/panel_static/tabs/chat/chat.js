@@ -66,9 +66,12 @@ class Chat {
     this.pingMentions(room);
     if (room === 'map') { map.drawPings(); noticeAnswers(data); }
   }
+  // The map's chat can sit behind another tab of its window: then nothing of it is read.
+  inSight() { return this.room !== 'map' || !$('#mapChatSlot').classList.contains('hidden'); }
+  seenId(room) { return storeGet(roomKey(CHAT_SEEN_KEY, room)); }
   markSeen() {
     const below = $('#chatNewBelow');
-    if (!this.data || tab !== roomTab(this.room) || document.hidden) { below.classList.add('hidden'); return; }
+    if (!this.data || tab !== roomTab(this.room) || document.hidden || !this.inSight()) { below.classList.add('hidden'); return; }
     const last = this.data.messages.reduce((a, m) => Math.max(a, m.id), 0);
     const seen = storeGet(roomKey(CHAT_SEEN_KEY, this.room));
     if (!this.follow) {
@@ -94,7 +97,7 @@ class Chat {
       const atMe = fresh.some(m => m.mentions_me || loudPing(m.ping));
       total += fresh.length;
       // The tile, the top bar and the phone bar all carry the count.
-      for (const button of $$('button[data-tab=' + roomTab(room) + ']')) {
+      for (const button of [...$$('button[data-tab=' + roomTab(room) + ']'), ...(room === 'map' ? $$('#mapPanes [data-pane=chat]') : [])]) {
         let badge = button.querySelector('.badge');
         if (!fresh.length) { if (badge) badge.remove(); continue; }
         if (!badge) { badge = el('span', {class: 'badge', translate: 'no'}); button.append(badge); }
