@@ -44,7 +44,7 @@
   .uisize {
     display: inline-flex;
     border: 1px solid var(--line2);
-    border-radius: 99px;
+    border-radius: 10px;
     overflow: hidden;
   }
 
@@ -52,8 +52,10 @@
     background: transparent;
     border: 0;
     color: var(--muted);
-    font: 600 12px/1 inherit;
-    padding: 6px 8px;
+    font: inherit;
+    font-size: 14px;
+    min-height: 44px;
+    padding: 0 14px;
     cursor: pointer;
     min-width: 30px;
   }
@@ -100,6 +102,30 @@
     .avpick img.av {
       width: 64px;
       height: 64px;
+    }
+  }
+
+  /* Lines stay short: forms in one column, on wide screens in two; tables take the full width. */
+  [data-panel=settings] > *,
+  [data-panel=account] > .card:not(:has(table)) {
+    max-width: 900px;
+  }
+
+  @media (min-width: 1200px) {
+    [data-panel=account]:not(.hidden) {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+      align-items: start;
+    }
+
+    [data-panel=account] > .card {
+      margin: 0;
+    }
+
+    [data-panel=account] > .card:has(table, pre) {
+      grid-column: 1 / -1;
+      max-width: none;
     }
   }
 }

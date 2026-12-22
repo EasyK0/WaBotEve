@@ -4,12 +4,10 @@
   /* Watchlist */
 
   .witem {
-    border: 1px solid var(--line);
     background: var(--card2);
     padding: 14px;
     position: relative;
-    border-radius: 20px;
-    box-shadow: var(--shadow);
+    border-radius: 16px;
     overflow: hidden;
   }
 
@@ -43,7 +41,7 @@
 
   .witem dl {
     grid-template-columns: max-content 1fr max-content 1fr;
-    font-size: 12.5px;
+    font-size: 14px;
   }
 
   .spark {
@@ -55,7 +53,7 @@
 
   .posbar {
     height: 6px;
-    background: var(--raised);
+    background: var(--line2);
     margin-top: 10px;
     position: relative;
   }

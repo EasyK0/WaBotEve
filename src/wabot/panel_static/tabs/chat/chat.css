@@ -17,7 +17,7 @@
     position: relative;
     padding: 5px 8px 5px 50px;
     border-left: 2px solid transparent;
-    font-size: 14px;
+    font-size: 15px;
     min-height: 42px;
     flex-shrink: 0;
     border-radius: 0 12px 12px 0;
@@ -58,7 +58,7 @@
 
   .chatmsg .trnote {
     color: var(--dim);
-    font-size: 11px;
+    font-size: 14px;
   }
 
   .chatmsg .trnote .link {
@@ -76,11 +76,11 @@
 
   .chatmsg .edited {
     color: var(--dim);
-    font-size: 11px;
+    font-size: 14px;
   }
 
   .chatmsg .src {
-    font-size: 10px;
+    font-size: 14px;
     padding: 0 5px;
     border: 1px solid var(--discord);
     color: var(--discord);
@@ -112,7 +112,7 @@
 
   /* A long quote wraps to two lines at most, also in the narrow map chat window. */
   .chatmsg .quote {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
     border-left: 2px solid var(--line2);
     padding: 1px 8px;
@@ -127,7 +127,7 @@
   }
 
   .chatmsg .quote b {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .chatmsg .acts {
@@ -171,7 +171,7 @@
   }
 
   .chatmsg .acts .more {
-    font-size: 12px;
+    font-size: 14px;
   }
 
   .chatmsg .reactmenu {
@@ -219,7 +219,7 @@
     color: var(--text);
     padding: 3px 9px;
     font: inherit;
-    font-size: 12px;
+    font-size: 14px;
     cursor: pointer;
     border-radius: 99px;
   }
@@ -240,7 +240,7 @@
   }
 
   .chatmsg .answered {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
     margin: 2px 0;
   }
@@ -251,7 +251,7 @@
     color: var(--text);
     border-radius: 10px;
     padding: 1px 8px;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
   }
 
@@ -265,7 +265,7 @@
   }
 
   .chatonline {
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
     margin: -4px 0 8px;
     display: flex;
@@ -287,7 +287,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
     margin-bottom: 8px;
     border-left: 2px solid var(--amber);
@@ -311,7 +311,7 @@
   }
 
   .chatmuted {
-    font-size: 13px;
+    font-size: 14px;
     margin-bottom: 8px;
     color: var(--danger);
   }
@@ -322,7 +322,8 @@
     border: 0;
     color: var(--muted);
     cursor: pointer;
-    font-size: 12px;
+    font-size: 14px;
+    white-space: nowrap;
     padding: 0;
   }
 
@@ -351,25 +352,23 @@
   .chatform {
     display: flex;
     gap: 8px;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
   }
 
   .chatform input[type=text] {
-    border-radius: 99px;
-    flex: 1 1 0;
-    min-width: 60px;
+    flex: 1 1 100%;
+    min-width: 0;
+    order: -1;
   }
 
   .chatform #chatSend {
-    padding-left: 14px;
-    padding-right: 14px;
-    flex: none;
+    margin-left: auto;
   }
 
   .chatcount {
     align-self: center;
     flex: none;
-    font-size: 12px;
+    font-size: 14px;
     color: var(--muted);
     font-variant-numeric: tabular-nums;
   }
@@ -387,8 +386,8 @@
     line-height: 1;
     cursor: pointer;
     border-radius: 50%;
-    width: 38px;
-    height: 38px;
+    width: 44px;
+    height: 44px;
     padding: 0;
     flex: none;
   }
@@ -468,7 +467,7 @@
     align-items: center;
     gap: 10px;
     margin-bottom: 8px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--muted);
   }
 
@@ -535,7 +534,7 @@
     gap: 8px;
     align-items: center;
     margin: 4px 0;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
   }
 
@@ -556,7 +555,7 @@
     gap: 8px;
     margin: 4px 0;
     color: var(--accent);
-    font-size: 11px;
+    font-size: 14px;
   }
 
   .chatlist .newline::before,
@@ -671,7 +670,7 @@
 
   .chatmsg .mkcard .st {
     color: var(--muted);
-    font-size: 12.5px;
+    font-size: 14px;
     margin-top: 3px;
   }
 
@@ -683,7 +682,7 @@
   }
 
   .chatmsg .mkcard .ships span {
-    font-size: 12px;
+    font-size: 14px;
     border: 1px solid var(--line2);
     border-radius: 999px;
     padding: 1px 8px;
@@ -707,7 +706,7 @@
     margin-left: -4px;
     padding: 0 7px 0 3px;
     border-radius: 99px;
-    font-size: 11px;
+    font-size: 14px;
     font-weight: 700;
     line-height: 16px;
     color: var(--m);
@@ -750,38 +749,6 @@
     opacity: 1;
   }
 
-  @media (min-width: 861px) {
-    #mapChatSlot .chatform {
-      flex-wrap: wrap;
-    }
-
-    #mapChatSlot .chatform input[type=text] {
-      order: -1;
-      flex: 1 1 100%;
-    }
-
-    #mapChatSlot .chatform #chatSend {
-      margin-left: auto;
-    }
-  }
-
-  @media (max-width: 480px) {
-    .chatform {
-      gap: 4px;
-    }
-
-    .chaticon {
-      width: 32px;
-      height: 32px;
-      font-size: 15px;
-    }
-
-    .chatform #chatSend {
-      padding-left: 12px;
-      padding-right: 12px;
-    }
-  }
-
   @media (pointer: coarse) {
     .chatmsg .answers button {
       min-height: 36px;
@@ -797,7 +764,7 @@
   }
 
   #chatGifOpen {
-    font: 700 11px/1 "Segoe UI", system-ui, sans-serif;
+    font: 700 14px/1 "Segoe UI", system-ui, sans-serif;
   }
 
   .chatgifs {
@@ -902,9 +869,10 @@
   }
 
   .pinghead {
-    font-size: 10px;
+    font-size: 14px;
     color: var(--muted);
-    margin: 8px 0 4px;
+    margin: 12px 0 6px;
+    font-weight: 600;
   }
 
   .pingmenu {
@@ -948,7 +916,7 @@
     border: 1px solid var(--accent);
     color: var(--text);
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
     border-radius: 12px;
   }
@@ -969,7 +937,7 @@
     border: 1px solid var(--line2);
     color: var(--text);
     font: inherit;
-    font-size: 13px;
+    font-size: 14px;
     cursor: pointer;
     text-align: left;
     border-radius: 12px;
@@ -994,7 +962,7 @@
     border-left: 3px solid var(--k);
     color: var(--text);
     font: inherit;
-    font-size: 12px;
+    font-size: 14px;
     text-align: left;
     padding: 6px 7px;
     cursor: pointer;

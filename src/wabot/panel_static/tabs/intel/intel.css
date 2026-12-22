@@ -6,7 +6,7 @@
   .axis {
     display: flex;
     gap: 3px;
-    font-size: 10px;
+    font-size: 14px;
     color: var(--dim);
     margin-top: 4px;
   }
