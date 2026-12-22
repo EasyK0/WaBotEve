@@ -201,14 +201,14 @@
 
   .mkc .mkpv {
     padding: 8px 10px;
-    border-left: 4px solid var(--amber);
+    border-left: 4px solid var(--kill);
     border-radius: 8px;
     background: var(--card);
     font-size: 14px;
   }
 
   .mkc .mkpv b {
-    color: var(--amber);
+    color: var(--kill);
   }
 
   .mkc .mkshare input {

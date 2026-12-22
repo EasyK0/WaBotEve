@@ -37,7 +37,7 @@ const PINGS = {
   reship: {e: '🔧', label: 'Reship', sev: 'amber', general: true},
   standdown: {e: '🛑', label: 'Stand down', sev: 'ok', general: true},
   pingfc: {e: '⭐', label: 'FC ping', sev: 'amber', general: true},
-  zkill: {e: '⚔️', label: 'Kills', sev: 'amber', shared: true},  // a card from Share on the map (1.29.0)
+  zkill: {e: '💀', label: 'Kills', sev: 'amber', shared: true},  // a card from Share on the map (1.29.0)
 };
 // Quick answers under a ping (2026-12-02): one per person, the same again takes it back.
 // The server says which answers fit each ping (Sending scout under Need a scout…).

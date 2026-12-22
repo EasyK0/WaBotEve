@@ -69,7 +69,10 @@ def test_a_click_on_a_player_always_moves_the_map_and_the_system_tab_is_kept():
 
 def test_kills_have_their_own_colour_and_one_skull_everywhere():
     kills, css = read("tabs/map/kills.js"), read("tabs/map/kills.css")
-    # The crossed swords on a system are the Fight ping only.
+    # The crossed swords are the Fight ping only, also on a card shared in the chat.
+    assert "⚔" not in kills and "☠" not in kills
+    assert "statusIcon('kill', 20), el('span', {class: 'pl'" in kills
+    assert read("tabs/chat/pings.js").count("⚔️") == 1
     assert "statusIcon('kill', 17), String(s.kills.length)" in kills
     assert "kills[name] ? statusIcon('kill')" in read("tabs/map/map.js")
     assert "background: var(--kill);" in css.split(".mark.kill {")[1].split("}")[0]

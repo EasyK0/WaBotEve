@@ -174,7 +174,7 @@ function mkShareBox(name, s, ships, groups, names, pilots, value) {
   };
   note.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); send.click(); } };
   return el('div', {class: 'mkshare'}, el('p', {text: 'Share in the map chat'}),
-    el('div', {class: 'mkpv', translate: 'no'}, el('b', {text: (s.gang ? '⚔ GANG · ' : '☠ KILLS · ') + sysName(name).toUpperCase()}),
+    el('div', {class: 'mkpv', translate: 'no'}, statusIcon('kill'), el('b', {text: (s.gang ? ' GANG · ' : ' KILLS · ') + sysName(name).toUpperCase()}),
       ' · ' + s.kills.length + ' · ~' + pilots + ' · ' + isk(value), list ? el('div', {text: list + (who ? ' (' + who + ')' : '')}) : null),
     note, el('div', {class: 'row'}, send, cancel));
 }
@@ -185,7 +185,7 @@ function mkChatCard(card, note) {
   const sys = el('button', {type: 'button', class: 'sys', translate: 'no', text: sysName(card.system), title: tr('Show on the map')});
   sys.onclick = ev => { ev.stopPropagation(); if (tab !== 'map') openTab('map'); map.selectSystem(card.system, true); };
   return el('div', {class: 'mkcard'},
-    el('div', {class: 'mkt'}, el('span', {text: card.gang ? '⚔' : '☠'}), el('span', {class: 'pl', text: card.gang ? 'Gang' : 'Kills'}), sys),
+    el('div', {class: 'mkt'}, statusIcon('kill', 20), el('span', {class: 'pl', text: card.gang ? 'Gang' : 'Kills'}), sys),
     el('div', {class: 'st', text: [tr(card.kills === 1 ? '{0} kill' : '{0} kills').replace('{0}', card.kills), '~' + tr('{0} pilots').replace('{0}', card.pilots),
       tr('{0} ISK lost').replace('{0}', isk(card.value)), ago < 1 ? tr('now') : tr('{0} min ago').replace('{0}', ago)].concat(card.kills > 1 ? [tr('fight {0} min').replace('{0}', fight)] : []).join(' · ')}),
     card.ships.length ? el('div', {class: 'ships', translate: 'no'}, ...card.ships.slice(0, 6).map(([ship, n]) => el('span', {}, el('b', {text: n + '×'}), ' ' + ship))) : null,
