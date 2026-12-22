@@ -27,7 +27,7 @@ def key(number: int = 0):
 def signed(claims: dict, private=None) -> str:
     parts = [b64(json.dumps(p).encode()) for p in ({"alg": "RS256", "kid": "k1"}, claims)]
     text = ".".join(parts)
-    signature = (private or key()).sign(text.encode(), padding.PKCS1v15(), hashes.SHA256())
+    signature = (private or key(0)).sign(text.encode(), padding.PKCS1v15(), hashes.SHA256())
     return f"{text}.{b64(signature)}"
 
 
@@ -41,6 +41,8 @@ class FakeEve:
         self.scopes: list[str] | None = None  # None: what the login page asked for
         self.claims: dict = {}  # put over the token's own
         self.private = None  # another key signs the tokens
+        self.published = 0  # the key EVE shows to everyone
+        self.broken: dict[int, int] = {}  # character -> the status of every answer about it
         self.status: int | None = None  # every ESI answer about a character
         self.headers: dict = {}
         self.asked: list[str] = []
@@ -88,7 +90,7 @@ class FakeEve:
         path = urlsplit(url).path
         self.asked.append(path)
         if path == "/oauth/jwks":
-            numbers = key().public_key().public_numbers()
+            numbers = key(self.published).public_key().public_numbers()
             size = (numbers.n.bit_length() + 7) // 8
             return (
                 200,
@@ -140,6 +142,8 @@ class FakeEve:
             )
         if int(number) in self.refused:
             return 401, {}, {"error": "token refused"}
+        if int(number) in self.broken:
+            return self.broken[int(number)], {}, {"error": "test"}
         return (
             200,
             {},

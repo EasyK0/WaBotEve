@@ -254,6 +254,7 @@ class BotRoutes:
             "version": __version__,
             "page": page_build(),
             "state": values.get("ActiveState", "unknown"),
+            "mine": self.own_state(request),
         }
         if request[PANEL_ACCESS][0] is None:  # the service details are for admins (audit 2)
             body.update(

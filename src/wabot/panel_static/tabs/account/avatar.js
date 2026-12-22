@@ -1,7 +1,7 @@
 import { $, I18N, me, useLang } from '/core/i18n.js';
 import { api, el, notice } from '/core/dom.js';
 import { showApp } from '/core/login.js';
-import { applyAccess } from '/core/roles.js';
+import { applyAccess, canSee } from '/core/roles.js';
 export { initAvatar, renderAvatar, renderSignupSwitch, setSigningUp, setSignupMode };
 
 // Avatar (Account tab) -----------------------------------------------------------
@@ -12,6 +12,7 @@ function renderAvatar(info) {
     : me.avatar_mode === 'auto' ? 'You use the default avatar.'
     : me.discord_avatar ? 'You use your Discord avatar.'
     : me.linked ? 'You use the default avatar. Your Discord account has no picture of its own (or the bot has not fetched it yet).'
+    : !canSee('live') ? 'You use the default avatar. You can upload a picture.'
     : 'You use the default avatar. Link Discord below to use your Discord avatar, or upload a picture.';
   $('#avatarDiscord').classList.toggle('hidden', !(me.discord_avatar && me.avatar_mode));
   $('#avatarAuto').classList.toggle('hidden', me.avatar_mode === 'auto' || (!me.avatar_mode && !me.discord_avatar));

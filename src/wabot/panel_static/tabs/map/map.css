@@ -13,14 +13,9 @@
     grid-template-columns: minmax(0, 1fr) 14px var(--side, 380px);
   }
 
-  .mapwrap.full,
-  .mapwrap:fullscreen {
-    height: 100vh;
+  .mapwrap.full {
     padding: 10px;
     background: var(--bg);
-  }
-
-  .mapwrap.full {
     position: fixed;
     inset: 0;
     z-index: 60;
@@ -470,6 +465,11 @@
     left: 14px;
     right: 14px;
     bottom: 8px;
+    width: fit-content;
+    margin: 0 auto;
+    padding: 0 12px;
+    border-radius: 8px;
+    background: color-mix(in srgb, var(--map-bg) 85%, transparent);
     display: flex;
     justify-content: center;
     flex-wrap: wrap;
@@ -602,6 +602,23 @@
     flex: 1;
   }
 
+  /* A narrow window or a long language: the words get shorter, the buttons stay. */
+  .mwbar .sn,
+  .mwbar .mwtab {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mwbar .sn {
+    flex: none;
+    max-width: 40%;
+  }
+
+  .mwbar .mapbtn {
+    flex: none;
+  }
+
   .mwbar .sn {
     padding: 0 10px 0 8px;
     font-size: 16px;
@@ -672,7 +689,7 @@
   }
 
   /* The chat fills its window: only the list scrolls, the message row stays in view. */
-  .mwbody:has(> #mapChatSlot:not(.hidden)) {
+  .mw:not(.min) .mwbody:has(> #mapChatSlot:not(.hidden)) {
     display: flex;
     padding: 0;
     overflow: hidden;
@@ -760,6 +777,7 @@
     width: 330px;
     max-height: calc(var(--map-h, 100vh) - 110px);
     overflow-y: auto;
+    overscroll-behavior: contain;
     padding: 14px 16px;
     border: 1px solid var(--line2);
     border-radius: 14px;

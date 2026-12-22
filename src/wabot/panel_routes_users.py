@@ -674,7 +674,7 @@ class UsersRoutes:
         self._rename_in_chat(name, DELETED_PREFIX + name, keep_name=True)
         self.audit(request, f"removed account {name}")
         self.save_bug_rights()  # who may press Site bugged on Discord
-        await self.esi.forget(name)
+        self.esi.forget(name)
         if self.market_watch is not None:
             await asyncio.to_thread(self.market_watch.forget, name)
         return await self.users(request)

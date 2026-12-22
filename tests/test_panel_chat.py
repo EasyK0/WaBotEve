@@ -187,6 +187,7 @@ async def test_chat_is_kept_on_the_server_and_only_for_live(tmp_path):
         assert (await (await client.get(f"/api/chat?since={version}")).json()) == {
             "version": version,
             "same": True,
+            "mine": {"status": "online", "sees_everyone": False},
             "online": ["kowal"],
             "online_avatars": {"kowal": "/avatars/1.png"},
         }

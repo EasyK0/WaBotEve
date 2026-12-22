@@ -555,6 +555,19 @@
     top: calc(var(--head-h, 110px) + 60px);
   }
 
+  /* On a wide map it covers the legend, not the top system. */
+  @media (min-width: 861px) {
+    body.widemain #notice:not(:empty) {
+      top: auto;
+      bottom: 20px;
+    }
+  }
+
+  /* An address without spaces (Settings). */
+  .long {
+    overflow-wrap: anywhere;
+  }
+
   .taberror {
     margin: 0 0 12px;
     padding: 8px 12px;

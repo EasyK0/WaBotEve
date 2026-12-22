@@ -146,7 +146,7 @@ function mkSysCard(name) {
       el('div', {}, el('b', {translate: 'no', text: v.ship ? killName(names, v.ship) : 'Ship'}), v.character ? ' · ' : '', el('span', {translate: 'no', text: v.character ? killName(names, v.character) : ''}),
         el('div', {class: 'g', translate: 'no', text: groupText(names, v) || ' '})),
       el('div', {class: 'r'}, el('div', {text: isk(kill.value)}), el('div', {class: 'g', text: mkAgo(kill.time)})));
-    row.onclick = row.onkeydown = e => { if (e.type === 'keydown' && e.key !== 'Enter') return; tabs.kills.setKillOpen?.(kill.id); openTab('kills'); };
+    row.onclick = row.onkeydown = e => { if (e.type === 'keydown') { if (e.key !== 'Enter' && e.key !== ' ') return; e.preventDefault(); } tabs.kills.setKillOpen?.(kill.id); openTab('kills'); };
     card.append(row);
   }
   const all = el('button', {type: 'button', class: 'mapbtn small', text: 'Open on the Killboard'});

@@ -1,8 +1,9 @@
-import { $, $$, me, sysName, tr } from '/core/i18n.js';
-import { el, isStale, notice, viewApi, when } from '/core/dom.js';
-import { applyAccess, openTab } from '/core/roles.js';
+import { $, me, sysName, tr } from '/core/i18n.js';
+import { el, isStale, keepFocus, notice, now, viewApi, when } from '/core/dom.js';
+import { applyAccess, canSee, openTab } from '/core/roles.js';
 import { STATUS_ORDER, STATUS_WORDS, statusIcon } from '/core/player-status.js';
 import { UI, map, saveUi } from '/tabs/map/map.js';
+import { showOutside } from '/tabs/map/map-windows.js';
 export {
   drawPlayers, findPlayer, initMapPlayers, playerNames, playersIn, playerRow, refreshPlayers, resetPlayers,
   systemPlayers
@@ -12,18 +13,26 @@ export {
 // it. An answer that takes a right away also takes the players off an open map at once.
 const PLAYERS_EMPTY = {you: null, full: false, outage: null, players: []};
 let shown = PLAYERS_EMPTY, version = '', filter = 'all';
+// Rounds in a row without an answer, and when the last answer came.
+const FAILS_SHOWN = 3;
+let failed = 0, loaded = 0;
 
 const inGame = p => p.status !== 'offline' && p.status !== 'nodata';
 const byStatus = (a, b) => STATUS_ORDER.indexOf(a.status) - STATUS_ORDER.indexOf(b.status) || a.character.localeCompare(b.character);
 const playersOn = () => (UI.mapPlayers === false ? [] : shown.players);
 const playersIn = system => playersOn().filter(p => p.pochven && p.system === system).sort(byStatus);
 
-function resetPlayers() { shown = PLAYERS_EMPTY; version = ''; filter = 'all'; map.draw(); drawPlayers(); }
+function resetPlayers() { shown = PLAYERS_EMPTY; version = ''; filter = 'all'; failed = loaded = 0; map.draw(); drawPlayers(); if (map.sel) map.renderSide(); }
 async function refreshPlayers() {
   let data;
   try { data = await viewApi('/api/players?since=' + version); }
-  catch (e) { if (!isStale(e) && e.status === 403) resetPlayers(); throw e; }
-  if (data.same) return;
+  catch (e) {
+    if (!isStale(e)) { if (e.status === 403) resetPlayers(); else if (++failed >= FAILS_SHOWN) drawPlayers(); }
+    throw e;
+  }
+  const back = failed >= FAILS_SHOWN;
+  failed = 0; loaded = now();
+  if (data.same) { if (back) drawPlayers(); return; }
   shown = data; version = data.version;
   // FC was given or taken while this page is open: the Activity page comes or goes too.
   if (!me.preview && me.sees_everyone !== data.full) { me.sees_everyone = data.full; applyAccess(); }
@@ -51,11 +60,11 @@ function playerRow(p, inSystem) {
   const at = el('small', {text: when(p.at), title: 'Time of the last update'});
   const side = el('div', {class: 'r'}, inSystem ? word : el('span', {text: sysName(p.system) || '–', translate: 'no'}), at);
   if (!inSystem && !(p.status === 'online')) at.prepend(el('span', {class: 'ps-' + p.status, text: STATUS_WORDS[p.status]}), ' ');
-  const row = el('div', {class: 'prow'}, statusIcon(p.status), name, side);
+  const row = el('div', {class: 'prow', 'data-key': p.id}, statusIcon(p.status), name, side);
   if (!inSystem && p.pochven) {
     row.classList.add('go'); row.tabIndex = 0; row.setAttribute('role', 'button');
     row.onclick = () => map.selectSystem(p.system, 'aim');
-    row.onkeydown = e => { if (e.key === 'Enter') row.onclick(); };
+    row.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); row.onclick(); } };
   }
   return row;
 }
@@ -65,7 +74,7 @@ function inviteText() {
   if (shown.you === 'login') return [el('h3', {text: 'Your EVE login has ended'}), el('p', {text: 'Log in with EVE again to be on the map and to see the other players.'}), button('Log in again')];
   if (shown.you === 'waiting') return [el('h3', {text: 'Waiting for approval'}), el('p', {text: 'Your character is connected. When an admin approves you, you will see the other players here. Until then only you see yourself.'})];
   return [el('h3', {text: 'See who is on the map'}), el('p', {text: 'Connect an EVE character and share where you are. Approved players then see each other here.'}),
-    button('Connect a character'), el('p', {class: 'muted', text: 'Kills, pings and notes work without it.'})];
+    button('Connect a character'), ...(canSee('kills') && canSee('mapnotes') ? [el('p', {class: 'muted', text: 'Kills, pings and notes work without it.'})] : [])];
 }
 
 function drawPlayers() {
@@ -73,8 +82,9 @@ function drawPlayers() {
   const invite = shown.you && shown.you !== 'ok' && !shown.full;
   const list = $('#mapPlayers'), at = list.scrollTop, parts = [];
   const center = $('#mapInvite'), big = invite && !map.sel && UI.inviteOff !== shown.you;
-  if (invite && !big) parts.push(el('div', {class: 'invite'}, ...inviteText()));
-  else if (invite && !all.length) parts.push(el('p', {class: 'empty', text: 'No players to show yet.'}));
+  // A phone has no room for the invitation on the map: there it is always in the list.
+  if (invite) parts.push(el('div', {class: 'invite' + (big ? ' onphone' : '')}, ...inviteText()));
+  if (big && !all.length) parts.push(el('p', {class: 'empty offphone', text: 'No players to show yet.'}));
   if (shown.full) {
     const chips = el('div', {class: 'chips'});
     for (const [key, text, n] of [['all', 'All {0}', all.length], ['live', 'In game {0}', live.length], ['off', 'Offline {0}', off.length]]) {
@@ -87,26 +97,27 @@ function drawPlayers() {
   const rows = shown.full ? {all, live, off}[filter] : all;
   parts.push(...rows.map(p => playerRow(p)));
   if (shown.full && !rows.length) parts.push(el('p', {class: 'empty', text: 'Nobody here.'}));
-  list.replaceChildren(...parts); list.scrollTop = at;
+  keepFocus(list, () => list.replaceChildren(...parts)); list.scrollTop = at;
 
   const out = all.filter(p => !p.pochven && p.system);
-  $('#mapOutside').replaceChildren(...out.map(p => playerRow(p)));
+  keepFocus($('#mapOutside'), () => $('#mapOutside').replaceChildren(...out.map(p => playerRow(p))));
   $('#mapOutCount').textContent = out.length;
-  map.windows.outside = out.length > 0;
+  showOutside(out.length > 0);
 
   center.classList.toggle('hidden', !big);
   if (invite) {
     const close = el('button', {type: 'button', class: 'mwx', 'aria-label': 'Close', title: 'Close', text: '×'});
     close.onclick = () => { UI.inviteOff = shown.you; saveUi(); drawPlayers(); };
-    center.replaceChildren(close, ...inviteText());
+    keepFocus(center, () => center.replaceChildren(close, ...inviteText()));
   }
   const outage = $('#mapOutage');
-  outage.classList.toggle('hidden', !shown.outage);
-  if (shown.outage) outage.replaceChildren(el('b', {text: 'EVE is not sending data.'}), ' ',
+  outage.classList.toggle('hidden', !shown.outage && failed < FAILS_SHOWN);
+  if (failed >= FAILS_SHOWN) outage.replaceChildren(el('b', {text: 'The players cannot be loaded right now.'}), ' ',
+    loaded ? el('span', {text: tr('You see the state from {0}.').replace('{0}', when(loaded))}) : '');
+  else if (shown.outage) outage.replaceChildren(el('b', {text: 'EVE is not sending data.'}), ' ',
     el('span', {text: tr('You see the state from {0}. Nobody was marked offline because of this.').replace('{0}', when(shown.outage))}));
   const legend = STATUS_ORDER.slice(0, shown.full ? 6 : 3).map(s => [s, all.filter(p => p.status === s).length]).filter(([s, n]) => n || s !== 'nodata');
   $('#mapLegendPlayers').replaceChildren(...(shown.players.length ? legend.map(([s, n]) => el('span', {}, statusIcon(s), el('span', {text: STATUS_WORDS[s]}), ' ' + n)) : []));
-  $$('#mapWrap .mw[data-w=out]').forEach(box => box.classList.toggle('na', !out.length));
   map.fillNames();
 }
 

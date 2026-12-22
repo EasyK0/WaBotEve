@@ -160,4 +160,6 @@ class PushRoutes:
         name = request[PANEL_USER]
         endpoint = (await json_body(request)).get("endpoint")
         items = self.push_center().take(name, endpoint) if isinstance(endpoint, str) else []
+        if self.user_status(name) == "dnd":  # queued just before it was switched on
+            items = []
         return web.json_response({"lang": self.user_lang(name), "items": items})

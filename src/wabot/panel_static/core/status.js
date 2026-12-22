@@ -1,5 +1,6 @@
 import { $, $$, me, tr } from '/core/i18n.js';
 import { api, notice } from '/core/dom.js';
+import { learnMine } from '/core/player-status.js';
 import { chat } from '/tabs/chat/chat.js';
 export { control, initStatus, refreshStatus, restoreDraft };
 
@@ -46,8 +47,10 @@ function reloadWhenFree() {
   location.reload();
 }
 async function refreshStatus() {
+  const was = me && me.status;
   try {
     const s = await api('/api/status');
+    learnMine(s.mine, was);
     if (s.page && pageBuild && s.page !== pageBuild) pageOutdated = true;
     if (s.page && !pageBuild) pageBuild = s.page;
     reloadWhenFree();

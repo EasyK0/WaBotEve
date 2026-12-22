@@ -284,6 +284,7 @@ chown -h wabot:wabot "$SETTINGS/config.json"
 # nightly backup leaves it out: without it the stored logins are of no use to anyone.
 if [ ! -s "$ETC/esi.key" ]; then
   (umask 077; head -c 32 /dev/urandom | base64 > "$ETC/esi.key")
+  echo "Made a new key for the EVE logins. Characters connected with another key have to log in again."
 fi
 chown root:wabot "$ETC/esi.key"
 chmod 640 "$ETC/esi.key"

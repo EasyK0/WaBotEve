@@ -217,7 +217,7 @@ function setClockSkew(value) { clockSkew = value; }
 function initI18n() {
   applyTheme();
   // The sidebar shows only icons on narrow windows and on the map: the name is the tooltip.
-  for (const b of document.querySelectorAll('#topnav button, #topnav a')) b.title = b.lastChild.data.trim();
+  for (const b of document.querySelectorAll('#topnav button, #topnav a')) b.title = b.lastChild.textContent.trim();
   const nativeConfirm = window.confirm.bind(window), nativePrompt = window.prompt.bind(window);
   window.confirm = message => nativeConfirm(tr(message));
   window.prompt = (message, value) => nativePrompt(tr(message), value);

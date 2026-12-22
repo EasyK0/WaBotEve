@@ -225,9 +225,10 @@ function topReactions(all) {
 function closeReactMenu() { const open = $('.reactmenu'); if (!open) return null; const opener = open.opener; open.remove(); return opener; }
 function openPhoto(src) {
   const box = el('div', {class: 'lightbox', role: 'dialog', 'aria-label': 'Photo'}, el('img', {src, alt: 'Photo'}));
-  const close = () => { box.remove(); document.removeEventListener('keydown', esc); };
-  const esc = e => { if (e.key === 'Escape') close(); };
-  box.onclick = close; document.addEventListener('keydown', esc);
+  const close = () => { box.remove(); document.removeEventListener('keydown', esc, true); };
+  // First in line: Escape closes the photo only, not what is under it.
+  const esc = e => { if (e.key === 'Escape') { close(); e.preventDefault(); } };
+  box.onclick = close; document.addEventListener('keydown', esc, true);
   document.body.append(box);
 }
 

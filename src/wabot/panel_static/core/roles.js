@@ -42,7 +42,7 @@ async function setPreview(role) {
   try { setMe(await api('/api/me')); } catch (e) { setPreviewRole(null); viewChanged(); setMe(await api('/api/me')); notice(e.message, 'error'); }
   applyAccess();
   $('#viewAs').value = previewRole || '';
-  setLive(null); tabs.live.setActionKey?.(null); chat.reset(); tabs.mapPlayers.resetPlayers?.();
+  setLive(null); tabs.live.setActionKey?.(null); chat.reset(); map.forget(); tabs.mapPlayers.resetPlayers?.();
   openTab(tab);
 }
 function renderViewAs() {
@@ -108,7 +108,7 @@ function openTab(name) {
   if (name === 'market') tabs.watchlist.loadWatch?.().catch(e => notice(e.message, 'error'));
   if (name === 'apps') tabs.apps.loadApps?.();
   document.body.classList.toggle('widemain', name === 'map');
-  if (name === 'map') sizeMapToPage();
+  if (name === 'map') sizeMapToPage(); else map.leaveFull();
   if (name === 'map') requestAnimationFrame(() => { if (!map.moved) map.fit(false); });
   if (name === 'map' && roomAllowed('map')) chat.setRoom('map');
   if (name === 'live') chat.setRoom('live');

@@ -1,6 +1,6 @@
-import { $, sysName, tr } from '/core/i18n.js';
-import { dateOnly, el, now, viewApi, when } from '/core/dom.js';
-import { statusIcon } from '/core/player-status.js';
+import { $, me, sysName, tr } from '/core/i18n.js';
+import { dateOnly, el, keepFocus, now, viewApi, when } from '/core/dom.js';
+import { learnMine, statusIcon } from '/core/player-status.js';
 export { initActivity, refreshActivity, resetActivity };
 
 // Activity (2.13.0): who plays, who only looks. For admins and FCs; the server refuses others.
@@ -8,19 +8,24 @@ let data = null, asked = 0, onlyCheck = false, sortBy = 'reasons', down = true;
 const DAY = 86400;
 
 function resetActivity() {
-  data = null; asked = 0;
+  data = null; asked = 0; onlyCheck = false; $('#activityFind').value = '';
   for (const id of ['#activityTable', '#activityCounts', '#activityFilter']) $(id).textContent = '';
 }
 async function refreshActivity() {
   if (data && now() - asked < 30) return;
   try { data = await viewApi('/api/activity'); asked = now(); }
-  catch (e) { if (e.status === 403) resetActivity(); throw e; }
+  catch (e) {
+    // FC was just taken: the page closes and everybody leaves the map here too.
+    if (e.status !== 403) throw e;
+    learnMine({status: me.status, sees_everyone: false}, me.status);
+    return;
+  }
   renderActivity();
 }
 
 const ago = ts => {
   const days = Math.floor((now() - ts) / DAY);
-  if (days < 60) return tr(days === 1 ? '{0} day' : '{0} days').replace('{0}', days);
+  if (days < 61) return tr(days === 1 ? '{0} day' : '{0} days').replace('{0}', days);
   return days < 730 ? tr('{0} months').replace('{0}', Math.floor(days / 30.4)) : tr('{0} years').replace('{0}', Math.floor(days / 365));
 };
 const hours = seconds => tr('{0} h').replace('{0}', seconds < 36000 ? Math.round(seconds / 360) / 10 : Math.round(seconds / 3600));
@@ -35,7 +40,7 @@ const REASONS = {
 const COLUMNS = [
   ['character', 'Player', r => r.character.toLowerCase()], ['reasons', 'To check', r => r.reasons.length],
   ['last_login', 'Last login', r => r.last_login || 0], ['online7', 'In game, 7 days', r => r.online7],
-  ['system', 'Last place', r => r.system], ['opens', 'Opened the map', r => r.opens], ['born', 'Character age', r => -(r.born || 0)],
+  ['system', 'Last place', r => r.system], ['opens', 'Opened the map', r => r.opens], ['born', 'Character age', r => r.born ? -r.born : -Infinity],
 ];
 
 function activityRow(r, most) {
@@ -60,11 +65,11 @@ function renderActivity() {
   const words = {connected: 'connected', playing: 'in game now', active: 'active in 7 days', quiet: 'inactive over 7 days', waiting: 'waiting for approval'};
   $('#activityCounts').replaceChildren(...Object.entries(words).map(([key, word]) => el('div', {}, el('b', {text: data.counts[key]}), el('span', {text: word}))));
   const suspects = data.rows.filter(r => r.reasons.length).length;
-  $('#activityFilter').replaceChildren(...[[false, 'Everyone'], [true, tr('To check {0}').replace('{0}', suspects)]].map(([value, text]) => {
+  keepFocus($('#activityFilter'), () => $('#activityFilter').replaceChildren(...[[false, 'Everyone'], [true, tr('To check {0}').replace('{0}', suspects)]].map(([value, text]) => {
     const b = el('button', {type: 'button', class: onlyCheck === value ? 'active' : '', 'aria-pressed': String(onlyCheck === value), text});
     b.onclick = () => { onlyCheck = value; renderActivity(); };
     return b;
-  }));
+  })));
   $('#activityOutage').classList.toggle('hidden', !data.outage);
   if (data.outage) $('#activityOutage').textContent = tr('EVE is not sending data since {0}. Missing hours do not count as inactivity.').replace('{0}', when(data.outage));
   const wanted = $('#activityFind').value.trim().toLowerCase(), value = COLUMNS.find(c => c[0] === sortBy)[2];
@@ -76,6 +81,6 @@ function renderActivity() {
     b.onclick = () => { if (sortBy === key) down = !down; else { sortBy = key; down = key !== 'character' && key !== 'system'; } renderActivity(); };
     return el('th', {'aria-sort': key !== sortBy ? 'none' : down ? 'descending' : 'ascending'}, b, key === sortBy ? el('span', {text: down ? ' ↓' : ' ↑', 'aria-hidden': 'true'}) : null);
   }));
-  $('#activityTable').replaceChildren(head, ...rows.map(r => activityRow(r, most)), ...(rows.length ? [] : [el('tr', {}, el('td', {colspan: '7', class: 'empty', text: data.rows.length ? 'Nobody matches.' : 'Nobody has connected a character yet.'}))]));
+  keepFocus($('#activityTable'), () => $('#activityTable').replaceChildren(head, ...rows.map(r => activityRow(r, most)), ...(rows.length ? [] : [el('tr', {}, el('td', {colspan: '7', class: 'empty', text: data.rows.length ? 'Nobody matches.' : 'Nobody has connected a character yet.'}))])));
 }
 function initActivity() { $('#activityFind').oninput = renderActivity; }
