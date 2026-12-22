@@ -3,7 +3,7 @@ import { showLogin } from '/core/login.js';
 import { control } from '/core/status.js';
 export {
   api, clearNotice, countdown, dateLang, dateOnly, el, hm, initDom, isStale, isk, keepFocus, notice, now, pad, q,
-  qp, stamp, viewApi, viewChanged, when
+  qp, send, stamp, viewApi, viewChanged, when
 };
 
 function el(tag, attrs={}, ...children) {
@@ -30,12 +30,13 @@ function keepFocus(box, draw) {
 const GET_TIMEOUT_MS = 30000;
 // The browser's own words for "offline" (a TypeError) differ and are not translated.
 const noAnswer = e => e.name === 'TimeoutError' || e instanceof TypeError ? new Error('No connection.') : e;
+const send = (path, init) => fetch(path, init).catch(e => { throw noAnswer(e); });
 async function api(path, options={}) {
   const init = {method: options.method || 'GET', headers: {'X-Wabot-Panel': '1'}, credentials: 'same-origin'};
   if (previewRole) init.headers['X-Wabot-View-As'] = previewRole;
   if (options.body !== undefined) { init.headers['Content-Type'] = 'application/json'; init.body = JSON.stringify(options.body); }
   if (init.method === 'GET') init.signal = AbortSignal.timeout(GET_TIMEOUT_MS);
-  const response = await fetch(path, init).catch(e => { throw noAnswer(e); });
+  const response = await send(path, init);
   const data = await response.json().catch(e => { if (e.name === 'TimeoutError') throw noAnswer(e); return {}; });
   if (response.status === 401 && path !== '/api/login') { showLogin(true); throw new Error('Please log in.'); }
   if (!response.ok) throw Object.assign(new Error(data.error || ('Error ' + response.status)), {status: response.status});

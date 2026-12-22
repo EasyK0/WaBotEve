@@ -70,6 +70,10 @@ SWAPPED=0
 COMMITTED=0
 # finish() may run after the SSH connection dropped: a failed echo must not stop it (5D-1).
 say() { echo "$@" 2>/dev/null || true; }
+# The panel database as it was before the new code: a newer version of it stays closed to the
+# previous code. SQLite keeps the version (user_version) in bytes 60-63 of the file.
+PANEL_DB="$DATA/panel/panel.sqlite3"
+db_version() { od -An -tx1 -j60 -N4 "$1" 2>/dev/null; }
 finish() {
   status=$?
   set +e
@@ -93,7 +97,14 @@ finish() {
           rm -rf "$APP/$part.failed"
         fi
       done
+      # Only when the new code changed its version: else what was written since then stays.
+      if [ "$SWAPPED" = 1 ] && [ -e "$APP/db.old/panel.sqlite3" ] \
+        && [ "$(db_version "$PANEL_DB")" != "$(db_version "$APP/db.old/panel.sqlite3")" ]; then
+        rm -f "$PANEL_DB" "$PANEL_DB-wal" "$PANEL_DB-shm"
+        cp -p "$APP/db.old"/* "$DATA/panel/"
+      fi
     fi
+    rm -rf "$APP/db.old"
     if [ -n "$RUNNING" ]; then
       say "== Starting again what was running ($RUNNING)" >&2
       for unit in $RUNNING; do systemctl start "$unit" >/dev/null 2>&1; done
@@ -114,7 +125,7 @@ for part in app venv; do
   if [ -e "$APP/$part.old" ] && [ ! -e "$APP/$part" ]; then mv "$APP/$part.old" "$APP/$part"; fi
 done
 rm -rf "$APP/unpack" "$APP/app.new" "$APP/venv.new" "$APP/app.old" "$APP/venv.old" \
-  "$APP/app.failed" "$APP/venv.failed"
+  "$APP/app.failed" "$APP/venv.failed" "$APP/db.old"
 unzip -q WaBotEve-src.zip -d "$APP/unpack"
 mv "$APP/unpack"/* "$APP/app.new"
 rm -rf "$APP/unpack"
@@ -150,6 +161,12 @@ for unit in wabot-panel wabot-control.path wabot; do
     *) systemctl stop "$unit" >/dev/null 2>&1 || true ;;
   esac
 done
+if [ -e "$PANEL_DB" ]; then
+  (umask 077 && mkdir -p "$APP/db.old")
+  for part in "$PANEL_DB" "$PANEL_DB-wal"; do
+    if [ -e "$part" ]; then cp -p "$part" "$APP/db.old/"; fi
+  done
+fi
 if [ -e "$APP/app" ]; then mv "$APP/app" "$APP/app.old"; fi
 mv "$APP/app.new" "$APP/app"
 if [ -e "$APP/venv" ]; then mv "$APP/venv" "$APP/venv.old"; fi
@@ -707,7 +724,7 @@ case "$answer" in
 esac
 # The update went through (5D-2): only now is the previous code removed.
 COMMITTED=1
-rm -rf "$APP/app.old" "$APP/venv.old"
+rm -rf "$APP/app.old" "$APP/venv.old" "$APP/db.old"
 # The export package held the bot token in plain text; the PC keeps its own copy.
 if [ -n "$PKG" ] && [ -f "$PKG" ]; then
   shred -u -- "$PKG" 2>/dev/null || rm -f -- "$PKG"

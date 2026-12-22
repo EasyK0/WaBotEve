@@ -4,6 +4,17 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.14.10] - 2026-12-22
+
+The sixth round of the bug hunt.
+
+- **Accounts:** a new sign-up stands at the top under "Waiting for approval" and is counted there.
+- **Activity:** days without an answer from EVE no longer count as days in the same system.
+- **Update:** when an update is cut off, `install.sh` also puts the panel database back if the new version had already changed its format. Before, the previous version could not start with it.
+- **Map on a phone:** the legend no longer covers the lowest systems, and the names Archee and Niarja are readable. A pinch no longer ends in an error.
+- **Keyboard:** it stays on the switch after Approved or FC, and on the button after an answer in the chat.
+- **Chat:** without a connection, sending a photo says so in the language of the page.
+
 ## [2.14.9] - 2026-12-22
 
 The fifth round of the bug hunt.

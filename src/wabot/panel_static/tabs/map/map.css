@@ -363,14 +363,14 @@
     line-height: calc(var(--px) * 20);
   }
 
-  /* The lower corners: the name goes above, so it never leaves the map. */
+  /* The lower corners: the name goes below, clear of the dots and inside the map. */
   .tiny .sysg[data-sys=Archee] b {
-    top: calc(var(--px) * -22);
+    top: calc(var(--px) * 26);
     left: 0;
   }
 
   .tiny .sysg[data-sys=Niarja] b {
-    top: calc(var(--px) * -22);
+    top: calc(var(--px) * 26);
     left: auto;
     right: 0;
   }

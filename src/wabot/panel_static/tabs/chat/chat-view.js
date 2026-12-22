@@ -1,5 +1,5 @@
 import { $, $$, me, previewRole, tr } from '/core/i18n.js';
-import { api, el, isStale, notice, stamp, when } from '/core/dom.js';
+import { api, el, isStale, notice, send, stamp, when } from '/core/dom.js';
 import { avatarImg, chat, renderOnline, roomApi } from '/tabs/chat/chat.js';
 import {
   answersView, bodyWithMentions, noticeAnswers, pingLine, pingView, renderBell
@@ -76,6 +76,9 @@ function renderChat(data) {
   const openId = opened ? opened.dataset.id : null;
   const menuRow = $('.reactmenu') && $('.reactmenu').closest('.chatmsg');
   const menuId = menuRow ? menuRow.dataset.id : null;
+  // The keyboard stays on the button it was on, in the same message.
+  const held = list.contains(document.activeElement) ? document.activeElement : null, heldRow = held && held.closest('.chatmsg');
+  const heldAt = heldRow ? [...heldRow.querySelectorAll('button')].indexOf(held) : -1;
   list.textContent = '';
   if (!data.messages.length) list.append(el('p', {class: 'empty', text: 'No messages yet. Say hello.'}));
   const mine = data.messages.find(m => m.mine); if (mine) chat.myName = mine.name;
@@ -165,6 +168,10 @@ function renderChat(data) {
   if (menuId) {  // the list was rebuilt: open the same reaction menu again
     const more = list.querySelector('.chatmsg[data-id="' + menuId + '"] .acts .more');
     if (more) more.click();
+  }
+  if (heldAt >= 0) {
+    const again = [...list.querySelectorAll('.chatmsg[data-id="' + heldRow.dataset.id + '"] button')];
+    (again.find(b => b.textContent === held.textContent) || again[heldAt])?.focus({preventScroll: true});
   }
   if (stick) { list.scrollTop = list.scrollHeight; chat.follow = true; }
   else if (shown) list.scrollTop = before;  // rebuilding the list must not move what is being read
@@ -426,7 +433,7 @@ function initChatView() {
         const headers = {'X-Wabot-Panel': '1', 'Content-Type': chatPhoto.blob.type};
         if (previewRole) headers['X-Wabot-View-As'] = previewRole;
         const reply = chat.mode && chat.mode.kind === 'reply' ? '&reply_to=' + chat.mode.message.id : '';
-        const response = await fetch(roomApi(room) + '/image?text=' + encodeURIComponent(text) + reply, {method: 'POST', headers, body: chatPhoto.blob, credentials: 'same-origin'});
+        const response = await send(roomApi(room) + '/image?text=' + encodeURIComponent(text) + reply, {method: 'POST', headers, body: chatPhoto.blob, credentials: 'same-origin'});
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || ('Error ' + response.status));
         if (chatAnswer(room, data)) dropPhoto();

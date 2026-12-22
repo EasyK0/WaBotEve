@@ -1,5 +1,5 @@
 import { $, I18N, me, useLang } from '/core/i18n.js';
-import { api, el, notice } from '/core/dom.js';
+import { api, el, notice, send } from '/core/dom.js';
 import { showApp } from '/core/login.js';
 import { applyAccess, canSee } from '/core/roles.js';
 export { initAvatar, renderAvatar, renderSignupSwitch, setSigningUp, setSignupMode };
@@ -81,7 +81,7 @@ function initAvatar() {
     if (!file) return;
     try {
       const blob = await squareAvatar(file);
-      const response = await fetch('/api/me/avatar', {method: 'POST', body: blob, credentials: 'same-origin', headers: {'X-Wabot-Panel': '1', 'Content-Type': 'application/octet-stream'}});
+      const response = await send('/api/me/avatar', {method: 'POST', body: blob, credentials: 'same-origin', headers: {'X-Wabot-Panel': '1', 'Content-Type': 'application/octet-stream'}});
       const data = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(data.error || ('Error ' + response.status));
       renderAvatar(data); notice('Avatar saved.');

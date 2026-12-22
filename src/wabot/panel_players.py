@@ -152,9 +152,11 @@ def _reasons(entry: dict, characters: list, days: list, groups: dict, now: float
         if away:
             out.append({"key": "no_login", "n": int((now - last) // DAY) if last else 0})
     for c in characters:
+        # Up to the last answer: nobody knows where the character has been since then.
+        watched = (c.fetched_at or c.connected_at) - c.connected_at
         if (
             c.system_since == c.connected_at
-            and now - c.connected_at >= SAME_SYSTEM_SECONDS
+            and watched >= SAME_SYSTEM_SECONDS
             and c.system_online >= SAME_SYSTEM_ONLINE
         ):
             out.append(
@@ -162,7 +164,7 @@ def _reasons(entry: dict, characters: list, days: list, groups: dict, now: float
                     "key": "same_system",
                     "id": c.system_id,
                     "who": c.name,
-                    "n": int((now - c.connected_at) // DAY),
+                    "n": int(watched // DAY),
                     "h": int(c.system_online // 3600),
                 }
             )

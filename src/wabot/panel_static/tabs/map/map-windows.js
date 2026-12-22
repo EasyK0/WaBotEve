@@ -209,7 +209,9 @@ function initMapWindows() {
     clearTimeout(st.resize); st.resize = setTimeout(applyWidgets, 60);
   }).observe($('#mapStage'));
   // The message about missing EVE data takes a line above the buttons: the rest moves down.
-  new ResizeObserver(() => { applyWidgets(); if (!map.moved) map.fit(); }).observe($('#mapStage .maptools'));
+  // The legend grows when the players come.
+  const room = new ResizeObserver(() => { applyWidgets(); if (!map.moved) map.fit(); });
+  room.observe($('#mapStage .maptools')); room.observe($('#mapLegend'));
   window.addEventListener('resize', () => { clearTimeout(map.windows.resize); map.windows.resize = setTimeout(applyWidgets, 150); });
   if ($('header')) new ResizeObserver(sizeMapToPage).observe($('header'));
   window.addEventListener('resize', sizeMapToPage);

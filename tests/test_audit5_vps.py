@@ -4,10 +4,12 @@ The swap and finish() are cut out of install.sh and run in bash on temporary fol
 systemctl as a shell function that only records its calls. Nothing else of the script runs.
 """
 
+import contextlib
 import json
 import os
 import re
 import shutil
+import sqlite3
 import subprocess
 import sys
 from pathlib import Path
@@ -40,7 +42,7 @@ def piece(start: str, end: str) -> str:
 FINISH = piece('TMP=""\n', "trap 'exit 143' TERM\n")
 RECOVER = piece("\nfor part in app venv; do\n", "\ndone\n")  # the one at column 0
 SWAP = piece("UPDATE=0\n", "SWAPPED=1\ntrap 'exit 129' HUP\n")
-COMMIT = 'COMMITTED=1\nrm -rf "$APP/app.old" "$APP/venv.old"\n'
+COMMIT = 'COMMITTED=1\nrm -rf "$APP/app.old" "$APP/venv.old" "$APP/db.old"\n'
 
 
 def bash() -> str | None:
@@ -83,7 +85,7 @@ def sim(tmp_path):
         script = tmp_path / "sim.sh"
         script.write_text(
             "set -euo pipefail\n"
-            f"APP='{app.as_posix()}'\nLOG='{log.as_posix()}'\nSTATES='{states}'\n"
+            f"DATA='{(tmp_path / 'data').as_posix()}'\nAPP='{app.as_posix()}'\nLOG='{log.as_posix()}'\nSTATES='{states}'\n"
             + FAKE
             + head
             + FINISH
@@ -151,6 +153,34 @@ def test_a_successful_update_keeps_the_new_code_and_removes_the_old(sim):
     assert result.returncode == 0, result.stderr
     assert version(app) == {"app": "new", "venv": "new"}
     assert starts(calls) == []
+
+
+@pytest.mark.parametrize("commit", [False, True])
+@pytest.mark.parametrize("newer", [False, True])
+def test_a_rollback_puts_a_newer_panel_database_back(sim, tmp_path, newer, commit):
+    # 2.14.9: the new code had already moved the database to its version, which the previous
+    # code refuses. In the same version what was written since then stays.
+    sim.layout()
+    file = tmp_path / "data" / "panel" / "panel.sqlite3"
+    file.parent.mkdir(parents=True)
+
+    def write(version, text):
+        with contextlib.closing(sqlite3.connect(file)) as db, db:
+            db.execute("CREATE TABLE IF NOT EXISTS t (x)")
+            db.execute("INSERT INTO t VALUES (?)", (text,))
+            db.execute(f"PRAGMA user_version = {version}")
+
+    write(3, "before")
+    after = tmp_path / "after.sqlite3"
+    shutil.copy(file, after)
+    file, real = after, file
+    write(4 if newer else 3, "since then")
+    swap_in = f"cp '{after.as_posix()}' '{real.as_posix()}'\n"  # what the new code did
+    result, calls, app = sim(swap_in + (COMMIT + "exit 0\n" if commit else "false\n"))
+    assert set(version(app)) == {"app", "venv"}  # no copy is left over
+    with contextlib.closing(sqlite3.connect(real)) as db:
+        rows = [row[0] for row in db.execute("SELECT x FROM t")]
+    assert rows == (["before"] if newer and not commit else ["before", "since then"])
 
 
 def test_a_failure_after_the_commit_changes_nothing(sim):
@@ -231,7 +261,7 @@ def test_start_brings_back_app_old_when_app_is_missing(sim):
 
 def test_old_code_is_removed_only_after_the_bot_was_started():
     # 5D-2: no rm of app.old right after the swap.
-    removal = TEXT.index('rm -rf "$APP/app.old" "$APP/venv.old"\n')
+    removal = TEXT.index('rm -rf "$APP/app.old" "$APP/venv.old" "$APP/db.old"\n')
     assert removal > TEXT.index("    systemctl start wabot\n")
     assert removal > TEXT.index("wabot-cli check\n")
     assert TEXT.index("    COMMITTED=1\n") > TEXT.index("wabot-cli check\n")

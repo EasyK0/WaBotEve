@@ -1174,3 +1174,20 @@ async def test_two_admins_saving_at_once_do_not_undo_each_other(site):
     go.set()
     await slow
     assert site.panel.esi.client() == ("new-app", "new-secret")
+
+
+# The sixth round of the hunt (2.14.10) ---------------------------------------------------
+
+
+@pytest.mark.parametrize("trouble", ["login taken back", "outage"])
+async def test_days_without_an_answer_are_not_days_in_the_same_system(site, trouble):
+    await site.connect("mira", 1, "Mira Vexx", system=JITA)
+    await site.pass_time(3 * 3600)
+    if trouble == "outage":
+        site.eve.status = 502
+    else:
+        site.eve.refused.add(1)
+    for _ in range(8):
+        site.clock[0] += DAY
+        await site.panel.esi.round()
+    assert "same_system" not in await reasons(site)
