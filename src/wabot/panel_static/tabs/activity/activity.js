@@ -34,7 +34,7 @@ const REASONS = {
   no_login: r => r.n ? tr('No login to EVE for {0} days').replace('{0}', r.n) : tr('No login to EVE seen yet'),
   same_system: r => tr('{2} never left {0} since connecting ({1})').replace('{0}', () => sysName(r.system)).replace('{1}', tr('{0} days, {1} h in game').replace('{0}', r.n).replace('{1}', r.h)).replace('{2}', () => r.who),
   young: r => tr('{0} is only {1} days old').replace('{0}', () => r.who).replace('{1}', r.n),
-  changed: r => tr('Added a character after approval: {0}').replace('{0}', () => r.who),
+  changed: r => tr('Added a character after getting the Fleet map: {0}').replace('{0}', () => r.who),
   foreign: r => tr('{0} is not in our corporations or alliances').replace('{0}', () => r.who),
 };
 const COLUMNS = [
@@ -62,7 +62,7 @@ function activityRow(r, most) {
 }
 function renderActivity() {
   if (!data) return;
-  const words = {connected: 'connected', playing: 'in game now', active: 'active in 7 days', quiet: 'inactive over 7 days', waiting: 'waiting for approval'};
+  const words = {connected: 'connected', playing: 'in game now', active: 'active in 7 days', quiet: 'inactive over 7 days', waiting: 'no Fleet map role'};
   $('#activityCounts').replaceChildren(...Object.entries(words).map(([key, word]) => el('div', {}, el('b', {text: data.counts[key]}), el('span', {text: word}))));
   const suspects = data.rows.filter(r => r.reasons.length).length;
   keepFocus($('#activityFilter'), () => $('#activityFilter').replaceChildren(...[[false, 'Everyone'], [true, tr('To check {0}').replace('{0}', suspects)]].map(([value, text]) => {

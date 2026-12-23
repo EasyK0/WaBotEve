@@ -5,8 +5,9 @@ Status: accepted (2026-12-23)
 ## Decision
 
 An account has any number of roles, as on Discord. What it may open is `BASE_TABS` (everybody)
-plus what each of its roles adds. `Panel.rights` is the only place that works this out; the guard,
-the map, the push messages and the bot's file with the *Site bugged* rights all ask it.
+plus what each of its roles adds. `Panel.rights` works this out for the guard, the push messages
+and the bot's file with the *Site bugged* rights. The map and Activity also need to know since when
+somebody sees the others, so `EsiRoutes._people` reads that from the roles that open the Fleet map.
 
 - **Only adding.** No role takes anything away, so the order of the roles does not matter.
 - **Closed by default.** A new account has no roles. A role that is gone opens nothing.

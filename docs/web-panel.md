@@ -31,7 +31,7 @@ Every person logs in with their own account.
 - **Name**: the page is called Cartel // Pochven.
 - **Roles** add up, as on Discord: see [Roles](#roles). **View as** in the header shows the page as somebody with one role, or without any, sees it (the server then also applies only those rights), with an Exit preview bar.
 
-People create their own account on the login page. By default it waits until an admin approves it under Account (other modes: invite code, open, off). Accounts that are not admins only look. The sections below are for admins.
+People create their own account on the login page. By default it waits until an admin or a moderator approves it under Account (other modes: invite code, open, off). What an account may do then depends on its roles (below). The sections below are for admins and, where it says so, for moderators.
 
 ## Live chat, map and notifications
 
