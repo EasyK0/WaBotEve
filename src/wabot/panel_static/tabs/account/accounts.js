@@ -54,7 +54,7 @@ function renderUsers(users = people) {
   const free = rows.filter(canPick), all = free.length > 0 && free.every(u => picked.has(u.username));
   $('#usersPick').textContent = all ? 'Untick everyone' : 'Tick everyone shown';
   $('#usersPick').disabled = !free.length;
-  $('#usersPick').onclick = () => { for (const u of free) if (all) picked.delete(u.username); else picked.add(u.username); renderUsers(); };
+  $('#usersPick').onclick = () => { if (all) picked.clear(); else for (const u of free) picked.add(u.username); renderUsers(); };
   $('#usersGive').classList.toggle('hidden', !picked.size);
   $('#usersGive').textContent = tr('Give a role to {0}').replace('{0}', picked.size);
   $('#accountView').classList.toggle('hidden', !!picked.size || !openUser);
@@ -77,7 +77,7 @@ function userRow(user) {
   tick.onchange = () => { if (tick.checked) picked.add(user.username); else picked.delete(user.username); renderUsers(); };
   const on = !picked.size && user.username === openUser;
   const open = el('button', {type: 'button', class: 'rolerow', 'data-key': 'user:' + user.username, 'aria-pressed': String(on)}, avatarImg(user.avatar),
-    el('span', {class: 'g'}, el('b', {text: user.username, translate: 'no'}), note), broken ? statusIcon('warn') : '');
+    el('span', {class: 'g'}, el('b', {text: user.username, translate: 'no'}), note), broken ? el('span', {class: 'needslogin', role: 'img', title: STATUS_WORDS.warn}, statusIcon('warn')) : '');
   open.onclick = () => openAccount(user.username);
   return el('div', {class: 'userrow' + (on || tick.checked ? ' on' : '')}, el('label', {class: 'pick'}, tick), open);
 }
@@ -85,7 +85,10 @@ function openAccount(name) {
   picked = new Set(); openUser = name;
   $('#accounts').classList.add('viewing');
   renderUsers();
-  // From the Roles card, or on a phone, the profile may be out of sight.
+  showAccounts();
+}
+// From the Roles card, or on a phone, the profile (or what is given to many) may be out of sight.
+function showAccounts() {
   const top = $('#accounts').getBoundingClientRect().top;
   if (top < 0 || top > innerHeight / 2) $('#accounts').scrollIntoView({block: 'start'});
 }
@@ -138,7 +141,12 @@ async function giveRole(role, on, names) {
     renderUsers(data.users); loadAudit();
     if (me.admin) renderRightsLog(data.map_rights_log);
     return true;
-  } catch (e) { notice(e.message, 'error'); return false; }
+  } catch (e) { refused(e); return false; }
+}
+// Somebody else may have changed the account or the role meanwhile: the page catches up.
+function refused(e) {
+  notice(e.message, 'error');
+  if (e.status) loadUsers(false);
 }
 async function giveBulk(on) {
   const role = roles[bulkRole], names = [...picked].filter(name => people.find(u => u.username === name).roles.includes(bulkRole) !== on);
@@ -162,7 +170,7 @@ function accountButtons(user) {
       if (user.username === me.username) { location.reload(); return; }
       openUser = name.trim();
       renderUsers(data.users); loadAudit(); notice(user.username + ' is now ' + name.trim() + '.');
-    } catch (e) { notice(e.message, 'error'); }
+    } catch (e) { refused(e); }
   };
   cell.append(rename);
   if (user.own_avatar) {
@@ -170,7 +178,7 @@ function accountButtons(user) {
     reset.onclick = async () => {
       if (!confirm('Remove the picture ' + user.username + ' uploaded? They get their Discord avatar or the default one.')) return;
       try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/avatar', {method: 'DELETE'})).users); notice('Avatar reset.'); }
-      catch (e) { notice(e.message, 'error'); }
+      catch (e) { refused(e); }
     };
     cell.append(reset);
   }
@@ -178,7 +186,7 @@ function accountButtons(user) {
     const ok = el('button', {class: 'btn', text: 'Approve', style: 'margin-right:6px'});
     ok.onclick = async () => {
       try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/approve', {method: 'POST'})).users); loadAudit(); }
-      catch (e) { notice(e.message, 'error'); }
+      catch (e) { refused(e); }
     };
     cell.prepend(ok);
   }
@@ -187,7 +195,7 @@ function accountButtons(user) {
     del.onclick = async () => {
       if (!confirm('Remove the account ' + user.username + '? It is logged out at once.')) return;
       try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username), {method: 'DELETE'})).users); loadAudit(); }
-      catch (e) { notice(e.message, 'error'); }
+      catch (e) { refused(e); }
     };
     cell.append(del);
   } else cell.append(el('span', {class: 'muted', text: 'you'}));
@@ -200,7 +208,7 @@ function accountLang(user) {
     try {
       renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/lang', {method: 'PUT', body: {lang: lang.value}})).users); loadAudit();
       if (user.username === me.username) { me.lang = lang.value; langOptions($('#myLang'), lang.value); useLang(lang.value); }
-    } catch (e) { lang.value = user.lang; notice(e.message, 'error'); }
+    } catch (e) { lang.value = user.lang; refused(e); }
   };
   return lang;
 }
@@ -231,7 +239,8 @@ async function loadBlocks() {
   try { renderBlocks((await api('/api/users-blocks')).blocks); } catch { /* admins only */ }
 }
 
-async function loadUsers() {
+// signup: also the sign-up form, which may hold something not saved yet.
+async function loadUsers(signup = true) {
   try {
     const [data, known] = await Promise.all([api('/api/users'), api('/api/roles')]);
     if (!me) return;
@@ -240,10 +249,13 @@ async function loadUsers() {
     if (!me.admin) return;
     renderRightsLog(data.map_rights_log || []);
     loadBlocks();
-    $('#signupMode').value = data.signup; $('#signupCode').value = data.signup_code;
-    langOptions($('#signupCodeLang'), data.signup_code_lang || 'en');
+    if (signup) {
+      $('#signupMode').value = data.signup; $('#signupCode').value = data.signup_code;
+      langOptions($('#signupCodeLang'), data.signup_code_lang || 'en');
+      codeRoles.shared = new Set(data.signup_code_roles);
+    }
     if (!$('#inviteLang').options.length) langOptions($('#inviteLang'), 'en');
-    codeRoles.shared = new Set(data.signup_code_roles);
+    for (const ids of Object.values(codeRoles)) for (const id of ids) if (!roles[id]) ids.delete(id);  // a deleted role
     drawCodes.forEach(draw => draw());
     renderInvites(data.invites || []);
   } catch (e) { notice(e.message, 'error'); }
@@ -253,7 +265,8 @@ function resetAccounts() {
   setPeople([]); picked = new Set(); openUser = bulkRole = fieldOf = drawField = null; esiFilter = 'all';
   codeRoles.invite = new Set(); codeRoles.shared = new Set();
   $('#accounts').classList.remove('viewing'); $('#usersFind').value = $('#bulkFind').value = '';
-  for (const id of ['#users', '#usersCount', '#userHead', '#userRoles', '#userMore', '#bulkHead', '#bulkList', '#rolesList', '#roleView']) $(id).textContent = '';
+  for (const id of ['#users', '#usersCount', '#userHead', '#userRoles', '#userMore', '#bulkHead', '#bulkList']) $(id).textContent = '';
+  tabs.roleCard.resetRoleCard?.();
 }
 const rolesInWords = ids => ids.filter(id => roles && roles[id]).map(id => roles[id].built_in ? tr(roles[id].name) : roles[id].name).join(', ') || tr('no roles');
 function renderInvites(invites) {
@@ -303,7 +316,7 @@ function initAccounts() {
   $('#bulkGive').onclick = () => giveBulk(true);
   $('#bulkTake').onclick = () => giveBulk(false);
   $('#bulkClear').onclick = () => { picked = new Set(); $('#accounts').classList.remove('viewing'); renderUsers(); };
-  $('#usersGive').onclick = () => $('#accounts').classList.add('viewing');
+  $('#usersGive').onclick = () => { $('#accounts').classList.add('viewing'); showAccounts(); };
   $('#userBack').onclick = $('#bulkBack').onclick = () => $('#accounts').classList.remove('viewing');
   for (const [key, box] of [['invite', $('#inviteRoles')], ['shared', $('#signupCodeRoles')]]) {
     drawCodes.push(roleField(box, {none: 'No roles', held: () => [...codeRoles[key]],
@@ -317,7 +330,8 @@ function initAccounts() {
       const box = $('#inviteNew'); box.textContent = ''; box.classList.remove('hidden'); shownCode = data.code;
       const b1 = el('button', {class: 'btn', text: 'Copy code'}); b1.onclick = () => copyText(data.code, b1);
       const b2 = el('button', {class: 'btn', text: 'Copy link'}); b2.onclick = () => copyText(link, b2);
-      box.append(el('p', {class: 'label', text: 'New code · ' + ($('#inviteUses').value === '0' ? 'no limit' : $('#inviteUses').value + (($('#inviteUses').value === '1') ? ' account' : ' accounts')) + ' · ' + $('#inviteDays').selectedOptions[0].textContent + ' · ' + LANGS[lang]}),
+      const uses = $('#inviteUses').value, many = uses === '0' ? tr('no limit') : tr(uses === '1' ? '{0} account' : '{0} accounts').replace('{0}', uses);
+      box.append(el('p', {class: 'label', translate: 'no', text: tr('New code · {0} · {1} · {2}').replace('{0}', many).replace('{1}', $('#inviteDays').selectedOptions[0].textContent).replace('{2}', LANGS[lang])}),
         el('p', {class: 'small', text: tr('Roles: {0}').replace('{0}', () => rolesInWords([...codeRoles.invite])), translate: 'no'}),
         el('p', {class: 'mono', style: 'font-size:22px;letter-spacing:.12em;margin:4px 0', text: data.code}),
         el('p', {class: 'small muted mono', style: 'overflow-wrap:anywhere', text: link}),

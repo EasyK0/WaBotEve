@@ -23,10 +23,12 @@ export { applyAccess, canSee, initRoles, loadRoles, openTab, setPreview, takeRol
 // Also asked while the session ends and nobody is logged in any more: then nothing.
 function canSee(name) { return !ROLE_CHOICES.includes(name) || !!me?.tabs.includes(name); }
 function applyAccess() {
+  // The previewed role: the admin's own names stay as written.
+  const viewing = me.preview && (me.roles.some(role => !role.built_in) ? me.preview : tr(me.preview));
   $('#me').textContent = '';
   // The name stays as written; only " · admin" and " · viewing as" are page words (audit 5, 5C-4).
   $('#me').append(el('span', {class: 'avstatus'}, avatarImg(me.avatar), me.preview ? '' : statusIcon(me.status)), el('span', {class: 'hide-sm', text: me.username, translate: 'no'}),
-    el('span', {class: 'hide-sm', text: me.preview ? ' · viewing as ' + me.preview : me.admin ? ' · admin' : ''}));
+    me.preview ? el('span', {class: 'hide-sm', text: tr(' · viewing as {0}').replace('{0}', () => viewing), translate: 'no'}) : el('span', {class: 'hide-sm', text: me.admin ? ' · admin' : ''}));
   $('#appVersion').textContent = me.version ? 'v' + me.version : '';
   $('#homeHello').replaceChildren('Welcome back, ', el('em', {text: me.username, translate: 'no'}));
   $$('.admin-only').forEach(node => node.classList.toggle('hidden', !(me.admin || (me.moderator && node.classList.contains('mod-ok')))));
@@ -36,8 +38,8 @@ function applyAccess() {
   $$('[data-needs]').forEach(node => node.classList.toggle('hidden', !canSee(node.dataset.needs)));
   $$('[data-lacks]').forEach(node => node.classList.toggle('hidden', canSee(node.dataset.lacks)));
   $('#previewBar').classList.toggle('hidden', !me.preview);
-  $('#previewText').textContent = !me.preview ? '' : me.roles.length ? 'Preview: you see the page as the role "' + me.preview + '" sees it. Nothing you could not do as that role works here.'
-    : 'Preview: you see the page as somebody without a role sees it.';
+  $('#previewText').textContent = !me.preview ? '' : tr(me.roles.length ? 'Preview: you see the page as the role "{0}" sees it. Nothing you could not do as that role works here.'
+    : 'Preview: you see the page as somebody without a role sees it.').replace('{0}', () => viewing);
   renderMyRoles();
   $('#viewAs').classList.toggle('hidden', !realAdmin);
 }
