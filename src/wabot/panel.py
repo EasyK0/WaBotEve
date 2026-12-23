@@ -76,6 +76,7 @@ AUDIT_MAX_BYTES = 2 * 1024 * 1024
 # Old audit files kept: audit.log.1 … audit.log.5, so one busy account does not push an
 # admin's entries out of the files within an evening (audit 5, 5A-3).
 AUDIT_FILES = 5
+PICTURE_PATHS = ("/api/chat/image", "/api/map-chat/image", "/api/me/avatar")
 # Tailscale addresses and the server itself; every other address is refused.
 ALLOWED_NETWORKS = tuple(
     ipaddress.ip_network(network)
@@ -507,6 +508,13 @@ async def guard(request: web.Request, handler):
             return error("Missing panel header.", 403)
         # Logging out works with an expired session too: the cookie still goes.
         if path not in ("/api/login", "/api/register", "/api/signup", "/api/logout"):
+            # The text of a request is waited for first: one held back half sent would still
+            # run with rights that were taken meanwhile. Pictures check them again themselves.
+            if panel.user(request) is not None and path not in PICTURE_PATHS:
+                try:
+                    await request.read()
+                except web.HTTPRequestEntityTooLarge:
+                    return error("Too much text at once (at most 64 KB). Make it shorter.", 413)
             name = panel.user(request)
             if name is None:
                 return error("Please log in.", 401)

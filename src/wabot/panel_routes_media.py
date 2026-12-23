@@ -666,6 +666,11 @@ class MediaRoutes:
                 self.image_bytes[name].remove(booked)
         if isinstance(data, web.Response):
             return data
+        # The photo may have taken its time: may they still write here?
+        if refused := self._chat_guard(request):
+            return refused
+        if not self._sees_room(name, room):
+            return error("Your roles do not open this.", 403)
         self.image_bytes.setdefault(name, []).append((now, len(data)))
         kind = image_kind(data)
         if kind is None:

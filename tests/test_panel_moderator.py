@@ -1,8 +1,12 @@
 """The Moderator role: people and their roles, never admins or what a role does."""
 
+import asyncio
+import json
+
 from aiohttp.test_utils import TestClient, TestServer
 from panel_accounts import roles_of, set_user, store_at
 
+from wabot import panel_routes_users
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
 from wabot.panel_core import load_users, save_users
@@ -156,5 +160,91 @@ async def test_an_admin_previewing_a_moderator_reads_the_accounts_but_changes_no
         assert held(tmp_path, "pilot") == set()
         view = {**HEADERS, "X-Wabot-View-As": "-"}
         assert (await client.get("/api/users", headers=view)).status == 403
+    finally:
+        await client.close()
+
+
+async def half_sent(client, method, path, body):
+    """A request of the logged-in account without its last byte; call the answer to send it."""
+    data = json.dumps(body).encode()
+    cookie = next(c for c in client.session.cookie_jar if "session" in c.key)
+    reader, writer = await asyncio.open_connection(client.host, client.port)
+    head = (
+        f"{method} {path} HTTP/1.1\r\nHost: x\r\nConnection: close\r\nX-Wabot-Panel: 1\r\n"
+        f"Content-Type: application/json\r\nCookie: {cookie.key}={cookie.value}\r\n"
+        f"Content-Length: {len(data)}\r\n\r\n"
+    )
+    writer.write(head.encode() + data[:-1])
+    await writer.drain()
+    await asyncio.sleep(0.1)
+
+    async def finish():
+        writer.write(data[-1:])
+        answer = await reader.read()
+        writer.close()
+        return int(answer.split()[1])
+
+    return finish
+
+
+async def test_a_half_sent_request_does_not_keep_rights_taken_meanwhile(tmp_path):
+    client = await start(tmp_path)
+    try:
+        await login(client, "mod")
+        body = {"role": "live", "on": True, "users": ["pilot"]}
+        gives = await half_sent(client, "PUT", "/api/users-roles", body)
+        await login(client, "boss2")
+        body = {"username": "sleeper", "password": PASSWORD, "admin": True}
+        adds = await half_sent(client, "POST", "/api/users", body)
+        await login(client, "boss")
+        assert await give(client, "moderator", "mod", on=False) == 200
+        assert (await client.delete("/api/users/boss2", headers=HEADERS)).status == 200
+        assert (await gives(), await adds()) == (403, 401)
+        assert "live" not in held(tmp_path, "pilot")
+        assert "sleeper" not in load_users(store_at(tmp_path / "auth.json"))
+    finally:
+        await client.close()
+
+
+async def test_the_codes_of_an_admin_go_with_the_admin_right(tmp_path):
+    client = await start(tmp_path)
+
+    async def codes():
+        return {i["by"] for i in (await (await client.get("/api/users")).json())["invites"]}
+
+    async def make():
+        body = {"roles": ["moderator"], "uses": 0, "days": 90}
+        assert (await client.post("/api/users-invites", json=body, headers=HEADERS)).status == 200
+
+    try:
+        await login(client, "boss2")
+        await make()
+        await login(client, "boss")
+        await make()
+        body = {"username": "second"}
+        await client.put("/api/users/boss2/name", json=body, headers=HEADERS)
+        assert await codes() == {"boss", "second"}
+        body = {"username": "second", "password": PASSWORD}
+        await client.post("/api/users", json=body, headers=HEADERS)  # only a new password
+        assert await codes() == {"boss", "second"}
+        await client.post("/api/users", json={**body, "admin": False}, headers=HEADERS)
+        assert await codes() == {"boss"}
+    finally:
+        await client.close()
+
+
+async def test_a_moderator_cannot_push_the_older_lines_out_of_the_logs(tmp_path, monkeypatch):
+    monkeypatch.setattr(panel_routes_users, "MODERATOR_CHANGES_PER_HOUR", 3)
+    client = await start(tmp_path)
+    try:
+        await login(client, "mod")
+        assert await give(client, "live", *["pilot"] * 5000) == 200  # one person, one change
+        assert await give(client, "live", "pilot", "newbie", on=False) == 200
+        assert await give(client, "live", "pilot") == 429
+        for path, body in (("name", {"username": "other"}), ("lang", {"lang": "ru"})):
+            answer = await client.put(f"/api/users/pilot/{path}", json=body, headers=HEADERS)
+            assert answer.status == 429
+        await login(client, "boss")
+        assert await give(client, "live", "pilot", "newbie", "mod") == 200
     finally:
         await client.close()
