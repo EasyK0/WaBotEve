@@ -134,7 +134,14 @@ async def test_an_admin_previews_one_role_or_none(site):
         "username": "boss",
         "admin": False,
         "moderator": False,
-        "roles": [{"id": "stats", **BUILT_IN_ROLES["stats"], "tabs": me["roles"][0]["tabs"]}],
+        "roles": [
+            {
+                "id": "stats",
+                **BUILT_IN_ROLES["stats"],
+                "tabs": me["roles"][0]["tabs"],
+                "built_in": True,  # the page translates these names, never the admin's own
+            }
+        ],
         "tabs": ["map", "ranking", "history", "kills", "list762", "intel", "market"],
         "preview": "Statistics",
         "lang": "en",
@@ -385,6 +392,41 @@ def test_a_move_that_was_cut_off_goes_on_at_the_next_start(tmp_path, monkeypatch
     assert load_users(store)["ann"]["roles"] == {"mapintel": NOW}
     assert "live" in rights(store, "ben")
     store.close()
+
+
+def test_an_old_role_named_like_a_new_one_gets_another_name(tmp_path, monkeypatch):
+    path = tmp_path / "panel.sqlite3"
+    options = {"roles": {"live": {"tabs": ["live", "market"]}}, "roles_version": 4}
+    database_of_2_15(path, {"ann": {"hash": "x", "role": "live"}}, options, monkeypatch)
+    store = converted(path)
+    own = store.document("options", None)["roles"].values()
+    assert [role["name"] for role in own] == ["live (old)"]
+    assert {"live", "market"} <= rights(store, "ann")
+    store.close()
+
+
+def test_accounts_of_a_file_repaired_later_keep_their_roles(tmp_path):
+    """From before 2.0.0: install.sh stops on a broken panel-auth.json and is run again."""
+    auth = tmp_path / "panel-auth.json"
+    good = json_bytes({"users": {"ann": {"scrypt": {}, "role": "user+"}}})
+
+    def held():
+        panel = Panel(
+            config_path=tmp_path / "config.json",
+            log_path=tmp_path / "wabot.log",
+            auth_path=auth,
+            control_path=tmp_path / "request",
+            audit_path=tmp_path / "audit.log",
+            options_path=tmp_path / "options.json",
+        )
+        users = load_users(panel.store)
+        panel.store.close()
+        return {name: set(entry["roles"]) for name, entry in users.items()}
+
+    auth.write_bytes(good[:-5])
+    assert held() == {}
+    auth.write_bytes(good)
+    assert held() == {"ann": {"mapintel"}}
 
 
 # The page ---------------------------------------------------------------------------------------

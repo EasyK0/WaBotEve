@@ -232,7 +232,9 @@ class Panel(
         if self._store is None:
             self._store = PanelStore(self.store_path or self.auth_path.parent / STORE_NAME)
             import_users(self._store, self.auth_path)
-            convert_roles(self._store, self.options_path, self.clock())
+            # Not before an accounts file that has to be repaired first is read in.
+            if load_users(self._store) or not self.auth_path.is_file():
+                convert_roles(self._store, self.options_path, self.clock())
         return self._store
 
     # Sessions and login. Only a hash of each token is kept, in memory and in the

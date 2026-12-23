@@ -103,6 +103,11 @@ class UsersRoutes:
             "tabs": [tab for tab in ROLE_CHOICES if tab in tabs],
         }
         self.store.save_document("options", options)
+        if key is not None and "approved" in tabs and "approved" not in roles[key]["tabs"]:
+            for entry in users.values():  # they see the others from now on (Activity)
+                if key in (entry.get("roles") or {}):
+                    entry["roles"][key] = self.clock()
+            save_users(self.store, users)
         self.audit(request, f"{'changed' if key else 'made'} the role {name}")
         self._log_map_rights(request[PANEL_USER], before, self._map_rights(users))
         self.save_bug_rights()  # who may press Site bugged on Discord
