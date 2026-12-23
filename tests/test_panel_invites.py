@@ -82,11 +82,13 @@ async def test_invite_codes_make_one_account_each_with_their_roles(tmp_path):
 
         # "Only with an invite code": no code, no account.
         await login(client, "boss")
-        body = {"mode": "code", "code": ""}
+        body = {"mode": "code", "code": "", "code_roles": []}
         assert (await client.put("/api/users-signup", json=body, headers=HEADERS)).status == 200
         assert (await register(client, "zorya")).status == 403
         await login(client, "boss")
-        second = await (await client.post("/api/users-invites", json={}, headers=HEADERS)).json()
+        second = await (
+            await client.post("/api/users-invites", json={"roles": []}, headers=HEADERS)
+        ).json()
         assert second["invites"][0]["roles"] == []
         # A taken login does not spend the code.
         assert (await register(client, "kowal", second["code"])).status == 409
@@ -98,7 +100,9 @@ async def test_invite_codes_make_one_account_each_with_their_roles(tmp_path):
 
         # Codes expire after 7 days.
         await login(client, "boss")
-        third = await (await client.post("/api/users-invites", json={}, headers=HEADERS)).json()
+        third = await (
+            await client.post("/api/users-invites", json={"roles": []}, headers=HEADERS)
+        ).json()
         clock[0] += INVITE_SECONDS - LOCKOUT_SECONDS + 1
         assert (await register(client, "veles", third["code"])).status == 403
         options = store_at(tmp_path / "auth.json").document("options")
@@ -121,16 +125,22 @@ async def test_invite_codes_make_one_account_each_with_their_roles(tmp_path):
         await login(client, "boss")
         body = {"mode": "off", "code": "cartel762", "code_roles": ["mapintel"]}
         assert (await client.put("/api/users-signup", json=body, headers=HEADERS)).status == 200
-        closed = await (await client.post("/api/users-invites", json={}, headers=HEADERS)).json()
+        closed = await (
+            await client.post("/api/users-invites", json={"roles": []}, headers=HEADERS)
+        ).json()
         assert (await register(client, "svarog", "cartel762")).status == 403
         assert (await register(client, "svarog")).status == 403
         assert (await register(client, "svarog", closed["code"])).status == 200
 
         # A code can make several accounts, then it stops.
         await login(client, "boss")
-        bad = await client.post("/api/users-invites", json={"uses": -1}, headers=HEADERS)
+        bad = await client.post(
+            "/api/users-invites", json={"roles": [], "uses": -1}, headers=HEADERS
+        )
         assert bad.status == 400
-        bad = await client.post("/api/users-invites", json={"days": 400}, headers=HEADERS)
+        bad = await client.post(
+            "/api/users-invites", json={"roles": [], "days": 400}, headers=HEADERS
+        )
         assert bad.status == 400
         multi = await (
             await client.post(
@@ -150,7 +160,7 @@ async def test_invite_codes_make_one_account_each_with_their_roles(tmp_path):
         # No limit: works until it expires or an admin deletes it.
         await login(client, "boss")
         endless = await (
-            await client.post("/api/users-invites", json={"uses": 0}, headers=HEADERS)
+            await client.post("/api/users-invites", json={"roles": [], "uses": 0}, headers=HEADERS)
         ).json()
         for name in ("rod1", "rod2", "rod3"):
             assert (await register(client, name, endless["code"])).status == 200
@@ -160,6 +170,8 @@ async def test_invite_codes_make_one_account_each_with_their_roles(tmp_path):
 
         # Only admins make codes.
         await login(client, "kowal")
-        assert (await client.post("/api/users-invites", json={}, headers=HEADERS)).status == 403
+        assert (
+            await client.post("/api/users-invites", json={"roles": []}, headers=HEADERS)
+        ).status == 403
     finally:
         await client.close()

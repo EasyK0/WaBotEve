@@ -50,6 +50,11 @@ ROLE_NAME_LENGTH = 32
 ROLE_TEXT_LENGTH = 120
 
 
+def _plain(text: str) -> bool:
+    """No control characters; the invisible joiner inside an emoji (U+200D) is fine."""
+    return text.replace("\u200d", "").isprintable()
+
+
 class UsersRoutes:
     """Mixed into Panel (wabot.panel), which holds the state these methods use."""
 
@@ -74,9 +79,9 @@ class UsersRoutes:
         name, text, tabs = body.get("name"), body.get("text", ""), body.get("tabs")
         name = " ".join(name.split()) if isinstance(name, str) else ""
         text = " ".join(text.split()) if isinstance(text, str) else ""
-        if not 1 <= len(name) <= ROLE_NAME_LENGTH or not name.isprintable():
+        if not 1 <= len(name) <= ROLE_NAME_LENGTH or not _plain(name):
             return error(f"A role name has 1 to {ROLE_NAME_LENGTH} characters.", 400)
-        if len(text) > ROLE_TEXT_LENGTH or not text.isprintable():
+        if len(text) > ROLE_TEXT_LENGTH or not _plain(text):
             return error(f"The description can have at most {ROLE_TEXT_LENGTH} characters.", 400)
         if not isinstance(tabs, list) or any(choice(t, ROLE_CHOICES) is None for t in tabs):
             return error("Unknown right in a role.", 400)
@@ -94,7 +99,7 @@ class UsersRoutes:
             return error(f"There can be at most {MAX_ROLES} roles.", 400)
         if any(k != key and r["name"].casefold() == name.casefold() for k, r in roles.items()):
             return error("That role already exists.", 400)
-        users = load_users(self.store)
+        users, people = load_users(self.store), self._people()
         before = self._map_rights(users)
         options = self.options()
         options.setdefault("roles", {})[key or "r" + secrets.token_hex(4)] = {
@@ -104,9 +109,9 @@ class UsersRoutes:
         }
         self.store.save_document("options", options)
         if key is not None and "approved" in tabs and "approved" not in roles[key]["tabs"]:
-            for entry in users.values():  # they see the others from now on (Activity)
+            for who, entry in users.items():  # they see the others from now on (Activity)
                 if key in (entry.get("roles") or {}):
-                    entry["roles"][key] = self.clock()
+                    entry["roles"][key] = people[who].get("approved", self.clock())
             save_users(self.store, users)
         self.audit(request, f"{'changed' if key else 'made'} the role {name}")
         self._log_map_rights(request[PANEL_USER], before, self._map_rights(users))
@@ -182,7 +187,7 @@ class UsersRoutes:
                 return error("No such account.", 404)
             if refused := self._admin_only_target(request, users, name, role):
                 return refused
-        before, now = self._map_rights(users), self.clock()
+        before, now, people = self._map_rights(users), self.clock(), self._people()
         changed = []
         for name in dict.fromkeys(names):
             held = users[name].setdefault("roles", {})
@@ -190,6 +195,10 @@ class UsersRoutes:
                 continue
             if on:
                 held[key] = now
+                if (
+                    "approved" in role["tabs"]
+                ):  # since when they see the others does not start again
+                    held[key] = people[name].get("approved", now)
             else:
                 del held[key]
             changed.append(name)
@@ -512,9 +521,8 @@ class UsersRoutes:
         return await self.users(request)
 
     def _role_list(self, given) -> list[str] | None:
-        """The roles a sign-up code gives (none when nothing was sent); None: not a list of
-        known roles."""
-        given = [] if given is None else given
+        """The roles a sign-up code gives; None: not a list of known roles (a page from before
+        2.16.0 that is still open sends no list: better no code than one without roles)."""
         roles = self.roles()
         if not isinstance(given, list) or any(choice(key, roles) is None for key in given):
             return None

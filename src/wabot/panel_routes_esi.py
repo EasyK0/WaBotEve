@@ -180,7 +180,8 @@ class EsiRoutes:
             return error(str(exc), 400)
         name = c.account  # an admin may have renamed it meanwhile
         self.audit(request, f"connected the character {c.name}" if new else f"renewed {c.name}")
-        if new and not panel_players.approved(self._people().get(name) or {}):
+        seen = self.sees_everyone(request) or panel_players.approved(self._people().get(name) or {})
+        if new and not seen:
             self.alert_admin(
                 f"🗺️ Web panel: {name} connected the character {c.name} and has no Fleet map role "
                 "yet, so they do not see the other players on the map (Account → Accounts)."
