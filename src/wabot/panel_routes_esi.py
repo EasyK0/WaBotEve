@@ -35,11 +35,8 @@ class EsiRoutes:
 
     def own_roles(self, held: tuple | None) -> list[dict]:
         """The roles of an account with their texts, for its own page."""
-        roles = self.roles()
-        return [
-            {"id": key, **{part: roles[key][part] for part in ("name", "text", "tabs")}}
-            for key in held or ()
-        ]
+        roles, parts = self.roles(), ("name", "text", "tabs", "built_in")
+        return [{"id": key, **{part: roles[key][part] for part in parts}} for key in held or ()]
 
     def _people(self) -> dict:
         """The accounts for the rules in panel_players, with "approved": since when a role
@@ -86,8 +83,12 @@ class EsiRoutes:
         name = request[PANEL_USER]
         if not request.get(PANEL_PREVIEW) and self.esi.of(name):
             self.esi.looked(name)
+        people = self._people()
+        if request.get(PANEL_PREVIEW):  # like somebody with that role, not like the admin
+            opened = "approved" in request[PANEL_ACCESS][1]
+            people[name].update(admin=False, approved=0 if opened else None)
         answer = panel_players.view(
-            name, self.sees_everyone(request), self._people(), self.esi, self._esi_names()
+            name, self.sees_everyone(request), people, self.esi, self._esi_names()
         )
         if request.query.get("since") == answer["version"]:
             answer = {"version": answer["version"], "same": True}

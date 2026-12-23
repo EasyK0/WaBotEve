@@ -61,13 +61,15 @@ def convert(store: PanelStore, options_path: Path | None, now: float) -> None:
     if options.get("roles_version") == ROLES_VERSION:
         return
     own, new = {}, {}  # the leftover roles; old role -> ids of the new ones
+    taken = {role["name"].casefold() for role in BUILT_IN_ROLES.values()}
     for name, tabs in old_roles(options).items():
         new[name] = [key for key, role in BUILT_IN_ROLES.items() if set(role["tabs"]) <= tabs]
         left = tabs.difference(BASE_TABS, *(BUILT_IN_ROLES[key]["tabs"] for key in new[name]))
         left = [tab for tab in ROLE_CHOICES if tab in left]
         if left:
             key = "r" + hashlib.sha256(name.encode()).hexdigest()[:8]
-            own[key] = {"name": name, "text": "", "tabs": left}
+            shown = f"{name} (old)" if name.casefold() in taken else name
+            own[key] = {"name": shown, "text": "", "tabs": left}
             new[name].append(key)
 
     users = load_users(store)

@@ -282,6 +282,26 @@ async def test_view_as_shows_what_the_role_would_see(site):
     answer = await site.get("boss", "/api/players", **{"X-Wabot-View-As": "fleet"})
     assert answer["full"] is False and answer["players"] == []
     await site.get("boss", "/api/activity", 403, **{"X-Wabot-View-As": "fleet"})
+    # The admin's own character does not open the map for a role that does not (2.16.0).
+    await site.connect("boss", 9, "Boss Man")
+    await site.approve("mira")
+    for role, you, seen in (("-", "waiting", 1), ("live", "waiting", 1), ("fleet", "ok", 2)):
+        answer = await site.get("boss", "/api/players", **{"X-Wabot-View-As": role})
+        assert (answer["you"], len(answer["players"])) == (you, seen), role
+
+
+async def test_a_role_that_opens_the_map_later_counts_from_that_day(site):
+    body = {"name": "Scout", "tabs": ["market"]}
+    roles = (await site.send("boss", "POST", "/api/roles", body))["roles"]
+    key = next(key for key, role in roles.items() if role["name"] == "Scout")
+    await site.give("boss", key, "low")
+    site.clock[0] += 100
+    await site.connect("low", 3, "Low Man")
+    site.clock[0] += 100
+    body = {"name": "Scout", "tabs": ["market", "approved"]}
+    await site.send("boss", "PUT", f"/api/roles/{key}", body)
+    row = (await site.get("boss", "/api/activity"))["rows"][0]
+    assert row["reasons"] == [] and site.entry("low")["roles"][key] == NOW + 200
 
 
 async def test_the_shown_character_stays_while_it_is_in_game(site):
