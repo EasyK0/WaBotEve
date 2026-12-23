@@ -39,9 +39,13 @@ async def test_a_one_time_invite_works_while_wrong_codes_pause_the_shared_one(
     try:
         await login(client, "boss")
         await client.put(
-            "/api/users-signup", json={"mode": "code", "code": "shared-secret"}, headers=HEADERS
+            "/api/users-signup",
+            json={"mode": "code", "code": "shared-secret", "code_roles": []},
+            headers=HEADERS,
         )
-        made = await client.post("/api/users-invites", json={"uses": 1, "days": 7}, headers=HEADERS)
+        made = await client.post(
+            "/api/users-invites", json={"roles": [], "uses": 1, "days": 7}, headers=HEADERS
+        )
         invite = (await made.json())["code"]
         client.session.cookie_jar.clear()
         client.panel.failures["badcode:*"] = (WRONG_CODES_PER_HOUR, client.clock[0])

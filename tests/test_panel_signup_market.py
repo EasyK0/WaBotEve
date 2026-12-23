@@ -138,11 +138,13 @@ async def test_new_accounts_wait_for_admin_approval(client):
 async def test_sign_up_modes_code_open_and_off(client):
     await post(client, "/api/login", {"username": "admin", "password": "admin password 1"})
     short = await client.put(
-        "/api/users-signup", json={"mode": "code", "code": "abc"}, headers=HEADERS
+        "/api/users-signup", json={"mode": "code", "code": "abc", "code_roles": []}, headers=HEADERS
     )
     assert short.status == 400
     await client.put(
-        "/api/users-signup", json={"mode": "code", "code": "pochven-2026"}, headers=HEADERS
+        "/api/users-signup",
+        json={"mode": "code", "code": "pochven-2026", "code_roles": []},
+        headers=HEADERS,
     )
     await post(client, "/api/logout", {})
     wrong = await post(

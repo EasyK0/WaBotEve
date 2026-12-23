@@ -60,13 +60,17 @@ async def test_invite_codes_and_the_shared_code_set_the_page_language(tmp_path):
     client = await start(tmp_path, [1000.0])
     try:
         await login(client, "boss")
-        bad = await client.post("/api/users-invites", json={"lang": "pl"}, headers=HEADERS)
+        bad = await client.post(
+            "/api/users-invites", json={"roles": [], "lang": "pl"}, headers=HEADERS
+        )
         assert bad.status == 400
         made = await (
-            await client.post("/api/users-invites", json={"lang": "zh"}, headers=HEADERS)
+            await client.post(
+                "/api/users-invites", json={"roles": [], "lang": "zh"}, headers=HEADERS
+            )
         ).json()
         assert made["invites"][0]["lang"] == "zh"
-        body = {"mode": "code", "code": "PERUN-SHARED", "code_lang": "ru"}
+        body = {"mode": "code", "code": "PERUN-SHARED", "code_roles": [], "code_lang": "ru"}
         saved = await (await client.put("/api/users-signup", json=body, headers=HEADERS)).json()
         assert saved["signup_code_lang"] == "ru"
         bad = {**body, "code_lang": "de"}
@@ -245,7 +249,11 @@ async def test_logins_keep_capitals_and_digits_but_are_unique_ignoring_case(tmp_
     client = await start(tmp_path, [1000.0])
     try:
         await login(client, "boss")
-        await client.put("/api/users-signup", json={"mode": "open", "code": ""}, headers=HEADERS)
+        await client.put(
+            "/api/users-signup",
+            json={"mode": "open", "code": "", "code_roles": []},
+            headers=HEADERS,
+        )
         assert (await register(client, "Kowal2")).status == 200
         assert "Kowal2" in load_users(store_at(tmp_path / "auth.json"))
         assert (await register(client, "kowal2")).status == 409  # same name, other case

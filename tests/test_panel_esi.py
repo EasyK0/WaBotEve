@@ -302,6 +302,14 @@ async def test_a_role_that_opens_the_map_later_counts_from_that_day(site):
     await site.send("boss", "PUT", f"/api/roles/{key}", body)
     row = (await site.get("boss", "/api/activity"))["rows"][0]
     assert row["reasons"] == [] and site.entry("low")["roles"][key] == NOW + 200
+    # A second role with the map does not start the time again, a gap does.
+    site.clock[0] += 100
+    await site.approve("low")
+    assert site.entry("low")["roles"]["fleet"] == NOW + 200
+    await site.give("boss", key, "low", on=False)
+    await site.approve("low", approved=False)
+    await site.approve("low")
+    assert site.entry("low")["roles"] == {"fleet": NOW + 300}
 
 
 async def test_the_shown_character_stays_while_it_is_in_game(site):
@@ -526,6 +534,9 @@ async def test_the_admin_hears_about_a_player_who_waits(site):
     alerts = list((site.panel.link_folder / "admin-alerts").glob("*.json"))
     assert len(alerts) == 1
     assert "mira connected the character Mira Vexx" in alerts[0].read_text(encoding="utf-8")
+    await site.approve("low", fc=True)  # an FC sees everybody already
+    await site.connect("low", 3, "Low Man")
+    assert len(list((site.panel.link_folder / "admin-alerts").glob("*.json"))) == 1
 
 
 # What EVE answers ------------------------------------------------------------------------

@@ -168,6 +168,18 @@ async def test_an_admin_previews_one_role_or_none(site):
     assert me["tabs"] == list(BASE_TABS) and me["preview"] is None
 
 
+async def test_an_emoji_in_a_role_name_is_fine_and_an_old_page_makes_no_code(site):
+    await site.login("boss")
+    body = {"name": "👨\u200d🚀 Pilots", "text": "👨\u200d🚀", "tabs": ["market"]}
+    roles = (await site.ask("POST", "/api/roles", body))["roles"]
+    assert body["name"] in [role["name"] for role in roles.values()]
+    await site.ask("POST", "/api/roles", {**body, "name": "a\u0007b"}, 400)
+    # What the page of 2.15.0 sent: one role by its old name.
+    await site.ask("POST", "/api/users-invites", {"role": "trusted", "uses": 1, "days": 7}, 400)
+    shared = {"mode": "open", "code": "sharedcode", "code_role": "trusted", "code_lang": "en"}
+    await site.ask("PUT", "/api/users-signup", shared, 400)
+
+
 # Giving ------------------------------------------------------------------------------------
 
 
