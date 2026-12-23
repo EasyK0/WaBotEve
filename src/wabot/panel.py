@@ -29,8 +29,10 @@ from aiohttp import web
 from wabot import panel_data
 from wabot.desktop_support import read_config
 from wabot.panel_core import (
+    ADMIN_ONLY_RIGHTS,
     AVATAR_RESPONSE,
-    DEFAULT_ROLE,
+    BASE_TABS,
+    BUILT_IN_ROLES,
     LOG,
     PANEL,
     PANEL_ACCESS,
@@ -38,10 +40,7 @@ from wabot.panel_core import (
     PANEL_USER,
     REMEMBER_SECONDS,
     ROLE_CHOICES,
-    ROLE_ORDER,
-    ROLE_TABS,
     SESSION_COOKIE,
-    STARTER_ROLES,
     error,
     import_users,
     load_users,
@@ -50,6 +49,7 @@ from wabot.panel_core import (
 )
 from wabot.panel_esi import Esi
 from wabot.panel_names import NameCache
+from wabot.panel_old_roles import convert as convert_roles
 from wabot.panel_ops import Ops
 from wabot.panel_routes_apps import AppsRoutes
 from wabot.panel_routes_auth import AuthRoutes
@@ -99,9 +99,9 @@ ADMIN_PATHS = (
 MODERATOR_PATHS = (
     ("GET", re.compile(r"/api/users")),
     ("GET", re.compile(r"/api/roles")),
-    ("PUT", re.compile(r"/api/roles")),
+    ("PUT", re.compile(r"/api/users-roles")),
     ("POST", re.compile(r"/api/users/[^/]+/approve")),
-    ("PUT", re.compile(r"/api/users/[^/]+/(?:role|name|lang)")),
+    ("PUT", re.compile(r"/api/users/[^/]+/(?:name|lang)")),
     ("DELETE", re.compile(r"/api/users/[^/]+")),
     ("DELETE", re.compile(r"/api/users/[^/]+/avatar")),
 )
@@ -111,9 +111,7 @@ def moderator_path(method: str, path: str) -> bool:
     return any(method == m and pattern.fullmatch(path) for m, pattern in MODERATOR_PATHS)
 
 
-# Trusted sees every tab and the map notes, but not the other rights.
-DEFAULT_TABS = ROLE_TABS + ("mapnotes",)
-# The API behind each tab; a role without the tab gets 403 there.
+# The API behind each tab; an account without the tab gets 403 there.
 TAB_PATHS = {
     # Linking Discord only serves the site buttons on Live.
     # The chat on Live is for everyone who sees Live.
@@ -141,6 +139,7 @@ TAB_PATHS = {
 }
 # An admin previews a role with this header; the request then gets exactly that role's rights.
 VIEW_AS_HEADER = "X-Wabot-View-As"
+NO_ROLES = "-"  # in that header: as somebody without a role
 
 
 # The state of the panel and what every feature uses (sessions, access, audit, budgets).
@@ -233,6 +232,7 @@ class Panel(
         if self._store is None:
             self._store = PanelStore(self.store_path or self.auth_path.parent / STORE_NAME)
             import_users(self._store, self.auth_path)
+            convert_roles(self._store, self.options_path, self.clock())
         return self._store
 
     # Sessions and login. Only a hash of each token is kept, in memory and in the
@@ -372,53 +372,54 @@ class Panel(
         except OSError:
             pass
 
-    # Roles: which tabs an account sees
+    # Roles: what an account may open
 
     def roles(self) -> dict:
-        options = self.options()
-        saved = options.get("roles")
-        version = options.get("roles_version")
-        version = version if type(version) is int else 1
-        roles = {DEFAULT_ROLE: {"tabs": list(DEFAULT_TABS)}}
-        if isinstance(saved, dict):
-            for name, entry in saved.items():
-                if name == DEFAULT_ROLE or not isinstance(entry, dict):
-                    continue
-                tabs = set(entry.get("tabs") or [])
-                if version < 2:
-                    tabs |= {"map"} if name == "user" else {"map", "mapnotes"}
-                if version < 3 and name == "editor":
-                    tabs.add("users")
-                if version < 4 and name == "editor":
-                    tabs.add("nolink")
-                roles[name] = {"tabs": [tab for tab in ROLE_CHOICES if tab in tabs]}
-        for name, tabs in STARTER_ROLES.items():
-            roles.setdefault(name, {"tabs": [tab for tab in ROLE_CHOICES if tab in tabs]})
-        # Lowest to highest, then the admin's own roles by name: every role list (View as,
-        # accounts, invites) shows them in this order, not in the order they were saved.
-        order = {name: number for number, name in enumerate(ROLE_ORDER)}
-        return dict(
-            sorted(roles.items(), key=lambda item: (order.get(item[0], len(order)), item[0]))
-        )
+        """{id: role}: the built-in ones in their order, then the admin's own by name."""
+        saved = self.options().get("roles")
+        own = {
+            key: {"name": str(role.get("name")), "text": str(role.get("text") or ""), "tabs": tabs}
+            for key, role in (saved.items() if isinstance(saved, dict) else ())
+            if key not in BUILT_IN_ROLES
+            and isinstance(role, dict)
+            and isinstance(tabs := role.get("tabs"), list)
+        }
+        own = sorted(own.items(), key=lambda item: (item[1]["name"].casefold(), item[0]))
+        return {
+            key: {
+                **role,
+                "tabs": [tab for tab in ROLE_CHOICES if tab in role["tabs"]],
+                "built_in": key in BUILT_IN_ROLES,
+                "admin_only": any(right in role["tabs"] for right in ADMIN_ONLY_RIGHTS),
+            }
+            for key, role in (*BUILT_IN_ROLES.items(), *own)
+        }
 
-    def access(self, request: web.Request, name: str) -> tuple[str | None, tuple]:
-        """(role, tabs) for this request; role None = full admin access."""
+    @staticmethod
+    def rights(entry: dict, roles: dict) -> tuple:
+        """The only place that says what an account may open: BASE_TABS and what each of its
+        roles adds; everything for an admin. A role that is gone adds nothing."""
+        if entry.get("admin"):
+            return ROLE_CHOICES
+        held = [roles[key]["tabs"] for key in entry.get("roles") or () if key in roles]
+        found = set(BASE_TABS).union(*held)
+        return tuple(tab for tab in ROLE_CHOICES if tab in found)
+
+    def access(self, request: web.Request, name: str) -> tuple[tuple | None, tuple]:
+        """(role ids, tabs) for this request; None instead of the ids = full admin access."""
+        try:
+            entry = self.store.account(name) or {}
+        except sqlite3.Error:
+            return (), ()
         roles = self.roles()
-        if self.is_admin(name):
+        if entry.get("admin"):
             preview = request.headers.get(VIEW_AS_HEADER, "")
-            if preview not in roles:
+            if preview != NO_ROLES and preview not in roles:
                 return None, ROLE_CHOICES
             request[PANEL_PREVIEW] = preview
-            return preview, tuple(roles[preview]["tabs"])
-        try:
-            role = (self.store.account(name) or {}).get("role")
-        except sqlite3.Error:
-            return DEFAULT_ROLE, ()
-        if role is None:
-            role = DEFAULT_ROLE
-        if not isinstance(role, str) or role not in roles:
-            return str(role), ()  # a role that is gone opens nothing (never Trusted)
-        return role, tuple(roles[role]["tabs"])
+            entry = {"roles": {} if preview == NO_ROLES else {preview: 0}}
+        held = tuple(key for key in roles if key in (entry.get("roles") or ()))
+        return held, self.rights(entry, roles)
 
     # Shared by the feature modules: the bot's database, rate budgets, panel settings.
 
@@ -514,8 +515,8 @@ async def guard(request: web.Request, handler):
                 and re.fullmatch(r"[A-Za-z0-9.-]{1,253}", request.host or "")
             ):
                 panel.public_base = "https://" + request.host  # no PANEL_ORIGIN set
-            role, tabs = request[PANEL_ACCESS] = panel.access(request, name)
-            if path.startswith(ADMIN_PATHS) and role is not None:
+            held, tabs = request[PANEL_ACCESS] = panel.access(request, name)
+            if path.startswith(ADMIN_PATHS) and held is not None:
                 moderator = "users" in tabs and moderator_path(request.method, path)
                 # A preview of a moderator role reads the accounts as that role would.
                 if request.get(PANEL_PREVIEW) and not (moderator and request.method == "GET"):
@@ -533,7 +534,7 @@ async def guard(request: web.Request, handler):
                     path in prefixes
                     or path.startswith(tuple(p for p in prefixes if p.endswith("/")))
                 ):
-                    return error("Your role cannot see this.", 403)
+                    return error("Your roles do not open this.", 403)
     try:
         response = await handler(request)
     except web.HTTPNotFound:
@@ -626,10 +627,12 @@ def create_app(panel: Panel) -> web.Application:
             web.post("/api/register", panel.register),
             web.get("/api/signup", panel.signup_info),
             web.post("/api/users/{username}/approve", panel.approve_user),
-            web.put("/api/users/{username}/role", panel.set_role),
             web.put("/api/users/{username}/name", panel.rename_user),
             web.get("/api/roles", panel.get_roles),
-            web.put("/api/roles", panel.save_roles),
+            web.post("/api/roles", panel.save_role),
+            web.put("/api/roles/{role}", panel.save_role),
+            web.delete("/api/roles/{role}", panel.delete_role),
+            web.put("/api/users-roles", panel.give_role),
             web.put("/api/users-signup", panel.save_signup),
             web.get("/api/users-blocks", panel.blocks_view),
             web.delete("/api/users-blocks/{key}", panel.unblock),
@@ -718,7 +721,6 @@ def create_app(panel: Panel) -> web.Application:
             web.post("/api/esi/finish", panel.esi_finish),
             web.delete("/api/esi/{character}", panel.esi_disconnect),
             web.get("/esi/callback", panel.esi_callback),
-            web.put("/api/users/{username}/map", panel.set_map_rights),
             web.get("/api/admin-esi", panel.esi_settings),
             web.put("/api/admin-esi", panel.esi_settings_put),
             web.get("/api/map", panel.map_get),

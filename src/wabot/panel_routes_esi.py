@@ -22,7 +22,6 @@ from wabot.panel_core import (
 from wabot.panel_esi import ESI_URL, FEATURES, MAX_CHARACTERS, EsiDown, EsiProblem
 
 SSO_TEXT = re.compile(r"[A-Za-z0-9._~-]{1,2048}")
-RIGHTS = {"approved": "map_approved", "fc": "fc"}  # in the request -> in the account
 RIGHTS_LOG_LINES = 50
 MAX_GROUPS = 50
 
@@ -31,11 +30,30 @@ class EsiRoutes:
     """Mixed into Panel (wabot.panel), which holds the state these methods use."""
 
     def sees_everyone(self, request: web.Request) -> bool:
-        """Admins and FCs, asked for on every request: a right taken away ends at once. In
-        "View as" an admin sees what that role would."""
-        if request.get(PANEL_PREVIEW):
-            return False
-        return panel_players.sees_everyone(self.store.account(request[PANEL_USER]) or {})
+        """Admins and FCs, asked for on every request: a right taken away ends at once."""
+        return "fc" in request[PANEL_ACCESS][1]
+
+    def own_roles(self, held: tuple | None) -> list[dict]:
+        """The roles of an account with their texts, for its own page."""
+        roles = self.roles()
+        return [
+            {"id": key, **{part: roles[key][part] for part in ("name", "text", "tabs")}}
+            for key in held or ()
+        ]
+
+    def _people(self) -> dict:
+        """The accounts for the rules in panel_players, with "approved": since when a role
+        lets them see the others on the map (left out: none does)."""
+        users, roles = load_users(self.store), self.roles()
+        for entry in users.values():
+            since = [
+                at
+                for key, at in (entry.get("roles") or {}).items()
+                if key in roles and "approved" in roles[key]["tabs"]
+            ]
+            if since:
+                entry["approved"] = min(since)
+        return users
 
     def user_status(self, name: str) -> str:
         return panel_players.status_of(self.store.account(name) or {})
@@ -45,9 +63,9 @@ class EsiRoutes:
         "View as": a late answer with that role must not reach the admin's own page."""
         if request.get(PANEL_PREVIEW):
             return None
-        role, tabs = request[PANEL_ACCESS]
+        held, tabs = request[PANEL_ACCESS]
         return {
-            "role": role,
+            "roles": self.own_roles(held),
             "tabs": list(tabs),
             "status": self.user_status(request[PANEL_USER]),
             "sees_everyone": self.sees_everyone(request),
@@ -69,7 +87,7 @@ class EsiRoutes:
         if not request.get(PANEL_PREVIEW) and self.esi.of(name):
             self.esi.looked(name)
         answer = panel_players.view(
-            name, self.sees_everyone(request), load_users(self.store), self.esi, self._esi_names()
+            name, self.sees_everyone(request), self._people(), self.esi, self._esi_names()
         )
         if request.query.get("since") == answer["version"]:
             answer = {"version": answer["version"], "same": True}
@@ -94,9 +112,7 @@ class EsiRoutes:
         if not self.sees_everyone(request):
             return error("Only an admin or FC can see this.", 403)
         return web.json_response(
-            panel_players.activity(
-                load_users(self.store), self.esi, self._esi_names(), self.clock()
-            )
+            panel_players.activity(self._people(), self.esi, self._esi_names(), self.clock())
         )
 
     # Own characters ------------------------------------------------------------------
@@ -163,10 +179,10 @@ class EsiRoutes:
             return error(str(exc), 400)
         name = c.account  # an admin may have renamed it meanwhile
         self.audit(request, f"connected the character {c.name}" if new else f"renewed {c.name}")
-        if new and not panel_players.approved(self.store.account(name) or {}):
+        if new and not panel_players.approved(self._people().get(name) or {}):
             self.alert_admin(
-                f"🗺️ Web panel: {name} connected the character {c.name} and waits for your "
-                "approval to see the players on the map (Account → Accounts)."
+                f"🗺️ Web panel: {name} connected the character {c.name} and has no Fleet map role "
+                "yet, so they do not see the other players on the map (Account → Accounts)."
             )
         return web.json_response(self._esi_view(name))
 
@@ -181,37 +197,19 @@ class EsiRoutes:
 
     # Admins --------------------------------------------------------------------------
 
-    async def set_map_rights(self, request: web.Request) -> web.Response:
-        """Approve a player for the map or make them FC. ADMIN_PATHS keeps everyone else
-        out, moderators too: this address is not one of theirs."""
-        name, body = request.match_info["username"], await json_body(request)
-        asked = {what: body[what] for what in RIGHTS if what in body}
-        if not asked or any(type(given) is not bool for given in asked.values()):
-            return error("Say approved or fc, true or false.", 400)
-        users = load_users(self.store)
-        if name not in users:
-            return error("No such account.", 404)
-        now, changed = self.clock(), []
-        for what, given in asked.items():
-            key = RIGHTS[what]
-            if bool(users[name].get(key)) == given:
-                continue
-            if given:
-                users[name][key] = now
-            else:
-                del users[name][key]
-            changed.append((what, given))
-        if changed:
-            save_users(self.store, users)
-            with self.store.write() as db:
-                db.executemany(
-                    "INSERT INTO map_rights_log (at, admin, account, what, given)"
-                    " VALUES (?, ?, ?, ?, ?)",
-                    [(now, request[PANEL_USER], name, what, given) for what, given in changed],
-                )
-            for what, given in changed:
-                self.audit(request, f"{'gave' if given else 'took'} {name} map right: {what}")
-        return await self.users(request)
+    def _log_map_rights(self, admin: str, before: set, after: set) -> None:
+        """Who changed who sees the others on the map, or everyone (UsersRoutes._map_rights)."""
+        now = self.clock()
+        changed = [(*what, False) for what in sorted(before - after)]
+        changed += [(*what, True) for what in sorted(after - before)]
+        if not changed:
+            return
+        with self.store.write() as db:
+            db.executemany(
+                "INSERT INTO map_rights_log (at, admin, account, what, given)"
+                " VALUES (?, ?, ?, ?, ?)",
+                [(now, admin, name, what, given) for name, what, given in changed],
+            )
 
     def map_rights_log(self) -> list[dict]:
         with self.store.lock:

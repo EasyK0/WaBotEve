@@ -3,12 +3,12 @@
 import json
 
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import roles_of, set_user, store_at
 
 from wabot import panel_map
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
-from wabot.panel_core import load_users, save_users, set_user
+from wabot.panel_core import load_users, save_users
 from wabot.panel_routes_auth import LOCKOUT_SECONDS
 
 HEADERS = {"X-Wabot-Panel": "1"}
@@ -141,9 +141,9 @@ async def test_map_chat_carries_intel_pings_for_map_note_roles(tmp_path):
         set_user(store_at(tmp_path / "auth.json"), "viewer", PASSWORD, admin=False)
         set_user(store_at(tmp_path / "auth.json"), "Scout2", PASSWORD, admin=False)
         users = load_users(store_at(tmp_path / "auth.json"))
-        users["Scout1"]["role"] = "user+"
-        users["Scout2"]["role"] = "user+"
-        users["viewer"]["role"] = "user"  # sees the map, not its notes or chat
+        users["Scout1"]["roles"] = roles_of("user+")
+        users["Scout2"]["roles"] = roles_of("user+")
+        users["viewer"]["roles"] = roles_of("user")  # sees the map, not its notes or chat
         save_users(store_at(tmp_path / "auth.json"), users)
 
         await login(client, "viewer")
@@ -265,7 +265,7 @@ async def test_anyone_on_the_map_clears_every_ping_about_one_system(tmp_path):
         set_user(store_at(tmp_path / "auth.json"), "Scout1", PASSWORD, admin=False)
         set_user(store_at(tmp_path / "auth.json"), "Scout2", PASSWORD, admin=False)
         users = load_users(store_at(tmp_path / "auth.json"))
-        users["Scout1"]["role"] = users["Scout2"]["role"] = "user+"
+        users["Scout1"]["roles"] = users["Scout2"]["roles"] = roles_of("user+")
         save_users(store_at(tmp_path / "auth.json"), users)
         await login(client, "Scout1")
         for ping in (

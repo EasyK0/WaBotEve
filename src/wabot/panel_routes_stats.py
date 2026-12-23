@@ -85,7 +85,7 @@ class StatsRoutes:
         data["actions"] = data["board"] and data["linked"]
         data["admin"] = request[PANEL_ACCESS][0] is None
         data["site"]["bugged"] = self.bugged_notice(guild, data["site"])
-        data["can_bug"] = self.trusted_up(request[PANEL_ACCESS])
+        data["can_bug"] = "bug" in request[PANEL_ACCESS][1]
         await asyncio.to_thread(self.save_bug_rights)
         return web.json_response({"guild": guild, "data": data})
 

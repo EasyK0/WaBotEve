@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import hashlib
-import re
+import secrets
 import sqlite3
 
 from aiohttp import web
@@ -13,8 +13,8 @@ from filelock import Timeout
 
 from wabot import panel_link
 from wabot.panel_core import (
+    BASE_TABS,
     DEFAULT_LANG,
-    DEFAULT_ROLE,
     LANGUAGES,
     PANEL_ACCESS,
     PANEL_PREVIEW,
@@ -25,7 +25,6 @@ from wabot.panel_core import (
     ROLE_TABS,
     SESSION_COOKIE,
     SIGNUP_MODES,
-    STARTER_ROLES,
     account_key,
     choice,
     error,
@@ -46,12 +45,9 @@ INVITE_SECONDS = 7 * 24 * 3600
 MAX_INVITE_DAYS = 90
 MAX_INVITE_USES = 1000  # 0 = no limit
 MAX_INVITES = 50
-ADMIN_ONLY_RIGHTS = ("nolink", "roster")  # a moderator cannot give or take these
-# Roles saved before the map (2026-12-01) get it once: the map for all, notes for all but "user".
-# Version 3 (2026-12-01): the saved "editor" role gets "users" (moderator) once.
-ROLES_VERSION = 4
-MAX_ROLES = 20
-ROLE_NAME = re.compile(r"[a-z0-9][a-z0-9 ._+-]{0,23}")
+MAX_ROLES = 250  # as many as a Discord server
+ROLE_NAME_LENGTH = 32
+ROLE_TEXT_LENGTH = 120
 
 
 class UsersRoutes:
@@ -62,112 +58,147 @@ class UsersRoutes:
             {"roles": self.roles(), "tabs": list(ROLE_TABS), "rights": list(ROLE_RIGHTS)}
         )
 
-    async def save_roles(self, request: web.Request) -> web.Response:
-        body = (await json_body(request)).get("roles")
-        if not isinstance(body, dict) or len(body) > MAX_ROLES:
-            return error(f"Send up to {MAX_ROLES} roles.", 400)
-        roles = {}
-        for name, entry in body.items():
-            if not isinstance(name, str) or not ROLE_NAME.fullmatch(name):
-                return error(
-                    "A role name has 1-24 characters: small letters, digits, space, . - _ +", 400
-                )
-            tabs = entry.get("tabs") if isinstance(entry, dict) else None
-            if not isinstance(tabs, list) or any(tab not in ROLE_CHOICES for tab in tabs):
-                return error("Unknown tab in a role.", 400)
-            if name != DEFAULT_ROLE:
-                roles[name] = {"tabs": [tab for tab in ROLE_CHOICES if tab in tabs]}
+    def _own_role(self, key: str) -> web.Response | None:
+        """Why the role `key` cannot be changed, or None."""
+        role = self.roles().get(key)
+        if role is None:
+            return error("Unknown role.", 404)
+        if role["built_in"]:
+            return error("A built-in role cannot be changed. Make a new one.", 400)
+        return None
+
+    async def save_role(self, request: web.Request) -> web.Response:
+        """A new role of the admin's own (POST), or a change to one (PUT)."""
+        key = request.match_info.get("role")
+        body = await json_body(request)
+        name, text, tabs = body.get("name"), body.get("text", ""), body.get("tabs")
+        name = " ".join(name.split()) if isinstance(name, str) else ""
+        text = " ".join(text.split()) if isinstance(text, str) else ""
+        if not 1 <= len(name) <= ROLE_NAME_LENGTH or not name.isprintable():
+            return error(f"A role name has 1 to {ROLE_NAME_LENGTH} characters.", 400)
+        if len(text) > ROLE_TEXT_LENGTH or not text.isprintable():
+            return error(f"The description can have at most {ROLE_TEXT_LENGTH} characters.", 400)
+        if not isinstance(tabs, list) or any(choice(t, ROLE_CHOICES) is None for t in tabs):
+            return error("Unknown right in a role.", 400)
+        tabs = set(tabs) - set(BASE_TABS)
+        if not tabs:
+            return error("Tick at least one thing the role opens.", 400)
+        if tabs & {"nolink", "bug"}:
+            tabs.add("live")  # both are buttons on Live
         if self.options_path is None:
             return error("Panel settings cannot be saved here.", 500)
-        if request[PANEL_ACCESS][0] is not None:
-            # A moderator cannot make more moderators or take the right away (audit 3, M12).
-            # Compared with what the roles become: a starter role left out comes back with
-            # its default tabs, "users" too (audit 5, 5A-4).
-            before = self.roles()
-            after = dict(roles)
-            for role, tabs in STARTER_ROLES.items():
-                after.setdefault(role, {"tabs": [tab for tab in ROLE_CHOICES if tab in tabs]})
-            for role in set(after) | set(before):
-                had = "users" in before.get(role, {}).get("tabs", ())
-                has = "users" in after.get(role, {}).get("tabs", ())
-                if role != DEFAULT_ROLE and had != has:
-                    return error("Only a panel admin can give or take the Moderator right.", 403)
-                # The site-board and 7.62 rights stay with the admins too (audit 2026-12-16):
-                # a moderator could give them to any role, their own included.
-                for right in ADMIN_ONLY_RIGHTS:
-                    had = right in before.get(role, {}).get("tabs", ())
-                    has = right in after.get(role, {}).get("tabs", ())
-                    if had != has:
-                        return error(
-                            "Only a panel admin can change the 7.62 list and no-Discord rights.",
-                            403,
-                        )
-        kept = set(roles) | {DEFAULT_ROLE}
+        roles = self.roles()
+        if key is not None and (refused := self._own_role(key)):
+            return refused
+        if key is None and len(roles) >= MAX_ROLES:
+            return error(f"There can be at most {MAX_ROLES} roles.", 400)
+        if any(k != key and r["name"].casefold() == name.casefold() for k, r in roles.items()):
+            return error("That role already exists.", 400)
         users = load_users(self.store)
-        holders = sorted(n for n, e in users.items() if e.get("role") and e["role"] not in kept)
-        codes = [i for i in self.invite_list() if i["role"] not in kept]
-        shared = self.options().get("signup_code_role")
-        if (
-            holders
-            or codes
-            or (shared and shared not in kept and self.options().get("signup_code"))
-        ):
-            who = holders[:8] + [f"code {i['hint']}-…" for i in codes[:4]]
-            who += ["the shared sign-up code"] if shared and shared not in kept else []
-            return error(
-                "A role still in use cannot be removed. Give these another role first: "
-                + ", ".join(who),
-                400,
-            )
+        before = self._map_rights(users)
         options = self.options()
-        options["roles"] = roles
-        options["roles_version"] = ROLES_VERSION
+        options.setdefault("roles", {})[key or "r" + secrets.token_hex(4)] = {
+            "name": name,
+            "text": text,
+            "tabs": [tab for tab in ROLE_CHOICES if tab in tabs],
+        }
         self.store.save_document("options", options)
-        self.audit(request, "saved roles: " + ", ".join(sorted(roles)) if roles else "saved roles")
+        self.audit(request, f"{'changed' if key else 'made'} the role {name}")
+        self._log_map_rights(request[PANEL_USER], before, self._map_rights(users))
         self.save_bug_rights()  # who may press Site bugged on Discord
         return await self.get_roles(request)
 
-    def _moderator_role(self, role) -> bool:
-        """The role has the "users" right (a moderator); None is the default role."""
-        role = role or DEFAULT_ROLE
-        if not isinstance(role, str):
-            return False
-        return "users" in self.roles().get(role, {}).get("tabs", ())
+    async def delete_role(self, request: web.Request) -> web.Response:
+        """The role goes, also from every account and sign-up code that has it."""
+        key = request.match_info["role"]
+        if refused := self._own_role(key):
+            return refused
+        users = load_users(self.store)
+        before = self._map_rights(users)
+        options = self.options()
+        name = options["roles"].pop(key)["name"]
+        for entry in (options.get("invites") or {}).values():
+            entry["roles"] = [role for role in entry.get("roles") or () if role != key]
+        shared = options.get("signup_code_roles") or ()
+        options["signup_code_roles"] = [role for role in shared if role != key]
+        self.store.save_document("options", options)
+        for entry in users.values():
+            (entry.get("roles") or {}).pop(key, None)
+        save_users(self.store, users)
+        self.audit(request, f"deleted the role {name}")
+        self._log_map_rights(request[PANEL_USER], before, self._map_rights(users))
+        self.save_bug_rights()  # who may press Site bugged on Discord
+        return await self.get_roles(request)
+
+    def _map_rights(self, users: dict) -> set[tuple[str, str]]:
+        """{(login, "approved" or "fc")}: who has which of the two rights on the map."""
+        roles = self.roles()
+        return {
+            (name, right)
+            for name, entry in users.items()
+            if not entry.get("admin")
+            for right in ("approved", "fc")
+            if right in self.rights(entry, roles)
+        }
 
     def _admin_only_target(
-        self, request: web.Request, users: dict, name: str, new_role: str | None = None
+        self, request: web.Request, users: dict, name: str, new_role: dict | None = None
     ) -> web.Response | None:
         """A moderator (not an admin) cannot change, rename or remove an admin account, nor
-        another moderator, and cannot give an account a role with the Moderator right
+        another moderator (themselves included), and cannot give or take an admin-only role
         (audit 4, A-1): only an admin makes or removes moderators."""
         if request[PANEL_ACCESS][0] is None:
             return None
         if users.get(name, {}).get("admin"):
             return error("Only a panel admin can change an admin account.", 403)
-        if self._moderator_role(users.get(name, {}).get("role")) or (
-            new_role is not None and self._moderator_role(new_role)
-        ):
-            return error("Only a panel admin can give or take the Moderator right.", 403)
+        if "users" in self.rights(users.get(name, {}), self.roles()):
+            return error("Only a panel admin can change a moderator.", 403)
+        if new_role is not None and new_role["admin_only"]:
+            return error("Only a panel admin can give or take this role.", 403)
         return None
 
-    async def set_role(self, request: web.Request) -> web.Response:
-        name = request.match_info["username"]
-        role = choice((await json_body(request)).get("role"), self.roles())
+    async def give_role(self, request: web.Request) -> web.Response:
+        """One role given to (or taken from) one or more accounts: all of them or none."""
+        body = await json_body(request)
+        key, names, on = body.get("role"), body.get("users"), body.get("on")
+        role = self.roles().get(key) if isinstance(key, str) else None
         if role is None:
             return error("Unknown role.", 400)
+        if (
+            type(on) is not bool
+            or not isinstance(names, list)
+            or not names
+            or not all(isinstance(name, str) for name in names)
+        ):
+            return error("Say who gets the role, and on: true or false.", 400)
         users = load_users(self.store)
-        if name not in users:
-            return error("No such account.", 404)
-        refused = self._admin_only_target(request, users, name, role)
-        if refused:
-            return refused
-        if role == DEFAULT_ROLE:
-            users[name].pop("role", None)
-        else:
-            users[name]["role"] = role
-        save_users(self.store, users)
-        self.audit(request, f"gave {name} the role {role}")
-        self.save_bug_rights()  # who may press Site bugged on Discord
+        for name in names:
+            if name not in users:
+                return error("No such account.", 404)
+            if refused := self._admin_only_target(request, users, name, role):
+                return refused
+        before, now = self._map_rights(users), self.clock()
+        changed = []
+        for name in dict.fromkeys(names):
+            held = users[name].setdefault("roles", {})
+            if (key in held) == on:
+                continue
+            if on:
+                held[key] = now
+            else:
+                del held[key]
+            changed.append(name)
+        if changed:
+            save_users(self.store, users)
+            for name in changed:
+                self.audit(
+                    request,
+                    f"gave {name} the role {role['name']}"
+                    if on
+                    else f"took the role {role['name']} from {name}",
+                )
+            self._log_map_rights(request[PANEL_USER], before, self._map_rights(users))
+            self.save_bug_rights()  # who may press Site bugged on Discord
         return await self.users(request)
 
     async def rename_user(self, request: web.Request) -> web.Response:
@@ -193,7 +224,7 @@ class UsersRoutes:
         ):
             return error("That login name is taken.", 400)
         entry = users.pop(old)
-        # The site board knows a Trusted+ pilot as "web:<first login>"; keep it.
+        # The site board knows a pilot without Discord as "web:<first login>"; keep it.
         entry.setdefault("web_id", old)
         users[new] = entry
         save_users(self.store, users)
@@ -404,6 +435,7 @@ class UsersRoutes:
         users = load_users(self.store)
         admin = request[PANEL_ACCESS][0] is None
         avatars = self.avatar_urls(users, users=users)
+        roles = self.roles()
         return web.json_response(
             {
                 "users": [
@@ -413,16 +445,12 @@ class UsersRoutes:
                         "pending": bool(entry.get("pending")),
                         "avatar": avatars[name],
                         "own_avatar": entry.get("avatar") == "upload",
-                        "role": entry.get("role") or DEFAULT_ROLE,
+                        "roles": [key for key in roles if key in (entry.get("roles") or ())],
                         "lang": entry.get("lang")
                         if entry.get("lang") in LANGUAGES
                         else DEFAULT_LANG,
                         **(
-                            {
-                                "map_approved": bool(entry.get("map_approved")),
-                                "fc": bool(entry.get("fc")),
-                                "characters": [self._character(c) for c in self.esi.of(name)],
-                            }
+                            {"characters": [self._character(c) for c in self.esi.of(name)]}
                             if admin
                             else {}
                         ),
@@ -432,7 +460,7 @@ class UsersRoutes:
                 "map_rights_log": self.map_rights_log() if admin else [],
                 "signup": self.signup_mode(),
                 "signup_code": (self.options().get("signup_code") or "") if admin else "",
-                "signup_code_role": self.options().get("signup_code_role") or DEFAULT_ROLE,
+                "signup_code_roles": self.options().get("signup_code_roles") or [],
                 "signup_code_lang": self.options().get("signup_code_lang") or DEFAULT_LANG,
                 "invites": self.invite_list() if admin else [],
             }
@@ -464,19 +492,28 @@ class UsersRoutes:
         code = code.strip()
         if code and len(code) < 6:
             return error("Choose an invite code of at least 6 characters.", 400)
-        code_role = choice(body.get("code_role") or DEFAULT_ROLE, self.roles())
-        if code_role is None:
+        code_roles = self._role_list(body.get("code_roles"))
+        if code_roles is None:
             return error("Unknown role.", 400)
         code_lang = choice(body.get("code_lang") or DEFAULT_LANG, LANGUAGES)
         if code_lang is None:
             return error("Unknown language.", 400)
         options = self.options()
         options["signup"], options["signup_code"] = mode, code
-        options["signup_code_role"] = code_role
+        options["signup_code_roles"] = code_roles
         options["signup_code_lang"] = code_lang
         self.store.save_document("options", options)
         self.audit(request, f"sign-up set to {mode}")
         return await self.users(request)
+
+    def _role_list(self, given) -> list[str] | None:
+        """The roles a sign-up code gives (none when nothing was sent); None: not a list of
+        known roles."""
+        given = [] if given is None else given
+        roles = self.roles()
+        if not isinstance(given, list) or any(choice(key, roles) is None for key in given):
+            return None
+        return [key for key in roles if key in given]
 
     # One-time invite codes
 
@@ -498,7 +535,7 @@ class UsersRoutes:
                     "hint": entry.get("hint", ""),
                     "code": entry.get("code", ""),
                     "note": entry.get("note", ""),
-                    "role": entry.get("role") or DEFAULT_ROLE,
+                    "roles": entry.get("roles") or [],
                     "lang": entry.get("lang") if entry.get("lang") in LANGUAGES else DEFAULT_LANG,
                     "uses": entry.get("uses", 1),
                     "used": entry.get("used", 0),
@@ -523,8 +560,8 @@ class UsersRoutes:
         body = await json_body(request)
         note = body.get("note", "")
         note = " ".join(note.split())[:40] if isinstance(note, str) else ""
-        role = choice(body.get("role") or DEFAULT_ROLE, self.roles())
-        if role is None:
+        roles = self._role_list(body.get("roles"))
+        if roles is None:
             return error("Unknown role.", 400)
         lang = choice(body.get("lang") or DEFAULT_LANG, LANGUAGES)
         if lang is None:
@@ -543,7 +580,7 @@ class UsersRoutes:
             "hint": code[:4],
             "code": code,  # admins see it in the list to copy it again
             "note": note,
-            "role": role,
+            "roles": roles,
             "lang": lang,
             "by": request.get(PANEL_USER, ""),
             "created": now,
@@ -554,7 +591,8 @@ class UsersRoutes:
         self._save_invites(invites)
         self.audit(
             request,
-            f"made invite code {code[:4]}-… for role {role}, language {lang}, "
+            f"made invite code {code[:4]}-… for roles "
+            f"{', '.join(self.roles()[key]['name'] for key in roles) or 'none'}, language {lang}, "
             + (f"{uses} uses" if uses else "no use limit")
             + f", {days} days"
             + (f" ({note})" if note else ""),
@@ -599,7 +637,7 @@ class UsersRoutes:
 
     async def save_user(self, request: web.Request) -> web.Response:
         """Add an account, or reset its password. A reset keeps the account's admin right,
-        role and waiting state unless "admin" is sent (tester report 2026-12-21: a reset
+        roles and waiting state unless "admin" is sent (tester report 2026-12-21: a reset
         without the Admin box ticked took the right away and approved waiting accounts)."""
         body = await json_body(request)
         name = body.get("username")

@@ -14,12 +14,10 @@ from wabot import panel_data, panel_link
 from wabot.desktop_support import read_config
 from wabot.panel_core import (
     BOARD_NAME,
-    DEFAULT_ROLE,
     PANEL_ACCESS,
     PANEL_PREVIEW,
     PANEL_USER,
     PROFILE_CHANGES_PER_HOUR,
-    ROLE_TABS,
     error,
     json_body,
     load_users,
@@ -37,12 +35,6 @@ LINK_CODES_PER_MINUTE = 5  # Discord link codes one account may make (audit 3)
 class SiteRoutes:
     """Mixed into Panel (wabot.panel), which holds the state these methods use."""
 
-    @staticmethod
-    def trusted_up(access: tuple) -> bool:
-        """Trusted or higher: an admin, or a role that sees every tab like Trusted does
-        (Trusted, Trusted+, Editor). User and User+ do not."""
-        return access[0] is None or set(ROLE_TABS) <= set(access[1])
-
     def bug_rights(self) -> list[str]:
         """The accounts that may press Site bugged on Discord."""
         try:
@@ -50,15 +42,11 @@ class SiteRoutes:
         except sqlite3.Error:
             return []
         roles = self.roles()
-        allowed = []
-        for name, entry in users.items():
-            if not isinstance(entry, dict) or entry.get("pending"):
-                continue
-            role = entry.get("role") or DEFAULT_ROLE
-            tabs = roles[role]["tabs"] if isinstance(role, str) and role in roles else ()
-            if entry.get("admin") or self.trusted_up((role, tabs)):
-                allowed.append(name)
-        return sorted(allowed)
+        return sorted(
+            name
+            for name, entry in users.items()
+            if not entry.get("pending") and "bug" in self.rights(entry, roles)
+        )
 
     def save_bug_rights(self) -> None:
         """Keep site-bug-rights.json for the bot up to date (written only on a change)."""
@@ -140,7 +128,7 @@ class SiteRoutes:
 
     @staticmethod
     def skips_link(request: web.Request) -> bool:
-        """The role may use the site buttons without linking Discord (Trusted+)."""
+        """The site buttons work without linking Discord (the role Site runner)."""
         return "nolink" in request[PANEL_ACCESS][1]
 
     def board_name(self, user: str) -> str:
@@ -152,7 +140,7 @@ class SiteRoutes:
         return shown_name({user: entry} if entry else {}, user)
 
     def web_id(self, user: str) -> str:
-        """The board ID of a Trusted+ account is "web:<this>": its first login, kept
+        """The board ID of an account without Discord is "web:<this>": its first login, kept
         when an admin renames the account so its stats stay together."""
         try:
             kept = (self.store.account(user) or {}).get("web_id")
@@ -298,9 +286,9 @@ class SiteRoutes:
                 return error("Unknown site.", 400)
             entry["site_id"] = body["site_id"]
         if action == "bugged":
-            # Only Trusted and higher (2026-12-03); the bot checks the flag again.
-            if not self.trusted_up(request[PANEL_ACCESS]):
-                return error("Only Trusted and higher can mark a site bugged.", 403)
+            # Only with the right to it; the bot checks the flag again.
+            if "bug" not in request[PANEL_ACCESS][1]:
+                return error("Your roles do not let you mark a site bugged.", 403)
             entry["trusted"] = True
         if action == "done":
             payout = body.get("payout")

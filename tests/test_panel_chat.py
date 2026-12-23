@@ -6,7 +6,7 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import roles_of, set_user, store_at
 from test_panel_link import GUILD, HEADERS, login, make_bridge, panel_client
 
 from wabot import panel_link, panel_routes_media
@@ -14,14 +14,14 @@ from wabot.desktop_support import json_bytes
 from wabot.formatting import rank_message
 from wabot.panel import Panel, create_app
 from wabot.panel_bridge import WebMember
-from wabot.panel_core import CHAT_MAX_TEXT, load_users, save_users, set_user
+from wabot.panel_core import CHAT_MAX_TEXT, load_users, save_users
 from wabot.panel_routes_media import strip_metadata
 from wabot.repository import Repository
 
 
 def give_role(tmp_path, name, role):
     users = load_users(store_at(tmp_path / "auth.json"))
-    users[name]["role"] = role
+    users[name]["roles"] = roles_of(role)
     save_users(store_at(tmp_path / "auth.json"), users)
 
 
@@ -34,7 +34,7 @@ async def test_trusted_plus_uses_the_site_buttons_without_discord(tmp_path):
         give_role(tmp_path, "mira", "trusted+")
         await login(client, "mira")
         me = await (await client.get("/api/me")).json()
-        assert me["role"] == "trusted+" and "nolink" in me["tabs"] and "roster" not in me["tabs"]
+        assert "nolink" in me["tabs"] and "roster" not in me["tabs"]
         status = await (await client.get("/api/discord")).json()
         assert status["nolink"] is True and status["linked"] is None
         assert status["board_name"] == "mira"
@@ -71,7 +71,7 @@ async def test_trusted_plus_uses_the_site_buttons_without_discord(tmp_path):
         queued = panel_link.read_json(folder / panel_link.ACTIONS_DIR / f"{boss['id']}.json")
         assert queued["admin"] is True
         assert (await (await client.get("/api/overview")).json())["data"]["admin"] is True
-        view = {**HEADERS, "X-Wabot-View-As": "trusted+"}
+        view = {**HEADERS, "X-Wabot-View-As": "runner"}
         response = await client.post("/api/site", json=body, headers=view)
         assert response.status == 403
     finally:
@@ -220,7 +220,7 @@ async def test_chat_is_kept_on_the_server_and_only_for_live(tmp_path):
         await login(client, "kowal")  # wrote the first one, not the second
         assert (await client.delete(f"/api/chat/{second}", headers=HEADERS)).status == 403
         await login(client, "boss")
-        view = {**HEADERS, "X-Wabot-View-As": "trusted"}
+        view = {**HEADERS, "X-Wabot-View-As": "live"}
         assert (await client.delete(f"/api/chat/{first}", headers=view)).status == 403
         left = await (await client.delete(f"/api/chat/{first}", headers=HEADERS)).json()
         assert [m["text"] for m in left["messages"]] == ["on my way"]
@@ -475,7 +475,7 @@ async def test_chat_reply_react_edit_mentions_online_and_mute(tmp_path):
             await client.put("/api/chat-mute/mira", json={"muted": True}, headers=HEADERS)
         ).status == 403
         await login(client, "boss")
-        view = {**HEADERS, "X-Wabot-View-As": "trusted"}
+        view = {**HEADERS, "X-Wabot-View-As": "live"}
         assert (
             await client.put("/api/chat-mute/kowal", json={"muted": True}, headers=view)
         ).status == 403

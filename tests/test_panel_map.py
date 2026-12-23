@@ -1,14 +1,14 @@
 """The Pochven map tab and the notes people pin on its systems (2026-12-01)."""
 
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import set_user, store_at
 from test_panel_chat import give_role
 from test_panel_link import GUILD, HEADERS, login
 
 from wabot import panel_map
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
-from wabot.panel_core import load_users, set_user
+from wabot.panel_core import load_users
 
 
 def test_the_map_has_27_systems_joined_in_one_piece():
@@ -104,7 +104,7 @@ async def test_map_notes_are_shared_checked_and_expire(tmp_path):
         left = await (await client.delete(f"/api/map/notes/{note['id']}", headers=HEADERS)).json()
         assert [n["system"] for n in left["notes"]] == ["Niarja"]
 
-        # "user" sees the bare map: no notes, cannot pin or remove; "user+" sees them.
+        # Without a role the map is bare: no notes, cannot pin or remove; Map intel has them.
         await login(client, "viewer")
         bare = await (await client.get("/api/map?layout=1")).json()
         assert bare["notes"] == [] and bare["notes_hidden"] is True and bare["can_write"] is False
@@ -120,7 +120,7 @@ async def test_map_notes_are_shared_checked_and_expire(tmp_path):
 
         # An admin previewing a role cannot write.
         await login(client, "boss")
-        view = {**HEADERS, "X-Wabot-View-As": "trusted"}
+        view = {**HEADERS, "X-Wabot-View-As": "mapintel"}
         response = await client.post(
             "/api/map/notes", json={"system": "Kino", "text": "x"}, headers=view
         )
@@ -165,23 +165,5 @@ async def test_a_system_holds_a_limited_number_of_notes(tmp_path):
             "/api/map/notes", json={"system": "Vale", "text": "one more"}, headers=HEADERS
         )
         assert response.status == 400
-    finally:
-        await client.close()
-
-
-async def test_roles_saved_before_the_map_get_it_once(tmp_path):
-    client = await map_client(tmp_path, [10_000.0])
-    options = {"roles": {"user": {"tabs": ["kills"]}, "scout": {"tabs": ["live"]}}}
-    (tmp_path / "panel").mkdir(exist_ok=True)
-    (tmp_path / "panel" / "options.json").write_bytes(json_bytes(options))
-    try:
-        await login(client, "boss")
-        roles = (await (await client.get("/api/roles")).json())["roles"]
-        assert roles["user"]["tabs"] == ["map", "kills"]
-        assert roles["scout"]["tabs"] == ["live", "map", "mapnotes"]
-        # Once saved, an admin's choice stays, even without the map.
-        body = {"roles": {"user": {"tabs": ["kills"]}, "scout": {"tabs": ["live"]}}}
-        saved = (await (await client.put("/api/roles", json=body, headers=HEADERS)).json())["roles"]
-        assert saved["user"]["tabs"] == ["kills"] and saved["scout"]["tabs"] == ["live"]
     finally:
         await client.close()

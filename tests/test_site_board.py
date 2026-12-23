@@ -1301,7 +1301,7 @@ async def test_discord_click_only_asks_and_yes_closes_and_tells_the_channel(boar
     # Not Trusted or higher on the panel: refused at the first click, no question.
     stranger = interaction(user=1, name="Finder")
     await board.button(stranger, "bugged", str((await repository.active_board_sites(GUILD))[0].id))
-    assert "Only Trusted and higher" in stranger.response.send_message.call_args.args[0]
+    assert "needs the Live role" in stranger.response.send_message.call_args.args[0]
     assert "view" not in stranger.response.send_message.call_args.kwargs
     site = (await repository.active_board_sites(GUILD))[0]
 
@@ -1362,7 +1362,7 @@ async def test_without_a_panel_only_moderators_mark_bugged(board, repository):
     site = (await repository.active_board_sites(GUILD))[0]
     pilot = interaction(user=1, name="Finder")
     await board.bugged(pilot, site.id)
-    assert "Only Trusted and higher" in pilot.response.edit_message.call_args.kwargs["content"]
+    assert "needs the Live role" in pilot.response.edit_message.call_args.kwargs["content"]
     board.trusted = Mock(side_effect=OSError("disk"))  # a broken check refuses too
     await board.bugged(pilot, site.id)
     assert len(await repository.active_board_sites(GUILD)) == 1
@@ -1379,7 +1379,7 @@ async def test_web_action_bugged_follows_the_same_rules(board, repository):
     await board.web_action(GUILD, pilot, {"action": "claim", "site_id": site.id})
     # Without the panel's "trusted" flag nothing happens.
     ok, text = await board.web_action(GUILD, pilot, {"action": "bugged", "site_id": site.id})
-    assert not ok and "Only Trusted and higher" in text
+    assert not ok and "needs the Live role" in text
     bug = {"action": "bugged", "site_id": site.id, "trusted": True}
     ok, text = await board.web_action(GUILD, other, bug)
     assert not ok and "Pilot is running" in text

@@ -287,7 +287,7 @@ class PanelBridge:
             alerts.notify("panel:" + path.stem, text[:900])
 
     def trusted(self, discord_id: str) -> bool:
-        """The Discord user is linked to a panel account that is Trusted or higher."""
+        """The Discord user is linked to a panel account that may mark a site bugged."""
         allowed = read_json(self.folder / BUG_RIGHTS_FILE).get("users")
         if not isinstance(allowed, list):
             return False
@@ -426,7 +426,7 @@ class PanelBridge:
 
 @dataclass(frozen=True)
 class WebMember:
-    """A panel account without Discord (role Trusted+): it acts on the board under the
+    """A panel account without Discord (role Site runner): it acts on the board under the
     name from its panel profile. Its ID never looks like a Discord ID."""
 
     id: str

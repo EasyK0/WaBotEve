@@ -19,6 +19,7 @@ const TAB_MODULES = {
   mapPlayers: '/tabs/map/players.js',
   market: '/tabs/market/market.js',
   ranking: '/tabs/ranking/ranking.js',
+  roleCard: '/tabs/account/role-card.js',
   settings: '/tabs/settings/settings.js',
   watchlist: '/tabs/watchlist/watchlist.js',
 };

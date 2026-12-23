@@ -178,7 +178,7 @@ function renderSiteActions() {
   }
   root.append(box);
   // Same rules as Gone: an open site anyone, a run only its pilot or an admin.
-  // Only Trusted and higher see it (can_bug).
+  // Only for roles with that right (can_bug).
   if (live.can_bug && active && (active.status === 'open' || active.mine || live.admin)) root.append(bugZone(active));
   if (siteBusy) $$('#siteActions button').forEach(b => b.disabled = true);
 }

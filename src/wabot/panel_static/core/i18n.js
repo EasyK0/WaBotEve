@@ -202,8 +202,8 @@ const $$ = (s, root=document) => [...root.querySelectorAll(s)];
 const SYSTEMS = ['kino', 'niarja', 'archee'];
 const NAMES = {kino: 'Kino', niarja: 'Niarja', archee: 'Archee'};
 const ROLE_TABS = ['live', 'map', 'ranking', 'history', 'kills', 'list762', 'intel', 'market'];
-const ROLE_RIGHTS = ['roster', 'nolink', 'mapnotes', 'users'], ROLE_CHOICES = [...ROLE_TABS, ...ROLE_RIGHTS];
-const TAB_NAMES = {live: 'Live', map: 'Map', ranking: 'Ranking', history: 'History', kills: 'Killboard', list762: '7.62 list', intel: 'Statistics', market: 'Market', roster: 'Edit 7.62 list', nolink: 'Site buttons without Discord', mapnotes: 'Map notes, chat and pings', users: 'Moderator: accounts and roles'};
+const ROLE_RIGHTS = ['roster', 'nolink', 'mapnotes', 'users', 'bug', 'approved', 'fc'], ROLE_CHOICES = [...ROLE_TABS, ...ROLE_RIGHTS];
+const TAB_NAMES = {live: 'Live', map: 'Map', ranking: 'Ranking', history: 'History', kills: 'Killboard', list762: '7.62 list', intel: 'Statistics', market: 'Market', roster: 'Edit 7.62 list', nolink: 'Site buttons without Discord', mapnotes: 'Map notes, chat and pings', users: 'Moderator: accounts and roles', bug: 'Mark a site bugged', approved: 'Other players on the map', fc: 'Every player on the map, and Activity'};
 let previewRole = null, realAdmin = false, roles = null;
 let me = null, guild = null, tab = 'home', live = null, clockSkew = 0;
 // Other files change these through the setters: an imported name cannot be assigned.

@@ -6,12 +6,12 @@ import json
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import roles_of, set_user, store_at
 
 from wabot import panel_core
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
-from wabot.panel_core import load_users, name_in_use, save_users, set_user, squash_name
+from wabot.panel_core import load_users, name_in_use, save_users, squash_name
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"
@@ -28,7 +28,7 @@ async def start(tmp_path, monkeypatch, signup="open"):
     for name in ("bob", "mod"):
         set_user(store_at(auth), name, PASSWORD, admin=False)
     users = load_users(store_at(auth))
-    users["mod"]["role"] = "editor"
+    users["mod"]["roles"] = roles_of("editor")
     save_users(store_at(auth), users)
     (tmp_path / "panel").mkdir()
     (tmp_path / "panel" / "options.json").write_text(json.dumps({"signup": signup}))
@@ -190,36 +190,5 @@ async def test_a_board_name_cannot_imitate_another_one(tmp_path, monkeypatch):
         client.session.cookie_jar.clear()
         body = {"username": "big.boss", "password": PASSWORD}
         assert (await client.post("/api/register", json=body, headers=HEADERS)).status == 409
-    finally:
-        await client.close()
-
-
-async def test_only_an_admin_gives_or_takes_the_accounts_right(tmp_path, monkeypatch):
-    client = await start(tmp_path, monkeypatch)
-    try:
-        await login(client, "mod")
-        roles = (await (await client.get("/api/roles")).json())["roles"]
-        assert "users" in roles["editor"]["tabs"]
-        more = json.loads(json.dumps(roles))
-        more["user+"]["tabs"].append("users")
-        response = await client.put("/api/roles", json={"roles": more}, headers=HEADERS)
-        assert response.status == 403
-        less = json.loads(json.dumps(roles))
-        less["editor"]["tabs"].remove("users")
-        response = await client.put("/api/roles", json={"roles": less}, headers=HEADERS)
-        assert response.status == 403
-        new_role = json.loads(json.dumps(roles))
-        new_role["mods2"] = {"tabs": ["live", "users"]}
-        response = await client.put("/api/roles", json={"roles": new_role}, headers=HEADERS)
-        assert response.status == 403
-        # Other changes still work for a moderator.
-        fine = json.loads(json.dumps(roles))
-        fine["user+"]["tabs"] = [t for t in fine["user+"]["tabs"] if t != "market"]
-        response = await client.put("/api/roles", json={"roles": fine}, headers=HEADERS)
-        assert response.status == 200
-        # An admin may.
-        await login(client, "boss")
-        response = await client.put("/api/roles", json={"roles": more}, headers=HEADERS)
-        assert response.status == 200
     finally:
         await client.close()

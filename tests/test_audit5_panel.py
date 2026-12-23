@@ -8,13 +8,13 @@ import json
 import sys
 
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import roles_of, set_user, store_at
 
 from wabot import panel as panel_module
 from wabot import panel_core, panel_map, panel_routes_auth, panel_routes_chat, panel_routes_map
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
-from wabot.panel_core import hash_password, load_users, save_users, set_user
+from wabot.panel_core import hash_password, load_users, save_users
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"
@@ -31,7 +31,7 @@ async def start(tmp_path, monkeypatch, signup="open", options=None):
     for name in ("bob", "mod"):
         set_user(store_at(auth), name, PASSWORD, admin=False)
     users = load_users(store_at(auth))
-    users["mod"]["role"] = "editor"
+    users["mod"]["roles"] = roles_of("editor")
     save_users(store_at(auth), users)
     (tmp_path / "panel").mkdir()
     (tmp_path / "panel" / "options.json").write_text(
@@ -66,38 +66,6 @@ async def login(client, name, password=PASSWORD):
 
 async def put_board_name(client, value):
     return await client.put("/api/me/board-name", json={"board_name": value}, headers=HEADERS)
-
-
-# 5A-4: a moderator leaving "editor" out does not bring the Moderator right back to it
-async def test_moderator_cannot_rearm_editor_by_leaving_it_out(tmp_path, monkeypatch):
-    client = await start(tmp_path, monkeypatch)
-    try:
-        await login(client, "boss")
-        roles = (await (await client.get("/api/roles")).json())["roles"]
-        roles.pop("trusted")
-        roles["editor"]["tabs"] = [t for t in roles["editor"]["tabs"] if t != "users"]
-        roles["mods"] = {"tabs": ["live", "users"]}
-        r = await client.put("/api/roles", json={"roles": roles}, headers=HEADERS)
-        assert r.status == 200
-        users = load_users(store_at(client.auth))
-        users["mod"]["role"] = "mods"
-        save_users(store_at(client.auth), users)
-        assert "users" not in client.panel.roles()["editor"]["tabs"]
-
-        await login(client, "mod")
-        roles = (await (await client.get("/api/roles")).json())["roles"]
-        roles.pop("trusted")
-        roles.pop("editor")  # left out: it would come back with its default tabs
-        r = await client.put("/api/roles", json={"roles": roles}, headers=HEADERS)
-        assert r.status == 403
-        assert "users" not in client.panel.roles()["editor"]["tabs"]
-        # Sending every role unchanged still works for a moderator.
-        roles = (await (await client.get("/api/roles")).json())["roles"]
-        roles.pop("trusted")
-        r = await client.put("/api/roles", json={"roles": roles}, headers=HEADERS)
-        assert r.status == 200, await r.text()
-    finally:
-        await client.close()
 
 
 # 5A-1: one GET /api/chat reads the accounts file a few times, not once per reaction

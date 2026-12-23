@@ -3,14 +3,14 @@ from decimal import Decimal
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import set_user, store_at
 
 from wabot.desktop_support import json_bytes
 from wabot.item_catalog import CatalogItem, ItemCatalog
 from wabot.market_config import MarketSettings
 from wabot.market_esi import FetchedOrders, HistoryDay
 from wabot.panel import Panel, create_app
-from wabot.panel_core import load_users, set_user
+from wabot.panel_core import load_users
 from wabot.panel_market import MarketWatch
 
 HEADERS = {"X-Wabot-Panel": "1"}
@@ -122,10 +122,8 @@ async def test_new_accounts_wait_for_admin_approval(client):
         "pending": True,
         "avatar": "/avatars/5.png",
         "own_avatar": False,
-        "role": "user",
+        "roles": [],
         "lang": "en",
-        "map_approved": False,
-        "fc": False,
         "characters": [],
     } in users["users"]
     assert (await post(client, "/api/users/pilot/approve", {})).status == 200

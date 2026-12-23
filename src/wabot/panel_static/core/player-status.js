@@ -42,11 +42,14 @@ function closeStatusMenu() {
 // was sent; an answer from before a change made here does not undo it.
 function learnMine(mine, was) {
   if (!me || me.preview || previewRole || !mine) return;
-  // Another role, or other pages for it: the page starts again with what is allowed now.
-  if (mine.tabs && (mine.role !== me.role || String(mine.tabs) !== String(me.tabs))) reloadPage();
+  // Other pages are open to them now: the page starts again with what is allowed. The two
+  // rights about other players change the map as it is.
+  const pages = tabs => String(tabs.filter(tab => tab !== 'approved' && tab !== 'fc'));
+  if (mine.tabs && pages(mine.tabs) !== pages(me.tabs)) reloadPage();
   const status = me.status === was ? mine.status : me.status, lost = me.sees_everyone && !mine.sees_everyone;
-  if (status === me.status && mine.sees_everyone === me.sees_everyone) return;
-  Object.assign(me, {status, sees_everyone: mine.sees_everyone});
+  const {tabs: open = me.tabs, roles: held = me.roles} = mine;
+  if (status === me.status && mine.sees_everyone === me.sees_everyone && JSON.stringify([open, held]) === JSON.stringify([me.tabs, me.roles])) return;
+  Object.assign(me, {status, sees_everyone: mine.sees_everyone, tabs: open, roles: held});
   if (lost) tabs.mapPlayers.resetPlayers?.();
   applyAccess();
 }

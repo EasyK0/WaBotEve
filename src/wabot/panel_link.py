@@ -14,7 +14,7 @@ they meet in files of the panel folder (`/var/lib/wabot/panel`):
   exactly what the Discord button does.
 - `action-results/<id>.json` (bot writes, panel deletes): the answer.
 - `site-bug-rights.json` (panel writes, bot reads): {"users": [...]}, the panel accounts
-  that are Trusted or higher, who may press Site bugged on Discord.
+  that may press Site bugged on Discord.
 - `site-bugs.json` (bot writes, panel reads): the latest site marked bugged per server,
   for the notice on the Live tab.
 """
@@ -53,7 +53,7 @@ ROSTER_SOURCE_FILE = "roster-source.json"  # panel writes: {"channel_id", "reque
 ROSTER_FORUM_FILE = "roster-forum.json"  # bot writes: {"fetched_at", "threads", "error"}
 ROSTER_SYNC_SECONDS = 15 * 60
 ACTION_ID = re.compile(r"[0-9a-f]{16}")
-# Trusted+ accounts act without Discord under this name (`as_name` in an action):
+# Accounts with the role Site runner act without Discord under this name (`as_name` in an action):
 # like an EVE pilot name, 2-37 characters. Their board ID is "web:<login>".
 BOARD_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 '._-]{1,36}")
 WEB_ID_PREFIX = "web:"

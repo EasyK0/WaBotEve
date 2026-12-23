@@ -44,6 +44,7 @@ src/wabot/
   panel_core.py         constants and helpers the modules share: error(), json_body(), accounts, passwords
   panel_routes_auth.py      login, logout, sign-up, waits after wrong passwords, own password
   panel_routes_users.py     accounts, roles, invites, renames, page languages (admins, moderators)
+  panel_old_roles.py        the one role per account before 2.16.0, turned into roles that add up
   panel_routes_bot.py       bot status, start/stop/restart, log, settings
   panel_routes_stats.py     Live overview, Ranking, History, Intel, ISK per site, Killboard
   panel_routes_site.py      site board buttons on the page, Discord link

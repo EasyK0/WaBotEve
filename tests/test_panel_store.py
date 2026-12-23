@@ -8,13 +8,14 @@ import stat
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
+from panel_accounts import roles_of, set_user
 
 from wabot import panel as panel_module
 from wabot import panel_core
 from wabot.desktop_support import json_bytes
 from wabot.market_config import MarketSettings
 from wabot.panel import Panel, create_app
-from wabot.panel_core import check_password, hash_password, load_users, save_users, set_user
+from wabot.panel_core import check_password, hash_password, load_users, save_users
 from wabot.panel_market import MarketWatch
 from wabot.panel_ops import Ops
 from wabot.panel_store import STORE_NAME, NewerDatabase, PanelStore
@@ -166,13 +167,17 @@ def test_the_accounts_file_is_read_in_once(tmp_path):
     accounts = {"boss": {**first, "admin": True}, "pilot": {**first, "admin": False, "lang": "pl"}}
     (tmp_path / "panel-auth.json").write_bytes(json_bytes({"users": accounts}))
     panel = make(tmp_path)
-    assert load_users(panel.store) == accounts
+    # The one role it had is now several (panel_old_roles).
+    moved = load_users(panel.store)
+    assert moved["boss"].pop("roles") == {}
+    assert list(moved["pilot"].pop("roles")) == ["mapintel", "live", "stats"]
+    assert moved == accounts
     # Left as it is: 1.29.0 (and its install.sh) still find it after a downgrade.
     assert (tmp_path / "panel-auth.json").read_bytes() == json_bytes({"users": accounts})
     assert not (tmp_path / "panel-auth.json.migrated").exists()
     # Kept in the database: a new panel process finds the accounts there.
     users = load_users(make(tmp_path).store)
-    assert users == accounts
+    assert users == load_users(panel.store)
     del users["pilot"]
     save_users(panel.store, users)
     assert list(load_users(make(tmp_path).store)) == ["boss"]  # not read in again
@@ -187,7 +192,7 @@ def test_a_damaged_accounts_file_is_not_marked_as_read(tmp_path, caplog):
     assert not store.imported(tmp_path / "panel-auth.json")
     accounts = {"boss": {**hash_password("long enough password"), "admin": True}}
     (tmp_path / "panel-auth.json").write_bytes(json_bytes({"users": accounts}))  # repaired
-    assert load_users(make(tmp_path).store) == accounts
+    assert load_users(make(tmp_path).store) == {"boss": {**accounts["boss"], "roles": {}}}
 
 
 def test_an_old_accounts_file_never_overwrites_the_accounts_in_the_database(tmp_path, caplog):
@@ -339,7 +344,8 @@ def test_the_small_panel_files_move_into_the_database_once(tmp_path):
     first = panel()
     watch = MarketWatch(MarketSettings.from_config(None, environ={}), folder / "watchlists.json")
     for _ in range(2):  # the second time from the database alone
-        assert first.options() == old["options.json"]
+        roles = {"roles": {}, "roles_version": 5, "signup_code_roles": []}
+        assert first.options() == {**old["options.json"], **roles}
         assert first.login_blocks() == old["login-blocks.json"]
         assert first._gif_favourites("bob") == old["gif-favourites.json"]["bob"]
         assert [n["text"] for n in first.map_notes()["notes"]] == ["gate camp"]
@@ -515,15 +521,15 @@ def test_a_save_writes_only_what_the_caller_changed(tmp_path):
     assert panel.account("scout") is not None and panel.account("pilot") is None
     # The same account changed by both: the second save is refused, not saved over.
     mine, theirs = load_users(panel), load_users(other)
-    mine["boss"]["role"] = "editor"
+    mine["boss"]["roles"] = roles_of("editor")
     theirs["boss"]["lang"] = "ru"
     save_users(other, theirs)
     with pytest.raises(ValueError, match="at the same moment"):
         save_users(panel, mine)
     assert load_users(PanelStore(path))["boss"]["lang"] == "ru"
-    assert "role" not in load_users(panel)["boss"]
+    assert load_users(panel)["boss"]["roles"] == {}
     users = load_users(panel)  # read again: works
-    users["boss"]["role"] = "editor"
+    users["boss"]["roles"] = roles_of("editor")
     save_users(panel, users)
     users["boss"]["lang"] = "en"  # the same copy saved twice
     save_users(panel, users)

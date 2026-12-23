@@ -1,9 +1,9 @@
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import set_user, store_at
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
-from wabot.panel_core import load_users, set_user
+from wabot.panel_core import load_users
 from wabot.panel_routes_auth import LOCKOUT_SECONDS
 from wabot.panel_routes_users import INVITE_SECONDS
 
@@ -43,31 +43,38 @@ async def register(client, name, code=""):
     return await client.post("/api/register", json=body, headers=HEADERS)
 
 
-async def test_invite_codes_make_one_account_each_with_their_role(tmp_path):
+async def test_invite_codes_make_one_account_each_with_their_roles(tmp_path):
     clock = [1000.0]
     client = await start(tmp_path, clock)
     try:
         await login(client, "boss")
-        body = {"roles": {"scout": {"tabs": ["live", "kills"]}}}
-        assert (await client.put("/api/roles", json=body, headers=HEADERS)).status == 200
-        bad = await client.post("/api/users-invites", json={"role": "nope"}, headers=HEADERS)
-        assert bad.status == 400
+        for wrong in (["nope"], ["live", "nope"], "live", [["live"]]):
+            bad = await client.post("/api/users-invites", json={"roles": wrong}, headers=HEADERS)
+            assert bad.status == 400
         made = await (
             await client.post(
-                "/api/users-invites", json={"role": "scout", "note": "Kowal"}, headers=HEADERS
+                "/api/users-invites",
+                json={"roles": ["fleet", "live"], "note": "Kowal"},
+                headers=HEADERS,
             )
         ).json()
         code = made["code"]
-        assert made["invites"][0]["role"] == "scout" and made["invites"][0]["note"] == "Kowal"
+        assert (
+            made["invites"][0]["roles"] == ["live", "fleet"]
+            and made["invites"][0]["note"] == "Kowal"
+        )
         # Admins see the whole code in the list to copy it again.
         assert made["invites"][0]["code"] == code
 
-        # Default mode is approval: a code skips it and gives the role.
+        # Default mode is approval: a code skips it and gives the roles.
         response = await register(client, "kowal", code.lower().replace("-", ""))
         assert response.status == 200
         me = await (await client.get("/api/me")).json()
-        assert me["username"] == "kowal" and me["role"] == "scout"
-        assert load_users(store_at(tmp_path / "auth.json"))["kowal"]["role"] == "scout"
+        assert me["username"] == "kowal" and [r["id"] for r in me["roles"]] == ["live", "fleet"]
+        assert load_users(store_at(tmp_path / "auth.json"))["kowal"]["roles"].keys() == {
+            "live",
+            "fleet",
+        }
         # The code works once.
         assert (await register(client, "mira", code)).status == 403
         # Without a code the account waits for approval.
@@ -80,7 +87,7 @@ async def test_invite_codes_make_one_account_each_with_their_role(tmp_path):
         assert (await register(client, "zorya")).status == 403
         await login(client, "boss")
         second = await (await client.post("/api/users-invites", json={}, headers=HEADERS)).json()
-        assert second["invites"][0]["role"] == "trusted"
+        assert second["invites"][0]["roles"] == []
         # A taken login does not spend the code.
         assert (await register(client, "kowal", second["code"])).status == 409
         await login(client, "boss")
@@ -97,20 +104,22 @@ async def test_invite_codes_make_one_account_each_with_their_role(tmp_path):
         options = store_at(tmp_path / "auth.json").document("options")
         assert len(options["invites"]) == 1  # expired, left out from now on
 
-        # A shared code works many times and gives its role, also when approval is on.
+        # A shared code works many times and gives its roles, also when approval is on.
         await login(client, "boss")
-        body = {"mode": "approval", "code": "cartel762", "code_role": "user"}
+        body = {"mode": "approval", "code": "cartel762", "code_roles": ["mapintel"]}
         assert (await client.put("/api/users-signup", json=body, headers=HEADERS)).status == 200
-        bad = {"mode": "approval", "code": "cartel762", "code_role": "nope"}
+        bad = {"mode": "approval", "code": "cartel762", "code_roles": ["nope"]}
         assert (await client.put("/api/users-signup", json=bad, headers=HEADERS)).status == 400
         for name in ("perun", "dazh"):
             assert (await register(client, name, "cartel762")).status == 200
-            assert load_users(store_at(tmp_path / "auth.json"))[name]["role"] == "user"
+            assert load_users(store_at(tmp_path / "auth.json"))[name]["roles"].keys() == {
+                "mapintel"
+            }
             assert "pending" not in load_users(store_at(tmp_path / "auth.json"))[name]
 
         # Closed sign-up still takes a one-time code, nothing else.
         await login(client, "boss")
-        body = {"mode": "off", "code": "cartel762", "code_role": "user"}
+        body = {"mode": "off", "code": "cartel762", "code_roles": ["mapintel"]}
         assert (await client.put("/api/users-signup", json=body, headers=HEADERS)).status == 200
         closed = await (await client.post("/api/users-invites", json={}, headers=HEADERS)).json()
         assert (await register(client, "svarog", "cartel762")).status == 403
@@ -125,14 +134,18 @@ async def test_invite_codes_make_one_account_each_with_their_role(tmp_path):
         assert bad.status == 400
         multi = await (
             await client.post(
-                "/api/users-invites", json={"role": "user", "uses": 2, "days": 30}, headers=HEADERS
+                "/api/users-invites",
+                json={"roles": ["mapintel"], "uses": 2, "days": 30},
+                headers=HEADERS,
             )
         ).json()
         assert multi["invites"][0]["uses"] == 2 and multi["invites"][0]["used"] == 0
         assert multi["invites"][0]["expires"] - multi["invites"][0]["created"] == 30 * 86400
         for name in ("mokosh", "stribog"):
             assert (await register(client, name, multi["code"])).status == 200
-            assert load_users(store_at(tmp_path / "auth.json"))[name]["role"] == "user"
+            assert load_users(store_at(tmp_path / "auth.json"))[name]["roles"].keys() == {
+                "mapintel"
+            }
         assert (await register(client, "jarilo", multi["code"])).status == 403
         # No limit: works until it expires or an admin deletes it.
         await login(client, "boss")

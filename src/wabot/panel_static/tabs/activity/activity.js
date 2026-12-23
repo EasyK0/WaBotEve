@@ -50,7 +50,7 @@ function activityRow(r, most) {
   const why = r.reasons.length ? el('ul', {class: 'why'}, ...r.reasons.map(x => el('li', {class: x.key === 'watching' ? 'hot' : '', text: (REASONS[x.key] || (() => x.key))(x)}))) : null;
   const gap = r.known ? null : small(statusIcon('warn', 14), ' ', el('span', {text: tr(r.needs_login ? 'No data since {0}, needs a new login' : 'No data since {0}').replace('{0}', when(r.data_at))}));
   return el('tr', {},
-    cell('Player', el('b', {text: r.character, translate: 'no'}), r.approved ? '' : el('span', {class: 'todo', text: 'not approved'}),
+    cell('Player', el('b', {text: r.character, translate: 'no'}), r.approved ? '' : el('span', {class: 'todo', text: 'no Fleet map role'}),
       small(el('span', {text: r.player + (groups ? '. ' + groups : ''), translate: 'no'})),
       r.others.length ? small(el('span', {text: 'Also'}), ' ', el('span', {text: r.others.join(', '), translate: 'no'})) : null),
     cell('To check', why || (gap ? '' : el('span', {class: 'muted', text: '–'})), gap),

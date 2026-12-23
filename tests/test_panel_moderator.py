@@ -1,11 +1,11 @@
-"""The editor role as a moderator (2026-12-01): accounts and roles, never admins."""
+"""The Moderator role: people and their roles, never admins or what a role does."""
 
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import roles_of, set_user, store_at
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
-from wabot.panel_core import load_users, save_users, set_user
+from wabot.panel_core import load_users, save_users
 
 HEADERS = {"X-Wabot-Panel": "1"}
 PASSWORD = "long enough password"
@@ -19,8 +19,8 @@ async def start(tmp_path):
     for name in ("mod", "pilot", "newbie"):
         set_user(store_at(auth), name, PASSWORD, admin=False)
     users = load_users(store_at(auth))
-    users["mod"]["role"] = "editor"
-    users["pilot"]["role"] = "user"
+    users["mod"]["roles"] = roles_of("editor")
+    users["pilot"]["roles"] = roles_of("user")
     users["newbie"]["pending"] = True
     save_users(store_at(auth), users)
     (tmp_path / "panel").mkdir()
@@ -43,7 +43,16 @@ async def login(client, name):
     assert (await client.post("/api/login", json=body, headers=HEADERS)).status == 200
 
 
-async def test_an_editor_manages_accounts_and_roles_but_not_admins(tmp_path):
+def held(tmp_path, name):
+    return set(load_users(store_at(tmp_path / "auth.json"))[name]["roles"])
+
+
+async def give(client, role, *names, on=True, headers=HEADERS):
+    body = {"role": role, "on": on, "users": list(names)}
+    return (await client.put("/api/users-roles", json=body, headers=headers)).status
+
+
+async def test_a_moderator_manages_people_and_their_roles_but_not_admins(tmp_path):
     client = await start(tmp_path)
     try:
         await login(client, "mod")
@@ -55,35 +64,31 @@ async def test_an_editor_manages_accounts_and_roles_but_not_admins(tmp_path):
         ok = lambda r: r.status == 200  # noqa: E731
         assert ok(await client.post("/api/users/newbie/approve", headers=HEADERS))
         assert "pending" not in load_users(store_at(tmp_path / "auth.json"))["newbie"]
-        assert ok(
-            await client.put("/api/users/pilot/role", json={"role": "user+"}, headers=HEADERS)
-        )
+        for role in ("mapintel", "live", "stats", "runner", "fleet"):
+            assert await give(client, role, "pilot", "newbie") == 200
+        assert await give(client, "live", "pilot", on=False) == 200
+        assert held(tmp_path, "pilot") == {"mapintel", "stats", "runner", "fleet"}
         assert ok(await client.put("/api/users/pilot/lang", json={"lang": "ru"}, headers=HEADERS))
         body = {"username": "Pilot2"}
         assert ok(await client.put("/api/users/pilot/name", json=body, headers=HEADERS))
-        assert load_users(store_at(tmp_path / "auth.json"))["Pilot2"]["role"] == "user+"
+        assert held(tmp_path, "Pilot2") == {"mapintel", "stats", "runner", "fleet"}
         assert ok(await client.delete("/api/users/newbie", headers=HEADERS))
-
-        roles = (await (await client.get("/api/roles")).json())["roles"]
-        roles.pop("trusted")
-        roles["scout"] = {"tabs": ["map", "mapnotes"]}
-        assert ok(await client.put("/api/roles", json={"roles": roles}, headers=HEADERS))
+        assert ok(await client.get("/api/roles"))
 
         # Admin accounts and admin-only parts stay closed.
+        role = {"name": "Scout", "text": "", "tabs": ["live"]}
         for call in (
-            client.put("/api/users/boss/role", json={"role": "user"}, headers=HEADERS),
             client.put("/api/users/boss/name", json={"username": "x_boss"}, headers=HEADERS),
             client.put("/api/users/boss/lang", json={"lang": "zh"}, headers=HEADERS),
             client.delete("/api/users/boss", headers=HEADERS),
-        ):
-            response = await call
-            assert response.status == 403, response.status
-        for call in (
             client.post(
                 "/api/users",
                 json={"username": "x1", "password": PASSWORD, "admin": True},
                 headers=HEADERS,
             ),
+            client.post("/api/roles", json=role, headers=HEADERS),
+            client.put("/api/roles/live", json=role, headers=HEADERS),
+            client.delete("/api/roles/live", headers=HEADERS),
             client.put("/api/users-signup", json={"mode": "open", "code": ""}, headers=HEADERS),
             client.post("/api/users-invites", json={}, headers=HEADERS),
             client.get("/api/audit"),
@@ -96,82 +101,60 @@ async def test_an_editor_manages_accounts_and_roles_but_not_admins(tmp_path):
         await login(client, "Pilot2")
         assert not (await (await client.get("/api/me")).json())["moderator"]
         assert (await client.get("/api/users")).status == 403
+        assert await give(client, "live", "Pilot2") == 403
     finally:
         await client.close()
 
 
-async def test_a_saved_editor_role_gets_the_moderator_right_once(tmp_path):
+async def test_a_moderator_gives_no_admin_only_role_and_none_to_staff(tmp_path):
     client = await start(tmp_path)
     try:
-        options = tmp_path / "panel" / "options.json"
-        old = {
-            "roles": {"editor": {"tabs": ["live", "roster", "map", "mapnotes"]}},
-            "roles_version": 2,
-        }
-        options.write_bytes(json_bytes(old))
         await login(client, "boss")
-        roles = (await (await client.get("/api/roles")).json())["roles"]
-        assert "users" in roles["editor"]["tabs"] and "users" not in roles["user"]["tabs"]
-        roles.pop("trusted")
-        roles["editor"]["tabs"].remove("users")  # an admin can take it away again
-        await client.put("/api/roles", json={"roles": roles}, headers=HEADERS)
-        roles = (await (await client.get("/api/roles")).json())["roles"]
-        assert "users" not in roles["editor"]["tabs"]
-    finally:
-        await client.close()
-
-
-async def test_a_moderator_cannot_hand_out_the_admin_only_rights(tmp_path):
-    client = await start(tmp_path)
-    try:
+        for role in ("fc", "editor762"):
+            assert await give(client, role, "pilot") == 200
+        assert await give(client, "moderator", "newbie") == 200
         await login(client, "mod")
-        roles = (await (await client.get("/api/roles")).json())["roles"]
-        for right in ("nolink", "roster"):
-            changed = {**roles, "user": {"tabs": roles["user"]["tabs"] + [right]}}
-            response = await client.put("/api/roles", json={"roles": changed}, headers=HEADERS)
-            assert response.status == 403
-        await login(client, "boss")
-        changed = {**roles, "user": {"tabs": roles["user"]["tabs"] + ["nolink"]}}
-        response = await client.put("/api/roles", json={"roles": changed}, headers=HEADERS)
-        assert response.status == 200
+        before = {name: held(tmp_path, name) for name in ("boss", "mod", "pilot", "newbie")}
+        for role in ("fc", "editor762", "moderator"):
+            for on in (True, False):
+                assert await give(client, role, "pilot", on=on) == 403
+        for name in ("boss", "mod", "newbie"):  # an admin, themselves, another moderator
+            assert await give(client, "fleet", name) == 403
+            assert await give(client, "live", name, on=False) == 403
+            assert await give(client, "fleet", "pilot", name) == 403  # all of them or none
+        assert {name: held(tmp_path, name) for name in before} == before
     finally:
         await client.close()
 
 
-async def test_a_saved_editor_role_gets_the_site_buttons_without_discord_once(tmp_path):
+async def test_a_role_of_the_admin_with_an_admin_only_right_is_admin_only(tmp_path):
     client = await start(tmp_path)
     try:
-        options = tmp_path / "panel" / "options.json"
-        old = {
-            "roles": {"editor": {"tabs": ["live", "roster", "map", "mapnotes", "users"]}},
-            "roles_version": 3,
-        }
-        options.write_bytes(json_bytes(old))
         await login(client, "boss")
-        roles = (await (await client.get("/api/roles")).json())["roles"]
-        assert "nolink" in roles["editor"]["tabs"] and "nolink" not in roles["user+"]["tabs"]
-        roles.pop("trusted")
-        roles["editor"]["tabs"].remove("nolink")  # an admin can take it away again
-        await client.put("/api/roles", json={"roles": roles}, headers=HEADERS)
-        roles = (await (await client.get("/api/roles")).json())["roles"]
-        assert "nolink" not in roles["editor"]["tabs"]
+        for name, right in (("Lister", "roster"), ("Scout", "intel")):
+            body = {"name": name, "text": "", "tabs": [right]}
+            answer = await client.post("/api/roles", json=body, headers=HEADERS)
+            roles = (await answer.json())["roles"]
+        keys = {role["name"]: key for key, role in roles.items()}
+        await login(client, "mod")
+        assert await give(client, keys["Lister"], "pilot") == 403
+        assert await give(client, keys["Scout"], "pilot") == 200
     finally:
         await client.close()
 
 
-async def test_an_admin_previewing_the_editor_reads_the_accounts_but_changes_nothing(tmp_path):
+async def test_an_admin_previewing_a_moderator_reads_the_accounts_but_changes_nothing(tmp_path):
     client = await start(tmp_path)
     try:
         await login(client, "boss")
-        view = {**HEADERS, "X-Wabot-View-As": "editor"}
+        view = {**HEADERS, "X-Wabot-View-As": "moderator"}
         data = await (await client.get("/api/users", headers=view)).json()
-        assert data["signup_code"] == "" and data["invites"] == []  # what an editor sees
+        assert data["signup_code"] == "" and data["invites"] == []  # what a moderator sees
         assert any(u["username"] == "pilot" for u in data["users"])
         assert (await client.get("/api/audit", headers=view)).status == 403
-        response = await client.put("/api/users/pilot/role", json={"role": "user+"}, headers=view)
-        assert response.status == 403
-        assert load_users(store_at(tmp_path / "auth.json"))["pilot"]["role"] == "user"
-        view = {**HEADERS, "X-Wabot-View-As": "user"}
+        assert await give(client, "live", "pilot", headers=view) == 403
+        assert held(tmp_path, "pilot") == set()
+        view = {**HEADERS, "X-Wabot-View-As": "-"}
         assert (await client.get("/api/users", headers=view)).status == 403
     finally:
         await client.close()

@@ -12,7 +12,7 @@ import json
 from datetime import date
 
 from wabot import panel_map
-from wabot.panel_core import DEFAULT_ROLE, shown_name
+from wabot.panel_core import shown_name
 
 STATUSES = ("online", "idle", "dnd", "invisible")
 POCHVEN = {sid for sid, *_ in panel_map.SYSTEMS}
@@ -31,13 +31,9 @@ def status_of(entry: dict) -> str:
     return found if found in STATUSES else "online"
 
 
-def sees_everyone(entry: dict) -> bool:
-    return bool(entry.get("admin") or entry.get("fc"))
-
-
 def approved(entry: dict) -> bool:
     """An admin needs nobody's approval."""
-    return bool(entry.get("admin") or entry.get("map_approved"))
+    return bool(entry.get("admin")) or entry.get("approved") is not None
 
 
 def pick(characters: list, kept: int | None):
@@ -167,7 +163,7 @@ def _reasons(entry: dict, characters: list, days: list, groups: dict, now: float
             )
         if c.birthday and now - c.birthday < YOUNG_SECONDS:
             out.append({"key": "young", "who": c.name, "n": int((now - c.birthday) // DAY)})
-        since = entry.get("map_approved")
+        since = entry.get("approved")
         if since and c.connected_at > since:
             out.append({"key": "changed", "who": c.name})
         if groups and c.public_at and not {c.corporation_id, c.alliance_id} & groups.keys():
@@ -204,7 +200,6 @@ def activity(accounts: dict, esi, names: dict, now: float) -> dict:
             {
                 "account": account,
                 "player": shown_name(accounts, account),
-                "role": "admin" if entry.get("admin") else entry.get("role") or DEFAULT_ROLE,
                 "approved": approved(entry),
                 "character": c.name,
                 "others": sorted(o.name for o in characters if o is not c),

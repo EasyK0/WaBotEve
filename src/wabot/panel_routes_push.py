@@ -9,13 +9,10 @@ import sqlite3
 from aiohttp import web
 
 from wabot.panel_core import (
-    DEFAULT_ROLE,
     PANEL_PREVIEW,
     PANEL_USER,
     PUSH_QUIET_SECONDS,
-    ROLE_CHOICES,
     SESSION_COOKIE,
-    choice,
     error,
     json_body,
 )
@@ -52,12 +49,7 @@ class PushRoutes:
             return False
         if not entry or entry.get("pending"):
             return False
-        if entry.get("admin"):
-            tabs = ROLE_CHOICES
-        else:
-            roles = self.roles()
-            role = entry.get("role") or DEFAULT_ROLE
-            tabs = roles[role]["tabs"] if choice(role, roles) else ()
+        tabs = self.rights(entry, self.roles())
         return ("map" in tabs and "mapnotes" in tabs) if room == "map" else "live" in tabs
 
     def _push_message(self, message: dict, room: str) -> None:

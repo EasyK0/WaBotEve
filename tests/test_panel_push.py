@@ -10,11 +10,11 @@ from aiohttp.test_utils import TestClient, TestServer
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
-from panel_accounts import store_at
+from panel_accounts import roles_of, set_user, store_at
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
-from wabot.panel_core import PUSH_QUIET_SECONDS, load_users, save_users, set_user
+from wabot.panel_core import PUSH_QUIET_SECONDS, load_users, save_users
 from wabot.panel_push import VAPID_FILE, PushCenter, endpoint_ok
 from wabot.panel_store import STORE_NAME, PanelStore
 
@@ -35,7 +35,7 @@ async def start(tmp_path, clock, sent, status=201):
     for name in ("pilot", "other"):
         set_user(store_at(auth), name, PASSWORD, admin=False)
     users = load_users(store_at(auth))
-    users["other"]["role"] = "user"  # the map but not the map chat
+    users["other"]["roles"] = roles_of("user")  # the map but not the map chat
     save_users(store_at(auth), users)
     (tmp_path / "panel").mkdir()
 
@@ -223,7 +223,7 @@ async def test_dead_subscriptions_rename_and_removal(tmp_path):
         assert list(users) == ["boss"]
 
         # Preview of another role cannot sign up a browser.
-        view = {**HEADERS, "X-Wabot-View-As": "user"}
+        view = {**HEADERS, "X-Wabot-View-As": "-"}
         assert (await client.post("/api/push", json={"endpoint": PC}, headers=view)).status == 403
 
         client.panel.push.subscribe("pilot", PC, None)
