@@ -439,14 +439,14 @@ class Panel(
 
         return await asyncio.to_thread(run)
 
-    def _spend(self, what: str, name: str, limit: int, seconds: float) -> bool:
-        """One more `what` by `name`, when fewer than `limit` happened in `seconds`."""
+    def _spend(self, what: str, name: str, limit: int, seconds: float, count: int = 1) -> bool:
+        """`count` more `what` by `name`, when that makes at most `limit` in `seconds`."""
         now = self.clock()
         recent = [t for t in self.budgets.get((what, name), []) if now - t < seconds]
-        if len(recent) >= limit:
+        if len(recent) + count > limit:
             self.budgets[(what, name)] = recent
             return False
-        self.budgets[(what, name)] = [*recent, now]
+        self.budgets[(what, name)] = [*recent, *[now] * count]
         if len(self.budgets) > 5000:  # forget people who stopped long ago
             self.budgets = {k: v for k, v in self.budgets.items() if now - v[-1] < 3600}
         return True
@@ -515,6 +515,8 @@ async def guard(request: web.Request, handler):
                     await request.read()
                 except web.HTTPRequestEntityTooLarge:
                     return error("Too much text at once (at most 64 KB). Make it shorter.", 413)
+                except web.RequestPayloadError:
+                    return error("Bad request.", 400)
             name = panel.user(request)
             if name is None:
                 return error("Please log in.", 401)

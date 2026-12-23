@@ -574,7 +574,15 @@ class AuthRoutes:
         if not isinstance(new, str):
             return error("Enter a new password.", 400)
         try:
-            await set_user_async(self.store, name, new, forget_devices=True, create=False)
+            await set_user_async(
+                self.store,
+                name,
+                new,
+                # An admin's reset meanwhile ended this login: theirs counts.
+                still=lambda: self.user(request) is not None,
+                forget_devices=True,
+                create=False,
+            )
         except ValueError as exc:
             return error(str(exc), 400)
         self.end_sessions(name, keep=request.cookies.get(SESSION_COOKIE))

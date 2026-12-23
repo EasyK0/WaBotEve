@@ -206,6 +206,31 @@ async def test_a_half_sent_request_does_not_keep_rights_taken_meanwhile(tmp_path
         await client.close()
 
 
+async def test_nothing_is_saved_for_an_admin_removed_during_the_password_hash(tmp_path):
+    client = await start(tmp_path)
+    try:
+        await login(client, "boss")
+        boss = {c.key: c.value for c in client.session.cookie_jar}
+        await login(client, "boss2")
+
+        def add(number):
+            body = {"username": f"late{number}", "password": PASSWORD, "admin": True}
+            return client.post("/api/users", json=body, headers=HEADERS)
+
+        adding = [asyncio.create_task(add(number)) for number in range(40)]
+        await asyncio.sleep(0.05)
+        client.session.cookie_jar.clear()
+        assert (
+            await client.delete("/api/users/boss2", headers=HEADERS, cookies=boss)
+        ).status == 200
+        before = set(load_users(store_at(tmp_path / "auth.json")))
+        answers = [answer.status for answer in await asyncio.gather(*adding)]
+        assert set(load_users(store_at(tmp_path / "auth.json"))) == before
+        assert 400 in answers or 401 in answers
+    finally:
+        await client.close()
+
+
 async def test_the_codes_of_an_admin_go_with_the_admin_right(tmp_path):
     client = await start(tmp_path)
 
@@ -239,7 +264,9 @@ async def test_a_moderator_cannot_push_the_older_lines_out_of_the_logs(tmp_path,
     try:
         await login(client, "mod")
         assert await give(client, "live", *["pilot"] * 5000) == 200  # one person, one change
-        assert await give(client, "live", "pilot", "newbie", on=False) == 200
+        assert await give(client, "live", "pilot", on=False) == 200
+        assert await give(client, "live", "pilot", "newbie") == 429  # one is left, not two
+        assert await give(client, "live", "newbie") == 200
         assert await give(client, "live", "pilot") == 429
         for path, body in (("name", {"username": "other"}), ("lang", {"lang": "ru"})):
             answer = await client.put(f"/api/users/pilot/{path}", json=body, headers=HEADERS)

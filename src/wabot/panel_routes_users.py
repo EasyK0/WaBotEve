@@ -48,7 +48,7 @@ MAX_INVITES = 50
 MAX_ROLES = 250  # as many as a Discord server
 ROLE_NAME_LENGTH = 32
 ROLE_TEXT_LENGTH = 120
-MODERATOR_CHANGES_PER_HOUR = 600
+MODERATOR_CHANGES_PER_HOUR = 2000
 
 
 def _plain(text: str) -> bool:
@@ -170,10 +170,9 @@ class UsersRoutes:
 
     def _too_many(self, request: web.Request, count: int = 1) -> web.Response | None:
         """A moderator changes so many accounts an hour: every change is a line in the logs,
-        and nobody should be able to push the older lines out."""
-        if request[PANEL_ACCESS][0] is None or all(
-            self._spend("moderate", request[PANEL_USER], MODERATOR_CHANGES_PER_HOUR, 3600)
-            for _ in range(count)
+        and nobody should be able to flood them."""
+        if request[PANEL_ACCESS][0] is None or self._spend(
+            "moderate", request[PANEL_USER], MODERATOR_CHANGES_PER_HOUR, 3600, count
         ):
             return None
         return error("Slow down a little and try again.", 429)
@@ -702,6 +701,7 @@ class UsersRoutes:
                 self.store,
                 name,
                 password,
+                still=lambda: self.user(request) is not None,
                 admin=admin if existed else bool(admin),
                 pending=None if existed else False,
                 forget_devices=True,
