@@ -53,8 +53,7 @@ function roleField(box, {held, change, locked = () => false, none}) {
       if (fixed) return el('span', {class: 'rolechip', title: 'Only an admin gives or takes this role.'}, roleDot(role), roleWord('span', role));
       const chip = el('button', {type: 'button', class: 'rolechip', 'data-key': 'chip:' + id, title: 'Take this role away'},
         roleDot(role), roleWord('span', role), el('span', {class: 'x', text: '×', 'aria-hidden': 'true'}));
-      // Not the second half of a double click: by then the next role may be under the pointer.
-      chip.onclick = e => { if (e.detail < 2) flip(id, false); };
+      chip.onclick = () => flip(id, false);
       return chip;
     }), ...(has.length || !none ? [] : [el('span', {class: 'muted', text: none})]), add));
     if (pop.classList.contains('hidden')) return;
