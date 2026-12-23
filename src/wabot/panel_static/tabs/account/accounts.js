@@ -314,7 +314,7 @@ async function loadAudit() { if (!me || !me.admin) return; try { $('#audit').tex
 
 function initAccounts() {
   $('#usersFind').oninput = () => renderUsers();
-  $('#bulkFind').oninput = renderBulk;
+  $('#bulkFind').oninput = () => { bulkRole = null; renderBulk(); };  // never give a role the search hides
   $('#bulkGive').onclick = () => giveBulk(true);
   $('#bulkTake').onclick = () => giveBulk(false);
   $('#bulkClear').onclick = () => { picked = new Set(); $('#accounts').classList.remove('viewing'); renderUsers(); showAccounts(); };
