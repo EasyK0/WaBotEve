@@ -8,7 +8,9 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 Roles work like on Discord: a person can have any number of them, and each one opens a part of the site.
 
-- **Roles:** Map intel, Live, Statistics, Site runner, Fleet map, FC, 7.62 editor and Moderator. Each one says in a sentence what it gives. Fleet map and FC replace the switches Approved and FC.
+Also new since 2.12.1, the last version published here: players on the map with EVE login, online statuses, the Activity page and a new look. Versions 2.12.2 to 2.15.0 in CHANGELOG.md have the details.
+
+- **Roles:** Map intel, Live, Statistics, Site runner, Fleet map, FC, 7.62 editor and Moderator. Each one says in a sentence what it gives. Fleet map and FC replace the switches Approved and FC (from 2.13.0).
 - **New accounts** start without roles. Without a role you see Home, EVE apps, Account, My characters, the Killboard, the 7.62 list and the map without its notes.
 - **Everybody keeps their access:** the first start turns the old role of each account and each invite code into the new ones. The old roles stay readable in the panel's database.
 - **Accounts:** a list of people on the left and the open profile on the right. Roles are given with "+ Add role" and taken with ×. Tick several people to give one role to all of them, or take it from them. The search also finds roles.
@@ -16,7 +18,7 @@ Roles work like on Discord: a person can have any number of them, and each one o
 - **Own roles:** an admin makes roles with a name, a description and the parts of the site they open, up to 250 in all.
 - **Invite codes** and the shared code can give several roles.
 - **Account** shows your own roles and what they give. The role is no longer next to your name at the top.
-- **Safer:** a request held back half sent no longer runs with rights that were taken meanwhile. The invite codes of an admin stop when that admin is removed or loses the admin right. A moderator can change at most 2000 accounts an hour, so nobody can flood the logs.
+- **Safer:** a request that arrives slowly is checked against the rights you have when it is complete. The invite codes of an admin stop when that admin is removed or loses the admin right. A moderator can change at most 2000 accounts an hour, so nobody can flood the logs.
 - **Fixed:** a message no longer moves the page under your finger.
 
 After this update the previous version cannot open the database any more: going back needs a backup made before it.
