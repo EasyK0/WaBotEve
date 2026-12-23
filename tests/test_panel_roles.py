@@ -468,7 +468,8 @@ def test_the_page_keeps_up_when_somebody_else_changed_roles_or_accounts():
     assert "if (!roles[id]) ids.delete(id);" in function_source(script, "loadUsers")
     # A refused change reads the list again, without the sign-up form being typed in.
     assert "loadUsers(false)" in function_source(script, "refused")
-    assert "if (e.detail < 2) flip(id, false);" in function_source(script, "roleField")
+    # Half a double click must not press what the first half has just drawn.
+    assert "if (e.detail > 1) { e.preventDefault();" in function_source(script, "initAccounts")
 
 
 def test_the_admins_own_role_names_are_not_translated():

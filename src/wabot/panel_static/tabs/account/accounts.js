@@ -171,7 +171,7 @@ function accountButtons(user) {
     try {
       const data = await api('/api/users/' + encodeURIComponent(user.username) + '/name', {method: 'PUT', body: {username: name}});
       if (user.username === me.username) { location.reload(); return; }
-      openUser = name.trim();
+      if (openUser === user.username) openUser = name.trim();
       renderUsers(data.users); loadAudit(); notice(user.username + ' is now ' + name.trim() + '.');
     } catch (e) { refused(e); }
   };
@@ -318,6 +318,10 @@ const auditLine = line => line.replace(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d
 async function loadAudit() { if (!me || !me.admin) return; try { $('#audit').textContent = (await api('/api/audit')).lines.map(auditLine).join('\n'); } catch { /* admins only */ } }
 
 function initAccounts() {
+  // The second half of a double click lands on what the first one has just drawn there: the next
+  // role, a right in the role form, Rename where Approve was. It does nothing.
+  for (const box of document.querySelectorAll('.twocard, #inviteRoles, #signupCodeRoles'))
+    box.addEventListener('click', e => { if (e.detail > 1) { e.preventDefault(); e.stopPropagation(); } }, true);
   $('#usersFind').oninput = () => renderUsers();
   $('#bulkFind').oninput = () => { bulkRole = null; renderBulk(); };  // never give a role the search hides
   $('#bulkGive').onclick = () => giveBulk(true);
@@ -345,18 +349,19 @@ function initAccounts() {
         el('div', {class: 'row'}, b1, b2));
       $('#inviteNote').value = '';
       renderInvites(data.invites); loadAudit();
-    } catch (e) { notice(e.message, 'error'); }
+    } catch (e) { refused(e); }
   };
   $('#saveSignup').onclick = async () => {
     try {
       await api('/api/users-signup', {method: 'PUT', body: {mode: $('#signupMode').value, code: $('#signupCode').value, code_roles: [...codeRoles.shared], code_lang: $('#signupCodeLang').value || 'en'}});
       notice('Sign-up saved.'); loadAudit();
-    } catch (e) { notice(e.message, 'error'); }
+    } catch (e) { refused(e); }
   };
   // A typed login of an existing account shows its admin right: a new password alone keeps
   // it (tester report 2026-12-21: a reset without the box ticked took admin away).
   const existing = () => people.find(u => u.username.toLowerCase() === $('#newUser').value.trim().toLowerCase());
-  $('#newUser').oninput = () => { const old = existing(); if (old) $('#newUserAdmin').checked = old.admin; };
+  let filled = false;  // the box was set by a login that is being typed on ("boss", then "boss2")
+  $('#newUser').oninput = () => { const old = existing(); if (old || filled) $('#newUserAdmin').checked = !!old?.admin; filled = !!old; };
   $('#saveUser').onclick = async () => {
     const old = existing(), admin = $('#newUserAdmin').checked;
     const body = {username: $('#newUser').value, password: $('#newUserPassword').value};
