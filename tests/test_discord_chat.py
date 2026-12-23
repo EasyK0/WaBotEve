@@ -189,18 +189,19 @@ async def test_map_chat_pings_go_out_as_a_card_and_discord_comes_in(tmp_path):
         await client.close()
 
 
-async def test_a_fight_ping_asks_for_everyone_and_typed_everyone_does_not(tmp_path):
+@pytest.mark.parametrize("kind", ["fight", "help"])
+async def test_fight_and_help_ask_for_everyone_and_typed_everyone_does_not(tmp_path, kind):
     client, _, folder = await chat_client(tmp_path, map_channel=str(MAP))
     try:
         await login(client, "kowal")
-        ping = {"kind": "fight", "system": "Kino"}
+        ping = {"kind": kind, "system": "Kino"}
         sent = await client.post("/api/map-chat", json={"text": "", "ping": ping}, headers=HEADERS)
         assert sent.status == 200, await sent.text()
         sent = await client.post("/api/map-chat", json={"text": "@everyone hi"}, headers=HEADERS)
         assert sent.status == 200, await sent.text()
-        fight, typed = out_events(folder)
-        assert fight["text"] == "@everyone" and fight["everyone"] is True
-        assert fight["card"]["ping"] == ping
+        alarm, typed = out_events(folder)
+        assert alarm["text"] == "@everyone" and alarm["everyone"] is True
+        assert alarm["card"]["ping"] == ping
         assert "everyone" not in typed
     finally:
         await client.close()
