@@ -2,11 +2,12 @@
 
 import asyncio
 import json
+import threading
 
 from aiohttp.test_utils import TestClient, TestServer
 from panel_accounts import roles_of, set_user, store_at
 
-from wabot import panel_routes_users
+from wabot import panel_core, panel_routes_users
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
 from wabot.panel_core import load_users, save_users
@@ -206,28 +207,35 @@ async def test_a_half_sent_request_does_not_keep_rights_taken_meanwhile(tmp_path
         await client.close()
 
 
-async def test_nothing_is_saved_for_an_admin_removed_during_the_password_hash(tmp_path):
+async def test_nothing_is_saved_for_an_admin_removed_during_the_password_hash(
+    tmp_path, monkeypatch
+):
+    started, removed = threading.Event(), threading.Event()
+    real = panel_core.hash_password
+
+    def slow_hash(password):
+        started.set()
+        removed.wait(10)
+        return real(password)
+
     client = await start(tmp_path)
     try:
         await login(client, "boss")
         boss = {c.key: c.value for c in client.session.cookie_jar}
         await login(client, "boss2")
-
-        def add(number):
-            body = {"username": f"late{number}", "password": PASSWORD, "admin": True}
-            return client.post("/api/users", json=body, headers=HEADERS)
-
-        adding = [asyncio.create_task(add(number)) for number in range(40)]
-        await asyncio.sleep(0.05)
+        monkeypatch.setattr(panel_core, "hash_password", slow_hash)
+        body = {"username": "late", "password": PASSWORD, "admin": True}
+        adding = asyncio.create_task(client.post("/api/users", json=body, headers=HEADERS))
+        assert await asyncio.to_thread(started.wait, 10)
         client.session.cookie_jar.clear()
         assert (
             await client.delete("/api/users/boss2", headers=HEADERS, cookies=boss)
         ).status == 200
-        before = set(load_users(store_at(tmp_path / "auth.json")))
-        answers = [answer.status for answer in await asyncio.gather(*adding)]
-        assert set(load_users(store_at(tmp_path / "auth.json"))) == before
-        assert 400 in answers or 401 in answers
+        removed.set()
+        assert (await adding).status == 400
+        assert "late" not in load_users(store_at(tmp_path / "auth.json"))
     finally:
+        removed.set()
         await client.close()
 
 
