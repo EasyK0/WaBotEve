@@ -16,7 +16,7 @@ Roles work like on Discord: a person can have any number of them, and each one o
 - **Own roles:** an admin makes roles with a name, a description and the parts of the site they open, up to 250 in all.
 - **Invite codes** and the shared code can give several roles.
 - **Account** shows your own roles and what they give. The role is no longer next to your name at the top.
-- **Safer:** a request held back half sent no longer runs with rights that were taken meanwhile. The invite codes of an admin stop when that admin is removed or loses the admin right. A moderator can change at most 600 accounts an hour, so nobody can push older lines out of the logs.
+- **Safer:** a request held back half sent no longer runs with rights that were taken meanwhile. The invite codes of an admin stop when that admin is removed or loses the admin right. A moderator can change at most 2000 accounts an hour, so nobody can flood the logs.
 - **Fixed:** a message no longer moves the page under your finger.
 
 After this update the previous version cannot open the database any more: going back needs a backup made before it.

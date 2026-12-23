@@ -331,11 +331,16 @@ def set_user(
     save_users(store, users)
 
 
-async def set_user_async(store: PanelStore, name: str, password: str, **options) -> None:
-    """set_user with scrypt (~40 ms) in a thread; the account is still saved here."""
+async def set_user_async(
+    store: PanelStore, name: str, password: str, *, still=None, **options
+) -> None:
+    """set_user with scrypt (~40 ms) in a thread; the account is still saved here. still():
+    is who asked for it still logged in, once it is their turn? Many wait behind each other."""
     if not valid_username(name) or password_problem(password, name):
         set_user(store, name, password, **options)  # raises the usual message
     hashed = await asyncio.to_thread(hash_password, password)
+    if still is not None and not still():
+        raise ValueError("Please log in.")
     set_user(store, name, password, hashed=hashed, **options)
 
 
