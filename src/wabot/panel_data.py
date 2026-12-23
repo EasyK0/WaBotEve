@@ -1083,7 +1083,6 @@ def intel(
         entry["pilot"] = entry["pilot"] or UNKNOWN_PILOT
         runs = entry.pop("runs")
         entry["avg_run"] = _average(runs)
-        entry["fastest_run"] = min(runs) if runs else None
         entry["per_day"] = entry["done"] / span_days
         table.append(entry)
     table.sort(key=lambda entry: (-entry["done"], -entry["reported"], entry["pilot"].casefold()))

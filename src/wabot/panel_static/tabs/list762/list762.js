@@ -678,10 +678,10 @@ async function refreshIntel() {
 
   const pilots = el('table');
   pilots.append(el('tr', {}, el('th', {text: 'Pilot'}), el('th', {class: 'n', text: 'Done'}), el('th', {class: 'n', text: 'Reported'}),
-    el('th', {class: 'n', text: 'Per day'}), el('th', {class: 'n', text: 'Avg run'}), el('th', {class: 'n', text: 'Fastest'}), el('th', {class: 'n', text: 'ISK'}), el('th', {class: 'n', text: 'LP'})));
+    el('th', {class: 'n', text: 'Per day'}), el('th', {class: 'n', text: 'Avg run'}), el('th', {class: 'n', text: '% of sites'}), el('th', {class: 'n', text: 'ISK'}), el('th', {class: 'n', text: 'LP'})));
   for (const p of data.pilots) {
     pilots.append(el('tr', {}, el('td', {text: p.pilot}), el('td', {class: 'n', text: String(p.done)}), el('td', {class: 'n', text: String(p.reported)}),
-      el('td', {class: 'n', text: perDay(p.per_day)}), el('td', {class: 'n', text: duration(p.avg_run)}), el('td', {class: 'n', text: duration(p.fastest_run)}),
+      el('td', {class: 'n', text: perDay(p.per_day)}), el('td', {class: 'n', text: duration(p.avg_run)}), el('td', {class: 'n', text: p.done ? perDay(100 * p.done / all.done) + '%' : '–'}),
       // A pilot who only reported sites earned nothing: '–' like the other empty cells.
       el('td', {class: 'n total', text: p.isk ? isk(p.isk) : '–'}), el('td', {class: 'n', text: p.lp ? isk(p.lp) : '–'})));
   }

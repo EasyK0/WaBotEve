@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.18.0] - 2026-12-23
+
+- **Statistics:** the Pilots table shows **% of sites**: how many of all the sites done in the chosen period this person did. It replaces the column Fastest.
+
 ## [2.17.1] - 2026-12-23
 
 - **Need help pings @everyone:** a Need help ping on the map now pings @everyone in the Discord map chat channel, the same way as Fight. The other pings stay quiet.
