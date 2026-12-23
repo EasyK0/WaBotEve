@@ -242,3 +242,45 @@ def test_links_made_from_forum_text_are_web_addresses_only():
     md = _function("inlineMd")
     assert r"<(https?:\/\/[^>\s]+)>" in md and r"(https?:\/\/[^\s<>]+)" in md
     assert "rel: 'noopener noreferrer'" in md
+
+
+# The pilots' table of Statistics (2.18.0) ------------------------------------------------------
+
+
+@needs_node
+def test_pilots_show_their_share_of_all_sites_done():
+    system = {"done": 0, "isk_per_site": None, "lp_per_site": None}
+    data = {
+        "period": "all",
+        "systems": {"kino": system, "all": {**system, "done": 40}},
+        "daily": [],
+        "hours": [],
+        # The list is cut at the top pilots: the share is of all 40 sites, not of these 31.
+        "pilots": [
+            {"pilot": "Kowal", "done": 30, "reported": 1, "per_day": 1},
+            {"pilot": "Mira", "done": 1, "reported": 0, "per_day": 0.1},
+            {"pilot": "Ranger", "done": 0, "reported": 5, "per_day": 0},
+        ],
+    }
+    code = (
+        """
+const el = (tag, props = {}, ...kids) => ({tag, text: props.text, kids,
+  append(...more) { this.kids.push(...more); }, classList: {toggle() {}}});
+const nodes = {}, $ = id => nodes[id] ||= el('div');
+const SYSTEMS = ['kino'], NAMES = {kino: 'Kino'}, dateLang = () => 'en', qp = q => q;
+const isk = String, duration = () => '–', kpi = () => null, bars = () => null;
+const perDay = v => v === undefined ? '–' : v.toFixed(v < 10 ? 1 : 0);
+const eveMonth = () => '2026-12';
+let intelPeriod = 'all', intelMonth = '';
+"""
+        + f"const viewApi = async () => ({{data: {json.dumps(data)}}});\n"
+        + _function("refreshIntel")
+        + """
+refreshIntel().then(() => console.log(JSON.stringify(
+  nodes['#intelPilots'].kids[0].kids.map(row => row.kids.map(cell => cell.text)))));
+"""
+    )
+    head, *rows = _node(code)
+    assert "Fastest" not in head
+    share = head.index("% of sites")
+    assert [row[share] for row in rows] == ["75%", "2.5%", "–"]
