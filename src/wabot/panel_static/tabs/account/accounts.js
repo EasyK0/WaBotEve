@@ -125,7 +125,7 @@ function renderBulk() {
   const have = id => chosen.filter(u => u.roles.includes(id)).length;
   drawRoles($('#bulkList'), $('#bulkFind').value, (id, role) => {
     const row = el('button', {type: 'button', class: 'rolerow' + (id === bulkRole ? ' on' : ''), 'aria-pressed': String(id === bulkRole), 'data-key': 'role:' + id},
-      roleDot(role), el('span', {class: 'g'}, roleWord('b', role), roleTag(role), roleWord('small', role, 'text')), el('span', {class: 'muted', text: have(id) + ' / ' + names.length, title: 'How many of them have it'}));
+      roleDot(role), el('span', {class: 'g'}, roleWord('b', role), ' ', roleTag(role), roleWord('small', role, 'text')), el('span', {class: 'muted', text: have(id) + ' / ' + names.length, title: 'How many of them have it'}));
     if (lockedRole(role)) row.disabled = true;
     row.onclick = () => { bulkRole = id; renderBulk(); };
     return row;
@@ -153,11 +153,12 @@ async function giveBulk(on) {
   const role = roles[bulkRole], names = [...picked].filter(name => people.find(u => u.username === name).roles.includes(bulkRole) !== on);
   const word = role.built_in ? tr(role.name) : role.name;
   if (names.length && await giveRole(bulkRole, on, names))
-    notice(tr(on ? 'Role {0} given to: {1}' : 'Role {0} taken from: {1}').replace('{0}', () => word).replace('{1}', () => names.join(', ')));
+    notice(tr(on ? 'Role {0} given to: {1}' : 'Role {0} taken from: {1}').replace('{0}', () => word).replace('{1}', () => names.length > 10 ? tr('{0} accounts').replace('{0}', names.length) : names.join(', ')));
 }
 function renderRightsLog(lines) {
   const words = {approved: ['{0} gave {1} the Fleet map', '{0} took the Fleet map from {1}'], fc: ['{0} made {1} an FC', '{0} took FC from {1}']};
-  $('#mapRightsLog').replaceChildren(...(lines.length ? lines.map(l => el('p', {}, el('span', {translate: 'no', text: tr((words[l.what] || ['{0} · {1}', '{0} · {1}'])[l.given ? 0 : 1]).replace('{0}', () => l.admin).replace('{1}', () => l.account)}), ' ', el('span', {class: 'muted', text: stamp(l.at)})))
+  const who = l => l.admin.includes(' ') ? tr(l.admin) : l.admin;  // "sign-up code": no login has a space
+  $('#mapRightsLog').replaceChildren(...(lines.length ? lines.map(l => el('p', {}, el('span', {translate: 'no', text: tr((words[l.what] || ['{0} · {1}', '{0} · {1}'])[l.given ? 0 : 1]).replace('{0}', () => who(l)).replace('{1}', () => l.account)}), ' ', el('span', {class: 'muted', text: stamp(l.at)})))
     : [el('p', {class: 'empty', text: 'No changes yet.'})]));
 }
 function accountButtons(user) {
@@ -316,7 +317,7 @@ function initAccounts() {
   $('#bulkFind').oninput = renderBulk;
   $('#bulkGive').onclick = () => giveBulk(true);
   $('#bulkTake').onclick = () => giveBulk(false);
-  $('#bulkClear').onclick = () => { picked = new Set(); $('#accounts').classList.remove('viewing'); renderUsers(); };
+  $('#bulkClear').onclick = () => { picked = new Set(); $('#accounts').classList.remove('viewing'); renderUsers(); showAccounts(); };
   $('#usersGive').onclick = () => { $('#accounts').classList.add('viewing'); showAccounts(); };
   $('#userBack').onclick = $('#bulkBack').onclick = () => $('#accounts').classList.remove('viewing');
   for (const [key, box] of [['invite', $('#inviteRoles')], ['shared', $('#signupCodeRoles')]]) {

@@ -16,7 +16,7 @@ function renderRoleCard() {
   if (!roles[openRole] && !editing) { openRole = Object.keys(roles)[0]; $('#roleCard').classList.remove('viewing'); }
   drawRoles($('#rolesList'), $('#rolesFind').value, (id, role) => {
     const row = el('button', {type: 'button', class: 'rolerow' + (id === openRole ? ' on' : ''), 'aria-pressed': String(id === openRole), 'data-key': 'role:' + id},
-      roleDot(role), el('span', {class: 'g'}, roleWord('b', role), roleTag(role)), el('span', {class: 'muted', text: String(having(id).length)}));
+      roleDot(role), el('span', {class: 'g'}, roleWord('b', role), ' ', roleTag(role)), el('span', {class: 'muted', text: String(having(id).length)}));
     row.onclick = () => show(id);
     return row;
   });
@@ -26,12 +26,15 @@ function show(id, edit = false) {
   openRole = id; editing = edit;
   $('#roleCard').classList.add('viewing');
   renderRoleCard();
-  // Picked at the end of a long list: what it shows starts above the window.
-  const box = $('#roleCard .twoside');
-  if (box.getBoundingClientRect().top < 0) box.scrollIntoView({block: 'start'});
+  toTop();
   if (!edit) return;
   $('#roleView').replaceChildren(...roleForm(id));
   $('#roleName').focus();
+}
+// Picked at the end of a long list, or a long form closed: the card starts above the window.
+function toTop() {
+  const box = $('#roleCard .twoside');
+  if (box.getBoundingClientRect().top < 0) box.scrollIntoView({block: 'start'});
 }
 function backToList() {
   const back = el('button', {type: 'button', class: 'btn quiet back', text: '‹ All roles'});
@@ -52,7 +55,7 @@ function roleDetails(id) {
     };
     buttons.push(change, drop);
   }
-  return [backToList(), el('h3', {class: 'rolehead'}, roleDot(role), roleWord('span', role), roleTag(role)), roleWord('p', role, 'text'),
+  return [backToList(), el('h3', {class: 'rolehead'}, roleDot(role), roleWord('span', role), ' ', roleTag(role)), roleWord('p', role, 'text'),
     el('h4', {text: 'It opens'}), el('ul', {class: 'opens'}, ...role.tabs.map(tab => el('li', {text: TAB_NAMES[tab]}))),
     el('div', {class: 'row'}, ...buttons),
     role.built_in ? el('p', {class: 'muted small', text: 'A built-in role never changes. For another mix, make a new role.'}) : null,
@@ -74,7 +77,7 @@ function roleForm(id) {
     return el('label', {class: 'check'}, boxes[right], ' ', el('span', {text: TAB_NAMES[right]}));
   })));
   const ok = el('button', {type: 'submit', class: 'btn', text: 'Save role'}), stop = el('button', {type: 'button', class: 'btn secondary', text: 'Cancel'});
-  stop.onclick = () => { editing = false; renderRoleCard(); };
+  stop.onclick = () => { editing = false; renderRoleCard(); toTop(); };
   const form = el('form', {class: 'roleform'}, el('div', {}, el('label', {for: 'roleName', text: 'Name'}), name),
     el('div', {}, el('label', {for: 'roleText', text: 'What it gives, in one sentence (shown when somebody gives it)'}), text),
     el('div', {class: 'rights'}, ...groups), el('div', {class: 'row'}, ok, stop));

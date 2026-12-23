@@ -61,7 +61,7 @@ function roleField(box, {held, change, locked = () => false, none}) {
     drawRoles(list, find.value, (id, role) => {
       const on = has.includes(id);
       const row = el('button', {type: 'button', class: 'rolerow', role: 'checkbox', 'aria-checked': String(on), 'data-key': 'role:' + id},
-        roleDot(role), el('span', {class: 'g'}, roleWord('b', role), roleTag(role), roleWord('small', role, 'text')), el('span', {class: 'tickbox', text: on ? '✓' : '', 'aria-hidden': 'true'}));
+        roleDot(role), el('span', {class: 'g'}, roleWord('b', role), ' ', roleTag(role), roleWord('small', role, 'text')), el('span', {class: 'tickbox', text: on ? '✓' : '', 'aria-hidden': 'true'}));
       if (locked(role)) row.disabled = true;
       row.onclick = () => flip(id, !on);
       return row;

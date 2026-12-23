@@ -355,7 +355,9 @@
   }
 
   #bulkHead p {
+    max-height: 96px;
     margin: 4px 0 12px;
+    overflow-y: auto;
     overflow-wrap: anywhere;
   }
 
@@ -468,7 +470,7 @@
 
   /* Lines stay short: forms in one column, on wide screens in two; tables take the full width. */
   [data-panel=settings] > *,
-  [data-panel=account] > .card:not(:has(table), .wide) {
+  [data-panel=account] > .card:not(:has(table), :where(.wide)) {
     max-width: 900px;
   }
 

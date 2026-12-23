@@ -1387,6 +1387,8 @@
  "Take from {0}": "从 {0} 人收回",
  "Ticked: {0}": "已勾选：{0}",
  "How many of them have it": "其中有多少人拥有",
+ "sign-up code": "注册码",
+ "invite code": "邀请码",
  "Role {0} given to: {1}": "已授予身份组“{0}”：{1}",
  "Role {0} taken from: {1}": "已收回身份组“{0}”：{1}",
  "Pick {0}": "勾选 {0}",
