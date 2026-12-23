@@ -375,7 +375,7 @@ function initAccounts() {
       const data = await api('/api/users', {method: 'POST', body});
       renderUsers(data.users); renderInvites(data.invites);
       notice('Account ' + $('#newUser').value.trim() + ' saved. Give the login and password to that person.');
-      $('#newUser').value = ''; $('#newUserPassword').value = ''; $('#newUserAdmin').checked = false;
+      $('#newUser').value = ''; $('#newUserPassword').value = ''; $('#newUserAdmin').checked = filled = false;
       loadAudit();
     } catch (e) { notice(e.message, 'error'); }
   };
