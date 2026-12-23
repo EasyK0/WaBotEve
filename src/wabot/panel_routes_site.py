@@ -176,6 +176,16 @@ class SiteRoutes:
             return await self.discord_status(request)  # no change: no write, no audit (5A-3)
         if not self._spend("profile", name, PROFILE_CHANGES_PER_HOUR, 3600):
             return error("Slow down a little and try again.", 429)
+        refused = self._set_shown_name(users, name, value)
+        if refused:
+            return refused
+        save_users(self.store, users)
+        self.audit(request, f"set the board name {value or name}")
+        return await self.discord_status(request)
+
+    def _set_shown_name(self, users: dict, name: str, value: str) -> web.Response | None:
+        """The name people see, checked and put on the account in `users` (the caller saves);
+        an empty one is the login again."""
         if not value or value == name:
             users[name].pop("board_name", None)
         elif not BOARD_NAME.fullmatch(value):
@@ -196,9 +206,7 @@ class SiteRoutes:
             return error("Someone else already uses this name. Choose another one.", 409)
         else:
             users[name]["board_name"] = value
-        save_users(self.store, users)
-        self.audit(request, f"set the board name {value or name}")
-        return await self.discord_status(request)
+        return None
 
     async def discord_code(self, request: web.Request) -> web.Response:
         if not self.site_actions_ready():

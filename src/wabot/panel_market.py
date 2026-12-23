@@ -151,13 +151,6 @@ class MarketWatch:
             self._lists().save_document("watchlists", data)
         return self.watchlist(user)
 
-    def rename(self, old: str, new: str) -> None:
-        with STORE_LOCK:
-            data = self._all(quiet=False)
-            if old in data:
-                data[new] = data.pop(old)
-                self._lists().save_document("watchlists", data)
-
     def forget(self, user: str) -> None:
         with STORE_LOCK:
             data = self._all(quiet=False)

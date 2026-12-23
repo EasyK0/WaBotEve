@@ -168,7 +168,6 @@ def test_look_alike_names_count_as_one():
     users = {"bob": {"board_name": "Big Boss"}, "x": {}}
     assert name_in_use(users, "big.boss")
     assert name_in_use(users, "BigBoss")
-    assert not name_in_use(users, "big.boss", by="bob")
     assert not name_in_use(users, "x2")
 
 

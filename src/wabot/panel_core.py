@@ -244,27 +244,24 @@ def squash_name(text) -> str:
     return re.sub(r"[\s._\-']+", "", text).casefold() if isinstance(text, str) else ""
 
 
-def name_in_use(users: dict, name: str, *, by: str | None = None) -> bool:
+def name_in_use(users: dict, name: str) -> bool:
     """A login is taken while an account has it, or still uses it as its board ID
     (`web_id`, the first login of a renamed account), or someone else shows it as their
-    board name (audit 3, M8); `by` may reuse its own. Look-alikes count too: "B.o.b" is
-    taken while "bob" exists, like a board name (audit 6, 6A-3)."""
+    board name (audit 3, M8). Look-alikes count too: "B.o.b" is taken while "bob" exists,
+    like a board name (audit 6, 6A-3)."""
     wanted = name.lower() if isinstance(name, str) else name
     squashed = squash_name(name)
     return any(
-        other != by
-        and (
-            other.lower() == wanted
-            or str(entry.get("web_id", "")).lower() == wanted
-            or (
-                bool(squashed)
-                and squashed
-                in {
-                    squash_name(other),
-                    squash_name(entry.get("web_id")),
-                    squash_name(entry.get("board_name")),
-                }
-            )
+        other.lower() == wanted
+        or str(entry.get("web_id", "")).lower() == wanted
+        or (
+            bool(squashed)
+            and squashed
+            in {
+                squash_name(other),
+                squash_name(entry.get("web_id")),
+                squash_name(entry.get("board_name")),
+            }
         )
         for other, entry in users.items()
     )
@@ -276,6 +273,45 @@ def account_key(users: dict, name: str) -> str | None:
         return name
     wanted = name.lower()
     return next((key for key in users if key.lower() == wanted), None)
+
+
+def _typo(a: str, b: str, left: int) -> bool:
+    """Is `a` the same as `b` with at most `left` characters wrong, missing or too many?"""
+    if abs(len(a) - len(b)) > left:
+        return False
+    while a and b and a[0] == b[0]:
+        a, b = a[1:], b[1:]
+    if not a or not b:
+        return True
+    return left > 0 and (
+        _typo(a[1:], b[1:], left - 1) or _typo(a[1:], b, left - 1) or _typo(a, b[1:], left - 1)
+    )
+
+
+def meant_accounts(users: dict, typed: str) -> list[str]:
+    """The accounts an unknown login may have meant: the one with this shown name or first
+    login, else up to three with the closest login, at most two characters away. For the
+    activity log, which never says what was typed: it may be a password in the wrong field."""
+    squashed = squash_name(typed)
+    found = [
+        login
+        for login, entry in users.items()
+        if squashed
+        and squashed
+        in {
+            squash_name(login),
+            squash_name(entry.get("board_name")),
+            squash_name(entry.get("web_id")),
+        }
+    ]
+    wanted = typed.casefold()
+    for left in (1, 2):  # a login of two or three characters: only one may be wrong
+        found = found or [
+            login
+            for login in users
+            if len(login) >= 2 * left and _typo(wanted, login.casefold(), left)
+        ]
+    return found[:3]
 
 
 def set_user(

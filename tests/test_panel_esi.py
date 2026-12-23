@@ -792,11 +792,10 @@ async def test_a_renamed_account_keeps_its_characters(site):
     await site.connect("mira", 1, "Mira Vexx")
     await site.approve("mira")
     await site.pass_time(3600)
-    await site.send("boss", "PUT", "/api/users/mira/name", {"username": "Mirka"})
-    site.browsers["Mirka"] = site.browsers.pop("mira")
-    assert list(await site.seen("Mirka")) == ["Mira Vexx"]
-    row = await activity_row(site, "Mirka")
-    assert row["online7"] == 3600 and row["approved"] is True
+    await site.send("boss", "PUT", "/api/users/mira/name", {"name": "Mirka"})
+    assert list(await site.seen("mira")) == ["Mira Vexx"]
+    row = await activity_row(site, "mira")
+    assert row["player"] == "Mirka" and row["online7"] == 3600 and row["approved"] is True
 
 
 async def test_removing_an_account_deletes_its_logins(site):
@@ -857,18 +856,6 @@ async def test_an_account_removed_during_the_login_gets_no_character(site):
     assert not site.panel.esi.characters and len(site.eve.revoked) == 1
     with site.panel.store.lock:
         assert site.panel.store.db.execute("SELECT * FROM esi_characters").fetchall() == []
-
-
-async def test_an_account_renamed_during_the_login_keeps_the_character(site):
-    back = await start_login(site, "mira", 1, "Mira Vexx")
-    asked, go = hold(site, "/v2/oauth/token")
-    await site.as_("boss")
-    login = asyncio.create_task(site.send("mira", "POST", "/api/esi/finish", back))
-    await asked.wait()
-    await site.send("boss", "PUT", "/api/users/mira/name", {"username": "mirka"})
-    go.set()
-    assert [c["name"] for c in (await login)["characters"]] == ["Mira Vexx"]
-    assert [c.name for c in site.panel.esi.of("mirka")] == ["Mira Vexx"]
 
 
 @pytest.mark.parametrize("status", [401, 403, 404])
@@ -1026,14 +1013,6 @@ async def test_a_restart_is_not_a_new_look_at_the_map(site):
         esi.polled.clear()
         await site.get("mira", "/api/players")
     assert esi.days()["mira"][0][2] == 1
-
-
-async def test_a_renamed_admin_is_renamed_in_the_log_too(site):
-    body = {"username": "plus", "password": PASSWORD, "admin": True}
-    await site.send("boss", "POST", "/api/users", body)
-    await site.give("plus", "fc", "mira")
-    await site.send("boss", "PUT", "/api/users/plus/name", {"username": "Orin"})
-    assert site.panel.map_rights_log()[0]["admin"] == "Orin"
 
 
 async def test_the_other_windows_of_a_person_learn_their_status_and_fc(site):

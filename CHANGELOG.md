@@ -4,6 +4,13 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.17.0] - 2026-12-23
+
+- **Rename keeps the login:** Rename under Account → Accounts now changes only the name people see. The login and the password stay the same, so nobody is locked out by a rename. The name can have spaces, and it is shown everywhere: on Home, at the top of the page, in the chat (older messages too), on the map and in the list of accounts. Where the login is different, the profile shows it, and the search finds both.
+- People who were renamed before keep the login they have now.
+- **Reset password:** a new button for admins next to Rename. It makes a random password and shows it once, with the login and a button that copies both. The person is logged out everywhere, and a wait after wrong passwords ends.
+- **Activity log:** a failed login with an unknown name says which account it is close to: `unknown login, close to kowal99`. It also knows the shown names and the logins from before a rename. What was typed is never in the log, because it may be a password.
+
 ## [2.16.0] - 2026-12-23
 
 Roles work like on Discord: a person can have any number of them, and each one opens a part of the site.

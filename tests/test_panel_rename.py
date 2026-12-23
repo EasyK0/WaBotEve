@@ -1,82 +1,99 @@
-"""An admin renames a panel account (2026-12-01)."""
+"""An admin renames a panel account: the shown name changes, the login stays (2.17.0)."""
 
 import json
 
-from panel_accounts import roles_of, store_at
+from panel_accounts import store_at
 from test_panel_chat import give_role
 from test_panel_link import HEADERS, login, panel_client
 
 from wabot import panel_link
-from wabot.panel_core import load_users
+from wabot.panel_core import load_users, save_users
 
 
-async def test_admin_renames_an_account_and_everything_moves(tmp_path):
+async def rename(client, login, name):
+    return await client.put(f"/api/users/{login}/name", json={"name": name}, headers=HEADERS)
+
+
+async def shown(client):
+    users = (await (await client.get("/api/users")).json())["users"]
+    return {user["username"]: user["name"] for user in users}
+
+
+async def test_a_rename_changes_the_shown_name_and_never_the_login(tmp_path):
     client, folder, _ = await panel_client(tmp_path)
     try:
         give_role(tmp_path, "mira", "trusted+")
         links = {"kowal": {"discord_id": "7", "name": "Kowal", "guild_id": "1"}}
         panel_link.write_json(folder / panel_link.LINKS_FILE, links)
         await login(client, "mira")
-        mira = client.session.cookie_jar.filter_cookies(client.make_url("/"))
         await client.post("/api/chat", json={"text": "o7"}, headers=HEADERS)
-
-        await login(client, "kowal")
-        kowal_cookies = client.session.cookie_jar.filter_cookies(client.make_url("/"))
-        chat = await (await client.get("/api/chat")).json()
-        first = chat["messages"][0]["id"]
-        await client.post(f"/api/chat/{first}/react", json={"emoji": "o7"}, headers=HEADERS)
-        rename = "/api/users/mira/name"
-        assert (await client.put(rename, json={"username": "x"}, headers=HEADERS)).status == 403
+        assert (await rename(client, "mira", "Mira Vex")).status == 403  # not an admin
 
         await login(client, "boss")
-        for bad, status in (("Bad Name!", 400), ("kowal", 400), ("nobody", 404)):
-            path = rename if bad != "nobody" else "/api/users/nobody/name"
-            body = {"username": bad if bad != "nobody" else "fresh"}
-            assert (await client.put(path, json=body, headers=HEADERS)).status == status
-        response = await client.put(
-            "/api/users/kowal/name", json={"username": " kowal2 "}, headers=HEADERS
-        )
-        names = [u["username"] for u in (await response.json())["users"]]
-        assert "kowal2" in names and "kowal" not in names
-        await client.put(rename, json={"username": "mirav"}, headers=HEADERS)
-        users = load_users(store_at(tmp_path / "auth.json"))
-        assert (
-            users["mirav"]["roles"] == roles_of("trusted+") and users["mirav"]["web_id"] == "mira"
-        )
-        assert users["kowal2"]["web_id"] == "kowal"
-        # The old names stay reserved for the board IDs.
-        body = {"username": "mira", "password": "long enough password", "admin": False}
-        assert (await client.post("/api/users", json=body, headers=HEADERS)).status == 400
-        # Renaming back to its own first name is fine.
-        back = await client.put(
-            "/api/users/kowal2/name", json={"username": "kowal"}, headers=HEADERS
-        )
-        assert back.status == 200
-        await client.put("/api/users/kowal/name", json={"username": "kowal2"}, headers=HEADERS)
+        assert (await shown(client))["mira"] == "mira"
+        before = load_users(store_at(tmp_path / "auth.json"))["mira"]
+        answer = await rename(client, "mira", "  Mira   Vex ")
+        row = next(u for u in (await answer.json())["users"] if u["username"] == "mira")
+        assert row["name"] == "Mira Vex"
+        after = load_users(store_at(tmp_path / "auth.json"))["mira"]
+        assert after == {**before, "board_name": "Mira Vex"}
+        assert set(panel_link.read_json(folder / panel_link.LINKS_FILE)) == {"kowal"}
 
-        # The Discord link moved; the sessions follow the new name.
-        assert set(panel_link.read_json(folder / panel_link.LINKS_FILE)) == {"kowal2"}
-        client.session.cookie_jar.clear()
-        client.session.cookie_jar.update_cookies(kowal_cookies)
+        # The old login and password work, and the new name is on the page and in the old chat.
+        await login(client, "mira")
         me = await (await client.get("/api/me")).json()
-        assert me["username"] == "kowal2"
-        assert (await (await client.get("/api/discord")).json())["linked"]["name"] == "Kowal"
-
-        client.session.cookie_jar.clear()
-        client.session.cookie_jar.update_cookies(mira)
-        assert (await (await client.get("/api/me")).json())["username"] == "mirav"
-        chat = await (await client.get("/api/chat")).json()
-        message = chat["messages"][0]
-        assert message["can_edit"] is True and message["name"] == "mirav"
-        assert message["reactions"][0]["count"] == 1
-        stored = json.dumps(load_users(store_at(tmp_path / "auth.json")))
-        assert '"mira"' in stored  # only as web_id
-        # The board still knows the pilot as web:mira.
+        assert (me["username"], me["name"]) == ("mira", "Mira Vex")
+        assert (await (await client.get("/api/status")).json())["mine"]["name"] == "Mira Vex"
+        (message,) = (await (await client.get("/api/chat")).json())["messages"]
+        assert message["name"] == "Mira Vex" and message["can_edit"] is True
         body = {"action": "report", "system": "niarja"}
         await client.post("/api/site", json=body, headers=HEADERS)
         (queued,) = (folder / panel_link.ACTIONS_DIR).iterdir()
         action = json.loads(queued.read_text())
-        assert action["user"] == "mirav" and action["as_id"] == "mira"
+        assert (action["user"], action["as_id"], action["as_name"]) == ("mira", "mira", "Mira Vex")
+
+        # An empty name is the login again.
+        await login(client, "boss")
+        assert (await rename(client, "mira", "")).status == 200
+        assert (await shown(client))["mira"] == "mira"
+        assert "board_name" not in load_users(store_at(tmp_path / "auth.json"))["mira"]
+    finally:
+        await client.close()
+
+
+async def test_a_name_somebody_else_has_is_refused(tmp_path):
+    client, _, _ = await panel_client(tmp_path)
+    try:
+        await login(client, "boss")
+        assert (await rename(client, "kowal", "Old Smith")).status == 200
+        for name, status in (("Bad Name!", 400), ("x", 400), ("K.o.w.a.l", 409), ("oldsmith", 409)):
+            assert (await rename(client, "mira", name)).status == status, name
+        assert (await rename(client, "nobody", "Somebody")).status == 404
+        # A page from before the update still sends a new login: nothing changes.
+        old_page = {"username": "mira2"}
+        answer = await client.put("/api/users/mira/name", json=old_page, headers=HEADERS)
+        assert answer.status == 400
+        assert await shown(client) == {"boss": "boss", "kowal": "Old Smith", "mira": "mira"}
+        # Nobody gets a login that somebody shows as their name.
+        body = {"username": "Old.Smith", "password": "long enough password", "admin": False}
+        assert (await client.post("/api/users", json=body, headers=HEADERS)).status == 400
+    finally:
+        await client.close()
+
+
+async def test_a_person_renamed_before_keeps_the_login_and_the_board_id(tmp_path):
+    client, _, _ = await panel_client(tmp_path)
+    try:
+        users = load_users(store_at(tmp_path / "auth.json"))
+        users["mirav"] = {**users.pop("mira"), "web_id": "mira"}
+        save_users(store_at(tmp_path / "auth.json"), users)
+        await login(client, "boss")
+        assert (await rename(client, "mirav", "Mira")).status == 200  # their own first name
+        kept = load_users(store_at(tmp_path / "auth.json"))["mirav"]
+        assert kept["web_id"] == "mira" and kept["board_name"] == "Mira"
+        # The first login stays reserved for the board ID.
+        body = {"username": "mira", "password": "long enough password", "admin": False}
+        assert (await client.post("/api/users", json=body, headers=HEADERS)).status == 400
     finally:
         await client.close()
 

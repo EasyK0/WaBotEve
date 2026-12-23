@@ -61,7 +61,7 @@ function roleDetails(id) {
     role.built_in ? el('p', {class: 'muted small', text: 'A built-in role never changes. For another mix, make a new role.'}) : null,
     el('h4', {}, el('span', {text: 'People'}), ' ', el('span', {class: 'muted', text: String(who.length)})),
     el('div', {class: 'rolechips'}, ...(who.length ? who.map(user => {
-      const chip = el('button', {type: 'button', class: 'rolechip', 'data-key': 'user:' + user.username, text: user.username, translate: 'no'});
+      const chip = el('button', {type: 'button', class: 'rolechip', 'data-key': 'user:' + user.username, text: user.name, translate: 'no'});
       chip.onclick = () => tabs.accounts.openAccount?.(user.username);
       return chip;
     }) : [el('span', {class: 'muted', text: 'Nobody has it yet.'})]))].filter(Boolean);

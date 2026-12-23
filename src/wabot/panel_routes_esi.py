@@ -62,6 +62,7 @@ class EsiRoutes:
             return None
         held, tabs = request[PANEL_ACCESS]
         return {
+            "name": self.board_name(request[PANEL_USER]),
             "roles": self.own_roles(held),
             "tabs": list(tabs),
             "status": self.user_status(request[PANEL_USER]),

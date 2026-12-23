@@ -35,6 +35,7 @@ from wabot.panel_core import (
     error,
     json_body,
     load_users,
+    meant_accounts,
     name_in_use,
     needs_rehash,
     password_problem,
@@ -452,7 +453,9 @@ class AuthRoutes:
             )
             if not right:
                 request[PANEL_USER] = name if name in users else "?"
-                self.audit(request, "login failed" + ("" if name in users else " (unknown login)"))
+                # Looked up for a known login too: the time of the answer tells nothing.
+                meant = ", close to ".join(["unknown login", *meant_accounts(users, name)])
+                self.audit(request, "login failed" + ("" if name in users else f" ({meant})"))
                 self._login_wrong(request, ip_key, LOGIN_FAILURES)
                 targets = self.login_targets.setdefault(ip_key, set())
                 if len(targets) < 50:
@@ -536,6 +539,7 @@ class AuthRoutes:
         return web.json_response(
             {
                 "username": name,
+                "name": self.board_name(name),
                 "admin": held is None,
                 "moderator": "users" in tabs,
                 "roles": roles,

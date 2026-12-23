@@ -118,6 +118,7 @@ async def test_new_accounts_wait_for_admin_approval(client):
     users = await (await client.get("/api/users")).json()
     assert {
         "username": "pilot",
+        "name": "pilot",
         "admin": False,
         "pending": True,
         "avatar": "/avatars/5.png",

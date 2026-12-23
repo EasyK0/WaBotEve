@@ -33,7 +33,7 @@ from wabot.panel_core import (
     name_in_use,
     save_users,
     set_user_async,
-    valid_username,
+    shown_name,
 )
 
 # A removed account's login cannot be taken by someone signing up for this long.
@@ -227,82 +227,53 @@ class UsersRoutes:
         return await self.users(request)
 
     async def rename_user(self, request: web.Request) -> web.Response:
-        """An admin changes a login name; everything kept under the old name moves along."""
-        old = request.match_info["username"]
-        new = (await json_body(request)).get("username")
-        new = new.strip() if isinstance(new, str) else new
-        if not valid_username(new):
-            return error(
-                "A login name has 2-32 characters: letters, digits, dot, dash or underscore.",
-                400,
-            )
+        """The name people see (2.17.0). The login and the password stay: a rename that
+        changed the login locked people out who did not know about it."""
+        name = request.match_info["username"]
+        value = (await json_body(request)).get("name")
+        if not isinstance(value, str):  # a page from before 2.17.0 sends a new login
+            return error("Enter a name.", 400)
+        value = " ".join(value.split())
         users = load_users(self.store)
-        if old not in users:
+        if name not in users:
             return error("No such account.", 404)
-        refused = self._admin_only_target(request, users, old)
+        refused = self._admin_only_target(request, users, name)
         if refused:
             return refused
+        old, new = shown_name(users, name), value or name
         if new == old:
             return await self.users(request)
-        if name_in_use(users, new, by=old) or (
-            self.name_retired(new) and new.lower() != old.lower()
-        ):
-            return error("That login name is taken.", 400)
-        if refused := self._too_many(request):
+        refused = self._set_shown_name(users, name, value) or self._too_many(request)
+        if refused:
             return refused
-        entry = users.pop(old)
-        # The site board knows a pilot without Discord as "web:<first login>"; keep it.
-        entry.setdefault("web_id", old)
-        users[new] = entry
         save_users(self.store, users)
-        self._forget_links(new)  # nothing left over under the new name
-        for key, (owner, expires, remember) in list(self._sessions().items()):
-            if owner == old:
-                self.sessions[key] = (new, expires, remember)
-        self._save_sessions()
-        self._rename_in_links(old, new)
-        self._rename_in_chat(old, new)
-        self._move_gif_favourites(old, new)
-        self._move_invites(old, new)
-        self.push_center().rename(old, new)
-        self.esi.rename(old, new)
-        for store in (self.action_times, self.page_seen, *self.chat_seen.values()):
-            if old in store:
-                store[new] = store.pop(old)
-        for key, (owner, since) in list(self.pending_actions.items()):
-            if owner == old:
-                self.pending_actions[key] = (new, since)
-        if request[PANEL_USER] == old:
-            request[PANEL_USER] = new
-        self.audit(request, f"renamed account {old} to {new}")
-        self.save_bug_rights()  # who may press Site bugged on Discord
-        # Last: the only wait, after everything else has moved (audit 3, M1).
-        if self.market_watch is not None:
-            await asyncio.to_thread(self.market_watch.rename, old, new)
+        self._rename_in_chat(name, old, new)
+        self.audit(request, f"renamed {old} to {new} (login {name})")
         return await self.users(request)
 
-    def _rename_in_links(self, old: str, new: str) -> None:
-        """The Discord link moves to the new name; an unused /link code is dropped."""
-        if self.link_folder is None or not self.link_folder.is_dir():
-            return
-
-        def move(links: dict) -> bool:
-            if old not in links:
-                return False
-            links[new] = links.pop(old)
-            return True
-
-        self._change_links(move)
-        path = self.link_folder / panel_link.CODES_FILE
-        with contextlib.suppress(Timeout), panel_link.codes_lock(self.link_folder):
-            codes = panel_link.read_json(path)
-            kept = {
-                key: entry
-                for key, entry in codes.items()
-                if not (isinstance(entry, dict) and entry.get("user") == old)
-            }
-            if kept != codes:
-                panel_link.write_json(path, kept)
+    async def reset_password(self, request: web.Request) -> web.Response:
+        """A random new password, shown to the admin once. The account's logins end, and so
+        does its wait after wrong passwords."""
+        name = request.match_info["username"]
+        if name not in load_users(self.store):
+            return error("No such account.", 404)
+        password = f"{panel_link.new_code()}-{panel_link.new_code()}"
+        try:
+            await set_user_async(
+                self.store,
+                name,
+                password,
+                still=lambda: self.user(request) is not None,
+                forget_devices=True,
+                create=False,
+            )
+        except ValueError as exc:
+            return error(str(exc), 400)
+        self.end_sessions(name, keep=request.cookies.get(SESSION_COOKIE))
+        for kind in ("user:", "pw:"):
+            self.login_tries.pop(kind + name.lower(), None)
+        self.audit(request, f"reset the password of {name}")
+        return web.json_response({"password": password})
 
     def _change_links(self, change) -> None:
         """Read-change-write of discord-links.json under the lock the bot uses too
@@ -321,25 +292,36 @@ class UsersRoutes:
         if change(links):
             panel_link.write_json(path, links)
 
-    def _rename_in_chat(self, old: str, new: str, keep_name: bool = False) -> None:
+    def _rename_in_chat(self, name: str, old: str, new: str) -> None:
+        """What the account wrote so far shows its new name."""
+
+        def sign(written: list) -> bool:
+            mine = [m for m in written if m.get("user") == name and m.get("name") == old]
+            for message in mine:
+                message["name"] = new
+            return bool(mine)
+
         for room in ("live", "map"):
-            self._rename_in_room(room, old, new, keep_name)
-        notes = self.map_notes()["notes"]
-        if any(n.get("user") == old for n in notes):
-            for n in notes:
-                if n.get("user") == old:
-                    n["user"] = new
-                    if n.get("name") == old and not keep_name:
-                        n["name"] = new
+            if sign(self.chat(room)["messages"]):
+                self._save_chat(room)
+        if sign(self.map_notes()["notes"]):
             self._save_map()
 
-    def _rename_in_room(self, room: str, old: str, new: str, keep_name: bool = False) -> None:
+    def _leave_chat(self, old: str, new: str) -> None:
+        """What a removed account wrote stays under `new`, which nobody can log in as."""
+        for room in ("live", "map"):
+            self._leave_room(room, old, new)
+        notes = [n for n in self.map_notes()["notes"] if n.get("user") == old]
+        for note in notes:
+            note["user"] = new
+        if notes:
+            self._save_map()
+
+    def _leave_room(self, room: str, old: str, new: str) -> None:
         changed = False
         for message in self.chat(room)["messages"]:
             if message.get("user") == old:
                 message["user"] = new
-                if message.get("name") == old and not keep_name:
-                    message["name"] = new
                 changed = True
             mentions = message.get("mentions")
             if isinstance(mentions, list) and old in mentions:
@@ -471,6 +453,7 @@ class UsersRoutes:
                 "users": [
                     {
                         "username": name,
+                        "name": shown_name(users, name),
                         "admin": bool(entry.get("admin")),
                         "pending": bool(entry.get("pending")),
                         "avatar": avatars[name],
@@ -485,7 +468,9 @@ class UsersRoutes:
                             else {}
                         ),
                     }
-                    for name, entry in sorted(users.items())
+                    for name, entry in sorted(
+                        users.items(), key=lambda item: shown_name(users, item[0]).casefold()
+                    )
                 ],
                 "map_rights_log": self.map_rights_log() if admin else [],
                 "signup": self.signup_mode(),
@@ -583,18 +568,13 @@ class UsersRoutes:
         options["invites"] = invites
         self.store.save_document("options", options)
 
-    def _move_invites(self, old: str, new: str | None) -> None:
-        """The codes an admin made follow a new login name. With None they stop: whoever is no
-        admin any more could come back with one, also as a moderator."""
+    def _stop_invites(self, name: str) -> None:
+        """The codes of somebody who is no admin any more stop: they could come back with
+        one, also as a moderator."""
         invites = self.invites()
-        if not any(entry.get("by") == old for entry in invites.values()):
-            return
-        for key, entry in list(invites.items()):
-            if entry.get("by") == old and new is None:
-                del invites[key]
-            elif entry.get("by") == old:
-                entry["by"] = new
-        self._save_invites(invites)
+        kept = {key: entry for key, entry in invites.items() if entry.get("by") != name}
+        if len(kept) != len(invites):
+            self._save_invites(kept)
 
     async def create_invite(self, request: web.Request) -> web.Response:
         if self.options_path is None:
@@ -721,7 +701,7 @@ class UsersRoutes:
             self.end_sessions(name, keep=keep)
         now_admin = bool(load_users(self.store).get(name, {}).get("admin"))
         if not now_admin:
-            self._move_invites(name, None)
+            self._stop_invites(name)
         if existed and admin is not None and admin != bool(users[name].get("admin")):
             change = ", made admin" if admin else ", admin right taken away"
         else:
@@ -756,10 +736,10 @@ class UsersRoutes:
         self._drop_avatar_file(gone)
         self.push_center().unsubscribe(name)
         self._forget_links(name)
-        self._move_gif_favourites(name, None)
-        self._move_invites(name, None)
+        self._forget_gif_favourites(name)
+        self._stop_invites(name)
         # Old chat messages and map notes stay, but belong to nobody who can log in.
-        self._rename_in_chat(name, DELETED_PREFIX + name, keep_name=True)
+        self._leave_chat(name, DELETED_PREFIX + name)
         self.audit(request, f"removed account {name}")
         self.save_bug_rights()  # who may press Site bugged on Discord
         if self.market_watch is not None:

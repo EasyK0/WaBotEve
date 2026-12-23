@@ -134,7 +134,6 @@ def test_a_look_alike_login_is_taken():
     for copy in ("B.o.b", "b_o_b", "B-O-B", "bigboss", "big_boss"):
         assert name_in_use(users, copy), copy
     assert not name_in_use(users, "bob2")
-    assert not name_in_use(users, "B.o.b", by="bob")  # an account may respell its own
 
 
 async def test_a_look_alike_login_cannot_sign_up_or_be_renamed_to(tmp_path, monkeypatch):
@@ -150,10 +149,8 @@ async def test_a_look_alike_login_cannot_sign_up_or_be_renamed_to(tmp_path, monk
         users = load_users(store_at(client.auth))
         users["mate"] = dict(users["pilot"], admin=False)
         save_users(store_at(client.auth), users)
-        renamed = await client.put(
-            "/api/users/mate/name", json={"username": "Pi.lot"}, headers=HEADERS
-        )
-        assert renamed.status == 400
+        renamed = await client.put("/api/users/mate/name", json={"name": "Pi.lot"}, headers=HEADERS)
+        assert renamed.status == 409
     finally:
         await client.close()
 

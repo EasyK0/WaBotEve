@@ -91,7 +91,7 @@ def test_a_jpeg_ends_at_its_end_marker():
     assert _strip_jpeg(jpeg) == jpeg
 
 
-async def test_an_edit_changes_who_is_mentioned_and_a_rename_moves_it(tmp_path, monkeypatch):
+async def test_an_edit_changes_who_is_mentioned_and_a_rename_keeps_it(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     try:
         await login(client, "boss")
@@ -101,11 +101,15 @@ async def test_an_edit_changes_who_is_mentioned_and_a_rename_moves_it(tmp_path, 
         stored = store_at(tmp_path / "auth.json").chat("live")["messages"][-1]
         assert stored["mentions"] == ["bob"]
         rename = await client.put(
-            "/api/users/bob/name", json={"username": "bobby"}, headers=HEADERS
+            "/api/users/bob/name", json={"name": "Robert Vex"}, headers=HEADERS
         )
         assert rename.status == 200
         stored = store_at(tmp_path / "auth.json").chat("live")["messages"][-1]
-        assert stored["mentions"] == ["bobby"]
+        assert stored["mentions"] == ["bob"]
+        text = {"text": "hi @Robert Vex"}
+        await client.put(f"/api/chat/{message_id}", json=text, headers=HEADERS)
+        stored = store_at(tmp_path / "auth.json").chat("live")["messages"][-1]
+        assert stored["mentions"] == ["bob"]
         await client.put(f"/api/chat/{message_id}", json={"text": "hi all"}, headers=HEADERS)
         stored = store_at(tmp_path / "auth.json").chat("live")["messages"][-1]
         assert "mentions" not in stored

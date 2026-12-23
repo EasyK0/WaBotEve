@@ -303,16 +303,6 @@ class PushCenter:
             if endpoint is None or s.get("endpoint") == endpoint:
                 self.delivered.pop(s.get("endpoint"), None)
 
-    def rename(self, old: str, new: str) -> None:
-        if self.folder is None:
-            return
-        data = self._read(quiet=False)
-        if old in data["users"]:
-            data["users"][new] = data["users"].pop(old)
-            self._write(data)
-        if old in self.pending:
-            self.pending[new] = self.pending.pop(old)
-
     # Sending -----------------------------------------------------------------
 
     def take(self, user: str, endpoint) -> list[dict]:

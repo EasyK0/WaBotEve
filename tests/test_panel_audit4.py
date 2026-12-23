@@ -50,7 +50,7 @@ async def test_a_moderator_cannot_make_or_remove_moderators(tmp_path, monkeypatc
             client.put(
                 "/api/users-roles", json={**make, "users": ["mod2"], "on": False}, headers=HEADERS
             ),
-            client.put("/api/users/mod2/name", json={"username": "mod3"}, headers=HEADERS),
+            client.put("/api/users/mod2/name", json={"name": "mod3"}, headers=HEADERS),
             client.put("/api/users/mod2/lang", json={"lang": "ru"}, headers=HEADERS),
             client.delete("/api/users/mod2/avatar", headers=HEADERS),
         ):
@@ -169,9 +169,8 @@ async def test_bot_and_panel_write_discord_links_under_the_lock(tmp_path, monkey
         link_folder=tmp_path,
         show_status=lambda service: None,
     )
-    panel._rename_in_links("kowal", "kowal2")
     panel._forget_links("mira")
-    ok, _ = await bridge.handle({"action": "unlink", "user": "kowal2", "guild_id": GUILD})
+    ok, _ = await bridge.handle({"action": "unlink", "user": "kowal", "guild_id": GUILD})
     assert ok
     assert writes and all(writes), writes
     assert panel_link.read_json(tmp_path / panel_link.LINKS_FILE) == {}

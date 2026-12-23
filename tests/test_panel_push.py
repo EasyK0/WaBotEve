@@ -227,9 +227,8 @@ async def test_dead_subscriptions_rename_and_removal(tmp_path):
         assert (await client.post("/api/push", json={"endpoint": PC}, headers=view)).status == 403
 
         client.panel.push.subscribe("pilot", PC, None)
-        await client.put("/api/users/pilot/name", json={"username": "pilot2"}, headers=HEADERS)
-        assert "pilot2" in client.panel.push.subscribed()
-        await client.delete("/api/users/pilot2", headers=HEADERS)
+        assert "pilot" in client.panel.push.subscribed()
+        await client.delete("/api/users/pilot", headers=HEADERS)
         assert client.panel.push.subscribed() == {"boss"}
     finally:
         await client.close()
