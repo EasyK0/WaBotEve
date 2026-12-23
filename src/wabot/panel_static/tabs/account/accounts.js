@@ -197,7 +197,11 @@ function accountButtons(user) {
     const del = el('button', {class: 'btn danger', text: user.pending ? 'Reject' : 'Remove'});
     del.onclick = async () => {
       if (!confirm('Remove the account ' + user.username + '? It is logged out at once.')) return;
-      try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username), {method: 'DELETE'})).users); loadAudit(); }
+      try {
+        const data = await api('/api/users/' + encodeURIComponent(user.username), {method: 'DELETE'});
+        renderUsers(data.users); loadAudit();
+        if (me.admin) renderInvites(data.invites);  // an admin's codes stop with the account
+      }
       catch (e) { refused(e); }
     };
     cell.append(del);
@@ -364,7 +368,7 @@ function initAccounts() {
     }
     try {
       const data = await api('/api/users', {method: 'POST', body});
-      renderUsers(data.users);
+      renderUsers(data.users); renderInvites(data.invites);
       notice('Account ' + $('#newUser').value.trim() + ' saved. Give the login and password to that person.');
       $('#newUser').value = ''; $('#newUserPassword').value = ''; $('#newUserAdmin').checked = false;
       loadAudit();

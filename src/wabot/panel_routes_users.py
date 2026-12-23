@@ -48,6 +48,7 @@ MAX_INVITES = 50
 MAX_ROLES = 250  # as many as a Discord server
 ROLE_NAME_LENGTH = 32
 ROLE_TEXT_LENGTH = 120
+MODERATOR_CHANGES_PER_HOUR = 600
 
 
 def _plain(text: str) -> bool:
@@ -167,6 +168,16 @@ class UsersRoutes:
             return error("Only a panel admin can give or take this role.", 403)
         return None
 
+    def _too_many(self, request: web.Request, count: int = 1) -> web.Response | None:
+        """A moderator changes so many accounts an hour: every change is a line in the logs,
+        and nobody should be able to push the older lines out."""
+        if request[PANEL_ACCESS][0] is None or all(
+            self._spend("moderate", request[PANEL_USER], MODERATOR_CHANGES_PER_HOUR, 3600)
+            for _ in range(count)
+        ):
+            return None
+        return error("Slow down a little and try again.", 429)
+
     async def give_role(self, request: web.Request) -> web.Response:
         """One role given to (or taken from) one or more accounts: all of them or none."""
         body = await json_body(request)
@@ -182,14 +193,17 @@ class UsersRoutes:
         ):
             return error("Say who gets the role, and on: true or false.", 400)
         users = load_users(self.store)
+        names = list(dict.fromkeys(names))
         for name in names:
             if name not in users:
                 return error("No such account.", 404)
             if refused := self._admin_only_target(request, users, name, role):
                 return refused
+        if refused := self._too_many(request, len(names)):
+            return refused
         before, now, people = self._map_rights(users), self.clock(), self._people()
         changed = []
-        for name in dict.fromkeys(names):
+        for name in names:
             held = users[name].setdefault("roles", {})
             if (key in held) == on:
                 continue
@@ -235,6 +249,8 @@ class UsersRoutes:
             self.name_retired(new) and new.lower() != old.lower()
         ):
             return error("That login name is taken.", 400)
+        if refused := self._too_many(request):
+            return refused
         entry = users.pop(old)
         # The site board knows a pilot without Discord as "web:<first login>"; keep it.
         entry.setdefault("web_id", old)
@@ -248,6 +264,7 @@ class UsersRoutes:
         self._rename_in_links(old, new)
         self._rename_in_chat(old, new)
         self._move_gif_favourites(old, new)
+        self._move_invites(old, new)
         self.push_center().rename(old, new)
         self.esi.rename(old, new)
         for store in (self.action_times, self.page_seen, *self.chat_seen.values()):
@@ -435,6 +452,8 @@ class UsersRoutes:
         refused = self._admin_only_target(request, load_users(self.store), name)
         if refused:
             return refused
+        if choice(lang, LANGUAGES) is not None and (refused := self._too_many(request)):
+            return refused
         refused = self._set_lang(name, lang)
         if refused:
             return refused
@@ -565,6 +584,19 @@ class UsersRoutes:
         options["invites"] = invites
         self.store.save_document("options", options)
 
+    def _move_invites(self, old: str, new: str | None) -> None:
+        """The codes an admin made follow a new login name. With None they stop: whoever is no
+        admin any more could come back with one, also as a moderator."""
+        invites = self.invites()
+        if not any(entry.get("by") == old for entry in invites.values()):
+            return
+        for key, entry in list(invites.items()):
+            if entry.get("by") == old and new is None:
+                del invites[key]
+            elif entry.get("by") == old:
+                entry["by"] = new
+        self._save_invites(invites)
+
     async def create_invite(self, request: web.Request) -> web.Response:
         if self.options_path is None:
             return error("The panel cannot save settings.", 503)
@@ -688,6 +720,8 @@ class UsersRoutes:
             keep = request.cookies.get(SESSION_COOKIE) if name == request[PANEL_USER] else None
             self.end_sessions(name, keep=keep)
         now_admin = bool(load_users(self.store).get(name, {}).get("admin"))
+        if not now_admin:
+            self._move_invites(name, None)
         if existed and admin is not None and admin != bool(users[name].get("admin")):
             change = ", made admin" if admin else ", admin right taken away"
         else:
@@ -723,6 +757,7 @@ class UsersRoutes:
         self.push_center().unsubscribe(name)
         self._forget_links(name)
         self._move_gif_favourites(name, None)
+        self._move_invites(name, None)
         # Old chat messages and map notes stay, but belong to nobody who can log in.
         self._rename_in_chat(name, DELETED_PREFIX + name, keep_name=True)
         self.audit(request, f"removed account {name}")

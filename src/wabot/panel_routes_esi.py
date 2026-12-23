@@ -22,7 +22,7 @@ from wabot.panel_core import (
 from wabot.panel_esi import ESI_URL, FEATURES, MAX_CHARACTERS, EsiDown, EsiProblem
 
 SSO_TEXT = re.compile(r"[A-Za-z0-9._~-]{1,2048}")
-RIGHTS_LOG_LINES = 50
+RIGHTS_LOG_LINES = 250
 MAX_GROUPS = 50
 
 

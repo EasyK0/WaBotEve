@@ -354,6 +354,11 @@
     margin-top: 20px;
   }
 
+  #mapRightsLog {
+    max-height: 40vh;
+    overflow-y: auto;
+  }
+
   #bulkHead p {
     max-height: 96px;
     margin: 4px 0 12px;
