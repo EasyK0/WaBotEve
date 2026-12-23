@@ -61,14 +61,14 @@ function notice(text, kind='info', withRestart=false) {
   // Never scroll (audit 2): someone typing in the map chat keeps their place. When the
   // notice's own spot at the top of the page is not fully in sight (even a few pixels up,
   // 2.9.3), it floats over the screen instead.
-  const y = window.scrollY;
+  const page = box.parentElement, end = page.getBoundingClientRect().bottom;
   box.className = 'notice show ' + kind;
   box.textContent = text;
   const spot = box.getBoundingClientRect();
   // On the map it always floats, so an error does not stay over the systems.
   const float = spot.top < 0 || spot.bottom > window.innerHeight || document.body.classList.contains('widemain');
-  // Drawn in the page for a moment, it may have moved what is on the screen.
-  if (float) { box.classList.add('float'); window.scrollTo(window.scrollX, y); }
+  // Its spot in the page came or went: what is on the screen stays where it is.
+  if (float) { box.classList.add('float'); window.scrollBy(0, page.getBoundingClientRect().bottom - end); }
   if (withRestart) {
     const b = el('button', {class: 'btn', text: 'Restart bot now'});
     b.onclick = ev => { ev.stopPropagation(); control('restart'); };
