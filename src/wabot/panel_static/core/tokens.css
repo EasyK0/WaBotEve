@@ -86,6 +86,12 @@
     --st-invisible: #c4a5ff;
     --st-offline: #a89a9e;
 
+    /* Roles, by the part of the site they open */
+    --role-map: #5b9dff;
+    --role-sites: #e0525c;
+    --role-statistics: #35b56f;
+    --role-staff: #e09a2f;
+
     /* Ranking medals */
     --silver: #d5c8cb;
     --bronze: #e0986b;
@@ -159,6 +165,12 @@
     --st-dnd: #c81e1e;
     --st-invisible: #6d28d9;
     --st-offline: #62647c;
+
+    /* Roles, by the part of the site they open */
+    --role-map: #2563eb;
+    --role-sites: #dc2626;
+    --role-statistics: #16a34a;
+    --role-staff: #b45309;
 
     /* Ranking medals */
     --silver: #9aa0b5;

@@ -5,7 +5,7 @@ import base64
 import contextlib
 import re
 
-from panel_accounts import store_at
+from panel_accounts import roles_of, set_user, store_at
 from test_panel_audit3_accounts import PASSWORD, login, start
 from test_panel_link import GUILD, make_bridge, write_code
 from test_panel_push import PHONE
@@ -14,7 +14,7 @@ from test_panel_push import start as push_start
 
 from wabot import panel_bridge, panel_link
 from wabot.panel import ADMIN_PATHS, TAB_PATHS, Panel, create_app
-from wabot.panel_core import load_users, save_users, set_user
+from wabot.panel_core import load_users, save_users
 from wabot.panel_routes_auth import TAKEN_NAMES_PER_ADDRESS
 
 HEADERS = {"X-Wabot-Panel": "1"}
@@ -33,38 +33,40 @@ async def test_a_moderator_cannot_make_or_remove_moderators(tmp_path, monkeypatc
         set_user(store_at(client.auth), "mod2", PASSWORD, admin=False)
         set_user(store_at(client.auth), "newbie", PASSWORD, admin=False)
         users = load_users(store_at(client.auth))
-        users["mod2"]["role"] = "editor"
+        users["mod2"]["roles"] = roles_of("editor")
         users["newbie"]["pending"] = True
         save_users(store_at(client.auth), users)
         assert (await login(client, "mod")).status == 200
 
-        # The way round PUT /api/roles: give a pending account the editor role, approve it,
-        # and let that new moderator remove the others.
-        give = await client.put("/api/users/newbie/role", json={"role": "editor"}, headers=HEADERS)
+        # The way round: give a pending account the Moderator role, approve it, and let that
+        # new moderator remove the others.
+        make = {"role": "moderator", "on": True, "users": ["newbie"]}
+        give = await client.put("/api/users-roles", json=make, headers=HEADERS)
         assert give.status == 403
-        assert "role" not in load_users(store_at(client.auth))["newbie"]
+        assert "moderator" not in load_users(store_at(client.auth))["newbie"]["roles"]
         assert (await client.post("/api/users/newbie/approve", headers=HEADERS)).status == 200
         for call in (
             client.delete("/api/users/mod2", headers=HEADERS),
-            client.put("/api/users/mod2/role", json={"role": "user"}, headers=HEADERS),
+            client.put(
+                "/api/users-roles", json={**make, "users": ["mod2"], "on": False}, headers=HEADERS
+            ),
             client.put("/api/users/mod2/name", json={"username": "mod3"}, headers=HEADERS),
             client.put("/api/users/mod2/lang", json={"lang": "ru"}, headers=HEADERS),
             client.delete("/api/users/mod2/avatar", headers=HEADERS),
         ):
             response = await call
             assert response.status == 403, response.status
-            assert "Moderator right" in (await response.json())["error"]
+            assert "change a moderator" in (await response.json())["error"]
         users = load_users(store_at(client.auth))
-        assert users["mod2"]["role"] == "editor" and "lang" not in users["mod2"]
+        assert users["mod2"]["roles"] == roles_of("editor") and "lang" not in users["mod2"]
         # Other accounts stay theirs to manage.
-        ok = await client.put("/api/users/bob/role", json={"role": "user+"}, headers=HEADERS)
+        body = {"role": "stats", "on": False, "users": ["bob"]}
+        ok = await client.put("/api/users-roles", json=body, headers=HEADERS)
         assert ok.status == 200
 
         # An admin still makes and removes moderators.
         assert (await login(client, "boss")).status == 200
-        response = await client.put(
-            "/api/users/newbie/role", json={"role": "editor"}, headers=HEADERS
-        )
+        response = await client.put("/api/users-roles", json=make, headers=HEADERS)
         assert response.status == 200
         assert (await client.delete("/api/users/mod2", headers=HEADERS)).status == 200
         assert "mod2" not in load_users(store_at(client.auth))

@@ -54,7 +54,7 @@ function systemPlayers(system) {
 function playerRow(p, inSystem) {
   const name = el('div', {}, el('b', {text: p.character, translate: 'no'}),
     p.player && p.player !== p.character ? el('span', {class: 'who2', text: ' (' + p.player + ')', translate: 'no'}) : null,
-    el('small', {}, el('span', {text: p.ship || '–', translate: 'no'}), p.approved === false ? el('span', {class: 'todo', text: 'not approved'}) : null));
+    el('small', {}, el('span', {text: p.ship || '–', translate: 'no'}), p.approved === false ? el('span', {class: 'todo', text: 'no Fleet map role'}) : null));
   const word = el('span', {class: 'ps-' + p.status, text: STATUS_WORDS[p.status]});
   const at = el('small', {text: when(p.at), title: 'Time of the last update'});
   const side = el('div', {class: 'r'}, inSystem ? word : el('span', {text: sysName(p.system) || '–', translate: 'no'}), at);
@@ -71,8 +71,8 @@ function playerRow(p, inSystem) {
 function inviteText() {
   const button = text => { const b = el('button', {type: 'button', class: 'btn', text}); b.onclick = () => openTab('esi'); return b; };
   if (shown.you === 'login') return [el('h3', {text: 'Your EVE login has ended'}), el('p', {text: 'Log in with EVE again to be on the map and to see the other players.'}), button('Log in again')];
-  if (shown.you === 'waiting') return [el('h3', {text: 'Waiting for approval'}), el('p', {text: 'Your character is connected. When an admin approves you, you will see the other players here. Until then only you see yourself.'})];
-  return [el('h3', {text: 'See who is on the map'}), el('p', {text: 'Connect an EVE character and share where you are. Approved players then see each other here.'}),
+  if (shown.you === 'waiting') return [el('h3', {text: 'Waiting for the Fleet map role'}), el('p', {text: 'Your character is connected. When an admin or a moderator gives you the Fleet map role, you will see the other players here. Until then only you see yourself.'})];
+  return [el('h3', {text: 'See who is on the map'}), el('p', {text: 'Connect an EVE character and share where you are. Players with the Fleet map role then see each other here.'}),
     button('Connect a character'), ...(canSee('kills') && canSee('mapnotes') ? [el('p', {class: 'muted', text: 'Kills, pings and notes work without it.'})] : [])];
 }
 

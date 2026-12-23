@@ -22,7 +22,9 @@ def _function(name: str) -> str:
 
 
 def _node(code: str):
-    done = subprocess.run([NODE], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
+    done = subprocess.run(
+        [NODE], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30
+    )
     assert done.returncode == 0, done.stderr
     return json.loads(done.stdout.strip().splitlines()[-1])
 
@@ -108,7 +110,14 @@ def test_a_log_answer_from_before_the_tab_was_reopened_is_dropped():
         "  console.log(JSON.stringify({skipped, calls, text: log.textContent, offset: logOffset, file: logFile, busy: logBusy}));"
         "})();"
     )
-    assert _node(code) == {"skipped": 1, "calls": 2, "text": "new\n", "offset": 4, "file": "b", "busy": False}
+    assert _node(code) == {
+        "skipped": 1,
+        "calls": 2,
+        "text": "new\n",
+        "offset": 4,
+        "file": "b",
+        "busy": False,
+    }
 
 
 def test_opening_the_bot_tab_starts_a_new_log_generation():
@@ -138,7 +147,7 @@ GLUED = [
     "From the Discord forum · 3 added or moved on the site (dotted)",
     "From the Discord forum · drag a pilot onto another pack to move it",
     "From the Discord forum · 3 added or moved on the site (dotted) · drag a pilot onto another pack to move it",
-    "A role still in use cannot be removed. Give these another role first: bob, alice",
+    "Delete the role bob, alice? People who have it: 3. They lose what it opens.",
 ]
 
 
@@ -161,5 +170,7 @@ def test_glued_texts_are_translated(lang):
     out = _node(code)
     # Only the names and numbers that were put in stay in English letters.
     left = [re.sub(r"Discord|Foo Corp|bob, alice", "", done) for done in out]
-    untranslated = [text for text, done in zip(GLUED, left, strict=True) if re.search(r"[A-Za-z]{3}", done)]
+    untranslated = [
+        text for text, done in zip(GLUED, left, strict=True) if re.search(r"[A-Za-z]{3}", done)
+    ]
     assert not untranslated, untranslated

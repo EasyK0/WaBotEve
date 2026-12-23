@@ -2,7 +2,7 @@
 
 import json
 
-from panel_accounts import store_at
+from panel_accounts import roles_of, store_at
 from test_panel_chat import give_role
 from test_panel_link import HEADERS, login, panel_client
 
@@ -40,7 +40,9 @@ async def test_admin_renames_an_account_and_everything_moves(tmp_path):
         assert "kowal2" in names and "kowal" not in names
         await client.put(rename, json={"username": "mirav"}, headers=HEADERS)
         users = load_users(store_at(tmp_path / "auth.json"))
-        assert users["mirav"]["role"] == "trusted+" and users["mirav"]["web_id"] == "mira"
+        assert (
+            users["mirav"]["roles"] == roles_of("trusted+") and users["mirav"]["web_id"] == "mira"
+        )
         assert users["kowal2"]["web_id"] == "kowal"
         # The old names stay reserved for the board IDs.
         body = {"username": "mira", "password": "long enough password", "admin": False}

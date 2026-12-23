@@ -242,7 +242,7 @@
       <p class="muted">Choose what to use. EVE asks you only for that.</p>
       <div id="esiFeatures"></div>
       <table class="facts">
-        <tr><th>Approved players</th><td>See your system and ship while you are in game.</td></tr>
+        <tr><th>Players with the Fleet map role</th><td>See your system and ship while you are in game.</td></tr>
         <tr><th>Admin and chosen FCs</th><td>See your connected characters: system, ship, last login, time in game and how often you open the map.</td></tr>
         <tr><th>What we keep</th><td>Only your last position, no history. Daily activity numbers are deleted after 30 days, not when you disconnect.</td></tr>
       </table>
@@ -539,6 +539,10 @@
       </div>
       <input type="file" id="avatarFile" accept="image/png,image/jpeg,image/webp" class="hidden">
     </div>
+    <div class="card">
+      <p class="label">My roles</p>
+      <div id="myRoles"></div>
+    </div>
     <div class="card" id="discordCard" data-needs="live">
       <p class="label">Discord · use the site board from this page</p>
       <p id="discordState" class="big calm" style="font-size:20px">–</p>
@@ -596,16 +600,16 @@
             <option value="off">Only with a one-time code (or admins add accounts)</option>
           </select></div>
         <div><label for="signupCode">Shared code (optional, works many times)</label><input id="signupCode" type="text" autocomplete="off"></div>
-        <div><label for="signupCodeRole">Role for the shared code</label><select id="signupCodeRole" style="width:100%"></select></div>
         <div><label for="signupCodeLang">Page language for the shared code</label><select id="signupCodeLang" translate="no" style="width:100%"></select></div>
       </div>
+      <h4>Roles for the shared code</h4>
+      <div id="signupCodeRoles"></div>
       <div class="row" style="margin-top:12px"><button class="btn" id="saveSignup">Save</button></div>
     </div>
     <div class="card admin-only hidden">
       <p class="label">Invite codes</p>
-      <p class="muted small">Make a code and send it (or the link). Whoever types it when creating an account gets in at once, with the role and page language you pick, no approval needed, even when sign-up is closed. Pick how many accounts the code can make and how long it works; once used up or expired it stops working.</p>
+      <p class="muted small">Make a code and send it (or the link). Whoever types it when creating an account gets in at once, with the roles and page language you pick, no approval needed, even when sign-up is closed. Pick how many accounts the code can make and how long it works; once used up or expired it stops working.</p>
       <div class="fields">
-        <div><label for="inviteRole">Role</label><select id="inviteRole" style="width:100%"></select></div>
         <div><label for="inviteLang">Page language</label><select id="inviteLang" translate="no" style="width:100%"></select></div>
         <div><label for="inviteUses">Accounts it can make</label><select id="inviteUses" style="width:100%">
           <option value="1">1 (one person)</option><option value="5">5</option><option value="10">10</option>
@@ -614,25 +618,38 @@
           <option value="1">1 day</option><option value="7" selected>7 days</option><option value="30">30 days</option><option value="90">90 days</option></select></div>
         <div><label for="inviteNote">For whom (optional)</label><input id="inviteNote" type="text" maxlength="40" placeholder="e.g. Kowal or 2nd Discord"></div>
       </div>
+      <h4>Roles</h4>
+      <div id="inviteRoles"></div>
       <div class="row" style="margin-top:12px"><button class="btn" id="makeInvite">Generate code</button></div>
       <div id="inviteNew" class="hidden" style="margin-top:12px"></div>
       <div id="inviteList" style="margin-top:12px;overflow-x:auto"></div>
     </div>
-    <div class="card admin-only mod-ok hidden">
-      <p class="label">Roles · what each role sees</p>
-      <p class="muted small">Every account that is not an admin has a role. A role only sees the ticked tabs (Account is always there; Bot and Settings are for admins only). <b>trusted</b> is the default for normal accounts and sees everything except the admin parts. Use <b>View as</b> at the top to see the page exactly as a role sees it.</p>
-      <div style="overflow-x:auto"><table class="roles" id="roles"></table></div>
-      <div class="row" style="margin-top:12px;gap:8px">
-        <input id="newRole" type="text" placeholder="new role, e.g. scout" autocapitalize="none" spellcheck="false" style="max-width:220px">
-        <button class="btn secondary" id="addRole">Add role</button>
-        <button class="btn" id="saveRoles">Save roles</button>
-      </div>
-    </div>
-    <div class="card admin-only mod-ok hidden">
+    <div class="card admin-only mod-ok hidden wide">
       <p class="label">Accounts</p>
       <p id="usersCount" class="hidden"></p>
-      <div class="listtools"><input id="usersFind" type="text" placeholder="Find a login or character" autocomplete="off" aria-label="Find a login or character"><div id="usersFilter" class="chips"></div></div>
-      <div class="peoplewrap"><table id="users" class="people"></table></div>
+      <div id="usersFilter" class="chips"></div>
+      <div class="twoside" id="accounts">
+        <div class="picklist">
+          <input id="usersFind" type="text" placeholder="Find a login, character or role" autocomplete="off" aria-label="Find a login, character or role">
+          <button type="button" class="btn quiet" id="usersPick"></button>
+          <div id="users" class="rolelist"></div>
+          <button type="button" class="btn hidden" id="usersGive"></button>
+        </div>
+        <div id="accountView" class="pickview hidden">
+          <button type="button" class="btn quiet back" id="userBack">‹ All accounts</button>
+          <div id="userHead" class="userhead"></div>
+          <h4>Roles</h4>
+          <div id="userRoles"></div>
+          <div id="userMore"></div>
+        </div>
+        <div id="bulkView" class="pickview hidden">
+          <button type="button" class="btn quiet back" id="bulkBack">‹ All accounts</button>
+          <div id="bulkHead"></div>
+          <input id="bulkFind" type="text" placeholder="Find a role" autocomplete="off" aria-label="Find a role">
+          <div id="bulkList" class="rolelist"></div>
+          <div class="row"><button type="button" class="btn" id="bulkGive"></button><button type="button" class="btn secondary" id="bulkTake"></button><button type="button" class="btn quiet" id="bulkClear">Untick everyone</button></div>
+        </div>
+      </div>
       <div class="admin-only hidden">
       <p class="label" style="margin-top:18px">Add an account or set a new password</p>
       <div class="fields">
@@ -646,8 +663,20 @@
       <div id="blocks"></div>
       </div>
     </div>
+    <div class="card admin-only hidden wide" id="roleCard">
+      <p class="label">Roles</p>
+      <p class="muted small">A role opens a part of the site. People can have any number of roles and get what all of them open together. Without a role everybody has Home, EVE apps, Account, My characters, the Killboard, the 7.62 list and the map without its notes. Admins need no roles.</p>
+      <div class="twoside">
+        <div class="picklist">
+          <input id="rolesFind" type="text" placeholder="Find a role" autocomplete="off" aria-label="Find a role">
+          <button type="button" class="btn secondary" id="newRole">New role</button>
+          <div id="rolesList" class="rolelist"></div>
+        </div>
+        <div id="roleView" class="pickview"></div>
+      </div>
+    </div>
     <div class="card admin-only hidden">
-      <p class="label">Changes to Approved and FC</p>
+      <p class="label">Changes to Fleet map and FC</p>
       <div id="mapRightsLog"></div>
     </div>
     <div class="card admin-only hidden">

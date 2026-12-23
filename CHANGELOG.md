@@ -4,6 +4,21 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.16.0] - 2026-12-23
+
+Roles work like on Discord: a person can have any number of them, and each one opens a part of the site.
+
+- **Roles:** Map intel, Live, Statistics, Site runner, Fleet map, FC, 7.62 editor and Moderator. Each one says in a sentence what it gives. Fleet map and FC replace the switches Approved and FC.
+- **New accounts** start without roles. Without a role you see Home, EVE apps, Account, My characters, the Killboard, the 7.62 list and the map without its notes.
+- **Everybody keeps their access:** the first start turns the old role of each account and each invite code into the new ones. The old roles stay readable in the panel's database.
+- **Accounts:** a list of people on the left and the open profile on the right. Roles are given with "+ Add role" and taken with ×. Tick several people to give one role to all of them, or take it from them. The search also finds roles.
+- **Moderators** give and take roles, also Fleet map. FC, 7.62 editor and Moderator are given only by an admin, and only an admin makes or changes roles.
+- **Own roles:** an admin makes roles with a name, a description and the parts of the site they open, up to 250 in all.
+- **Invite codes** and the shared code can give several roles.
+- **Account** shows your own roles and what they give. The role is no longer next to your name at the top.
+
+After this update the previous version cannot open the database any more: going back needs a backup made before it.
+
 ## [2.15.0] - 2026-12-22
 
 - **Map:** you see all of your own connected characters, also the offline ones, with their last system and ship. Before, it was only one of them. Other players still see one of your characters, and only while it is in game.

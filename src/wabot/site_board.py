@@ -260,7 +260,7 @@ class SiteBoard:
         # Called as `on_bug(site, name)` after a site was marked bugged (the panel bridge
         # keeps the latest one per server for the Live tab).
         self.on_bug = None
-        # `trusted(discord_user_id) -> bool`: Trusted or higher on the web panel (the panel
+        # `trusted(discord_user_id) -> bool`: may mark a site bugged on the web panel (the panel
         # bridge sets it). Without a panel only moderators can mark a site bugged.
         self.trusted = None
         # (guild, user) -> when that user last took a report back (6D-1).
@@ -766,11 +766,11 @@ class SiteBoard:
     def _bug_refusal(
         site: BoardSite | None, user_id: str, admin: bool, *, trusted: bool
     ) -> str | None:
-        # Only Trusted and higher on the panel, or moderators (2026-12-03).
+        # Only with that right on the panel, or moderators (2026-12-03).
         if not trusted and not admin:
             return (
-                "Only Trusted and higher can mark a site bugged. Link your Discord account "
-                "on the panel (Account → Discord) if you have that role."
+                "Marking a site bugged needs the Live role on the panel. If you have it, link "
+                "your Discord account there (Account → Discord)."
             )
         if site is None or site.status not in ("open", "claimed"):
             return "This site is no longer on the board."
@@ -1028,7 +1028,7 @@ class SiteBoard:
             log.info("Site %s marked gone from the panel; guild=%s", site.id, site.guild_id)
             return True, f"Removed the {SYSTEMS[site.system]} site. Nothing was recorded."
         if action == "bugged":
-            # The panel sends "trusted" only for Trusted and higher.
+            # The panel sends "trusted" only for accounts that may mark a site bugged.
             return await self.mark_bugged(
                 site.id,
                 user_id,

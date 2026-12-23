@@ -97,7 +97,7 @@ class MapRoutes:
 
     async def map_note_post(self, request: web.Request) -> web.Response:
         if "mapnotes" not in request[PANEL_ACCESS][1]:
-            return error("Your role cannot see the map notes.", 403)
+            return error("Your roles do not open the map notes.", 403)
         refused = self._chat_guard(request)  # preview, and muted people (package 4)
         if refused:
             return refused
@@ -154,7 +154,7 @@ class MapRoutes:
 
     async def map_note_delete(self, request: web.Request) -> web.Response:
         if "mapnotes" not in request[PANEL_ACCESS][1]:
-            return error("Your role cannot see the map notes.", 403)
+            return error("Your roles do not open the map notes.", 403)
         if request.get(PANEL_PREVIEW):
             return error("Preview: this role cannot do this.", 403)
         try:

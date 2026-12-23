@@ -34,7 +34,8 @@ function showLogin(expired) {
   closeStatusMenu(); closePingMenu(); closeMapMenus();
   // ... and none of its admin views either (audit 4, C-2): logs, audit, users, invites.
   tabs.log.resetLog?.();
-  for (const id of ['#log', '#audit', '#users', '#inviteList', '#blocks', '#mapRightsLog', '#esiCharacters']) { const box = $(id); if (box) box.textContent = ''; }
+  tabs.accounts.resetAccounts?.();
+  for (const id of ['#log', '#audit', '#users', '#myRoles', '#inviteList', '#blocks', '#mapRightsLog', '#esiCharacters']) { const box = $(id); if (box) box.textContent = ''; }
   const shared = $('#signupCode'); if (shared) shared.value = '';
   $('#chatList').textContent = ''; $('#chatOnline').classList.add('hidden'); $('#chatText').value = '';
   const below = $('#chatNewBelow'); if (below) below.classList.add('hidden');

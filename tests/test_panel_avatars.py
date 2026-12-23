@@ -6,12 +6,12 @@ import zlib
 from types import SimpleNamespace
 
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import roles_of, set_user, store_at
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
 from wabot.panel_bridge import PanelBridge
-from wabot.panel_core import AUTO_AVATARS, auto_avatar_number, load_users, save_users, set_user
+from wabot.panel_core import AUTO_AVATARS, auto_avatar_number, load_users, save_users
 from wabot.panel_link import DISCORD_AVATARS_DIR, LINKS_FILE
 from wabot.panel_routes_media import image_size
 
@@ -43,8 +43,8 @@ async def start(tmp_path):
     for name in ("mod", "pilot", "other"):
         set_user(store_at(auth), name, PASSWORD, admin=False)
     users = load_users(store_at(auth))
-    users["mod"]["role"] = "editor"
-    users["other"]["role"] = "user"
+    users["mod"]["roles"] = roles_of("editor")
+    users["other"]["roles"] = roles_of("user")
     save_users(store_at(auth), users)
     (tmp_path / "panel").mkdir()
     panel = Panel(
@@ -161,7 +161,7 @@ async def test_discord_avatar_default_choice_and_limits(tmp_path):
 
         # Previewing another role changes nothing.
         await login(client, "boss")
-        view = {**HEADERS, "X-Wabot-View-As": "user"}
+        view = {**HEADERS, "X-Wabot-View-As": "-"}
         preview = await client.put("/api/me/avatar", json={"use": "auto"}, headers=view)
         assert preview.status == 403
 

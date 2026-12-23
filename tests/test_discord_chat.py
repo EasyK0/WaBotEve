@@ -7,14 +7,14 @@ from unittest.mock import AsyncMock, Mock
 import discord
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import set_user, store_at
 from test_panel_chat import GPS, PNG
 from test_panel_link import GUILD, HEADERS, login
 
 from wabot import panel_chat, panel_link, panel_routes_media
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
-from wabot.panel_core import load_users, save_users, set_user
+from wabot.panel_core import load_users, save_users
 from wabot.servers import SiteBoardSettings
 
 CHAT = "444444444444444444"

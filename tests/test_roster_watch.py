@@ -2,12 +2,11 @@ import json
 from datetime import UTC, datetime
 
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import set_user, store_at
 from test_audit6_frontend import _function, _node, _translate, needs_node
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
-from wabot.panel_core import set_user
 from wabot.roster_watch import REVIEW_FILE, SCORING, WATCH_FILE, RosterWatch, summary
 
 NOW = int(datetime(2026, 11, 11, 12, 0, tzinfo=UTC).timestamp())
@@ -222,7 +221,8 @@ async def test_panel_shows_check_and_takes_decisions(tmp_path):
     try:
         body = {"username": "boss", "password": "long enough password"}
         assert (await client.post("/api/login", json=body, headers=HEADERS)).status == 200
-        role = await client.put("/api/users/helper/role", json={"role": "editor"}, headers=HEADERS)
+        body = {"role": "editor762", "on": True, "users": ["helper"]}
+        role = await client.put("/api/users-roles", json=body, headers=HEADERS)
         assert role.status == 200
         client.session.cookie_jar.clear()
         body = {"username": "viewer", "password": "long enough password"}

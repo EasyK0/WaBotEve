@@ -2,79 +2,152 @@ import { $, LANGS, me, roles, tr, useLang } from '/core/i18n.js';
 import { api, dateOnly, el, hm, keepFocus, notice, stamp, when } from '/core/dom.js';
 import { langOptions } from '/core/login.js';
 import { STATUS_WORDS, statusIcon } from '/core/player-status.js';
+import { takeRoles } from '/core/roles.js';
+import { tabs } from '/core/tabs.js';
+import {
+  drawRoles, people, roleDot, roleField, roleTag, roleWord, setPeople
+} from '/tabs/account/role-parts.js';
 import { avatarImg } from '/tabs/chat/chat.js';
-export { initAccounts, loadAudit, loadUsers };
+export { initAccounts, loadAudit, loadUsers, openAccount, resetAccounts };
 
 // Accounts ----------------------------------------------------------------------
 
-let knownUsers = [], shownCode = null, esiFilter = 'all', openUser = null;
-// A role with the Moderator right: only an admin gives it, takes it, or changes such an
-// account, the moderator's own included (the server refuses it, tester report 2026-12-21).
-const modRole = name => !!(roles && roles[name || 'trusted'] && roles[name || 'trusted'].tabs.includes('users'));
+// The list on the left, the open profile on the right; ticking people turns the right side
+// into "give one role to all of them". On a phone it is one or the other.
+let shownCode = null, esiFilter = 'all', openUser = null, bulkRole = null, drawField = null, fieldOf = null, picked = new Set();
+// The roles an invite code and the shared code will give, and what draws them again.
+const codeRoles = {invite: new Set(), shared: new Set()}, drawCodes = [];
+
+const opensFor = (user, tab) => user.roles.some(id => roles && roles[id] && roles[id].tabs.includes(tab));
+// Nobody gives an admin a role (they have every right), and only an admin changes a
+// moderator, the moderator's own account included (the server refuses it).
+const canChange = user => me.admin || !(user.admin || opensFor(user, 'users'));
+const canPick = user => !user.admin && canChange(user);
+const lockedRole = role => role.admin_only && !me.admin;
+const roleNames = user => user.roles.filter(id => roles && roles[id]).map(id => roles[id]);
 
 // The state of a player's EVE logins: a broken one counts before the working ones.
 const esiState = user => !(user.characters || []).length ? 'none' : user.characters.some(c => c.needs_login) ? 'broken' : 'ok';
 // A new account, or a character of someone who does not see the others on the map yet.
-const waits = user => user.pending || (!user.admin && !user.map_approved && esiState(user) !== 'none');
+const waits = user => user.pending || (!user.admin && !opensFor(user, 'approved') && esiState(user) !== 'none');
 
-function renderUsers(users) {
-  knownUsers = users;
+function renderUsers(users = people) {
+  setPeople(users);
+  const names = new Map(users.map(u => [u.username, u]));
+  for (const name of picked) if (!names.has(name) || !canPick(names.get(name))) picked.delete(name);
+  if (!names.has(openUser)) { openUser = null; $('#accounts').classList.remove('viewing'); }
   const connected = users.filter(u => esiState(u) !== 'none'), waiting = users.filter(waits).length;
   $('#usersCount').classList.toggle('hidden', !me.admin);
   $('#usersCount').replaceChildren(el('span', {text: tr('{0} of {1} have a character connected.').replace('{0}', connected.length).replace('{1}', users.length)}), ' ',
     waiting ? el('b', {class: 'todo', text: tr(waiting === 1 ? '{0} waits for your approval.' : '{0} wait for your approval.').replace('{0}', waiting)}) : '');
   keepFocus($('#usersFilter'), () => $('#usersFilter').replaceChildren(...(me.admin ? [['all', 'All'], ['ok', 'Connected'], ['broken', 'Needs a new login'], ['none', 'Not connected']] : []).map(([key, text]) => {
     const b = el('button', {type: 'button', class: esiFilter === key ? 'active' : '', 'aria-pressed': String(esiFilter === key), text});
-    b.onclick = () => { esiFilter = key; renderUsers(knownUsers); };
+    b.onclick = () => { esiFilter = key; renderUsers(); };
     return b;
   })));
-  const wanted = $('#usersFind').value.trim().toLowerCase();
-  const rows = users.filter(u => (!me.admin || esiFilter === 'all' || esiState(u) === esiFilter) &&
-    (!wanted || [u.username, ...(u.characters || []).map(c => c.name)].some(n => n.toLowerCase().includes(wanted))));
-  const head = (text, hint) => el('th', {}, el('span', {text}), hint ? el('small', {text: hint}) : null);
-  const cols = me.admin ? 6 : 4, title = text => el('tr', {class: 'part'}, el('td', {colspan: String(cols)}, el('span', {text})));
-  const first = rows.filter(waits), rest = rows.filter(u => !first.includes(u));
+  const rows = shownUsers(), first = rows.filter(waits), rest = rows.filter(u => !first.includes(u));
+  if (!openUser && rows.length) openUser = (first[0] || rest[0]).username;
+  const title = text => el('p', {class: 'rolegroup', text});
   keepFocus($('#users'), () => $('#users').replaceChildren(
-    me.admin ? el('tr', {}, head('Player'), head('Character'), head('ESI'), head('Approved', 'sees other players'), head('FC', 'sees everyone, map only'), el('th'))
-      : el('tr', {}, head('Player'), head('Role'), head('Language'), el('th')),
-    ...(first.length ? [title('Waiting for approval'), ...first.flatMap(userRow), title('Everyone else')] : []), ...rest.flatMap(userRow),
-    ...(rows.length ? [] : [el('tr', {}, el('td', {colspan: String(cols), class: 'empty', text: 'Nobody matches.'}))])));
+    ...(first.length ? [title('Waiting for approval'), ...first.map(userRow), ...(rest.length ? [title('Everyone else')] : [])] : []), ...rest.map(userRow),
+    ...(rows.length ? [] : [el('p', {class: 'empty', text: 'Nobody matches.'})])));
+  const free = rows.filter(canPick), all = free.length > 0 && free.every(u => picked.has(u.username));
+  $('#usersPick').textContent = all ? 'Untick everyone' : 'Tick everyone shown';
+  $('#usersPick').disabled = !free.length;
+  $('#usersPick').onclick = () => { for (const u of free) if (all) picked.delete(u.username); else picked.add(u.username); renderUsers(); };
+  $('#usersGive').classList.toggle('hidden', !picked.size);
+  $('#usersGive').textContent = tr('Give a role to {0}').replace('{0}', picked.size);
+  $('#accountView').classList.toggle('hidden', !!picked.size || !openUser);
+  $('#bulkView').classList.toggle('hidden', !picked.size);
+  if (picked.size) renderBulk(); else renderProfile(names.get(openUser));
+  tabs.roleCard.renderRoleCard?.();
+}
+// The search finds a login, a character or a role.
+function shownUsers() {
+  const wanted = $('#usersFind').value.trim().toLowerCase();
+  const words = u => [u.username, ...(u.characters || []).map(c => c.name), ...roleNames(u).flatMap(r => r.built_in ? [r.name, tr(r.name)] : [r.name])];
+  return people.filter(u => (!me.admin || esiFilter === 'all' || esiState(u) === esiFilter) && (!wanted || words(u).some(n => n.toLowerCase().includes(wanted))));
+}
+function userRow(user) {
+  const count = roleNames(user).length, broken = esiState(user) === 'broken';
+  const note = user.pending ? el('small', {class: 'todo', text: 'waiting for approval'}) : waits(user) ? el('small', {class: 'todo', text: 'no Fleet map role yet'})
+    : el('small', {text: user.admin ? 'admin' : count ? tr(count === 1 ? '{0} role' : '{0} roles').replace('{0}', count) : 'No roles'});
+  const tick = el('input', {type: 'checkbox', 'data-key': 'pick:' + user.username, 'aria-label': tr('Pick {0}').replace('{0}', () => user.username)});
+  tick.checked = picked.has(user.username); tick.disabled = !canPick(user);
+  tick.onchange = () => { if (tick.checked) picked.add(user.username); else picked.delete(user.username); renderUsers(); };
+  const on = !picked.size && user.username === openUser;
+  const open = el('button', {type: 'button', class: 'rolerow', 'data-key': 'user:' + user.username, 'aria-pressed': String(on)}, avatarImg(user.avatar),
+    el('span', {class: 'g'}, el('b', {text: user.username, translate: 'no'}), note), broken ? statusIcon('warn') : '');
+  open.onclick = () => openAccount(user.username);
+  return el('div', {class: 'userrow' + (on || tick.checked ? ' on' : '')}, el('label', {class: 'pick'}, tick), open);
+}
+function openAccount(name) {
+  picked = new Set(); openUser = name;
+  $('#accounts').classList.add('viewing');
+  renderUsers();
+  // From the Roles card, or on a phone, the profile may be out of sight.
+  const top = $('#accounts').getBoundingClientRect().top;
+  if (top < 0 || top > innerHeight / 2) $('#accounts').scrollIntoView({block: 'start'});
 }
 
-function userRow(user) {
-  const kindText = user.pending ? el('span', {class: 'todo', text: 'waiting for approval'}) : el('span', {text: user.admin ? 'admin' : user.role || 'trusted', translate: 'no'});
-  const name = el('td', {}, el('div', {class: 'who3'}, avatarImg(user.avatar), el('div', {}, el('b', {text: user.username, translate: 'no'}), me.admin ? el('small', {}, kindText) : null)));
-  if (!me.admin && (user.admin || modRole(user.role)))
-    return [el('tr', {}, name, el('td', {class: 'muted'}, kindText), el('td', {class: 'muted', text: LANGS[user.lang] || user.lang, translate: 'no'}), el('td', {class: 'n muted', text: user.username === me.username ? 'you' : 'admin only'}))];
-  const buttons = accountButtons(user), langPick = accountLang(user), rolePick = user.pending || user.admin ? kindText : accountRole(user);
-  if (!me.admin) return [el('tr', {}, name, el('td', {}, rolePick), el('td', {}, langPick), el('td', {class: 'n'}, el('div', {class: 'row end'}, ...buttons)))];
+function renderProfile(user) {
+  if (!user) return;
   const state = esiState(user), chars = user.characters || [], fetched = Math.max(0, ...chars.map(c => c.fetched || 0));
-  const cell = (label, ...kids) => el('td', {'data-label': tr(label)}, el('div', {}, ...kids));
-  const more = el('button', {type: 'button', 'data-key': 'more:' + user.username, class: 'mwx', 'aria-expanded': String(openUser === user.username), title: 'More', 'aria-label': tr('More about {0}').replace('{0}', () => user.username), text: '⋯'});
-  more.onclick = () => { openUser = openUser === user.username ? null : user.username; renderUsers(knownUsers); };
-  const row = el('tr', {}, name,
-    cell('Character', ...(chars.length ? chars.map(c => el('div', {}, el('span', {text: c.name, translate: 'no'}), el('small', {text: tr('Map, since {0}').replace('{0}', dateOnly(c.connected))}))) : [el('span', {class: 'muted', text: 'None'})])),
-    cell('ESI', statusIcon({ok: 'online', broken: 'warn', none: 'offline'}[state]), ' ', el('span', {text: {ok: 'Connected', broken: STATUS_WORDS.warn, none: 'Not connected'}[state]}), fetched ? el('small', {text: tr('Updated {0}').replace('{0}', when(fetched))}) : null),
-    cell('Approved', mapSwitch(user, 'approved', user.map_approved)), cell('FC', mapSwitch(user, 'fc', user.fc)), el('td', {class: 'n'}, more));
-  if (openUser !== user.username && !user.pending) return [row];
-  return [row, el('tr', {class: 'more'}, el('td', {colspan: '6'}, el('div', {class: 'row'},
-    el('label', {}, el('span', {text: 'Role'}), rolePick), el('label', {}, el('span', {text: 'Language'}), langPick), el('span', {class: 'gap'}), ...buttons)))];
+  const line = user.pending ? el('span', {class: 'todo', text: 'waiting for approval'}) : user.username === me.username ? el('span', {class: 'muted', text: 'you'}) : null;
+  $('#userHead').replaceChildren(avatarImg(user.avatar), el('div', {}, el('h3', {text: user.username, translate: 'no'}), line || ''));
+  if (user.admin || !canChange(user)) {
+    fieldOf = drawField = null;
+    $('#userRoles').replaceChildren(user.admin ? el('p', {text: 'An admin has every right. Roles change nothing for them.'})
+      : el('div', {class: 'rolechips'}, ...roleNames(user).map(role => el('span', {class: 'rolechip'}, roleDot(role), roleWord('span', role)))));
+  } else if (fieldOf !== user.username) {
+    // One field for as long as this profile is open: its search and its place stay.
+    fieldOf = user.username;
+    drawField = roleField($('#userRoles'), {none: 'No roles yet.', locked: lockedRole,
+      held: () => people.find(u => u.username === openUser)?.roles || [], change: (id, on) => giveRole(id, on, [user.username])});
+  } else drawField();
+  const buttons = canChange(user) ? accountButtons(user) : [];
+  keepFocus($('#userMore'), () => $('#userMore').replaceChildren(
+    ...(me.admin ? [el('h4', {text: 'Characters'}), ...(chars.length ? chars.map(c => el('p', {class: 'char'}, statusIcon(c.needs_login ? 'warn' : 'online'),
+      el('span', {}, el('b', {text: c.name, translate: 'no'}), el('small', {text: (c.needs_login ? tr(STATUS_WORDS.warn) + ' · ' : '') + tr('Map, since {0}').replace('{0}', dateOnly(c.connected))})))) : [el('p', {class: 'muted', text: 'None'})]),
+    state !== 'none' && fetched ? el('p', {class: 'muted small', text: tr('Updated {0}').replace('{0}', when(fetched))}) : ''] : []),
+    el('h4', {text: 'Language'}), canChange(user) ? accountLang(user) : el('p', {text: LANGS[user.lang] || user.lang, translate: 'no'}),
+    ...(buttons.length ? [el('div', {class: 'row'}, ...buttons)] : [el('p', {class: 'muted', text: 'Only an admin can change this account.'})])));
 }
-// Approved and FC: only an admin gives them, one person at a time (the server checks it).
-function mapSwitch(user, what, on) {
-  if (user.admin) return el('span', {class: 'muted', text: 'Always'});
-  const b = el('button', {type: 'button', 'data-key': what + ':' + user.username, class: 'switch' + (on ? ' on' : ''), role: 'switch', 'aria-checked': String(!!on), 'aria-label': user.username + ': ' + tr(what === 'fc' ? 'FC' : 'Approved')}, el('i'), el('span', {text: on ? 'On' : 'Off'}));
-  let busy = false;  // not b.disabled: that takes the keyboard away from it
-  b.onclick = async () => {
-    if (busy) return;
-    busy = true;
-    try { const data = await api('/api/users/' + encodeURIComponent(user.username) + '/map', {method: 'PUT', body: {[what]: !on}}); renderUsers(data.users); renderRightsLog(data.map_rights_log); loadAudit(); }
-    catch (e) { busy = false; notice(e.message, 'error'); }
-  };
-  return b;
+
+// One role for everybody who is ticked, or away from them all.
+function renderBulk() {
+  if (!roles || !roles[bulkRole] || lockedRole(roles[bulkRole])) bulkRole = null;
+  const names = [...picked], chosen = people.filter(u => picked.has(u.username));
+  $('#bulkHead').replaceChildren(el('h3', {text: tr('Ticked: {0}').replace('{0}', names.length)}), el('p', {class: 'muted', text: names.join(', '), translate: 'no'}));
+  const have = id => chosen.filter(u => u.roles.includes(id)).length;
+  drawRoles($('#bulkList'), $('#bulkFind').value, (id, role) => {
+    const row = el('button', {type: 'button', class: 'rolerow' + (id === bulkRole ? ' on' : ''), 'aria-pressed': String(id === bulkRole), 'data-key': 'role:' + id},
+      roleDot(role), el('span', {class: 'g'}, roleWord('b', role), roleTag(role), roleWord('small', role, 'text')), el('span', {class: 'muted', text: have(id) + ' / ' + names.length, title: 'How many of them have it'}));
+    if (lockedRole(role)) row.disabled = true;
+    row.onclick = () => { bulkRole = id; renderBulk(); };
+    return row;
+  });
+  const count = bulkRole ? have(bulkRole) : 0;
+  $('#bulkGive').disabled = !bulkRole || count === names.length; $('#bulkTake').disabled = !count;
+  $('#bulkGive').textContent = tr('Give to {0}').replace('{0}', names.length - count);
+  $('#bulkTake').textContent = tr('Take from {0}').replace('{0}', count);
+}
+async function giveRole(role, on, names) {
+  try {
+    const data = await api('/api/users-roles', {method: 'PUT', body: {role, on, users: names}});
+    renderUsers(data.users); loadAudit();
+    if (me.admin) renderRightsLog(data.map_rights_log);
+    return true;
+  } catch (e) { notice(e.message, 'error'); return false; }
+}
+async function giveBulk(on) {
+  const role = roles[bulkRole], names = [...picked].filter(name => people.find(u => u.username === name).roles.includes(bulkRole) !== on);
+  const word = role.built_in ? tr(role.name) : role.name;
+  if (names.length && await giveRole(bulkRole, on, names))
+    notice(tr(on ? 'Role {0} given to: {1}' : 'Role {0} taken from: {1}').replace('{0}', () => word).replace('{1}', () => names.join(', ')));
 }
 function renderRightsLog(lines) {
-  const words = {approved: ['{0} approved {1}', '{0} removed the approval of {1}'], fc: ['{0} made {1} an FC', '{0} took FC from {1}']};
+  const words = {approved: ['{0} gave {1} the Fleet map', '{0} took the Fleet map from {1}'], fc: ['{0} made {1} an FC', '{0} took FC from {1}']};
   $('#mapRightsLog').replaceChildren(...(lines.length ? lines.map(l => el('p', {}, el('span', {translate: 'no', text: tr((words[l.what] || ['{0} · {1}', '{0} · {1}'])[l.given ? 0 : 1]).replace('{0}', () => l.admin).replace('{1}', () => l.account)}), ' ', el('span', {class: 'muted', text: stamp(l.at)})))
     : [el('p', {class: 'empty', text: 'No changes yet.'})]));
 }
@@ -82,11 +155,12 @@ function accountButtons(user) {
   const cell = el('div');
   const rename = el('button', {class: 'btn secondary', text: 'Rename', title: 'Change the login name'});
   rename.onclick = async () => {
-    const name = prompt('New login name for ' + user.username + ' (letters, digits, . - _). Their role, Discord link, watchlist and chat move along.', user.username);
+    const name = prompt('New login name for ' + user.username + ' (letters, digits, . - _). Their roles, Discord link, watchlist and chat move along.', user.username);
     if (name === null || name.trim() === user.username) return;
     try {
       const data = await api('/api/users/' + encodeURIComponent(user.username) + '/name', {method: 'PUT', body: {username: name}});
       if (user.username === me.username) { location.reload(); return; }
+      openUser = name.trim();
       renderUsers(data.users); loadAudit(); notice(user.username + ' is now ' + name.trim() + '.');
     } catch (e) { notice(e.message, 'error'); }
   };
@@ -118,16 +192,6 @@ function accountButtons(user) {
     cell.append(del);
   } else cell.append(el('span', {class: 'muted', text: 'you'}));
   return [...cell.childNodes];
-}
-function accountRole(user) {
-  const select = el('select', {'aria-label': 'Role of ' + user.username});
-  for (const name of Object.keys(roles || {trusted: 1})) if (me.admin || !modRole(name)) select.append(el('option', {value: name, text: name}));
-  select.value = user.role || 'trusted';
-  select.onchange = async () => {
-    try { renderUsers((await api('/api/users/' + encodeURIComponent(user.username) + '/role', {method: 'PUT', body: {role: select.value}})).users); loadAudit(); notice(user.username + ' is now ' + select.value + '.'); }
-    catch (e) { select.value = user.role || 'trusted'; notice(e.message, 'error'); }
-  };
-  return select;
 }
 function accountLang(user) {
   const lang = el('select', {'aria-label': 'Page language of ' + user.username, translate: 'no'});
@@ -169,7 +233,9 @@ async function loadBlocks() {
 
 async function loadUsers() {
   try {
-    const data = await api('/api/users');
+    const [data, known] = await Promise.all([api('/api/users'), api('/api/roles')]);
+    if (!me) return;
+    takeRoles(known);
     renderUsers(data.users);
     if (!me.admin) return;
     renderRightsLog(data.map_rights_log || []);
@@ -177,25 +243,24 @@ async function loadUsers() {
     $('#signupMode').value = data.signup; $('#signupCode').value = data.signup_code;
     langOptions($('#signupCodeLang'), data.signup_code_lang || 'en');
     if (!$('#inviteLang').options.length) langOptions($('#inviteLang'), 'en');
-    const codeRole = data.signup_code_role || 'trusted';
+    codeRoles.shared = new Set(data.signup_code_roles);
+    drawCodes.forEach(draw => draw());
     renderInvites(data.invites || []);
-    try {
-      const roles = Object.keys((await api('/api/roles')).roles);
-      const select = $('#inviteRole'), keep = select.value;
-      select.textContent = '';
-      select.append(...roles.map(r => el('option', {value: r, text: r === 'trusted' ? 'trusted (default)' : r})));
-      select.value = roles.includes(keep) ? keep : 'trusted';
-      const shared = $('#signupCodeRole'); shared.textContent = '';
-      shared.append(...roles.map(r => el('option', {value: r, text: r === 'trusted' ? 'trusted (default)' : r})));
-      shared.value = roles.includes(codeRole) ? codeRole : 'trusted';
-    } catch { /* roles stay as they are */ }
   } catch (e) { notice(e.message, 'error'); }
 }
+// Nothing of the last account stays in the page (core/login.js, showLogin).
+function resetAccounts() {
+  setPeople([]); picked = new Set(); openUser = bulkRole = fieldOf = drawField = null; esiFilter = 'all';
+  codeRoles.invite = new Set(); codeRoles.shared = new Set();
+  $('#accounts').classList.remove('viewing'); $('#usersFind').value = $('#bulkFind').value = '';
+  for (const id of ['#users', '#usersCount', '#userHead', '#userRoles', '#userMore', '#bulkHead', '#bulkList', '#rolesList', '#roleView']) $(id).textContent = '';
+}
+const rolesInWords = ids => ids.filter(id => roles && roles[id]).map(id => roles[id].built_in ? tr(roles[id].name) : roles[id].name).join(', ') || tr('no roles');
 function renderInvites(invites) {
   const root = $('#inviteList'); root.textContent = '';
   if (!invites.length) { root.append(el('p', {class: 'muted small', text: 'No codes waiting.'})); return; }
   const table = el('table');
-  table.append(el('tr', {}, el('th', {text: 'Code'}), el('th', {text: 'Role'}), el('th', {text: 'Language'}), el('th', {text: 'Used'}), el('th', {text: 'For'}), el('th', {text: 'Expires'}), el('th')));
+  table.append(el('tr', {}, el('th', {text: 'Code'}), el('th', {text: 'Roles'}), el('th', {text: 'Language'}), el('th', {text: 'Used'}), el('th', {text: 'For'}), el('th', {text: 'Expires'}), el('th')));
   for (const inv of invites) {
     const codeCell = el('td');
     if (inv.code) {
@@ -212,7 +277,7 @@ function renderInvites(invites) {
       }
       catch (e) { notice(e.message, 'error'); }
     };
-    table.append(el('tr', {}, codeCell, el('td', {text: inv.role}), el('td', {text: LANGS[inv.lang] || 'English', translate: 'no'}), el('td', {class: 'mono', text: inv.used + ' / ' + (inv.uses ? inv.uses : '∞')}),
+    table.append(el('tr', {}, codeCell, el('td', {text: rolesInWords(inv.roles), translate: 'no'}), el('td', {text: LANGS[inv.lang] || 'English', translate: 'no'}), el('td', {class: 'mono', text: inv.used + ' / ' + (inv.uses ? inv.uses : '∞')}),
       el('td', {text: inv.note || '–'}), el('td', {text: stamp(inv.expires)}), el('td', {}, del)));
   }
   root.append(table);
@@ -233,16 +298,27 @@ const auditLine = line => line.replace(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d):(\d
 async function loadAudit() { if (!me || !me.admin) return; try { $('#audit').textContent = (await api('/api/audit')).lines.map(auditLine).join('\n'); } catch { /* admins only */ } }
 
 function initAccounts() {
-  $('#usersFind').oninput = () => renderUsers(knownUsers);
+  $('#usersFind').oninput = () => renderUsers();
+  $('#bulkFind').oninput = renderBulk;
+  $('#bulkGive').onclick = () => giveBulk(true);
+  $('#bulkTake').onclick = () => giveBulk(false);
+  $('#bulkClear').onclick = () => { picked = new Set(); $('#accounts').classList.remove('viewing'); renderUsers(); };
+  $('#usersGive').onclick = () => $('#accounts').classList.add('viewing');
+  $('#userBack').onclick = $('#bulkBack').onclick = () => $('#accounts').classList.remove('viewing');
+  for (const [key, box] of [['invite', $('#inviteRoles')], ['shared', $('#signupCodeRoles')]]) {
+    drawCodes.push(roleField(box, {none: 'No roles', held: () => [...codeRoles[key]],
+      change: (id, on) => { if (on) codeRoles[key].add(id); else codeRoles[key].delete(id); }}));
+  }
   $('#makeInvite').onclick = async () => {
     try {
       const lang = $('#inviteLang').value || 'en';
-      const data = await api('/api/users-invites', {method: 'POST', body: {role: $('#inviteRole').value, lang, note: $('#inviteNote').value, uses: +$('#inviteUses').value, days: +$('#inviteDays').value}});
+      const data = await api('/api/users-invites', {method: 'POST', body: {roles: [...codeRoles.invite], lang, note: $('#inviteNote').value, uses: +$('#inviteUses').value, days: +$('#inviteDays').value}});
       const link = inviteLink(data.code, lang);
       const box = $('#inviteNew'); box.textContent = ''; box.classList.remove('hidden'); shownCode = data.code;
       const b1 = el('button', {class: 'btn', text: 'Copy code'}); b1.onclick = () => copyText(data.code, b1);
       const b2 = el('button', {class: 'btn', text: 'Copy link'}); b2.onclick = () => copyText(link, b2);
-      box.append(el('p', {class: 'label', text: 'New code · role ' + $('#inviteRole').value + ' · ' + ($('#inviteUses').value === '0' ? 'no limit' : $('#inviteUses').value + (($('#inviteUses').value === '1') ? ' account' : ' accounts')) + ' · ' + $('#inviteDays').selectedOptions[0].textContent + ' · ' + LANGS[lang]}),
+      box.append(el('p', {class: 'label', text: 'New code · ' + ($('#inviteUses').value === '0' ? 'no limit' : $('#inviteUses').value + (($('#inviteUses').value === '1') ? ' account' : ' accounts')) + ' · ' + $('#inviteDays').selectedOptions[0].textContent + ' · ' + LANGS[lang]}),
+        el('p', {class: 'small', text: tr('Roles: {0}').replace('{0}', () => rolesInWords([...codeRoles.invite])), translate: 'no'}),
         el('p', {class: 'mono', style: 'font-size:22px;letter-spacing:.12em;margin:4px 0', text: data.code}),
         el('p', {class: 'small muted mono', style: 'overflow-wrap:anywhere', text: link}),
         el('div', {class: 'row'}, b1, b2));
@@ -252,13 +328,13 @@ function initAccounts() {
   };
   $('#saveSignup').onclick = async () => {
     try {
-      await api('/api/users-signup', {method: 'PUT', body: {mode: $('#signupMode').value, code: $('#signupCode').value, code_role: $('#signupCodeRole').value || 'trusted', code_lang: $('#signupCodeLang').value || 'en'}});
+      await api('/api/users-signup', {method: 'PUT', body: {mode: $('#signupMode').value, code: $('#signupCode').value, code_roles: [...codeRoles.shared], code_lang: $('#signupCodeLang').value || 'en'}});
       notice('Sign-up saved.'); loadAudit();
     } catch (e) { notice(e.message, 'error'); }
   };
   // A typed login of an existing account shows its admin right: a new password alone keeps
   // it (tester report 2026-12-21: a reset without the box ticked took admin away).
-  const existing = () => knownUsers.find(u => u.username.toLowerCase() === $('#newUser').value.trim().toLowerCase());
+  const existing = () => people.find(u => u.username.toLowerCase() === $('#newUser').value.trim().toLowerCase());
   $('#newUser').oninput = () => { const old = existing(); if (old) $('#newUserAdmin').checked = old.admin; };
   $('#saveUser').onclick = async () => {
     const old = existing(), admin = $('#newUserAdmin').checked;

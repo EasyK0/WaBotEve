@@ -72,7 +72,7 @@ def rank_message(
 ) -> str:
     rows = []
     for entry in result.entries:
-        # Pilots from the web panel without Discord (Trusted+) have IDs like web:login.
+        # Pilots from the web panel without Discord have IDs like web:login.
         member = guild.get_member(int(entry.author_id)) if entry.author_id.isdigit() else None
         name = member.display_name if member else entry.author_name
         name = safe_name(name) if name else ""

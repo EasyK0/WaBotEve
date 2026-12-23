@@ -10,10 +10,10 @@ import pytest
 import pytest_asyncio
 from aiohttp.test_utils import TestClient, TestServer
 from fake_eve import CLIENT, HELIOS, JITA, KINO, LESHAK, NAMES, NIARJA, SECRET, FakeEve, key
-from panel_accounts import store_at
+from panel_accounts import roles_of, set_user, store_at
 
 from wabot.panel import Panel, create_app
-from wabot.panel_core import load_users, save_users, set_user
+from wabot.panel_core import load_users, save_users
 from wabot.panel_esi import FEATURES, scopes_of
 from wabot.panel_names import NameCache, Names
 
@@ -62,8 +62,14 @@ class Site:
         return await self.send(name, "POST", "/api/esi/finish", back, status)
 
     async def approve(self, *names, **rights):
-        for name in names:
-            await self.send("boss", "PUT", f"/api/users/{name}/map", rights or {"approved": True})
+        """Fleet map (approved=) and FC (fc=) given or taken by the admin."""
+        for right, on in (rights or {"approved": True}).items():
+            role = {"approved": "fleet", "fc": "fc"}[right]
+            await self.give("boss", role, *names, on=on)
+
+    async def give(self, who, role, *names, on=True, status=200):
+        body = {"role": role, "on": on, "users": list(names)}
+        return await self.send(who, "PUT", "/api/users-roles", body, status)
 
     async def pass_time(self, seconds, step=60):
         """Time goes on with a round of questions every `step` seconds."""
@@ -89,7 +95,7 @@ async def site(tmp_path):
     users = load_users(store)
     for name, role in ACCOUNTS.items():
         if role not in (None, "trusted"):
-            users[name]["role"] = role
+            users[name]["roles"] = roles_of(role)
     save_users(store, users)
     clock = [NOW]
 
@@ -264,16 +270,18 @@ async def test_fc_is_only_about_the_map(site):
     await site.approve("low", fc=True)
     after = await site.get("low", "/api/me")
     assert after.pop("sees_everyone") is True and before.pop("sees_everyone") is False
+    assert [r["id"] for r in after.pop("roles")] == ["fc"] and before.pop("roles") == []
+    assert set(after.pop("tabs")) - set(before.pop("tabs")) == {"fc"}
     assert after == before
     await site.get("low", "/api/users", 403)
-    assert "approved" not in site.entry("low")
+    assert "fleet" not in site.entry("low")["roles"]
 
 
 async def test_view_as_shows_what_the_role_would_see(site):
     await site.connect("mira", 1, "Mira Vexx")
-    answer = await site.get("boss", "/api/players", **{"X-Wabot-View-As": "trusted"})
+    answer = await site.get("boss", "/api/players", **{"X-Wabot-View-As": "fleet"})
     assert answer["full"] is False and answer["players"] == []
-    await site.get("boss", "/api/activity", 403, **{"X-Wabot-View-As": "trusted"})
+    await site.get("boss", "/api/activity", 403, **{"X-Wabot-View-As": "fleet"})
 
 
 async def test_the_shown_character_stays_while_it_is_in_game(site):
@@ -292,13 +300,28 @@ async def test_the_shown_character_stays_while_it_is_in_game(site):
 
 
 @pytest.mark.parametrize("name", ["mira", "plus", "mod", "low"])
-async def test_only_an_admin_gives_map_rights(site, name):
+async def test_nobody_gives_themselves_a_map_role_and_only_an_admin_gives_fc(site, name):
     await site.approve("low", fc=True)
-    for body in ({"approved": True}, {"fc": True}):
-        await site.send(name, "PUT", "/api/users/mira/map", body, 403)
-        await site.send(name, "PUT", f"/api/users/{name}/map", body, 403)
-    assert "map_approved" not in site.entry("mira") and "fc" not in site.entry("mira")
+    before = site.entry(name)["roles"]
+    for role in ("fleet", "fc"):
+        await site.give(name, role, name, status=403)
+    await site.give(name, "fc", "mira", status=403)
+    assert site.entry(name)["roles"] == before and "fc" not in site.entry("mira")["roles"]
     await site.get(name, "/api/admin-esi", 403)
+
+
+async def test_a_moderator_gives_and_takes_the_fleet_map_and_it_is_logged(site):
+    for name in ("plus", "low"):
+        await site.give(name, "fleet", "mira", status=403)
+    await site.give("mod", "fleet", "mira")
+    assert site.entry("mira")["roles"]["fleet"] == NOW
+    await site.give("mod", "fleet", "mira", on=False)
+    assert "fleet" not in site.entry("mira")["roles"]
+    log = (await site.get("boss", "/api/users"))["map_rights_log"]
+    assert [(e["admin"], e["account"], e["what"], e["given"]) for e in log] == [
+        ("mod", "mira", "approved", False),
+        ("mod", "mira", "approved", True),
+    ]
 
 
 async def test_taking_a_right_away_works_on_an_open_map(site):
@@ -319,7 +342,7 @@ async def test_taking_a_right_away_works_on_an_open_map(site):
 
 async def test_rights_are_off_at_first_and_changes_are_logged_for_admins(site):
     rows = {u["username"]: u for u in (await site.get("boss", "/api/users"))["users"]}
-    assert not any(u["map_approved"] or u["fc"] for u in rows.values())
+    assert not any({"fleet", "fc"} & set(u["roles"]) for u in rows.values())
     await site.approve("mira", approved=True, fc=True)
     await site.approve("mira", fc=False)
     log = (await site.get("boss", "/api/users"))["map_rights_log"]
@@ -331,13 +354,18 @@ async def test_rights_are_off_at_first_and_changes_are_logged_for_admins(site):
     assert log[0]["admin"] == "boss" and log[0]["at"] == NOW
     seen_by_moderator = await site.get("mod", "/api/users")
     assert seen_by_moderator["map_rights_log"] == []
-    assert not {"map_approved", "fc", "characters"} & seen_by_moderator["users"][0].keys()
+    assert not any("characters" in u for u in seen_by_moderator["users"])
 
 
 async def test_a_wrong_right_is_refused(site):
-    for body in ({}, {"approved": "yes"}, {"admin": True}):
-        await site.send("boss", "PUT", "/api/users/mira/map", body, 400)
-    await site.send("boss", "PUT", "/api/users/nobody/map", {"fc": True}, 404)
+    good = {"role": "fc", "on": True, "users": ["mira"]}
+    for wrong in ({"on": "yes"}, {"on": 1}, {"users": []}, {"users": "mira"}, {"users": [1]}):
+        await site.send("boss", "PUT", "/api/users-roles", {**good, **wrong}, 400)
+    for wrong in ({"role": "admin"}, {"role": ["fc"]}, {"role": None}):
+        await site.send("boss", "PUT", "/api/users-roles", {**good, **wrong}, 400)
+    nobody = {**good, "users": ["mira", "nobody"]}  # all of them or none
+    await site.send("boss", "PUT", "/api/users-roles", nobody, 404)
+    assert "fc" not in site.entry("mira")["roles"]
 
 
 async def test_approved_stays_when_the_character_changes(site):
@@ -346,7 +374,7 @@ async def test_approved_stays_when_the_character_changes(site):
     site.clock[0] += 60
     await site.send("mira", "DELETE", "/api/esi/1")
     await site.connect("mira", 2, "Mira Two")
-    assert site.entry("mira")["map_approved"] and site.entry("mira")["fc"]
+    assert {"fleet", "fc"} <= set(site.entry("mira")["roles"])
     row = (await site.get("boss", "/api/activity"))["rows"][0]
     assert {"key": "changed", "who": "Mira Two"} in row["reasons"]
 
@@ -972,7 +1000,7 @@ async def test_a_restart_is_not_a_new_look_at_the_map(site):
 async def test_a_renamed_admin_is_renamed_in_the_log_too(site):
     body = {"username": "plus", "password": PASSWORD, "admin": True}
     await site.send("boss", "POST", "/api/users", body)
-    await site.send("plus", "PUT", "/api/users/mira/map", {"fc": True})
+    await site.give("plus", "fc", "mira")
     await site.send("boss", "PUT", "/api/users/plus/name", {"username": "Orin"})
     assert site.panel.map_rights_log()[0]["admin"] == "Orin"
 
@@ -983,8 +1011,8 @@ async def test_the_other_windows_of_a_person_learn_their_status_and_fc(site):
         mine = (await site.get("mira", path))["mine"]
         assert (mine["status"], mine["sees_everyone"]) == ("dnd", False)
         me = await site.get("mira", "/api/me")
-        assert (mine["role"], mine["tabs"]) == (me["role"], me["tabs"])
-    await site.send("boss", "PUT", "/api/users/mira/map", {"fc": True})
+        assert (mine["roles"], mine["tabs"]) == (me["roles"], me["tabs"])
+    await site.give("boss", "fc", "mira")
     assert (await site.get("mira", "/api/status"))["mine"]["sees_everyone"] is True
 
 
@@ -1162,9 +1190,9 @@ async def test_nobody_vanishes_after_esi_refused_everybody(site, status):
 
 async def test_view_as_says_nothing_about_the_own_role(site):
     client = await site.as_("boss")
-    answer = await client.get("/api/status", headers={"X-Wabot-View-As": "user"})
+    answer = await client.get("/api/status", headers={"X-Wabot-View-As": "-"})
     assert (await answer.json())["mine"] is None
-    assert (await site.get("boss", "/api/status"))["mine"]["role"] is None
+    assert (await site.get("boss", "/api/status"))["mine"]["roles"] == []
 
 
 # The fifth round of the hunt (2.14.9) ----------------------------------------------------

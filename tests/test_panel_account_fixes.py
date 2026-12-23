@@ -4,12 +4,12 @@ import asyncio
 import json
 
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import roles_of, set_user, store_at
 
 from wabot import panel_core, panel_routes_chat, panel_routes_page, panel_routes_users
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
-from wabot.panel_core import load_users, set_user
+from wabot.panel_core import load_users
 from wabot.panel_link import CODES_FILE, LINKS_FILE
 
 HEADERS = {"X-Wabot-Panel": "1"}
@@ -75,7 +75,10 @@ async def test_a_removed_account_leaves_nothing_to_a_new_one(tmp_path, monkeypat
         await login(client, "boss")
         add = {"username": "bob", "password": PASSWORD, "admin": False}
         assert (await client.post("/api/users", json=add, headers=HEADERS)).status == 200
-        assert load_users(store_at(tmp_path / "auth.json"))["bob"]["web_id"] == "bob.2"
+        fresh = load_users(store_at(tmp_path / "auth.json"))["bob"]
+        assert fresh["web_id"] == "bob.2" and fresh["roles"] == {}
+        give = {"role": "live", "on": True, "users": ["bob"]}
+        assert (await client.put("/api/users-roles", json=give, headers=HEADERS)).status == 200
         await login(client, "bob")
         chat = await (await client.get("/api/chat")).json()
         old = [m for m in chat["messages"] if m["text"] == "hi from bob"]
@@ -127,7 +130,7 @@ async def test_view_as_and_the_audit_log(tmp_path, monkeypatch):
         log = (tmp_path / "panel" / "audit.log").read_text()
         assert len(log.splitlines()) == 1 and "removed account" not in log
         await login(client, "boss")
-        view = {**HEADERS, "X-Wabot-View-As": "trusted"}
+        view = {**HEADERS, "X-Wabot-View-As": "live"}
         refused = await client.put("/api/me/lang", json={"lang": "ru"}, headers=view)
         assert refused.status == 403
     finally:
@@ -162,7 +165,7 @@ async def test_quick_answers_under_a_ping(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     try:
         users = load_users(store_at(tmp_path / "auth.json"))
-        users["bob"]["role"] = "trusted"
+        users["bob"]["roles"] = roles_of("trusted")
         panel_core.save_users(store_at(tmp_path / "auth.json"), users)
         await login(client, "boss")
         ping = {"ping": {"kind": "hostiles", "system": "Kino", "count": 3}}
@@ -227,7 +230,7 @@ async def test_chat_limits_and_mute_cover_every_action(tmp_path, monkeypatch):
     sent = []
     try:
         users = load_users(store_at(tmp_path / "auth.json"))
-        users["bob"]["role"] = "trusted"
+        users["bob"]["roles"] = roles_of("trusted")
         panel_core.save_users(store_at(tmp_path / "auth.json"), users)
         center = client.panel.push_center()
         monkeypatch.setattr(type(center), "enabled", property(lambda self: True))

@@ -30,8 +30,8 @@ A Discord bot for EVE Online groups that run sites in Pochven. It schedules site
 - Alliance kills and losses from anywhere in EVE as rich cards, with an optional `@here` above a set ISK value.
 
 **Web panel** (Linux server, see [docs/web-panel.md](docs/web-panel.md))
-- A web page next to the bot, over Tailscale only or public over HTTPS, with one login per person, roles that decide which tabs each person sees, invite codes and sign-up approval.
-- Live: the shared Kino / Niarja / Archee site, respawn countdown and site board buttons (after `/link` on Discord, or without Discord for the Trusted+ role), plus a chat with photos, emoji, reactions, replies and `@name` mentions.
+- A web page next to the bot, over Tailscale only or public over HTTPS, with one login per person, roles that add up and decide what each person sees, invite codes and sign-up approval.
+- Live: the shared Kino / Niarja / Archee site, respawn countdown and site board buttons (after `/link` on Discord, or without Discord with the Site runner role), plus a chat with photos, emoji, reactions, replies and `@name` mentions.
 - Map: all 27 Pochven systems and their gates with notes, a map chat and intel pings (fight, gate camp, bubbles, need help, ...) with quick answers, sounds and browser push notifications.
 - Ranking, History, Statistics, Killboard (all of Pochven, from zKillboard), Market watchlists per account, and a public EVE apps page (/apps) with download links to our tools.
 - 7.62 list: the characters of a multibox forum in one table, a daily check of their corporation and activity, and suggested new characters from killmails.

@@ -4,7 +4,7 @@ push limits and the push file."""
 import struct
 import zlib
 
-from panel_accounts import store_at
+from panel_accounts import roles_of, store_at
 from test_panel_audit3_accounts import login, start
 
 from wabot.panel_core import CLEARS_PER_MINUTE, load_users, save_users
@@ -34,7 +34,7 @@ async def test_someone_elses_map_note_needs_an_unmuted_account_and_a_budget(tmp_
     client = await start(tmp_path, monkeypatch)
     try:
         users = load_users(store_at(client.auth))
-        users["bob"]["role"] = users["mod"]["role"] = "editor"  # map notes for both
+        users["bob"]["roles"] = users["mod"]["roles"] = roles_of("editor")  # map notes for both
         save_users(store_at(client.auth), users)
         await login(client, "bob")
         ids = []

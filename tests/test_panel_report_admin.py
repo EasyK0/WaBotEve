@@ -5,11 +5,11 @@ import json
 
 from aiohttp.test_utils import TestClient, TestServer
 from page_source import STATIC, html
-from panel_accounts import store_at
+from panel_accounts import set_user, store_at
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
-from wabot.panel_core import load_users, password_problem, set_user
+from wabot.panel_core import load_users, password_problem
 from wabot.panel_routes_bot import apply_admin, apply_server
 from wabot.panel_routes_translate import skipped_lines
 
@@ -120,12 +120,12 @@ async def test_a_bad_password_gets_a_clean_message(tmp_path, monkeypatch):
         await client.close()
 
 
-async def test_public_sign_up_starts_as_user(tmp_path, monkeypatch):
+async def test_public_sign_up_starts_without_roles(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     try:
         body = {"username": "newbie", "password": PASSWORD}
         assert (await client.post("/api/register", json=body, headers=HEADERS)).status == 200
-        assert users(tmp_path)["newbie"]["role"] == "user"
+        assert users(tmp_path)["newbie"]["roles"] == {}
     finally:
         await client.close()
 
@@ -238,6 +238,3 @@ def test_page_confirms_restarts_and_hides_keys():
     assert "The 11th wrong password blocks the address" in page
     accounts = (STATIC / "tabs" / "account" / "accounts.js").read_text(encoding="utf-8")
     assert "confirm('Delete the invite code" in accounts and "shownCode" in accounts
-    assert "select.value = user.role || 'trusted'; notice" in accounts
-    roles = (STATIC / "core" / "roles.js").read_text(encoding="utf-8")
-    assert "savedRoles.has(name)" in roles and "ROLE_NAME.test(name)" in roles

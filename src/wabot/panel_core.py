@@ -56,30 +56,66 @@ AVATAR_RESPONSE = web.ResponseKey("wabot_avatar", bool)  # the response is an av
 # panel_static/i18n/<code>.json. Names are shown in their own language.
 LANGUAGES = {"en": "English", "zh": "中文", "ru": "Русский"}
 DEFAULT_LANG = "en"
-# Roles decide which tabs a non-admin account sees. "trusted" always exists and sees all.
+# What an account may open: BASE_TABS, plus what each of its roles adds (2.16.0, ADR 0010).
 ROLE_TABS = ("live", "map", "ranking", "history", "kills", "list762", "intel", "market")
-# Rights a role can get on top of its tabs. "trusted" does not have them by itself.
-# roster: add or ignore the daily check's new 7.62 characters.
-# nolink (2026-11-30): the site buttons on Live work without linking Discord; the bot
-# posts under the account's board name instead of a Discord name.
-# mapnotes (2026-12-01): see and pin the notes on the Pochven map; without it the map is bare.
-# users (2026-12-01, "a moderator"): approve, rename and remove accounts, give them roles and
-# change what each role can do. Never admin accounts, never the bot, sign-up or invite codes.
-ROLE_RIGHTS = ("roster", "nolink", "mapnotes", "users")
+# Rights on top of the tabs.
+# roster: edit the 7.62 list (the daily check's new characters, packs, bans).
+# nolink: the site buttons on Live work without linking Discord; the bot posts under the
+# account's board name instead of a Discord name.
+# mapnotes: see and pin the notes on the Pochven map, its chat and pings.
+# users (a moderator): approve, rename and remove accounts, give and take roles. Never admin
+# accounts, never the bot, sign-up or invite codes.
+# bug: mark a site bugged, here and on Discord.
+# approved: see the other players on the map and be seen by them.
+# fc: see every player on the map, and the Activity page.
+ROLE_RIGHTS = ("roster", "nolink", "mapnotes", "users", "bug", "approved", "fc")
 ROLE_CHOICES = ROLE_TABS + ROLE_RIGHTS
-DEFAULT_ROLE = "trusted"
-# Built-in roles an admin can change but not delete (2026-11-12: "user" sees the killboards).
-# "editor" (2026-11-14): everything trusted sees, plus editing the 7.62 list.
-# "trusted+" (2026-11-30): everything trusted sees, plus the site buttons without Discord.
-# "editor" got the site buttons without Discord too (2026-12-19).
-# "user+" (2026-12-01): everything "user" sees, plus the notes on the map.
-# How role lists are ordered on the page: lowest to highest (2026-12-19).
-ROLE_ORDER = ("user", "user+", "trusted", "trusted+", "editor")
-STARTER_ROLES = {
-    "user": ("kills", "list762", "map"),
-    "user+": ("kills", "list762", "map", "mapnotes"),
-    "editor": ROLE_TABS + ("roster", "nolink", "mapnotes", "users"),
-    "trusted+": ROLE_TABS + ("nolink", "mapnotes"),
+# Everybody, also without a role.
+BASE_TABS = ("map", "kills", "list762")
+# Only an admin gives or takes a role with one of these.
+ADMIN_ONLY_RIGHTS = ("roster", "users", "fc")
+# The built-in roles never change, so their texts are always true; an admin makes others.
+BUILT_IN_ROLES = {
+    "mapintel": {
+        "name": "Map intel",
+        "text": "Notes, pings and the chat on the map.",
+        "tabs": ("mapnotes",),
+    },
+    "live": {
+        "name": "Live",
+        "text": "Where the site is, the Live chat, and marking a site bugged.",
+        "tabs": ("live", "bug"),
+    },
+    "stats": {
+        "name": "Statistics",
+        "text": "Ranking, History, Statistics and Market.",
+        "tabs": ("ranking", "history", "intel", "market"),
+    },
+    "runner": {
+        "name": "Site runner",
+        "text": "Site buttons on Live without linking Discord.",
+        "tabs": ("live", "nolink"),
+    },
+    "fleet": {
+        "name": "Fleet map",
+        "text": "Sees other players on the map and is seen by them.",
+        "tabs": ("approved",),
+    },
+    "fc": {
+        "name": "FC",
+        "text": "Sees every player on the map, and the Activity page.",
+        "tabs": ("fc",),
+    },
+    "editor762": {
+        "name": "7.62 editor",
+        "text": "Edits the 7.62 list: new characters, packs, bans.",
+        "tabs": ("roster",),
+    },
+    "moderator": {
+        "name": "Moderator",
+        "text": "Approves, renames and removes accounts, and gives roles.",
+        "tabs": ("users",),
+    },
 }
 
 
@@ -253,7 +289,7 @@ def set_user(
     forget_devices: bool = False,
     create: bool | None = None,
 ) -> None:
-    """Create an account or change its password (and role when `admin` is given).
+    """Create an account or change its password (and its admin right when `admin` is given).
 
     `create=True` only makes a new account (a taken name is refused), `create=False` only
     changes one that exists, so a request that waited for scrypt never brings back an
@@ -283,6 +319,8 @@ def set_user(
     if admin is not None:
         entry["admin"] = admin
     entry.setdefault("admin", not users)  # the first account is an admin
+    if name not in users:
+        entry["roles"] = {}  # {role: since when}
     if pending:
         entry["pending"] = True
     elif pending is False:

@@ -19,7 +19,6 @@ from wabot import __version__, panel_link
 from wabot.desktop_support import atomic_write
 from wabot.panel_core import (
     DEFAULT_LANG,
-    DEFAULT_ROLE,
     LANGUAGES,
     LOG,
     MIN_PASSWORD_LENGTH,
@@ -76,7 +75,6 @@ LIMIT_SWEEP_SECONDS = 60
 MAX_PLACES = 10  # address groups an account logged in from (they skip the account's waits)
 BLOCKS_FILE = "login-blocks.json"
 DEFAULT_SIGNUP = "approval"
-PUBLIC_SIGNUP_ROLE = "user"  # a built-in role (STARTER_ROLES), it always exists
 MAX_PENDING = 20
 SIGNUPS_PER_ADDRESS = 3
 SIGNUPS_PER_HOUR = 20  # from all addresses together (audit 2, M3)
@@ -532,15 +530,17 @@ class AuthRoutes:
 
     async def me(self, request: web.Request) -> web.Response:
         name = request[PANEL_USER]
-        role, tabs = request[PANEL_ACCESS]
+        held, tabs = request[PANEL_ACCESS]
+        preview = request.get(PANEL_PREVIEW)
+        roles = self.own_roles(held)
         return web.json_response(
             {
                 "username": name,
-                "admin": role is None,
-                "moderator": role is None or "users" in tabs,
-                "role": role,
+                "admin": held is None,
+                "moderator": "users" in tabs,
+                "roles": roles,
                 "tabs": list(tabs),
-                "preview": request.get(PANEL_PREVIEW),
+                "preview": (roles[0]["name"] if roles else "no roles") if preview else None,
                 "lang": self.user_lang(name),
                 "languages": LANGUAGES,
                 "version": __version__,
@@ -654,11 +654,6 @@ class AuthRoutes:
             self._fail(taken_key)
             self._fail("taken:*")
             return error("This login is taken. Choose another one.", 409)
-        if (
-            shared_ok
-            and choice(self.options().get("signup_code_role") or DEFAULT_ROLE, self.roles()) is None
-        ):
-            return error("This invite code gives a role that no longer exists. Ask an admin.", 403)
         # A one-time code is checked last, so a taken login does not spend it.
         invite = (
             self._use_invite(given)
@@ -684,8 +679,6 @@ class AuthRoutes:
             self._wrong_code(key, given)
             await asyncio.sleep(0.5)
             return error("Wrong or used invite code. Leave it empty to wait for approval.", 403)
-        if invite and choice(invite.get("role") or DEFAULT_ROLE, self.roles()) is None:
-            return error("This invite code gives a role that no longer exists. Ask an admin.", 403)
         pending = mode == "approval" and not (invited or shared_ok)
         if pending and sum(bool(u.get("pending")) for u in users.values()) >= MAX_PENDING:
             return error("Too many accounts are waiting for approval. Try again later.", 429)
@@ -715,24 +708,23 @@ class AuthRoutes:
             return error(str(exc), 400)
         # Nothing waits from here on: the new account is set up and logged in in one go.
         self.end_sessions(name)  # a session left from a removed account of this name
-        role = invite.get("role") if invite else None
+        # Without a code (open or approval sign-up) an account starts without roles; an
+        # admin or moderator gives them by hand.
+        given = invite.get("roles") if invite else None
         lang = invite.get("lang") if invite else None
         if shared_ok:
-            role = self.options().get("signup_code_role")
+            given = self.options().get("signup_code_roles")
             lang = self.options().get("signup_code_lang")
         if choice(lang, LANGUAGES) is None:  # no code: the language the page was shown in
             lang = choice(body.get("lang"), LANGUAGES) or DEFAULT_LANG
-        if not invite and not shared_ok:
-            # Without a code (open or approval sign-up) an account starts as "user"; an
-            # admin or moderator gives a higher role by hand (owner decision 2026-12-21).
-            role = PUBLIC_SIGNUP_ROLE
         users = load_users(self.store)
-        if role and role != DEFAULT_ROLE and choice(role, self.roles()):
-            users[name]["role"] = role
+        users[name]["roles"] = dict.fromkeys(given or (), self.clock())
         if lang != DEFAULT_LANG:
             users[name]["lang"] = lang
         self._fresh_board_id(users, name)
         save_users(self.store, users)
+        by = "sign-up code" if shared_ok else (invite or {}).get("by") or "invite code"
+        self._log_map_rights(by, set(), self._map_rights({name: users[name]}))
         request[PANEL_USER] = name
         how = f" with an invite code ({invite.get('hint', '')}-…)" if invite else ""
         how = " with the shared code" if shared_ok else how

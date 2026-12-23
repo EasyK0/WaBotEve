@@ -5,13 +5,13 @@ from unittest.mock import AsyncMock, Mock
 import discord
 from aiohttp.test_utils import TestClient, TestServer
 from page_source import STATIC, page_script, page_styles
-from panel_accounts import store_at
+from panel_accounts import roles_of, set_user, store_at
 
 from wabot import panel_link
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app
 from wabot.panel_bridge import LINK_TRIES, PanelBridge
-from wabot.panel_core import PANEL, set_user
+from wabot.panel_core import PANEL
 from wabot.panel_routes_site import ACTIONS_PER_MINUTE
 from wabot.repository import Repository
 
@@ -584,30 +584,25 @@ def test_page_has_a_separate_confirmed_bug_button_and_translations():
             "Marked the {0} site as bugged and took it off the board. Nothing was recorded; "
             "the channel was told.",
             "{0} is running this site. Only they or a moderator can mark it bugged.",
-            "Only Trusted and higher can mark a site bugged.",
+            "Your roles do not let you mark a site bugged.",
         ):
             assert key in words, (lang, key)
             assert words[key].count("{") == key.count("{")
 
 
-async def test_only_trusted_and_higher_mark_a_site_bugged(tmp_path, monkeypatch):
-    from wabot.panel_core import ROLE_TABS, load_users, save_users
+async def test_only_a_role_with_that_right_marks_a_site_bugged(tmp_path):
+    from wabot.panel_core import load_users, save_users
 
-    # A role that sees Live but not every tab, like User with Live added: not Trusted.
-    real_roles = Panel.roles
-    monkeypatch.setattr(
-        Panel, "roles", lambda self: {**real_roles(self), "scout": {"tabs": ["live", "kills"]}}
-    )
     client, folder, site_id = await panel_client(tmp_path)
     try:
         users = load_users(store_at(tmp_path / "auth.json"))
-        users["mira"]["role"] = "scout"
+        users["mira"]["roles"] = {"runner": 1.0}  # sees Live, without that button
         save_users(store_at(tmp_path / "auth.json"), users)
         await login(client, "boss")
         live = (await (await client.get("/api/overview")).json())["data"]
         assert live["can_bug"] is True  # an admin
         saved = panel_link.read_json(folder / panel_link.BUG_RIGHTS_FILE)
-        assert saved == {"users": ["boss", "kowal"]}  # kowal: Trusted by default
+        assert saved == {"users": ["boss", "kowal"]}  # kowal has the Live role
 
         panel_link.write_json(
             folder / panel_link.LINKS_FILE, {"mira": {"discord_id": "8", "name": "Mira"}}
@@ -618,15 +613,13 @@ async def test_only_trusted_and_higher_mark_a_site_bugged(tmp_path, monkeypatch)
         body = {"action": "bugged", "site_id": site_id}
         response = await client.post("/api/site", json=body, headers=HEADERS)
         assert response.status == 403
-        assert "Trusted" in (await response.json())["error"]
+        assert "bugged" in (await response.json())["error"]
         assert not list((folder / panel_link.ACTIONS_DIR).glob("*.json"))
         # Other buttons still work for her.
         body = {"action": "gone", "site_id": site_id}
         assert (await client.post("/api/site", json=body, headers=HEADERS)).status == 200
     finally:
         await client.close()
-    assert Panel.trusted_up((None, ()))
-    assert Panel.trusted_up(("trusted+", ROLE_TABS + ("nolink",)))
 
 
 async def test_the_bug_rights_follow_a_role_change_or_removal_at_once(tmp_path):
@@ -635,7 +628,8 @@ async def test_the_bug_rights_follow_a_role_change_or_removal_at_once(tmp_path):
     path = folder / panel_link.BUG_RIGHTS_FILE
     try:
         await login(client, "boss")
-        put = await client.put("/api/users/kowal/role", json={"role": "user"}, headers=HEADERS)
+        body = {"role": "live", "on": False, "users": ["kowal"]}
+        put = await client.put("/api/users-roles", json=body, headers=HEADERS)
         assert put.status == 200
         assert panel_link.read_json(path) == {"users": ["boss", "mira"]}
         assert (await client.delete("/api/users/mira", headers=HEADERS)).status == 200
@@ -659,12 +653,11 @@ async def test_the_bug_rights_are_worked_out_again_only_after_a_change(tmp_path,
             assert (await client.get("/api/overview")).status == 200
         assert len(counted) == 1
         users = load_users(store_at(tmp_path / "auth.json"))
-        users["kowal"]["role"] = "user"
+        users["kowal"]["roles"] = roles_of("user")
         save_users(store_at(tmp_path / "auth.json"), users)
         assert (await client.get("/api/overview")).status == 200
         assert len(counted) == 2
         saved = panel_link.read_json(folder / panel_link.BUG_RIGHTS_FILE)
-        assert saved == {"users": ["boss", "mira"]}  # kowal is a User now
+        assert saved == {"users": ["boss", "mira"]}  # kowal has no roles now
     finally:
         await client.close()
-    assert not Panel.trusted_up(("user", ("kills", "list762", "map")))

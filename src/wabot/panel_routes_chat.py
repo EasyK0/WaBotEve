@@ -680,7 +680,7 @@ class ChatRoutes:
         """A system's kills from the killfeed for "Share in the map chat" (1.29.0). The
         server counts them itself, so a card always matches the killboard."""
         if "kills" not in request[PANEL_ACCESS][1]:
-            return error("Your role cannot see this.", 403)
+            return error("Your roles do not open this.", 403)
         if not isinstance(value, dict):
             return error("Bad request.", 400)
         system = panel_map.system_name(value.get("system"))

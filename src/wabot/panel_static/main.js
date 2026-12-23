@@ -47,6 +47,7 @@ start(tabs.list762.initList762);
 start(tabs.watchlist.initWatchlist);
 start(tabs.settings.initSettings);
 start(tabs.accounts.initAccounts);
+start(tabs.roleCard.initRoleCard);
 start(tabs.esi.initEsi);
 start(tabs.activity.initActivity);
 start(() => map.init());

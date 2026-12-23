@@ -5,7 +5,7 @@ import pytest
 import pytest_asyncio
 from aiohttp import web
 from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import store_at
+from panel_accounts import set_user, store_at
 
 from wabot import panel_core, panel_routes_auth
 from wabot.desktop_support import json_bytes
@@ -16,7 +16,6 @@ from wabot.panel_core import (
     hash_password,
     load_users,
     save_password,
-    set_user,
 )
 from wabot.panel_routes_auth import LOCKOUT_SECONDS, LOGIN_FAILURES, SESSION_SECONDS
 from wabot.panel_routes_bot import apply_admin, apply_server, read_log, settings_view
@@ -371,7 +370,7 @@ async def test_each_person_logs_in_with_their_own_account(client, files):
     assert (await login(client, "kolega password 1", "admin")).status == 401
     assert (await login(client, "kolega password 1", "Kolega")).status == 200
     me = await (await client.get("/api/me")).json()
-    assert me["username"] == "kolega" and me["admin"] is False and me["role"] == "trusted"
+    assert me["username"] == "kolega" and me["admin"] is False and len(me["roles"]) == 3
     # A normal account only looks: no accounts, activity log or bot control.
     assert (await client.get("/api/users")).status == 403
     assert (await client.get("/api/audit")).status == 403

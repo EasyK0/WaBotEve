@@ -12,11 +12,6 @@
     margin: 4px 0;
   }
 
-  #users img.av {
-    width: 36px;
-    height: 36px;
-  }
-
   .avpick {
     display: flex;
     gap: 16px;
@@ -29,16 +24,6 @@
     height: 88px;
     border: 1px solid var(--line2);
     border-radius: 50%;
-  }
-
-  .roles td,
-  .roles th {
-    text-align: center;
-  }
-
-  .roles td:first-child,
-  .roles th:first-child {
-    text-align: left;
   }
 
   .uisize {
@@ -69,12 +54,375 @@
     background: var(--accent-hover);
   }
 
-  .roles button {
+  /* Roles and people: a list on the left, what is picked in it on the right. */
+  .twoside {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .picklist {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 680px;
+    padding: 14px;
+    border-right: 1px solid var(--line);
+  }
+
+  .picklist input[type=text],
+  .rolepop input[type=text],
+  #bulkFind {
+    width: 100%;
+    flex: none;
+  }
+
+  .picklist .btn {
+    flex: none;
+  }
+
+  .pickview {
+    min-width: 0;
+    padding: 20px 24px;
+  }
+
+  .twoside h3 {
+    margin: 0;
+    font-size: 22px;
+    overflow-wrap: anywhere;
+  }
+
+  [data-panel=account] h4 {
+    margin: 20px 0 8px;
+    font-size: 16px;
+  }
+
+  .twoside .back {
+    display: none;
+    padding: 0;
+    margin-bottom: 12px;
+  }
+
+  #usersPick {
+    align-self: flex-start;
+    padding: 0 10px;
+    min-height: 32px;
+  }
+
+  #usersGive {
+    display: none;
+  }
+
+  .rolelist {
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .rolelist .empty {
+    padding: 12px;
+  }
+
+  .rolegroup {
+    margin: 12px 10px 4px;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .rolerow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .rolerow:hover:not(:disabled) {
+    background: var(--accent-subtle);
+  }
+
+  .rolerow.on {
+    background: var(--accent-soft);
+  }
+
+  .rolerow:disabled {
+    cursor: not-allowed;
+    color: var(--muted);
+  }
+
+  .rolerow .g,
+  .myrole .g {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .rolerow small,
+  .myrole small,
+  .char small {
+    display: block;
+    margin: 0;
+    font-size: 14px;
+    color: var(--muted);
+  }
+
+  .rolerow small.todo {
+    color: var(--amber);
+  }
+
+  .rolerow img.av {
+    width: 36px;
+    height: 36px;
+  }
+
+  .userrow {
+    display: flex;
+    align-items: center;
+    border-radius: 8px;
+  }
+
+  .userrow.on {
+    background: var(--accent-soft);
+  }
+
+  .userrow .pick {
+    display: grid;
+    place-items: center;
+    align-self: stretch;
+    width: 44px;
+    margin: 0;
+    flex: none;
+    cursor: pointer;
+  }
+
+  .userrow .pick input {
+    margin: 0;
+  }
+
+  .userrow .rolerow {
+    padding-left: 0;
+  }
+
+  .tickbox {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: 22px;
+    height: 22px;
+    border: 2px solid var(--line2);
+    border-radius: 6px;
+    font-size: 14px;
+    line-height: 1;
+  }
+
+  [aria-checked=true] > .tickbox {
+    border-color: var(--ok);
+    background: var(--ok);
+    color: var(--card);
+  }
+
+  .roledot {
+    flex: none;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--role-map);
+  }
+
+  .roledot.sites {
+    background: var(--role-sites);
+  }
+
+  .roledot.statistics {
+    background: var(--role-statistics);
+  }
+
+  .roledot.staff {
+    background: var(--role-staff);
+  }
+
+  .roletag {
+    margin-left: 8px;
+    padding: 0 7px;
+    border: 1px solid var(--amber);
+    border-radius: 99px;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--amber);
     white-space: nowrap;
   }
 
-  #users td {
-    vertical-align: middle;
+  .rolechips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    align-items: center;
+  }
+
+  .rolechip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    min-height: 36px;
+    max-width: 100%;
+    padding: 0 10px;
+    border: 0;
+    border-radius: 8px;
+    background: var(--raised);
+    color: var(--text);
+    font: inherit;
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  button.rolechip {
+    cursor: pointer;
+  }
+
+  button.rolechip:hover {
+    background: var(--accent-soft);
+  }
+
+  .rolechip .x {
+    color: var(--muted);
+  }
+
+  .rolechip.add {
+    border: 1px solid var(--line2);
+    font-weight: 600;
+  }
+
+  .rolepop {
+    width: 460px;
+    max-width: 100%;
+    margin-top: 10px;
+    padding: 12px;
+    border: 1px solid var(--line2);
+    border-radius: 12px;
+    background: var(--card2);
+  }
+
+  .rolepop .rolelist {
+    max-height: 320px;
+    margin-top: 4px;
+  }
+
+  .userhead {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .userhead img.av {
+    width: 72px;
+    height: 72px;
+  }
+
+  .char,
+  .myrole {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 8px 0;
+  }
+
+  #userMore > .row,
+  #bulkView > .row {
+    margin-top: 20px;
+  }
+
+  #bulkHead p {
+    margin: 4px 0 12px;
+    overflow-wrap: anywhere;
+  }
+
+  #bulkList {
+    max-height: 420px;
+    margin-top: 8px;
+  }
+
+  .rolehead {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .opens {
+    margin: 0 0 16px;
+    padding-left: 20px;
+    line-height: 1.6;
+  }
+
+  .roleform {
+    display: grid;
+    gap: 14px;
+    margin-top: 14px;
+  }
+
+  .roleform input[type=text] {
+    width: 100%;
+  }
+
+  .roleform .rights {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 14px;
+  }
+
+  .roleform fieldset {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    min-width: 0;
+  }
+
+  .roleform legend {
+    padding: 0;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  /* One side at a time where both do not fit. */
+  @media (max-width: 860px) {
+    .twoside {
+      grid-template-columns: minmax(0, 1fr);
+      border: 0;
+      border-radius: 0;
+    }
+
+    .picklist,
+    .pickview {
+      padding: 0;
+      border: 0;
+    }
+
+    .pickview,
+    .viewing .picklist {
+      display: none;
+    }
+
+    .viewing .pickview {
+      display: block;
+    }
+
+    .twoside .back {
+      display: block;
+    }
+
+    #usersGive:not(.hidden) {
+      display: block;
+    }
   }
 
   @media (max-width: 860px) {
@@ -88,8 +436,8 @@
       width: auto;
     }
 
-    [data-panel=account] table:not(.roles):not(.people) td,
-    [data-panel=account] table:not(.roles):not(.people) th {
+    [data-panel=account] table:not(.people) td,
+    [data-panel=account] table:not(.people) th {
       white-space: nowrap;
     }
   }
@@ -107,7 +455,7 @@
 
   /* Lines stay short: forms in one column, on wide screens in two; tables take the full width. */
   [data-panel=settings] > *,
-  [data-panel=account] > .card:not(:has(table)) {
+  [data-panel=account] > .card:not(:has(table), .wide) {
     max-width: 900px;
   }
 
@@ -123,7 +471,8 @@
       margin: 0;
     }
 
-    [data-panel=account] > .card:has(table, pre) {
+    [data-panel=account] > .card:has(table, pre),
+    [data-panel=account] > .card.wide {
       grid-column: 1 / -1;
       max-width: none;
     }
