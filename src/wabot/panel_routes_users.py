@@ -194,11 +194,9 @@ class UsersRoutes:
             if (key in held) == on:
                 continue
             if on:
-                held[key] = now
-                if (
-                    "approved" in role["tabs"]
-                ):  # since when they see the others does not start again
-                    held[key] = people[name].get("approved", now)
+                # A second role with the map: the day they first saw the others stays.
+                seen = people[name].get("approved", now)
+                held[key] = seen if "approved" in role["tabs"] else now
             else:
                 del held[key]
             changed.append(name)
