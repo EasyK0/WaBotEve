@@ -399,8 +399,8 @@ class Panel(
 
     @staticmethod
     def rights(entry: dict, roles: dict) -> tuple:
-        """The only place that says what an account may open: BASE_TABS and what each of its
-        roles adds; everything for an admin. A role that is gone adds nothing."""
+        """What an account may open: BASE_TABS and what each of its roles adds; everything for
+        an admin. A role that is gone adds nothing."""
         if entry.get("admin"):
             return ROLE_CHOICES
         held = [roles[key]["tabs"] for key in entry.get("roles") or () if key in roles]

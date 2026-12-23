@@ -71,7 +71,7 @@ function shownUsers() {
 function userRow(user) {
   const count = roleNames(user).length, broken = esiState(user) === 'broken';
   const note = user.pending ? el('small', {class: 'todo', text: 'waiting for approval'}) : waits(user) ? el('small', {class: 'todo', text: 'no Fleet map role yet'})
-    : el('small', {text: user.admin ? 'admin' : count ? tr(count === 1 ? '{0} role' : '{0} roles').replace('{0}', count) : 'No roles'});
+    : el('small', {text: user.admin ? 'Admin' : count ? tr(count === 1 ? '{0} role' : '{0} roles').replace('{0}', count) : 'No roles'});
   const tick = el('input', {type: 'checkbox', 'data-key': 'pick:' + user.username, 'aria-label': tr('Pick {0}').replace('{0}', () => user.username)});
   tick.checked = picked.has(user.username); tick.disabled = !canPick(user);
   tick.onchange = () => { if (tick.checked) picked.add(user.username); else picked.delete(user.username); renderUsers(); };
@@ -153,7 +153,8 @@ async function giveBulk(on) {
   const role = roles[bulkRole], names = [...picked].filter(name => people.find(u => u.username === name).roles.includes(bulkRole) !== on);
   const word = role.built_in ? tr(role.name) : role.name;
   if (names.length && await giveRole(bulkRole, on, names))
-    notice(tr(on ? 'Role {0} given to: {1}' : 'Role {0} taken from: {1}').replace('{0}', () => word).replace('{1}', () => names.length > 10 ? tr('{0} accounts').replace('{0}', names.length) : names.join(', ')));
+    notice((names.length > 10 ? tr(on ? 'Role {0} given to {1} accounts' : 'Role {0} taken from {1} accounts') : tr(on ? 'Role {0} given to: {1}' : 'Role {0} taken from: {1}'))
+      .replace('{0}', () => word).replace('{1}', () => names.length > 10 ? names.length : names.join(', ')));
 }
 function renderRightsLog(lines) {
   const words = {approved: ['{0} gave {1} the Fleet map', '{0} took the Fleet map from {1}'], fc: ['{0} made {1} an FC', '{0} took FC from {1}']};

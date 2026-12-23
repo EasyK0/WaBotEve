@@ -47,7 +47,7 @@ function roleDetails(id) {
   look.onclick = () => { window.scrollTo(0, 0); setPreview(id); };
   const buttons = [look];
   if (!role.built_in) {
-    const change = el('button', {type: 'button', class: 'btn', 'data-key': 'change', text: 'Change'}), drop = el('button', {type: 'button', class: 'btn danger', 'data-key': 'drop', text: 'Delete'});
+    const change = el('button', {type: 'button', class: 'btn', 'data-key': 'change', text: 'Edit'}), drop = el('button', {type: 'button', class: 'btn danger', 'data-key': 'drop', text: 'Delete'});
     change.onclick = () => show(id, true);
     drop.onclick = async () => {
       if (!confirm(tr('Delete the role {0}? People who have it: {1}. They lose what it opens.').replace('{1}', who.length).replace('{0}', () => role.name))) return;
