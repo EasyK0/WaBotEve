@@ -139,6 +139,7 @@ async function giveRole(role, on, names) {
   try {
     const data = await api('/api/users-roles', {method: 'PUT', body: {role, on, users: names}});
     renderUsers(data.users); loadAudit();
+    if (data.users.some(u => u.roles.some(id => !roles[id]))) loadUsers(false);  // a role made meanwhile
     if (me.admin) renderRightsLog(data.map_rights_log);
     return true;
   } catch (e) { refused(e); return false; }

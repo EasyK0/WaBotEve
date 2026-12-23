@@ -26,6 +26,9 @@ function show(id, edit = false) {
   openRole = id; editing = edit;
   $('#roleCard').classList.add('viewing');
   renderRoleCard();
+  // Picked at the end of a long list: what it shows starts above the window.
+  const box = $('#roleCard .twoside');
+  if (box.getBoundingClientRect().top < 0) box.scrollIntoView({block: 'start'});
   if (!edit) return;
   $('#roleView').replaceChildren(...roleForm(id));
   $('#roleName').focus();
