@@ -91,7 +91,7 @@
   <button type="button" data-tab="home"><i>☰</i>More</button>
 </nav>
 <main>
-  <div id="previewBar" class="preview hidden"><span id="previewText"></span><button class="btn secondary" id="previewExit">Exit preview</button></div>
+  <div id="previewBar" class="preview hidden"><span id="previewText" translate="no"></span><button class="btn secondary" id="previewExit">Exit preview</button></div>
   <div id="notice" class="notice"></div>
   <p id="tabError" class="taberror hidden" role="status"></p>
 
@@ -624,7 +624,7 @@
       <div id="inviteNew" class="hidden" style="margin-top:12px"></div>
       <div id="inviteList" style="margin-top:12px;overflow-x:auto"></div>
     </div>
-    <div class="card admin-only mod-ok hidden wide">
+    <div class="card admin-only mod-ok hidden wide twocard">
       <p class="label">Accounts</p>
       <p id="usersCount" class="hidden"></p>
       <div id="usersFilter" class="chips"></div>
@@ -663,7 +663,7 @@
       <div id="blocks"></div>
       </div>
     </div>
-    <div class="card admin-only hidden wide" id="roleCard">
+    <div class="card admin-only hidden wide twocard" id="roleCard">
       <p class="label">Roles</p>
       <p class="muted small">A role opens a part of the site. People can have any number of roles and get what all of them open together. Without a role everybody has Home, EVE apps, Account, My characters, the Killboard, the 7.62 list and the map without its notes. Admins need no roles.</p>
       <div class="twoside">

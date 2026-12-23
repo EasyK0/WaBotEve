@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 import pytest_asyncio
 from aiohttp.test_utils import TestClient, TestServer
+from page_source import function_source, page_script
 from panel_accounts import OLD, roles_of, set_user, store_at
 
 from wabot import __version__, panel_old_roles, panel_store
@@ -447,3 +448,18 @@ def test_account_is_in_the_sidebar_for_every_role():
     # No admin-only, hidden or data-needs: nothing takes it away from a role.
     assert tags == ['<button type="button" data-tab="account">']
     assert "account" not in ROLE_TABS
+
+
+def test_the_page_keeps_up_when_somebody_else_changed_roles_or_accounts():
+    script = page_script()
+    # A role somebody deleted must not stay, unseen, in the next invite code.
+    assert "if (!roles[id]) ids.delete(id);" in function_source(script, "loadUsers")
+    # A refused change reads the list again, without the sign-up form being typed in.
+    assert "loadUsers(false)" in function_source(script, "refused")
+    assert "if (e.detail < 2) flip(id, false);" in function_source(script, "roleField")
+
+
+def test_the_admins_own_role_names_are_not_translated():
+    script = page_script()
+    assert "!role.built_in) ? me.preview : tr(me.preview)" in function_source(script, "applyAccess")
+    assert "confirm(tr('Delete the role {0}?" in function_source(script, "roleDetails")

@@ -1,9 +1,9 @@
-import { $, TAB_NAMES, roles } from '/core/i18n.js';
+import { $, TAB_NAMES, roles, tr } from '/core/i18n.js';
 import { api, el, keepFocus, notice } from '/core/dom.js';
 import { setPreview, takeRoles } from '/core/roles.js';
 import { tabs } from '/core/tabs.js';
 import { GROUPS, drawRoles, people, roleDot, roleTag, roleWord } from '/tabs/account/role-parts.js';
-export { initRoleCard, renderRoleCard };
+export { initRoleCard, renderRoleCard, resetRoleCard };
 
 // The Roles card: what each role opens and who has it. An admin makes roles of their own;
 // the built-in ones never change (the server refuses it).
@@ -13,7 +13,7 @@ const having = id => people.filter(user => !user.admin && user.roles.includes(id
 
 function renderRoleCard() {
   if (!roles) return;
-  if (!roles[openRole] && !editing) openRole = Object.keys(roles)[0];
+  if (!roles[openRole] && !editing) { openRole = Object.keys(roles)[0]; $('#roleCard').classList.remove('viewing'); }
   drawRoles($('#rolesList'), $('#rolesFind').value, (id, role) => {
     const row = el('button', {type: 'button', class: 'rolerow' + (id === openRole ? ' on' : ''), 'aria-pressed': String(id === openRole), 'data-key': 'role:' + id},
       roleDot(role), el('span', {class: 'g'}, roleWord('b', role), roleTag(role)), el('span', {class: 'muted', text: String(having(id).length)}));
@@ -44,8 +44,8 @@ function roleDetails(id) {
     const change = el('button', {type: 'button', class: 'btn', 'data-key': 'change', text: 'Change'}), drop = el('button', {type: 'button', class: 'btn danger', 'data-key': 'drop', text: 'Delete'});
     change.onclick = () => show(id, true);
     drop.onclick = async () => {
-      if (!confirm('Delete the role ' + role.name + '? People who have it: ' + who.length + '. They lose what it opens.')) return;
-      if (await save('/api/roles/' + id, {method: 'DELETE'})) { $('#roleCard').classList.remove('viewing'); notice('Role deleted.'); }
+      if (!confirm(tr('Delete the role {0}? People who have it: {1}. They lose what it opens.').replace('{1}', who.length).replace('{0}', () => role.name))) return;
+      if (await save('/api/roles/' + id, {method: 'DELETE'})) notice('Role deleted.');
     };
     buttons.push(change, drop);
   }
@@ -84,7 +84,9 @@ function roleForm(id) {
     const before = new Set(Object.keys(roles));
     const saved = await save(id ? '/api/roles/' + id : '/api/roles', {method: id ? 'PUT' : 'POST', body});
     busy = false;
-    if (saved) { show(id || Object.keys(roles).find(key => !before.has(key))); notice('Role saved. It applies at once.'); }
+    // Another admin may have made one too: the new one with this name.
+    const made = body.name.trim().replace(/\s+/g, ' ');
+    if (saved) { show(id || Object.keys(roles).find(key => !before.has(key) && roles[key].name === made)); notice('Role saved. It applies at once.'); }
   };
   return [backToList(), el('h3', {text: id ? 'Change the role' : 'New role'}), form];
 }
@@ -92,9 +94,19 @@ async function save(path, options) {
   try {
     takeRoles(await api(path, options));
     editing = false; renderRoleCard();
-    tabs.accounts.loadUsers?.(); tabs.accounts.loadAudit?.();
+    tabs.accounts.loadUsers?.(false); tabs.accounts.loadAudit?.();
     return true;
-  } catch (e) { notice(e.message, 'error'); return false; }
+  } catch (e) {
+    notice(e.message, 'error');
+    if (e.status) tabs.accounts.loadUsers?.(false);  // somebody else deleted it, perhaps
+    return false;
+  }
+}
+// Nothing of the last account stays in the page (accounts.js, resetAccounts).
+function resetRoleCard() {
+  openRole = null; editing = false;
+  $('#roleCard').classList.remove('viewing');
+  $('#rolesFind').value = $('#rolesList').textContent = $('#roleView').textContent = '';
 }
 
 function initRoleCard() {
