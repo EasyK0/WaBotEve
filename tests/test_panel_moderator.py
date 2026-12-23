@@ -74,16 +74,16 @@ async def test_a_moderator_manages_people_and_their_roles_but_not_admins(tmp_pat
         assert await give(client, "live", "pilot", on=False) == 200
         assert held(tmp_path, "pilot") == {"mapintel", "stats", "runner", "fleet"}
         assert ok(await client.put("/api/users/pilot/lang", json={"lang": "ru"}, headers=HEADERS))
-        body = {"username": "Pilot2"}
+        body = {"name": "Pilot Two"}
         assert ok(await client.put("/api/users/pilot/name", json=body, headers=HEADERS))
-        assert held(tmp_path, "Pilot2") == {"mapintel", "stats", "runner", "fleet"}
+        assert held(tmp_path, "pilot") == {"mapintel", "stats", "runner", "fleet"}
         assert ok(await client.delete("/api/users/newbie", headers=HEADERS))
         assert ok(await client.get("/api/roles"))
 
         # Admin accounts and admin-only parts stay closed.
         role = {"name": "Scout", "text": "", "tabs": ["live"]}
         for call in (
-            client.put("/api/users/boss/name", json={"username": "x_boss"}, headers=HEADERS),
+            client.put("/api/users/boss/name", json={"name": "x_boss"}, headers=HEADERS),
             client.put("/api/users/boss/lang", json={"lang": "zh"}, headers=HEADERS),
             client.delete("/api/users/boss", headers=HEADERS),
             client.post(
@@ -103,10 +103,10 @@ async def test_a_moderator_manages_people_and_their_roles_but_not_admins(tmp_pat
         assert load_users(store_at(tmp_path / "auth.json"))["boss"]["admin"] is True
 
         # Without the right, a role gets none of it.
-        await login(client, "Pilot2")
+        await login(client, "pilot")
         assert not (await (await client.get("/api/me")).json())["moderator"]
         assert (await client.get("/api/users")).status == 403
-        assert await give(client, "live", "Pilot2") == 403
+        assert await give(client, "live", "pilot") == 403
     finally:
         await client.close()
 
@@ -254,12 +254,10 @@ async def test_the_codes_of_an_admin_go_with_the_admin_right(tmp_path):
         await make()
         await login(client, "boss")
         await make()
-        body = {"username": "second"}
-        await client.put("/api/users/boss2/name", json=body, headers=HEADERS)
-        assert await codes() == {"boss", "second"}
-        body = {"username": "second", "password": PASSWORD}
+        assert await codes() == {"boss", "boss2"}
+        body = {"username": "boss2", "password": PASSWORD}
         await client.post("/api/users", json=body, headers=HEADERS)  # only a new password
-        assert await codes() == {"boss", "second"}
+        assert await codes() == {"boss", "boss2"}
         await client.post("/api/users", json={**body, "admin": False}, headers=HEADERS)
         assert await codes() == {"boss"}
     finally:
@@ -276,7 +274,7 @@ async def test_a_moderator_cannot_push_the_older_lines_out_of_the_logs(tmp_path,
         assert await give(client, "live", "pilot", "newbie") == 429  # one is left, not two
         assert await give(client, "live", "newbie") == 200
         assert await give(client, "live", "pilot") == 429
-        for path, body in (("name", {"username": "other"}), ("lang", {"lang": "ru"})):
+        for path, body in (("name", {"name": "other"}), ("lang", {"lang": "ru"})):
             answer = await client.put(f"/api/users/pilot/{path}", json=body, headers=HEADERS)
             assert answer.status == 429
         await login(client, "boss")

@@ -199,11 +199,11 @@ async def test_moderators_reset_avatars_but_not_of_admins(tmp_path):
         mine = await (await client.post("/api/me/avatar", data=png(), headers=UPLOAD)).json()
         await login(client, "boss")
         renamed = await client.put(
-            "/api/users/other/name", json={"username": "other2"}, headers=HEADERS
+            "/api/users/other/name", json={"name": "other2"}, headers=HEADERS
         )
-        row = next(u for u in (await renamed.json())["users"] if u["username"] == "other2")
+        row = next(u for u in (await renamed.json())["users"] if u["name"] == "other2")
         assert row["avatar"] == mine["avatar"]
-        await client.delete("/api/users/other2", headers=HEADERS)
+        await client.delete("/api/users/other", headers=HEADERS)
         assert (await client.get(mine["avatar"])).status == 404
     finally:
         await client.close()

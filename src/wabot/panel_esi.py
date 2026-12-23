@@ -273,25 +273,6 @@ class Esi:
                 (account, eve_day(now), now),
             )
 
-    def rename(self, old: str, new: str) -> None:
-        for c in self.of(old):
-            c.account = new
-        self._played = {
-            (new if account == old else account, day): seconds
-            for (account, day), seconds in self._played.items()
-        }
-        for kept in (self.shown, self.polled, self._counted):
-            if old in kept:
-                kept[new] = kept.pop(old)
-        for login in [*self.states.values(), *self.connecting]:
-            if login[0] == old:
-                login[0] = new
-        with self.panel.store.write() as db:
-            db.execute("DELETE FROM esi_days WHERE account = ?", (new,))
-            for table in ("esi_characters", "esi_days", "map_rights_log"):
-                db.execute(f"UPDATE {table} SET account = ? WHERE account = ?", (new, old))
-            db.execute("UPDATE map_rights_log SET admin = ? WHERE admin = ?", (new, old))
-
     def forget(self, account: str) -> None:
         """A removed account: its characters, logins and numbers go."""
         mine = self.of(account)

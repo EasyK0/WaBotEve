@@ -761,18 +761,14 @@ class MediaRoutes:
         mine = self._all_gif_favourites().get(name)
         return mine if isinstance(mine, list) else []
 
-    def _move_gif_favourites(self, old: str, new: str | None) -> None:
-        """Favourites follow a rename and go with a removed account, so a later account
-        with the old login does not get someone else's (audit 2026-12-16)."""
+    def _forget_gif_favourites(self, name: str) -> None:
+        """Favourites go with a removed account, so a later account with the login does not
+        get someone else's (audit 2026-12-16)."""
         if self.link_folder is None:
             return
         everyone = self._all_gif_favourites()
-        if old not in everyone:
-            return
-        mine = everyone.pop(old)
-        if new is not None:
-            everyone[new] = mine
-        self.store.save_document("gif-favourites", everyone)
+        if everyone.pop(name, None) is not None:
+            self.store.save_document("gif-favourites", everyone)
 
     async def gif_favourites(self, request: web.Request) -> web.Response:
         return web.json_response({"items": self._gif_favourites(request[PANEL_USER])})

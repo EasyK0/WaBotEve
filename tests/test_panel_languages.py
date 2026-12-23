@@ -178,15 +178,15 @@ async def test_map_chat_carries_intel_pings_for_map_note_roles(tmp_path):
         assert (await client.delete(f"/api/map-chat/{first}", headers=HEADERS)).status == 200
         assert (await client.delete(f"/api/map-chat/{plain}", headers=HEADERS)).status == 403
 
-        # Renaming an account moves its map chat messages too, and twice in a row keeps both rooms.
+        # A rename changes the name on map chat messages too, also twice in a row.
         await login(client, "boss")
-        for old, new in (("Scout1", "Scout9"), ("Scout9", "Scout10")):
-            body = {"username": new}
-            assert (
-                await client.put(f"/api/users/{old}/name", json=body, headers=HEADERS)
-            ).status == 200
+        for new in ("Scout9", "Scout 10"):
+            renamed = await client.put(
+                "/api/users/Scout1/name", json={"name": new}, headers=HEADERS
+            )
+            assert renamed.status == 200
         saved = store_at(tmp_path / "auth.json").chat("map")
-        assert {m["user"] for m in saved["messages"]} == {"Scout10"}
+        assert {(m["user"], m["name"]) for m in saved["messages"]} == {("Scout1", "Scout 10")}
 
         # The Live chat is a different room and takes no pings.
         await login(client, "boss")

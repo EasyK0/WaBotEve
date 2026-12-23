@@ -133,6 +133,7 @@ async def test_an_admin_previews_one_role_or_none(site):
     me = await site.ask("GET", "/api/me", view="stats")
     assert me == {
         "username": "boss",
+        "name": "boss",
         "admin": False,
         "moderator": False,
         "roles": [

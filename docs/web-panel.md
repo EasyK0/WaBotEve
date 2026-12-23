@@ -88,7 +88,9 @@ Since 2.13.0 a player can connect up to 5 EVE characters under **My characters**
 - **Logs**: the bot log, live, with a Follow switch.
 - **Servers & site board**: server name, features (timers, market, PvP), board channel, reminder channel (empty = the board channel), Kino / Niarja / Archee role IDs and the keep /timer switch.
 - **Alerts**: the admin user ID that receives alert DMs (empty = alerts off).
-- **Accounts**: change your own password. Panel admins also add and remove accounts (a removed account is logged out at once) and see the activity log: logins, failed logins, start/stop/restart and saved settings, with login and address.
+- **Accounts**: change your own password. Panel admins also add and remove accounts (a removed account is logged out at once) and see the activity log: logins, failed logins, start/stop/restart and saved settings, with login and address. A failed login with an unknown name says which account it is close to, never what was typed.
+- **Rename** (admins and moderators) changes the name people see. The login and the password stay the same; where the login is different, the profile shows it.
+- **Reset password** (admins) makes a random password and shows it once, with the login. The person is logged out everywhere, and a wait after wrong passwords ends.
 
 Saved settings take effect after a restart; the panel offers one right after saving.
 

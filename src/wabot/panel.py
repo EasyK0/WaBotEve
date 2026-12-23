@@ -640,6 +640,7 @@ def create_app(panel: Panel) -> web.Application:
             web.get("/api/signup", panel.signup_info),
             web.post("/api/users/{username}/approve", panel.approve_user),
             web.put("/api/users/{username}/name", panel.rename_user),
+            web.post("/api/users/{username}/password", panel.reset_password),
             web.get("/api/roles", panel.get_roles),
             web.post("/api/roles", panel.save_role),
             web.put("/api/roles/{role}", panel.save_role),

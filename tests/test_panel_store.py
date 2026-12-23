@@ -467,7 +467,7 @@ def test_failed_reads_of_the_small_files_are_never_kept(tmp_path, monkeypatch):
     store.save_document("watchlists", {"bob": {"items": [34], "window": 30}})
     fail_once(monkeypatch, watch._lists(), "document")
     with pytest.raises(sqlite3.Error):
-        watch.rename("bob", "robert")
+        watch.forget("bob")
     assert store.document("watchlists") == {"bob": {"items": [34], "window": 30}}
     # The Ops day counters are counted but not saved over the stored ones.
     store.save_document("ops-stats", {"days": {"2026-12-17": {"visits": 5, "people": []}}})

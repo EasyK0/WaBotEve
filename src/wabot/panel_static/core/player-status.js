@@ -37,7 +37,7 @@ function closeStatusMenu() {
   if (menu) menu.remove();
   $('#me').setAttribute('aria-expanded', 'false');
 }
-// The own status and rights as the server has them: the status may be changed in another
+// The own name, status and rights as the server has them: the status may be changed in another
 // window, and FC given or taken, while this page is open. `was`: the status when the question
 // was sent; an answer from before a change made here does not undo it.
 function learnMine(mine, was) {
@@ -47,9 +47,9 @@ function learnMine(mine, was) {
   const pages = tabs => String(tabs.filter(tab => tab !== 'approved' && tab !== 'fc'));
   if (mine.tabs && pages(mine.tabs) !== pages(me.tabs)) reloadPage();
   const status = me.status === was ? mine.status : me.status, lost = me.sees_everyone && !mine.sees_everyone;
-  const {tabs: open = me.tabs, roles: held = me.roles} = mine;
-  if (status === me.status && mine.sees_everyone === me.sees_everyone && JSON.stringify([open, held]) === JSON.stringify([me.tabs, me.roles])) return;
-  Object.assign(me, {status, sees_everyone: mine.sees_everyone, tabs: open, roles: held});
+  const {name = me.name, tabs: open = me.tabs, roles: held = me.roles} = mine;
+  if (status === me.status && mine.sees_everyone === me.sees_everyone && JSON.stringify([name, open, held]) === JSON.stringify([me.name, me.tabs, me.roles])) return;
+  Object.assign(me, {name, status, sees_everyone: mine.sees_everyone, tabs: open, roles: held});
   if (lost) tabs.mapPlayers.resetPlayers?.();
   applyAccess();
 }

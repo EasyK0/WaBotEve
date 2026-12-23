@@ -27,10 +27,10 @@ function applyAccess() {
   const viewing = me.preview && (me.roles.some(role => !role.built_in) ? me.preview : tr(me.preview));
   $('#me').textContent = '';
   // The name stays as written; only " · admin" and " · viewing as" are page words (audit 5, 5C-4).
-  $('#me').append(el('span', {class: 'avstatus'}, avatarImg(me.avatar), me.preview ? '' : statusIcon(me.status)), el('span', {class: 'hide-sm', text: me.username, translate: 'no'}),
+  $('#me').append(el('span', {class: 'avstatus'}, avatarImg(me.avatar), me.preview ? '' : statusIcon(me.status)), el('span', {class: 'hide-sm', text: me.name, translate: 'no'}),
     me.preview ? el('span', {class: 'hide-sm', text: tr(' · viewing as {0}').replace('{0}', () => viewing), translate: 'no'}) : el('span', {class: 'hide-sm', text: me.admin ? ' · admin' : ''}));
   $('#appVersion').textContent = me.version ? 'v' + me.version : '';
-  $('#homeHello').replaceChildren('Welcome back, ', el('em', {text: me.username, translate: 'no'}));
+  $('#homeHello').replaceChildren('Welcome back, ', el('em', {text: me.name, translate: 'no'}));
   $$('.admin-only').forEach(node => node.classList.toggle('hidden', !(me.admin || (me.moderator && node.classList.contains('mod-ok')))));
   $$('button[data-tab]').forEach(b => { if (ROLE_TABS.includes(b.dataset.tab)) b.classList.toggle('hidden', !canSee(b.dataset.tab)); });
   $$('.sees-all').forEach(node => node.classList.toggle('hidden', !me.sees_everyone));
