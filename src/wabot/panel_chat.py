@@ -657,7 +657,7 @@ class DiscordChat:
         if event.get("op") == "send" and origin:
             sent["origin"] = str(origin.get("channel"))
             sent[sent["origin"]] = int(origin.get("message"))
-        # Only the panel sets "everyone", and only for a fight ping in the Map chat: a person
+        # Only the panel sets "everyone", and only for EVERYONE_PINGS in the Map chat: a person
         # typing @everyone on the web never pings anyone.
         allowed = discord.AllowedMentions(
             everyone=event.get("everyone") is True and room == "map",
@@ -782,7 +782,7 @@ class DiscordChat:
         guild = getattr(channel, "guild", None)
         if guild is None or not channel.permissions_for(guild.me).mention_everyone:
             log.warning(
-                "Fight ping in channel %s could not ping @everyone: give the bot "
+                "A map ping in channel %s could not ping @everyone: give the bot "
                 "Mention @everyone there",
                 key,
             )

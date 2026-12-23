@@ -230,8 +230,8 @@ LOUD_PING_SECONDS = 10
 # from the same person once every QUIET_PING_SECONDS, so it is one card on Discord, not three.
 QUIET_PING_SECONDS = 120
 # These pings reach everyone on Discord with @everyone (2026-12-18, confirmed 2026-12-20:
-# map pings do, the site reminder does not); the rest stay quiet.
-EVERYONE_PINGS = frozenset({"fight"})
+# map pings do, the site reminder does not; Need help since 2026-12-23); the rest stay quiet.
+EVERYONE_PINGS = frozenset({"fight", "help"})
 # The colour of a ping card on Discord (2026-12-20): red alarms, amber calls, green all-clear,
 # Discord's blurple for the general alerts.
 PING_COLOURS = {

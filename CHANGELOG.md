@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.17.1] - 2026-12-23
+
+- **Need help pings @everyone:** a Need help ping on the map now pings @everyone in the Discord map chat channel, the same way as Fight. The other pings stay quiet.
+
 ## [2.17.0] - 2026-12-23
 
 - **Rename keeps the login:** Rename under Account → Accounts now changes only the name people see. The login and the password stay the same, so nobody is locked out by a rename. The name can have spaces, and it is shown everywhere: on Home, at the top of the page, in the chat (older messages too), on the map and in the list of accounts. Where the login is different, the profile shows it, and the search finds both.
