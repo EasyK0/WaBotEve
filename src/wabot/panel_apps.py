@@ -85,9 +85,9 @@ APPS: tuple[dict, ...] = (
         "links": (
             (
                 "exe",
-                GITHUB + "LivePreviewSwitcher/releases/latest/download/EVE-X-Preview-Ultimate.exe",
+                GITHUB + "LivePreviewSwitcher/releases/latest/download/EVE-X-Preview.exe",
             ),
-            ("other", GITHUB + "LivePreviewSwitcher/releases/latest"),
+            ("other", GITHUB + "LivePreviewSwitcher/releases/tag/v1.5.2"),
         ),
         "text": {
             "en": {
@@ -98,12 +98,14 @@ APPS: tuple[dict, ...] = (
                     "Each thumbnail shows the toon's current system (from Local) and live DPS (from"
                     " the combat logs).",
                     "Minimizes the clients you are not on; profiles keep the layout and hotkeys of each setup.",
+                    "The Fleet pages do what PochvenFleetMaker does: kick and re-invite alts, groups,"
+                    " saved layouts.",
                     "One key = one client. No input broadcasting, no automation: it only switches"
                     " windows, the way CCP allows.",
                     "Nothing to install: download the exe and run it. The settings file is made next to it.",
                 ),
-                "exe": "Download Ultimate .exe",
-                "other": "Other builds (High, Systems)",
+                "exe": "Download .exe",
+                "other": "Old version (1.5.2)",
                 "note": "Built on EVE-X-Preview by g0nzo83. Windows may show a SmartScreen warning:"
                 " More info, then Run anyway.",
             },
@@ -115,12 +117,14 @@ APPS: tuple[dict, ...] = (
                     "На каждом превью текущая система персонажа (из Local) и ДПС в реальном времени"
                     " (из комбат-логов).",
                     "Сворачивает неактивные окна; профили хранят расклад и хоткеи под каждый сетап.",
+                    "Страницы Fleet умеют то же, что PochvenFleetMaker: кик и реинвайт альтов, группы,"
+                    " сохранённые расклады.",
                     "Одна клавиша = одно окно. Никакого бродкаста и автоматизации: только"
                     " переключение окон, как разрешает CCP.",
                     "Ничего не устанавливается: скачал exe и запустил. Файл настроек появится рядом.",
                 ),
-                "exe": "Скачать Ultimate .exe",
-                "other": "Другие сборки (High, Systems)",
+                "exe": "Скачать .exe",
+                "other": "Старая версия (1.5.2)",
                 "note": "Основано на EVE-X-Preview от g0nzo83. Windows может показать SmartScreen:"
                 " «Подробнее», затем «Выполнить в любом случае».",
             },
@@ -130,11 +134,12 @@ APPS: tuple[dict, ...] = (
                     "为每个 EVE 客户端显示实时缩略图。点击或按快捷键，就切到那个客户端。",
                     "每个缩略图显示角色当前所在星系（读取本地频道）和实时 DPS（读取战斗日志）。",
                     "自动最小化不在操作的客户端；配置档为每套多开保存布局和快捷键。",
+                    "Fleet 页面包含 PochvenFleetMaker 的全部功能：踢出和重新邀请小号、分组、保存的舰队布局。",
                     "一个按键 = 一个客户端。没有同步操作、没有自动化：只切换窗口，符合 CCP 的规定。",
                     "无需安装：下载 exe 直接运行，设置文件会生成在同一目录。",
                 ),
-                "exe": "下载 Ultimate .exe",
-                "other": "其他版本（High、Systems）",
+                "exe": "下载 .exe",
+                "other": "旧版本（1.5.2）",
                 "note": "基于 g0nzo83 的 EVE-X-Preview。Windows 可能弹出 SmartScreen 提示：点“更多信息”，再点“仍要运行”。",
             },
         },
