@@ -4,6 +4,10 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.18.2] - 2026-12-25
+
+- **EVE apps:** the button of LivePreviewSwitcher opens the newest release on GitHub, like the one of PochvenFleetMaker, instead of downloading the file at once.
+
 ## [2.18.1] - 2026-12-24
 
 - **EVE apps:** LivePreviewSwitcher 2.0.0 is one program, so the page links its new file `EVE-X-Preview.exe`. The second link is the old version 1.5.2. The text says that it has the fleet functions of PochvenFleetMaker, too.

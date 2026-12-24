@@ -83,10 +83,7 @@ APPS: tuple[dict, ...] = (
         "picture": "liveswitcher.jpg",
         "source": GITHUB + "LivePreviewSwitcher",
         "links": (
-            (
-                "exe",
-                GITHUB + "LivePreviewSwitcher/releases/latest/download/EVE-X-Preview.exe",
-            ),
+            ("download", GITHUB + "LivePreviewSwitcher/releases/latest"),
             ("other", GITHUB + "LivePreviewSwitcher/releases/tag/v1.5.2"),
         ),
         "text": {
@@ -104,9 +101,10 @@ APPS: tuple[dict, ...] = (
                     " windows, the way CCP allows.",
                     "Nothing to install: download the exe and run it. The settings file is made next to it.",
                 ),
-                "exe": "Download .exe",
+                "download": "Download (GitHub)",
                 "other": "Old version (1.5.2)",
-                "note": "Built on EVE-X-Preview by g0nzo83. Windows may show a SmartScreen warning:"
+                "note": "On the release page: EVE-X-Preview.exe. Built on EVE-X-Preview by g0nzo83."
+                " Windows may show a SmartScreen warning:"
                 " More info, then Run anyway.",
             },
             "ru": {
@@ -123,9 +121,10 @@ APPS: tuple[dict, ...] = (
                     " переключение окон, как разрешает CCP.",
                     "Ничего не устанавливается: скачал exe и запустил. Файл настроек появится рядом.",
                 ),
-                "exe": "Скачать .exe",
+                "download": "Скачать (GitHub)",
                 "other": "Старая версия (1.5.2)",
-                "note": "Основано на EVE-X-Preview от g0nzo83. Windows может показать SmartScreen:"
+                "note": "На странице релиза: EVE-X-Preview.exe. Основано на EVE-X-Preview от g0nzo83."
+                " Windows может показать SmartScreen:"
                 " «Подробнее», затем «Выполнить в любом случае».",
             },
             "zh": {
@@ -138,9 +137,10 @@ APPS: tuple[dict, ...] = (
                     "一个按键 = 一个客户端。没有同步操作、没有自动化：只切换窗口，符合 CCP 的规定。",
                     "无需安装：下载 exe 直接运行，设置文件会生成在同一目录。",
                 ),
-                "exe": "下载 .exe",
+                "download": "下载（GitHub）",
                 "other": "旧版本（1.5.2）",
-                "note": "基于 g0nzo83 的 EVE-X-Preview。Windows 可能弹出 SmartScreen 提示：点“更多信息”，再点“仍要运行”。",
+                "note": "在发布页面下载 EVE-X-Preview.exe。基于 g0nzo83 的 EVE-X-Preview。"
+                "Windows 可能弹出 SmartScreen 提示：点“更多信息”，再点“仍要运行”。",
             },
         },
     },
