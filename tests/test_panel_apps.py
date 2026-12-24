@@ -13,7 +13,7 @@ async def test_the_apps_page_is_open_to_everyone_in_three_languages(tmp_path):
         assert page.status == 200
         html = await page.text()
         assert "EVE Remap Planner" in html and "LivePreviewSwitcher" in html
-        assert "EVE-X-Preview-Ultimate.exe" in html
+        assert "/latest/download/EVE-X-Preview.exe" in html
         assert "PochvenFleetMaker" in html and "/PochvenFleetMaker/releases/latest" in html
         assert "<script" not in html
         assert 'lang="en"' in html
