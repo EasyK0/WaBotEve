@@ -100,7 +100,7 @@ function shiftTime(value, minutes) {
 }
 // The payout time: until the pilot changes it, it follows the EVE clock (tick), so at Done it says
 // now. ▲ ▼ change it by a minute (held: again and again), the wheel and ↑ ↓ only on the selected
-// field, so scrolling the page never changes it (asked for on the site, 2026-12-20).
+// field, so scrolling the page never changes it (since 2026-12-20).
 function payoutField() {
   const input = el('input', {type: 'text', inputmode: 'numeric', maxlength: '5', placeholder: 'HH:MM', id: 'payoutTime',
     'aria-label': 'Payout time in EVE time'});
