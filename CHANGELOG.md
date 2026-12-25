@@ -5,6 +5,7 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 ## [Unreleased]
 
 - Shorter code comments. Nothing changes on the site or in the bot.
+- Newer libraries: cryptography 51.0.1, multidict 7.3.0 and filelock 4.7.0; for the tests pytest-asyncio 1.5.0, pluggy 1.7.0 and setup-node 7.2.0. Nothing changes on the site or in the bot.
 
 ## [2.18.2] - 2026-12-25
 
