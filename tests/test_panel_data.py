@@ -305,7 +305,7 @@ async def test_history_shows_more_on_request_with_the_payout(viewer):
 
 
 async def test_payout_per_site_is_fixed(viewer):
-    """One site pays the same everywhere and nobody can change it (Dawid, 2026-12-18)."""
+    """One site pays the same everywhere and nobody can change it."""
     viewer.panel.store.save_document(
         "options", {"isk_per_site": {"kino": 5}, "lp_per_site": {"kino": 1}}
     )  # saved by an older version: ignored

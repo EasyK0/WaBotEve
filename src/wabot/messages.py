@@ -153,7 +153,7 @@ class MessageSettings:
         return clip_text(text, TEMPLATES[key].limit)
 
     def timer_mentions_everyone(self) -> bool:
-        """The site reminder never pings @everyone (Dawid, 2026-12-20): {mention} stays empty."""
+        """The site reminder never pings @everyone: {mention} stays empty."""
         return False
 
     @classmethod

@@ -4,6 +4,8 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+- Shorter code comments. Nothing changes on the site or in the bot.
+
 ## [2.18.2] - 2026-12-25
 
 - **EVE apps:** the button of LivePreviewSwitcher opens the newest release on GitHub, like the one of PochvenFleetMaker, instead of downloading the file at once.

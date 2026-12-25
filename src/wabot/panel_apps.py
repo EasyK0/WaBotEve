@@ -1,4 +1,4 @@
-"""EVE apps: the public page at /apps with the apps Dawid picked (2.6.0).
+"""EVE apps: the public page at /apps with a fixed set of apps (2.6.0).
 
 The list is fixed here; Settings can only hide an app and show it again. The page is
 built on the server (no script), in English, Russian or Chinese.
@@ -202,7 +202,7 @@ APPS: tuple[dict, ...] = (
     },
 )
 APP_IDS = tuple(app["id"] for app in APPS)
-# Apps a new install leaves hidden until Dawid ticks them in Settings.
+# Apps a new install leaves hidden until an admin ticks them in Settings.
 DEFAULT_HIDDEN: tuple[str, ...] = ()
 
 PAGE_TEXT = {

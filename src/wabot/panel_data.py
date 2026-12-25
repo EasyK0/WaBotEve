@@ -278,7 +278,7 @@ def day_totals(store: dict, now: float) -> dict:
 
 def empty_pod(kill: dict) -> bool:
     """An empty capsule (worth about 10k ISK): left off the killboard and the map, as in the
-    ISK stats (Dawid, 2026-12-18). A pod with implants in it still shows."""
+    ISK stats. A pod with implants in it still shows."""
     victim = kill.get("victim") if isinstance(kill.get("victim"), dict) else {}
     value = kill.get("value")
     if not isinstance(value, (int, float)) or isinstance(value, bool):
@@ -454,13 +454,13 @@ def kill_side(kill: dict, alliances: set, pilots: set = frozenset()) -> str | No
 
 # ISK killed and lost by the 7.62 alliances, anywhere in EVE (2.1.0): the bot sums every
 # killmail into its EVE day (UTC), the panel adds the days up.
-# Alliances with their own killboard button next to 7.62, the same stats (Dawid, 2026-12-18):
+# Alliances with their own killboard button next to 7.62, with the same stats:
 # view key -> (button label, alliance IDs). Their stats are kept under state["isk_<key>"].
 ISK_GROUPS = {
     "iseeu": ("ISEEU", (99012403,)),  # Observatory Great Bear
     "ark": ("Texas", (99014628,)),  # Texas. [ARK]
 }
-# An empty pod is worth about 10k ISK; a pod counts only with implants in it, as Dawid asked.
+# An empty pod is worth about 10k ISK; a pod counts only with implants in it.
 POD_TYPES = {670, 33328}
 POD_MIN_VALUE = 10_000
 

@@ -41,7 +41,7 @@ def headers(key: str) -> dict:
 
 
 def parse_glossary(text: str) -> list[tuple[str, str, str, str]]:
-    """Rows "shortcut | EN | ZH | RU", one per line, as in Dawid's list. The header line,
+    """Rows "shortcut | EN | ZH | RU", one per line, as in the built-in list. The header line,
     empty lines and lines without all four parts are left out; a shortcut counts once
     (the first line wins), whatever its letter case."""
     rows, seen = [], set()

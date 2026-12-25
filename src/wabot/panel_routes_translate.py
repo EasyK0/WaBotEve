@@ -39,7 +39,7 @@ class TranslateRoutes:
         return key if isinstance(key, str) and panel_translate.DEEPL_KEY.fullmatch(key) else ""
 
     def shortcuts_text(self) -> str:
-        """The list saved in Settings; Dawid's list until one is saved."""
+        """The list saved in Settings; the built-in list until one is saved."""
         saved = self.options().get("deepl_glossary")
         if isinstance(saved, str):
             return saved

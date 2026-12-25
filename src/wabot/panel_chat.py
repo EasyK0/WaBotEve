@@ -316,7 +316,7 @@ def ping_view(room: str, panel_id: int, ping: dict, map_url) -> discord.ui.View:
 
 def webhook_name(name: str) -> str:
     """Discord refuses webhook names with "discord" or "clyde" in them. No "(web)" tag:
-    Dawid wants the plain name for everyone (1.17.6, confirmed again 2026-12-16)."""
+    everyone shows under the plain name (since 1.17.6)."""
     return (re.sub(r"(?i)discord|clyde", "", name).strip() or "pilot")[:80]
 
 
