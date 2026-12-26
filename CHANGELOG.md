@@ -4,6 +4,11 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.18.4] - 2026-12-26
+
+- **GIFs in the chats:** big GIFs from KLIPY no longer stay a link. The page now shows every KLIPY GIF straight from KLIPY, so its size does not matter: the ones sent on Discord and the ones picked with the GIF button, which sometimes said "This GIF could not be loaded".
+- The server keeps no copies of KLIPY GIFs any more, as KLIPY's rules ask. On Discord a GIF picked on the site is sent as its address, and Discord shows it as a GIF. GIFs from Tenor and Giphy and GIF files from Discord work as before.
+
 ## [2.18.3] - 2026-12-25
 
 - Shorter code comments. Nothing changes on the site or in the bot.

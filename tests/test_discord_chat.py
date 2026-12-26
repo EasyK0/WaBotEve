@@ -550,10 +550,11 @@ async def test_a_gif_from_discord_stays_a_gif_on_the_panel(tmp_path, monkeypatch
     await chat.on_message(
         discord_message(id=952, content=link, reference=None, channel=previewed())
     )
-    # Klipy (Discord's GIF search since 2026): the file is named by Discord's preview.
+    # Klipy (Discord's GIF search since 2026): the file is named by Discord's preview. Only its
+    # address travels, so a big one is no problem.
     klipy = "https://klipy.com/gifs/cat-kiss-93"
     file = "https://static2.klipy.com/ii/925f/d5/bf/3wVb6J2Z.gif"
-    fetched = AsyncMock(side_effect=lambda address: GIF if address == file else None)
+    fetched = AsyncMock(return_value=None)
     monkeypatch.setattr(panel_chat, "fetch_gif", fetched)
     embed = SimpleNamespace(
         url=klipy,
@@ -565,10 +566,13 @@ async def test_a_gif_from_discord_stays_a_gif_on_the_panel(tmp_path, monkeypatch
     await chat.on_message(
         discord_message(id=953, content=klipy, reference=None, channel=previewed(embed))
     )
+    await chat.on_message(discord_message(id=954, content=f"look {file}", reference=None))
+    assert not fetched.called
     inbox = tmp_path / panel_chat.IN_DIR
     events = [json.loads(p.read_text()) for p in sorted(inbox.glob("*.json"))]
-    assert [e.get("text") for e in events] == ["", "lol", link, ""]
-    assert [bool(e.get("image_file")) for e in events] == [True, True, False, True]
+    assert [e.get("text") for e in events] == ["", "lol", link, "", "look"]
+    assert [bool(e.get("image_file")) for e in events] == [True, True, False, False, False]
+    assert [e["gif"] for e in events[2:]] == ["", file, file]
     assert (inbox / events[0]["image_file"]).read_bytes() == GIF
 
     # The panel: checked by its first bytes, cleaned, kept and served as image/gif.
@@ -692,7 +696,8 @@ async def test_the_gif_picker_searches_sends_and_keeps_favourites(tmp_path, monk
     answer = {"result": True, "data": {"data": [row, advert, "junk"], "has_next": True}}
     asked = AsyncMock(return_value=answer)
     monkeypatch.setattr(panel_routes_media, "klipy_search", asked)
-    monkeypatch.setattr(panel_chat, "fetch_gif", AsyncMock(return_value=GIF))
+    fetched = AsyncMock(return_value=GIF)
+    monkeypatch.setattr(panel_chat, "fetch_gif", fetched)
     client, panel, folder = await chat_client(tmp_path)
     panel.options_path = tmp_path / "options.json"
     try:
@@ -723,9 +728,11 @@ async def test_the_gif_picker_searches_sends_and_keeps_favourites(tmp_path, monk
         assert bad.status == 400
         sent = await client.post("/api/chat/gif", json={"url": item["gif"]}, headers=HEADERS)
         (message,) = (await sent.json())["messages"]
-        assert message["image"].endswith(".gif") and message["gif"] == item["gif"]
-        (event,) = out_events(folder)  # Discord gets the stored file
-        assert event["image"] and (folder / "chat-images" / event["image"]).is_file()
+        # The page loads it from Klipy: no copy here, and Discord gets the address.
+        assert message["image"] is None and message["gif"] == item["gif"]
+        assert not fetched.called and not (folder / "chat-images").exists()
+        (event,) = out_events(folder)
+        assert event["image"] is None and event["gif"] == item["gif"]
 
         starred = await client.put(
             "/api/chat/gif-favourites", json={**item, "on": True}, headers=HEADERS
@@ -742,22 +749,45 @@ async def test_the_gif_picker_searches_sends_and_keeps_favourites(tmp_path, monk
         )
         assert (await gone.json())["items"] == []
 
-        # A Klipy GIF that came from Discord can be starred too: the bot says where it was.
+        # A Klipy GIF from Discord comes as its address; another site's address is not taken.
         event = {"op": "send", "channel": CHAT, "message": "970", "discord_id": "5", "name": "R"}
-        panel_chat.write_event(folder / panel_chat.IN_DIR, {**event, "gif": item["gif"]}, image=GIF)
+        inbox = folder / panel_chat.IN_DIR
+        panel_chat.write_event(inbox, {**event, "gif": item["gif"]})
+        panel_chat.write_event(inbox, {**event, "message": "971", "gif": "https://x.example/a.gif"})
         panel_chat.write_event(
-            folder / panel_chat.IN_DIR,
-            {**event, "message": "971", "gif": "https://x.example/a.gif"},
-            image=GIF,
+            inbox, {**event, "message": "972", "gif": "https://x.example/a.gif"}, image=GIF
         )
         panel.take_discord()
-        assert [m.get("gif") for m in panel.chat("live")["messages"]] == [
-            item["gif"],
-            item["gif"],
-            None,
+        view = (await (await client.get("/api/chat")).json())["messages"]
+        assert [(bool(m["image"]), m["gif"]) for m in view] == [
+            (False, item["gif"]),
+            (False, item["gif"]),
+            (True, None),
         ]
+
+        # An answer to it says that it was a picture, and its text can be emptied again.
+        reply = {"text": "nice", "reply_to": view[0]["id"]}
+        answered = await client.post("/api/chat", json=reply, headers=HEADERS)
+        assert (await answered.json())["messages"][-1]["reply"]["image"] is True
+        own = f"/api/chat/{view[0]['id']}"
+        for text in ("cat", ""):
+            edited = await client.put(own, json={"text": text}, headers=HEADERS)
+            assert edited.status == 200
     finally:
         await client.close()
+
+
+async def test_bot_posts_a_klipy_gif_as_its_address(tmp_path):
+    chat, hook, _ = make_chat(tmp_path)
+    gif = "https://static2.klipy.com/ii/abc/57/3e/full.gif"
+    base = {"op": "send", "room": "map", "user": "mira", "name": "Mira"}
+    out = tmp_path / panel_chat.OUT_DIR
+    panel_chat.write_event(out, {**base, "id": 3, "text": "", "gif": gif})
+    panel_chat.write_event(out, {**base, "id": 4, "text": "lol", "gif": gif})
+    panel_chat.write_event(out, {**base, "op": "edit", "id": 4, "text": "haha", "gif": gif})
+    await chat.send_out()
+    assert [c.args[0] for c in hook.send.await_args_list] == [gif, f"lol\n{gif}"]
+    assert hook.edit_message.await_args.kwargs["content"] == f"haha\n{gif}"
 
 
 async def test_bot_pings_everyone_only_for_a_fight_and_answers_when_the_hook_cannot(tmp_path):

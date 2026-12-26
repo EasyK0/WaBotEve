@@ -105,12 +105,13 @@ function renderChat(data) {
     else if (m.ping) row.append(pingView(m.ping));
     if (m.ping && chat.room === 'map') { const a = answersView(m, data.muted); if (a) row.append(a); }
     if (m.text && !m.kill) row.append(...messageBody(m, room));
-    else if (m.image_gone) row.append(el('div', {class: 'body gone', text: 'Photo removed after 30 days'}));
-    if (m.image) {
-      const img = el('img', {src: m.image, alt: 'Photo from ' + m.name, loading: 'lazy'});
+    else if (m.image_gone && !m.gif) row.append(el('div', {class: 'body gone', text: 'Photo removed after 30 days'}));
+    const src = m.image || m.gif;  // a GIF from Klipy has no copy here
+    if (src) {
+      const img = el('img', {src, alt: 'Photo from ' + m.name, loading: 'lazy'});
       // A photo that loads or fails (its box shrinks) keeps the newest message in sight (2.9.3).
       img.onload = img.onerror = () => { if (stick || chat.follow) list.scrollTop = list.scrollHeight; };
-      img.onclick = () => openPhoto(m.image);
+      img.onclick = () => openPhoto(src);
       const pic = el('div', {class: 'pic'}, img);
       if (m.gif) { pic.classList.add('fav'); pic.append(tabs.gifs.gifStar?.({gif: m.gif, preview: m.gif}) || ''); tabs.gifs.loadFavs?.(); }
       row.append(pic);

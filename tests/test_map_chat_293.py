@@ -106,3 +106,12 @@ async def test_no_link_code_while_the_bot_is_off(tmp_path):
         await client.close()
     js = read("tabs/account/discord.js")
     assert "data.bot === false" in js
+
+
+def test_a_klipy_gif_without_a_copy_here_is_drawn_from_its_address():
+    view = read("tabs/chat/chat-view.js")
+    assert "const src = m.image || m.gif;" in view
+    assert "el('img', {src, alt: 'Photo from ' + m.name, loading: 'lazy'})" in view
+    assert "openPhoto(src)" in view
+    # An older GIF whose copy went after 30 days shows from Klipy, without "Photo removed".
+    assert "else if (m.image_gone && !m.gif)" in view
