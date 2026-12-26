@@ -81,7 +81,7 @@ class PushRoutes:
                 "room": room,
                 "name": message["name"],
                 "text": message["text"][:200],
-                "photo": bool(message.get("image")),
+                "photo": bool(message.get("image") or message.get("gif")),
                 "ping": ping if loud else None,
             },
         )

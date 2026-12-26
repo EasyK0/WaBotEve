@@ -4,7 +4,7 @@ import { chat, roomApi } from '/tabs/chat/chat.js';
 import { chatAnswer, setChatMode } from '/tabs/chat/chat-view.js';
 export { closeGifs, gifStar, initGifs, loadFavs };
 
-// GIF picker (1.26.0): search and favourites; the server loads the chosen GIF itself.
+// GIF picker (1.26.0): search and favourites; the chosen GIF is sent as its address.
 const gifs = {tab: 'trending', q: '', favs: [], loaded: false, timer: null, turn: 0};
 const isFav = gif => gifs.favs.some(f => f.gif === gif);
 function paintStars() {

@@ -11,7 +11,7 @@ from pathlib import Path
 import aiohttp
 from aiohttp import web
 
-from wabot import panel_chat, panel_link
+from wabot import panel_link
 from wabot.desktop_support import atomic_write
 from wabot.panel_core import (
     AUTO_AVATARS,
@@ -45,7 +45,7 @@ CHAT_IMAGE_TYPES = {
     "webp": "image/webp",
     "gif": "image/gif",
 }
-CHAT_GIF_MAX_BYTES = 6 * 1024 * 1024  # GIFs from Discord and the picker (panel_chat.GIF_MAX_BYTES)
+CHAT_GIF_MAX_BYTES = 6 * 1024 * 1024  # GIFs from Discord (panel_chat.GIF_MAX_BYTES)
 # GIF picker (1.26.0): the search goes through the panel, the key never reaches a browser.
 KLIPY_API = "https://api.klipy.com/api/v1"
 KLIPY_KEY = re.compile(r"[A-Za-z0-9_-]{8,200}")
@@ -724,8 +724,8 @@ class MediaRoutes:
         return web.json_response(answer)
 
     async def chat_gif_post(self, request: web.Request) -> web.Response:
-        """A GIF picked in the picker: the server loads it and keeps it like a chat photo,
-        so Discord gets it as a file too."""
+        """A GIF picked in the picker: only its address is kept, the page and Discord load it
+        from Klipy."""
         room = self._room(request)
         name = request[PANEL_USER]
         refused = self._chat_guard(request)
@@ -742,11 +742,7 @@ class MediaRoutes:
             return error("You sent many GIFs today. Try again tomorrow.", 429)
         if not self._chat_slot(name):
             return error("Slow down a little: at most 20 messages a minute.", 429)
-        data = await panel_chat.fetch_gif(url)
-        file_name = self._store_picture(data, room) if data else None
-        if file_name is None:
-            return error("This GIF could not be loaded.", 502)
-        self._add_chat(name, "", file_name, reply_to=reply_to, room=room, extra={"gif": url})
+        self._add_chat(name, "", reply_to=reply_to, room=room, extra={"gif": url})
         return web.json_response(self._chat_view(request))
 
     def _all_gif_favourites(self) -> dict:

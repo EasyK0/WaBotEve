@@ -36,6 +36,7 @@ import discord
 
 from wabot import panel_map
 from wabot.desktop_support import atomic_write
+from wabot.panel_core import KLIPY_FILE
 from wabot.panel_link import CHAT_AVATARS_DIR, LINKS_FILE, read_json, write_json
 
 log = logging.getLogger(__name__)
@@ -54,7 +55,8 @@ TEXT_MAX = 500  # the panel's own limit for a chat message
 IMAGE_MAX_BYTES = 2 * 1024 * 1024
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp")
 # GIFs (2026-12-15): a GIF file, or a GIF link from these sites, is downloaded by the bot and
-# kept by the panel like a photo, so the page never loads anything from another site.
+# kept by the panel like a photo. A GIF from Klipy is never copied (its rules forbid that): only
+# its address goes to the panel and the page loads it from Klipy, whatever its size.
 GIF_MAX_BYTES = 6 * 1024 * 1024
 GIF_HOSTS = re.compile(
     r"(cdn\.discordapp\.com|media\.discordapp\.net|tenor\.com|[a-z0-9-]+\.tenor\.com"
@@ -376,7 +378,8 @@ class DiscordChat:
 
     async def preview_gif(self, message) -> tuple[bytes | None, str, str]:
         """The moving picture of Discord's preview of a link (it comes a moment after the
-        message): a .gif or .webp on one of GIF_HOSTS. What was found is noted in the log."""
+        message): a .gif or .webp on one of GIF_HOSTS, from Klipy only its address. What was
+        found is noted in the log."""
         fresh = message
         for wait in (2, 3):
             await asyncio.sleep(wait)
@@ -395,6 +398,8 @@ class DiscordChat:
                     continue
                 parts = urlsplit(address)
                 seen.append(f"{embed.type} {parts.hostname}{Path(parts.path).suffix}")
+                if KLIPY_FILE.fullmatch(address):
+                    return None, embed.url or "", address
                 if gif_address(address) == address and (image := await fetch_gif(address)):
                     return image, embed.url or "", address
         log.info("GIF preview without a picture to keep: %s", ", ".join(seen) or "no preview")
@@ -441,15 +446,16 @@ class DiscordChat:
                 if GIF_HOSTS.fullmatch(urlsplit(link).hostname or "")
             ]
             for link in links:
-                if gif_address(link) and (image := await fetch_gif(link)):
+                klipy = KLIPY_FILE.fullmatch(link)
+                if klipy or (gif_address(link) and (image := await fetch_gif(link))):
                     source = gif_address(link)
                     text = text.replace(link, "", 1).strip()
                     break
-            if image is None and links:  # Klipy and others: Discord's own preview knows the file
+            if not source and links:  # Klipy and others: Discord's own preview knows the file
                 image, page, source = await self.preview_gif(message)
-                if image is not None:
+                if source:
                     text = text.replace(page if page in text else links[0], "", 1).strip()
-        if not text and image is None:
+        if not text and image is None and not source:
             return
         if len(text) > TEXT_MAX:
             text = text[: TEXT_MAX - 1] + "…"
@@ -616,6 +622,8 @@ class DiscordChat:
         if isinstance(reply, dict):
             quote = (reply.get("text") or "📷").replace("\n", " ")[:QUOTE_MAX]
             text = f"> **{plain_links(reply.get('name', '?'))}**: {plain_links(quote)}\n{text}"
+        if event.get("gif"):  # Discord shows a GIF from Klipy by its address
+            text = f"{text}\n{event['gif']}".strip()
         return text[:2000]
 
     async def send_out(self) -> None:

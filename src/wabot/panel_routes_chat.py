@@ -296,7 +296,7 @@ class ChatRoutes:
                 "ping": m.get("ping"),
                 "kill": m.get("kill") if room == "map" else None,
                 "image": images + m["image"] if m.get("image") else None,
-                "gif": m.get("gif") if m.get("image") else None,
+                "gif": m.get("gif"),
                 "image_gone": bool(m.get("image_gone")),
                 "mine": mine,
                 "edited": bool(m.get("edited_at")),
@@ -318,7 +318,7 @@ class ChatRoutes:
                     "name": (quoted.get("name") or quoted.get("user") or "?") if quoted else "",
                     "text": quoted["text"][:CHAT_QUOTE] if quoted else "",
                     "ping": quoted.get("ping") if quoted else None,
-                    "image": bool(quoted and quoted.get("image")),
+                    "image": bool(quoted and (quoted.get("image") or quoted.get("gif"))),
                     "gone": quoted is None,
                 },
             }
@@ -408,7 +408,7 @@ class ChatRoutes:
         if self.clock() - (message.get("at") or 0) >= CHAT_EDIT_SECONDS:
             return error("A message can be edited only in its first 5 minutes.", 403)
         text = clean_chat_text(body.get("text"))
-        if not text and not message.get("image") and not message.get("ping"):
+        if not text and not any(message.get(k) for k in ("image", "gif", "ping")):
             return error("Write something first.", 400)
         if len(text) > CHAT_MAX_TEXT:
             return error(f"A message has at most {CHAT_MAX_TEXT} characters.", 400)
@@ -801,6 +801,7 @@ class ChatRoutes:
                 name=message.get("name") or message["user"],
                 text=text,
                 image=message.get("image"),
+                gif=None if message.get("image") else message.get("gif"),
                 reply={
                     "name": quoted.get("name") or quoted.get("user"),
                     "text": quoted["text"]
@@ -876,7 +877,7 @@ class ChatRoutes:
                 self._to_discord("delete", message, room)
                 return
             text = self._discord_text(event, links)
-            if not text and not message.get("image"):
+            if not text and not message.get("image") and not message.get("gif"):
                 return
             message["text"] = text
             message["edited_at"] = int(self.clock())
@@ -896,7 +897,9 @@ class ChatRoutes:
             return
         text = self._discord_text(event, links)
         image = self._discord_image(path, event, room)
-        if not text and image is None:
+        gif = event.get("gif")
+        gif = gif if isinstance(gif, str) and KLIPY_FILE.fullmatch(gif) else None
+        if not text and image is None and gif is None:
             return
         reply_to = event.get("reply_to")
         if type(reply_to) is not int or not any(m["id"] == reply_to for m in chat["messages"]):
@@ -904,8 +907,8 @@ class ChatRoutes:
         extra = {
             "origin": {"channel": str(event.get("channel")), "message": str(event.get("message"))}
         }
-        if image and isinstance(event.get("gif"), str) and KLIPY_FILE.fullmatch(event["gif"]):
-            extra["gif"] = event["gif"]  # where it came from, so it can be a favourite
+        if gif:
+            extra["gif"] = gif
         if login is not None:
             self._add_chat(login, text, image, reply_to, room, extra=extra)
         else:

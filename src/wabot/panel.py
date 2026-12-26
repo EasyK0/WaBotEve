@@ -588,7 +588,7 @@ async def secure_headers(request: web.Request, response: web.StreamResponse) -> 
     else:
         response.headers["Content-Security-Policy"] = (
             "default-src 'self'; "
-            # *.klipy.com: the small previews in the GIF picker (1.26.0).
+            # *.klipy.com: the GIFs in the chats and the previews in the GIF picker.
             "img-src 'self' blob: https://images.evetech.net https://*.klipy.com; "
             # The hash: the page's import map, its only inline script (ADR 0004).
             f"script-src 'self' {page_import_map()[1]}; object-src 'none'; base-uri 'none'; "
