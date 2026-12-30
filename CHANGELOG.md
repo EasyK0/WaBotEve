@@ -4,6 +4,14 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.19.1] - 2026-12-30
+
+- **Loot on Live, honest prices:** an item nobody sells in Jita is still priced by The Forge or by its buy price, and the page now says so: a small mark next to the price and a line under the list. Before, such a price stood under "Jita sell" like the others.
+- **Save run keeps what you saw:** the saved run is the count that was on the page, also when the prices changed since then.
+- Lines you leave out: the page warns that the loot shows too much when one of them is an item you had before the site.
+- A count that was still running when you changed the boxes is no longer shown under the new cargo.
+- An item without any price is asked for again after 5 minutes instead of an hour. One count prices at most 300 different items.
+
 ## [2.19.0] - 2026-12-30
 
 - **Loot on Live:** a new card **Loot from the site** for everyone who sees Live. Copy your cargo before the site and again after it, paste both, and the page shows what dropped and what it is worth in Jita. Ammo and paste you used are not taken off, blueprints are not counted.

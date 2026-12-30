@@ -70,8 +70,10 @@ function itemTable(items, prices) {
     const name = itemCell(item);
     if (item.salvage) name.append(el('span', {class: 'loottag', text: 'salvage'}));
     const each = item.sell || item.buy;
+    const price = el('td', {class: 'n', text: each ? whole(each) : 'no price'});
+    if (item.priced) price.append(el('span', {class: 'loottag', text: item.priced === 'forge' ? 'The Forge sell' : 'buy price'}));
     table.append(el('tr', {}, name, el('td', {class: 'n', text: whole(item.amount)}),
-      prices ? el('td', {class: 'n', text: each ? whole(each) : 'no price'}) : null,
+      prices ? price : null,
       el('td', {class: 'n isk', text: isk(item.value), title: fullIsk(item.value)})));
   }
   return table;
@@ -94,7 +96,7 @@ function renderResult() {
       const skip = el('button', {type: 'button', class: 'btn secondary', text: 'Count without these lines'});
       skip.onclick = () => count(true);
       box.append(el('p', {class: 'small', text: 'Fix them in the boxes above and count again, or:'}), skip);
-    }
+    } else box.append(el('p', {class: 'small', text: 'If one of them is an item you had before the site, the loot shows too much.'}));
     root.append(box);
   }
   if (!r.ready) return;
@@ -103,8 +105,10 @@ function renderResult() {
   if (r.used.length) root.append(el('p', {class: 'muted small'}, el('span', {text: 'Left the cargo, not taken off the loot:'}), document.createTextNode(' ' + listed(r.used))));
   if (r.blueprints.length) root.append(el('p', {class: 'muted small'}, el('span', {text: 'Blueprints are not counted:'}), document.createTextNode(' ' + listed(r.blueprints))));
   if (r.unpriced.length) root.append(el('p', {class: 'muted small'}, el('span', {text: 'No price found, counted as 0 ISK:'}), document.createTextNode(' ' + r.unpriced.join(', '))));
+  const other = r.items.filter(item => item.priced);
+  if (other.length) root.append(el('p', {class: 'muted small'}, el('span', {text: 'No sell order in Jita, another price is used:'}), document.createTextNode(' ' + other.map(item => item.name).join(', '))));
   if (!r.items.length) return;
-  root.append(el('div', {class: 'loottotal'}, el('span', {class: 'muted', text: 'Loot · Jita sell'}), el('b', {text: fullIsk(r.total_sell)}),
+  root.append(el('div', {class: 'loottotal'}, el('span', {class: 'muted', text: other.length ? 'Loot' : 'Loot · Jita sell'}), el('b', {text: fullIsk(r.total_sell)}),
     el('span', {class: 'muted small', text: 'Jita buy: ' + fullIsk(r.total_buy)})));
   const save = el('button', {type: 'button', class: 'btn', id: 'lootSave', text: 'Save run'});
   save.onclick = saveRun;
@@ -124,7 +128,12 @@ async function count(skip) {
   if (!body || busy) return;
   if (skip) body.skip = true;
   busy = true; $('#lootCount').disabled = true;
-  try { counted = {body, result: await api('/api/loot/count', {method: 'POST', body})}; renderResult(); }
+  try {
+    const result = await api('/api/loot/count', {method: 'POST', body});
+    // The boxes changed while the count ran: its answer belongs to other cargo, so it is not shown.
+    if (body.before !== $('#lootBefore').value || body.after !== $('#lootAfter').value) return;
+    counted = {body, result}; renderResult();
+  }
   catch (e) { notice(e.message, 'error'); }
   finally { busy = false; $('#lootCount').disabled = false; }
 }

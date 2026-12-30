@@ -738,6 +738,7 @@ class UsersRoutes:
         self._forget_links(name)
         self._forget_gif_favourites(name)
         self._loot_book().forget(name)
+        self._loot_counted.pop(name, None)
         self._stop_invites(name)
         # Old chat messages and map notes stay, but belong to nobody who can log in.
         self._leave_chat(name, DELETED_PREFIX + name)

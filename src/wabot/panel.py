@@ -186,6 +186,7 @@ class Panel(
     market_watch: object = None
     loot_prices: object = None  # Jita prices for the loot on Live, made at the first count
     _loot_names: tuple | None = field(default=None, repr=False)
+    _loot_counted: dict = field(default_factory=dict, repr=False)  # account -> (paste, count)
     names: object = None
     service: str = "wabot"
     public: bool = False

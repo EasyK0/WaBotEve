@@ -355,6 +355,57 @@ async def test_a_removed_account_takes_its_runs_along(client):
     assert (await client.delete("/api/users/pilot", headers=HEADERS)).status == 200
     rows = client.panel.store.db.execute("SELECT count(*) FROM loot_runs").fetchone()[0]
     assert rows == 0
+    assert "pilot" not in client.panel._loot_counted
+
+
+# 2.19.1 ------------------------------------------------------------------------------
+
+
+async def test_a_price_that_is_not_the_jita_sell_price_is_named(client):
+    await login(client, "pilot")
+    client.panel.loot_prices.fetch.jita[PASTE] = (0, 7.0)
+    after = AFTER + "\nNanite Repair Paste\t2\nCap Booster 25\t1"
+    data = await (await client.post("/api/loot/count", json={"before": BEFORE, "after": after}, headers=HEADERS)).json()
+    assert {row["name"]: row["priced"] for row in data["items"]} == {
+        "Triglavian Survey Database": "",
+        "Burned Logic Circuit": "",
+        "Zorya's Entropic Radiation Sink": "forge",
+        "Nanite Repair Paste": "buy",
+        "Cap Booster 25": "",
+    }
+    assert data["unpriced"] == ["Cap Booster 25"]
+
+
+async def test_an_item_without_a_price_is_asked_for_again_after_five_minutes():
+    market, now = FakeMarket(), [1000.0]
+    prices = LootPrices(fetch=market, clock=lambda: now[0])
+    await prices.quotes([DATABASE, PASTE])
+    now[0] += 299
+    await prices.quotes([DATABASE, PASTE])
+    assert len(market.urls) == 2
+    now[0] += 2
+    await prices.quotes([DATABASE, PASTE])
+    assert [url.split("types=")[1] for url in market.urls[2:]] == [str(PASTE), str(PASTE)]
+
+
+async def test_a_saved_run_is_the_count_that_was_shown(client):
+    await login(client, "pilot")
+    body = {"before": BEFORE, "after": AFTER}
+    shown = await (await client.post("/api/loot/count", json=body, headers=HEADERS)).json()
+    client.now[0] += 3601
+    client.panel.loot_prices.fetch.jita[DATABASE] = (500.0, 90.0)
+    await client.post("/api/loot", json=body, headers=HEADERS)
+    await client.post("/api/loot", json={"before": "", "after": AFTER}, headers=HEADERS)
+    runs = (await (await client.get("/api/loot")).json())["runs"]
+    assert [run["total"] for run in runs] == [10040.0, shown["total_sell"]]
+
+
+async def test_too_many_different_items_are_not_priced(client, monkeypatch):
+    monkeypatch.setattr("wabot.panel_loot.MAX_LOOT_TYPES", 2)
+    await login(client, "pilot")
+    response = await client.post("/api/loot/count", json={"before": BEFORE, "after": AFTER}, headers=HEADERS)
+    assert response.status == 400
+    assert client.panel.loot_prices.fetch.urls == []
 
 
 # The chats: one person's messages in a row -------------------------------------------
