@@ -9,6 +9,7 @@ const TAB_MODULES = {
   apps: '/tabs/apps/apps.js',
   discord: '/tabs/account/discord.js',
   log: '/tabs/bot/log.js',
+  loot: '/tabs/loot/loot.js',
   esi: '/tabs/esi/esi.js',
   gifs: '/tabs/chat/gifs.js',
   home: '/tabs/home/home.js',

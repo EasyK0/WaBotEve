@@ -11,7 +11,7 @@ export { refreshLive, setActionKey, siteView, tick };
 // zKillboard. They are asked for again when the overview shows another finished site or
 // the view changed (server, "View as", login), otherwise once a minute, the kills every
 // 30 s like the kill marks on the map: about half the requests of an open Live tab.
-const SIDE_SECONDS = {week: 60, day: 60, history: 60, kills: 30};
+const SIDE_SECONDS = {week: 60, day: 60, history: 60, kills: 30, loot: 300};
 const sideSeen = {};  // part -> {key, at} of its last answer
 function sideDue(part, key) {
   const seen = sideSeen[part], age = seen ? Date.now() - seen.at : -1;
@@ -36,6 +36,7 @@ async function refreshLive() {
   if (canSee('ranking')) load('day', sites, () => viewApi('/api/ranking' + qp('period=day')).then(rank => tabs.ranking.renderRanking?.($('#liveRankingDay'), rank.data.slice(0, 5))));
   if (canSee('history')) load('history', sites, async () => tabs.ranking.refreshHistory?.('#liveHistory', 5));
   if (canSee('kills')) load('kills', view, async () => tabs.kills.refreshKills?.('#liveKills', 5));
+  load('loot', view, async () => tabs.loot?.refreshLoot?.());
   await Promise.all(side);
 }
 

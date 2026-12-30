@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="/core/components.css">
 <link rel="stylesheet" href="/tabs/home/home.css">
 <link rel="stylesheet" href="/tabs/live/live.css">
+<link rel="stylesheet" href="/tabs/loot/loot.css">
 <link rel="stylesheet" href="/tabs/chat/chat.css">
 <link rel="stylesheet" href="/tabs/map/map.css">
 <link rel="stylesheet" href="/tabs/map/players.css">
@@ -124,6 +125,24 @@
     <p class="label">Site · now</p>
     <div class="sys site" style="--c:var(--amber)"><div id="site"></div><div id="siteActions"></div></div>
     <div class="systems" id="systems"></div>
+    <div class="card loot" id="lootCard">
+      <p class="label">Loot from the site</p>
+      <p class="muted small">Your own runs: only you see them. The loot comes on top of the site payout.</p>
+      <div id="lootFigures" class="lootfigs"></div>
+      <div class="lootacts">
+        <button type="button" class="btn" id="lootAdd" aria-expanded="false" aria-controls="lootForm">Add my loot</button>
+        <button type="button" class="btn secondary" id="lootShow" aria-expanded="false" aria-controls="lootMine">My loot</button>
+      </div>
+      <div id="lootForm" class="hidden">
+        <div class="lootpaste">
+          <div><label for="lootBefore">Cargo before the site</label><textarea id="lootBefore" rows="6" spellcheck="false" autocomplete="off" placeholder="In the cargo window: Ctrl+A, Ctrl+C. Paste here."></textarea></div>
+          <div><label for="lootAfter">Cargo after the site</label><textarea id="lootAfter" rows="6" spellcheck="false" autocomplete="off" placeholder="Copy the cargo again after the site. Paste here."></textarea></div>
+        </div>
+        <div class="lootacts"><button type="button" class="btn" id="lootCount">Count the loot</button><button type="button" class="btn secondary" id="lootClear">Empty the boxes</button></div>
+        <div id="lootResult" aria-live="polite"></div>
+      </div>
+      <div id="lootMine" class="hidden"></div>
+    </div>
     <div id="liveChatSlot">
     <div class="card chat" id="chatCard">
       <p class="label"><span id="chatTitle" data-ic="💬">Chat · everyone on Live</span> <button type="button" class="chatbell" id="chatBell" title="Sounds and notifications: @your name, Fight / Need help pings, every message">🔔 Sounds</button></p>

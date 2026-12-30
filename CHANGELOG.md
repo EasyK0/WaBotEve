@@ -4,6 +4,14 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.19.0] - 2026-12-30
+
+- **Loot on Live:** a new card **Loot from the site** for everyone who sees Live. Copy your cargo before the site and again after it, paste both, and the page shows what dropped and what it is worth in Jita. Ammo and paste you used are not taken off, blueprints are not counted.
+- **Your own runs:** Save run keeps the loot in your account. The card shows your typical loot, your best and your last run, the list of your runs and what dropped how often. Only you see your runs; they are not part of Ranking, History or Statistics. The pasted cargo itself is not kept.
+- Prices come from Fuzzwork's Jita 4-4 summary, and from The Forge for what Jita does not sell. The idea and the rules for reading the cargo come from the World Ark Loot Tracker a friend made for this site.
+- **Chats:** more messages of one person in a row stand under the first one without the avatar and the name again, as on Discord: within 7 minutes, and not for a reply or a ping. The time shows when the pointer is on the message, on a phone after a tap.
+- The panel database gets version 6 (the table of the runs). 2.18.4 and older cannot open it: going back needs the full backup from before the update, not only the old zip.
+
 ## [2.18.4] - 2026-12-26
 
 - **GIFs in the chats:** big GIFs from KLIPY no longer stay a link. The page now shows every KLIPY GIF straight from KLIPY, so its size does not matter: the ones sent on Discord and the ones picked with the GIF button, which sometimes said "This GIF could not be loaded".
