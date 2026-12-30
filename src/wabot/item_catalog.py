@@ -104,7 +104,7 @@ class ItemCatalog:
             with archive.open("groups.jsonl") as stream:
                 for line in stream:
                     row = json.loads(line)
-                    categories[row["_key"]] = row.get("categoryID")
+                    categories[row.get("_key")] = row.get("categoryID")
         with archive.open("types.jsonl") as stream:
             for line in stream:
                 row = json.loads(line)
