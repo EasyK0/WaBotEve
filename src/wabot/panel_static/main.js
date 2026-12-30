@@ -36,6 +36,7 @@ start(initGuilds);
 start(initStatus);
 start(tabs.ranking.initRanking);
 start(tabs.kills.initKills);
+start(tabs.loot.initLoot);
 start(() => chat.init());
 start(() => sounds.init());
 start(initPush);

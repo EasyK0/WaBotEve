@@ -20,6 +20,10 @@ BUNDLED_CATALOG = Path(__file__).with_name("assets") / "eve-items.json.gz"
 MAX_DOWNLOAD_BYTES = 256 * 1024 * 1024
 # Phone keyboards type a curly apostrophe; item names use the plain one ("Zorya's").
 APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u02bc": "'"})
+# What the loot page must know about an item (2.19.0), from its EVE category or group:
+# blueprints are never loot, charges are used up in a fight, salvage needs a salvager.
+KIND_BY_CATEGORY = {9: "blueprint", 8: "charge"}
+KIND_BY_GROUP = {754: "salvage", 966: "salvage"}
 
 
 def _fold(text: str) -> str:
@@ -31,6 +35,7 @@ class CatalogItem:
     type_id: int
     name: str
     marketable: bool
+    kind: str = ""  # "blueprint", "charge", "salvage" or nothing
 
 
 class ItemCatalog:
@@ -67,7 +72,10 @@ class ItemCatalog:
     def save(self, path: Path) -> None:
         payload = {
             "updated_at": self.updated_at,
-            "items": [[item.type_id, item.name, item.marketable] for item in self.items],
+            "items": [
+                [item.type_id, item.name, item.marketable, *([item.kind] if item.kind else [])]
+                for item in self.items
+            ],
         }
         atomic_write(
             path, gzip.compress(json.dumps(payload, ensure_ascii=False).encode("utf-8"), mtime=0)
@@ -91,13 +99,23 @@ class ItemCatalog:
     @classmethod
     def from_sde(cls, archive: zipfile.ZipFile) -> ItemCatalog:
         items = []
+        categories = {}
+        if "groups.jsonl" in archive.namelist():
+            with archive.open("groups.jsonl") as stream:
+                for line in stream:
+                    row = json.loads(line)
+                    categories[row["_key"]] = row.get("categoryID")
         with archive.open("types.jsonl") as stream:
             for line in stream:
                 row = json.loads(line)
                 if row.get("published") is True:
                     items.append(
                         CatalogItem(
-                            row["_key"], row["name"]["en"], row.get("marketGroupID") is not None
+                            row["_key"],
+                            row["name"]["en"],
+                            row.get("marketGroupID") is not None,
+                            KIND_BY_GROUP.get(row.get("groupID"))
+                            or KIND_BY_CATEGORY.get(categories.get(row.get("groupID")), ""),
                         )
                     )
         return cls(items, datetime.now(UTC).isoformat(timespec="seconds"))

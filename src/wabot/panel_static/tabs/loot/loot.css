@@ -1,0 +1,152 @@
+/* Loot on Live (2.19.0): a pilot's own loot from the sites. */
+
+@layer tabs {
+  .lootfigs {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 12px;
+    margin: 12px 0;
+  }
+
+  .lootfigs .kpi .v {
+    color: var(--amber);
+    font-size: 24px;
+  }
+
+  .lootfigs .empty {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+
+  .lootacts {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-top: 12px;
+  }
+
+  #lootForm,
+  #lootMine {
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px dashed var(--line2);
+  }
+
+  #lootMine:empty {
+    display: none;
+  }
+
+  .lootpaste {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .lootpaste label {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .lootpaste textarea {
+    width: 100%;
+    resize: vertical;
+    font: 14px/1.4 ui-monospace, Consolas, monospace;
+    white-space: pre;
+    overflow: auto;
+  }
+
+  .lootscroll {
+    overflow-x: auto;
+    margin-top: 12px;
+  }
+
+  .loottab .n {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .loottab .isk {
+    color: var(--amber);
+  }
+
+  .looticon {
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    vertical-align: middle;
+    margin-right: 8px;
+  }
+
+  .loottag {
+    margin-left: 8px;
+    padding: 0 7px;
+    border: 1px solid var(--line2);
+    border-radius: 99px;
+    color: var(--muted);
+    font-size: 14px;
+  }
+
+  .loottab tr.run {
+    cursor: pointer;
+  }
+
+  .loottab tr.run:hover,
+  .loottab tr.run.open {
+    background: var(--accent-faint);
+  }
+
+  .loottab tr.rundetail > td {
+    padding: 0 0 12px 16px;
+  }
+
+  .lootproblems {
+    margin-top: 12px;
+    padding: 10px 14px;
+    border: 1px solid var(--amber-line);
+    border-radius: 12px;
+    background: var(--amber-faint);
+  }
+
+  .lootproblems p {
+    margin: 4px 0;
+  }
+
+  .lootproblems code {
+    overflow-wrap: anywhere;
+  }
+
+  .loottotal {
+    display: flex;
+    gap: 6px 14px;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    margin-top: 12px;
+  }
+
+  .loottotal b {
+    color: var(--amber);
+    font-size: 22px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .lootline {
+    margin: 0 0 10px;
+    color: var(--muted);
+  }
+
+  #lootMine .label.small {
+    margin-top: 18px;
+    font-size: 16px;
+  }
+
+  @media (max-width: 700px) {
+    .lootpaste {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
+}

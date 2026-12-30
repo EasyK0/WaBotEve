@@ -1,5 +1,5 @@
 import { $, $$, me, previewRole, tr } from '/core/i18n.js';
-import { api, el, isStale, notice, send, stamp, when } from '/core/dom.js';
+import { api, el, hm, isStale, notice, send, stamp, when } from '/core/dom.js';
 import { avatarImg, chat, renderOnline, roomApi } from '/tabs/chat/chat.js';
 import {
   answersView, bodyWithMentions, noticeAnswers, pingLine, pingView, renderBell
@@ -23,6 +23,12 @@ function clearSent(sent) {
   const input = $('#chatText');
   if (input.value.startsWith(sent)) input.value = input.value.slice(sent.length).trimStart();
 }
+const SAME_WRITER_SECONDS = 7 * 60;
+function sameWriter(a, b) {
+  return !!a && a.name === b.name && a.avatar === b.avatar && !a.discord === !b.discord && !a.ping && !b.ping && !a.kill && !b.kill && !b.reply
+    && b.at - a.at < SAME_WRITER_SECONDS && Math.floor(a.at / 86400) === Math.floor(b.at / 86400);
+}
+
 function setChatMode(mode) {  // {kind: reply|edit, message} or null
   chat.mode = mode;
   const bar = $('#chatBar'), input = $('#chatText');
@@ -87,13 +93,23 @@ function renderChat(data) {
   list.textContent = '';
   if (!data.messages.length) list.append(el('p', {class: 'empty', text: 'No messages yet. Say hello.'}));
   const mine = data.messages.find(m => m.mine); if (mine) chat.myName = mine.name;
+  let prev = null;
   for (const m of data.messages) {
-    const row = el('div', {class: 'chatmsg' + (m.mine ? ' mine' : '') + (m.mentions_me ? ' mention' : '') + (String(m.id) === openId ? ' open' : ''), 'data-id': String(m.id)});
+    // Like Discord (2.19.0): more messages of one person within 7 minutes stand under the
+    // first one without the avatar and the name again. A reply, a ping, another day or the
+    // "New messages" line starts with the name again.
+    const cont = sameWriter(prev, m) && !(chatNewFrom && m.id === chatNewFrom);
+    prev = m;
+    const row = el('div', {class: 'chatmsg' + (cont ? ' cont' : '') + (m.mine ? ' mine' : '') + (m.mentions_me ? ' mention' : '') + (String(m.id) === openId ? ' open' : ''), 'data-id': String(m.id)});
     const head = el('div', {class: 'head'},
       el('b', {text: m.name, translate: 'no'}), m.crab ? crabBadge(m.crab) : null, m.discord ? el('span', {class: 'src', text: 'Discord'}) : null,
       el('time', {text: when(m.at), title: stamp(m.at) + ' EVE'}),
       m.edited ? el('span', {class: 'edited', text: '(edited)'}) : null);
-    row.append(avatarImg(m.avatar), head);
+    if (!cont) row.append(avatarImg(m.avatar), head);
+    else {
+      row.append(el('time', {class: 'conttime', text: hm(m.at), title: stamp(m.at) + ' EVE'}));
+      if (m.edited) row.append(el('div', {class: 'head'}, el('span', {class: 'edited', text: '(edited)'})));
+    }
     if (m.reply) {
       const quote = el('div', {class: 'quote', translate: 'no'}, document.createTextNode('↩ '),
         m.reply.gone ? document.createTextNode(tr('message removed')) : el('b', {text: m.reply.name}),

@@ -56,6 +56,7 @@ from wabot.panel_routes_auth import AuthRoutes
 from wabot.panel_routes_bot import BotRoutes, systemctl_show
 from wabot.panel_routes_chat import ChatRoutes, discord_chat
 from wabot.panel_routes_esi import EsiRoutes
+from wabot.panel_routes_loot import LootRoutes
 from wabot.panel_routes_map import MapRoutes
 from wabot.panel_routes_market import MarketRoutes, close_market, item_catalog
 from wabot.panel_routes_media import MediaRoutes
@@ -124,6 +125,9 @@ TAB_PATHS = {
         "/api/discord/",
         "/api/chat",
         "/api/chat/",
+        # A pilot's own loot from the sites (2.19.0).
+        "/api/loot",
+        "/api/loot/",
     ),
     # The Pochven map and the notes people pin on its systems (2026-12-01).
     # The map chat needs the map too (audit 2), not only the map notes right.
@@ -160,6 +164,7 @@ class Panel(
     MapRoutes,
     EsiRoutes,
     MarketRoutes,
+    LootRoutes,
     RosterRoutes,
     PageRoutes,
 ):
@@ -179,6 +184,8 @@ class Panel(
     chat_path: Path | None = None
     map_path: Path | None = None
     market_watch: object = None
+    loot_prices: object = None  # Jita prices for the loot on Live, made at the first count
+    _loot_names: tuple | None = field(default=None, repr=False)
     names: object = None
     service: str = "wabot"
     public: bool = False
@@ -684,6 +691,10 @@ def create_app(panel: Panel) -> web.Application:
             web.get("/api/watchlist", panel.watchlist),
             web.put("/api/watchlist", panel.save_watchlist),
             web.get("/api/watch/{type_id}", panel.watch_item),
+            web.get("/api/loot", panel.loot_view),
+            web.post("/api/loot", panel.loot_save),
+            web.post("/api/loot/count", panel.loot_count),
+            web.delete("/api/loot/{run_id}", panel.loot_remove),
             web.get("/api/discord", panel.discord_status),
             web.post("/api/discord/code", panel.discord_code),
             web.post("/api/discord/unlink", panel.discord_unlink),
