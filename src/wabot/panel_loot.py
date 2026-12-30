@@ -17,6 +17,8 @@ from wabot.panel_store import PanelStore
 PRICES_URL = "https://market.fuzzwork.co.uk/aggregates/"
 MARKETS = {"jita": "station=60003760", "forge": "region=10000002"}
 PRICE_SECONDS = 3600
+NO_PRICE_SECONDS = 300  # an item without any price is asked for again sooner (2.19.1)
+MAX_LOOT_TYPES = 300  # different items in one count: at most six requests for prices
 PRICES_KEPT = 5000
 RUNS_KEPT = 500  # per account; the oldest go when a new one is saved
 RUNS_SHOWN = 100
@@ -24,6 +26,10 @@ RUNS_SHOWN = 100
 
 class PricesDown(RuntimeError):
     """The price service did not answer as expected."""
+
+
+class TooManyItems(ValueError):
+    """More different items than one count prices."""
 
 
 async def fetch_json(url: str):
@@ -75,7 +81,10 @@ class LootPrices:
                         }
             if len(self._kept) > PRICES_KEPT:
                 self._kept.clear()
-            self._kept.update({t: (now, quote) for t, quote in fresh.items()})
+            early = PRICE_SECONDS - NO_PRICE_SECONDS
+            for t, quote in fresh.items():
+                priced = unit_prices(quote) != (None, None)
+                self._kept[t] = (now if priced else now - early, quote)
         return {t: self._kept[t][1] for t in type_ids}
 
 
@@ -93,6 +102,8 @@ async def work_out(before: str, after: str, skip: bool, items: LootItems, prices
     if problems and not skip:
         return {"ready": False, "problems": problems}
     change = compare(holds["before"], holds["after"], items)
+    if len(change.loot) > MAX_LOOT_TYPES:
+        raise TooManyItems
     quotes = await prices.quotes(list(change.loot))
 
     def names(amounts: dict[int, int]) -> list[dict]:
@@ -100,7 +111,9 @@ async def work_out(before: str, after: str, skip: bool, items: LootItems, prices
 
     rows = []
     for type_id, amount in change.loot.items():
-        sell, buy = unit_prices(quotes.get(type_id))
+        quote = quotes.get(type_id) or {}
+        sell, buy = unit_prices(quote)
+        jita_sell = (quote.get("jita") or {}).get("sell")
         rows.append(
             {
                 "type_id": type_id,
@@ -109,6 +122,8 @@ async def work_out(before: str, after: str, skip: bool, items: LootItems, prices
                 "salvage": items.kind(type_id) == "salvage",
                 "sell": sell,
                 "buy": buy,
+                # Which price the value uses when Jita has no sell order (2.19.1).
+                "priced": "" if jita_sell or not (sell or buy) else "forge" if sell else "buy",
                 "value": round((sell or buy or 0) * amount, 2),
             }
         )

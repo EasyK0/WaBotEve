@@ -8,7 +8,14 @@ from aiohttp import web
 
 from wabot.loot import MAX_PASTE_CHARS
 from wabot.panel_core import PANEL_USER, error, json_body
-from wabot.panel_loot import LootBook, LootPrices, PricesDown, loot_items, work_out
+from wabot.panel_loot import (
+    LootBook,
+    LootPrices,
+    PricesDown,
+    TooManyItems,
+    loot_items,
+    work_out,
+)
 
 COUNTS_PER_MINUTE = 30
 SAVES_PER_HOUR = 60
@@ -32,8 +39,9 @@ class LootRoutes:
     def _loot_book(self) -> LootBook:
         return LootBook(self.store)
 
-    async def _count_loot(self, request: web.Request):
-        """The counted loot, or the answer that says why not."""
+    async def _count_loot(self, request: web.Request, shown: bool = False):
+        """The counted loot, or the answer that says why not. `shown`: the same paste gives
+        the count this account saw last, so a saved run is the one that was on the page."""
         items = await asyncio.to_thread(self._loot_items)
         if items is None:
             return error("The EVE item list is not available.", 503)
@@ -43,14 +51,21 @@ class LootRoutes:
             return error("Paste your cargo from before and from after the site.", 400)
         if max(len(before), len(after)) > MAX_PASTE_CHARS:
             return error("The pasted cargo is too long.", 400)
+        user, paste = request[PANEL_USER], (before, after, body.get("skip") is True)
+        if shown and self._loot_counted.get(user, (None, None))[0] == paste:
+            return self._loot_counted[user][1]
         if self.loot_prices is None:
             self.loot_prices = LootPrices()
         try:
-            return await work_out(
-                before, after, body.get("skip") is True, items, self.loot_prices
-            )
+            result = await work_out(*paste, items, self.loot_prices)
+        except TooManyItems:
+            return error("The pasted cargo is too long.", 400)
         except PricesDown:
             return error("Jita prices are not available right now. Try again in a minute.", 502)
+        if len(self._loot_counted) > 500:
+            self._loot_counted.clear()
+        self._loot_counted[user] = (paste, result)
+        return result
 
     async def loot_view(self, request: web.Request) -> web.Response:
         items = await asyncio.to_thread(self._loot_items)
@@ -69,7 +84,7 @@ class LootRoutes:
         user = request[PANEL_USER]
         if not self._spend("loot-save", user, SAVES_PER_HOUR, 3600):
             return error("Slow down a little: too many saved runs.", 429)
-        result = await self._count_loot(request)
+        result = await self._count_loot(request, shown=True)
         if isinstance(result, web.Response):
             return result
         if not result["ready"]:

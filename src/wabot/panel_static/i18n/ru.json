@@ -1480,5 +1480,9 @@
  "Slow down a little: too many loot counts.": "Чуть помедленнее: слишком много подсчётов лута.",
  "Slow down a little: too many saved runs.": "Чуть помедленнее: слишком много сохранённых ранов.",
  "Some lines could not be read. Fix them or leave them out.": "Некоторые строки не удалось прочитать. Исправь их или пропусти.",
- "No such run.": "Такого рана нет."
+ "No such run.": "Такого рана нет.",
+ "The Forge sell": "Фордж селл",
+ "buy price": "бай",
+ "If one of them is an item you had before the site, the loot shows too much.": "Если среди них есть предмет, который был у тебя до сайта, лут получится завышенным.",
+ "No sell order in Jita, another price is used:": "В Жите нет селл-ордеров, взята другая цена:"
 }

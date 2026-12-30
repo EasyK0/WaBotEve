@@ -1480,5 +1480,9 @@
  "Slow down a little: too many loot counts.": "慢一点：计算掉落太频繁。",
  "Slow down a little: too many saved runs.": "慢一点：保存记录太频繁。",
  "Some lines could not be read. Fix them or leave them out.": "有些行无法读取。请改正或跳过。",
- "No such run.": "没有这条记录。"
+ "No such run.": "没有这条记录。",
+ "The Forge sell": "伏尔戈卖价",
+ "buy price": "买价",
+ "If one of them is an item you had before the site, the loot shows too much.": "如果其中有你刷点前就有的物品，掉落会算多。",
+ "No sell order in Jita, another price is used:": "吉他没有卖单，使用了其他价格："
 }
