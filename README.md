@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/EasyK0/WaBotEve/actions/workflows/ci.yml/badge.svg)](https://github.com/EasyK0/WaBotEve/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/EasyK0/WaBotEve)](https://github.com/EasyK0/WaBotEve/releases)
-[![Python 3.11 | 3.12](https://img.shields.io/badge/python-3.11%20%7C%203.12-blue.svg)](https://www.python.org/)
+[![Python 3.11 | 3.12 | 3.13](https://img.shields.io/badge/python-3.11%20%7C%203.12%20%7C%203.13-blue.svg)](https://www.python.org/)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 A Discord bot for EVE Online groups that run sites in Pochven. It schedules site-respawn reminders, keeps completion leaderboards, posts Jita/Perimeter market reports with a 30-day sell-timing verdict, and streams killmails from Pochven and chosen alliances. It runs 24/7 on a VPS with Docker, or on a Windows PC through a desktop launcher.
@@ -70,7 +70,7 @@ Discord gateway ──► commands.py ──► repository.py ──► SQLite (
 
 - **Python 3.11+, asyncio**, `discord.py`, `aiohttp` and `aiosqlite`. Every dependency is pinned, including transitive ones.
 - **No privileged gateway intents.** The bot never reads normal messages or member lists. Replies, reports and leaderboards are sent with `allowed_mentions=none`, so user names can't smuggle in pings. Only the reminder and the configured PvP pings may mention anyone.
-- **Least-privilege permissions:** View Channel, Send Messages, Mention Everyone, Embed Links (`134237184`). No Administrator.
+- **Least-privilege permissions:** View Channel, Send Messages, Mention Everyone, Embed Links (`150528`). No Administrator.
 
 ## Reliability
 
@@ -120,11 +120,11 @@ The desktop launcher bundles Python and the bot into a per-user installer. No ad
 python -m venv .venv
 .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/pip install --no-deps -e .
-.venv/bin/pytest -q
+.venv/bin/python -m pytest -q
 .venv/bin/ruff check .
 ```
 
-The suite has about 900 tests. They run on a controlled clock, with fake Discord and ESI responses and a real temporary SQLite database, so no token or network is needed. CI runs lint and tests on Windows and Ubuntu with Python 3.11 and 3.12. Manual checks against a real Discord server are listed in [docs/acceptance.md](docs/acceptance.md).
+The suite has about 1,300 tests. They run on a controlled clock, with fake Discord and ESI responses and a real temporary SQLite database, so no token or network is needed. CI runs lint and tests on Windows and Ubuntu with Python 3.11, 3.12 and 3.13. Manual checks against a real Discord server are listed in [docs/acceptance.md](docs/acceptance.md).
 
 ## Documentation
 
