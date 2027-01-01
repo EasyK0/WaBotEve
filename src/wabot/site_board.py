@@ -33,9 +33,7 @@ UNDO_REPORT_SECONDS = 10 * 60
 # A take-back deletes the report and its cooldown. One take-back per pilot in this window, or
 # report -> Release -> report could ping a role again and again.
 UNDO_LIMIT_SECONDS = REPORT_COOLDOWN_SECONDS
-# How old an unclaimed report is when it expires, or None: it stays until someone
-# clicks Claim, Gone or Done.
-OPEN_SITE_SECONDS = None
+# An unclaimed report never expires: it stays until someone clicks Claim, Gone or Done.
 # A claim ends this long after "I'm running it", so a forgotten one does not block the
 # shared site. Its pilot can still press Done.
 CLAIM_SECONDS = 60 * 60
@@ -463,9 +461,7 @@ class SiteBoard:
                 pass
 
     async def sweep(self) -> None:
-        for site in await self.repository.expire_board_sites(
-            int(self.clock()), OPEN_SITE_SECONDS, CLAIM_SECONDS
-        ):
+        for site in await self.repository.expire_board_sites(int(self.clock()), CLAIM_SECONDS):
             await self._delete_ping(site)
 
     async def _delete_ping(self, site: BoardSite) -> None:

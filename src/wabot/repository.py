@@ -524,21 +524,18 @@ class Repository:
             )
             return await self._get_site(db, site_id), timer
 
-    async def expire_board_sites(
-        self, now: int, max_age: int | None, claim_age: int | None = None
-    ) -> list[BoardSite]:
-        """Close unclaimed reports older than `max_age` and claims older than `claim_age`;
-        None keeps them."""
-        where = "(status = 'open' AND found_at <= ?) OR (status = 'claimed' AND claimed_at <= ?)"
-        cutoffs = tuple(None if age is None else now - age for age in (max_age, claim_age))
+    async def expire_board_sites(self, now: int, claim_age: int) -> list[BoardSite]:
+        """Close claims older than `claim_age`; unclaimed reports stay."""
+        where = "status = 'claimed' AND claimed_at <= ?"
+        cutoff = now - claim_age
         async with self._transaction() as db:
             async with db.execute(
-                f"SELECT * FROM board_sites WHERE {where} ORDER BY id", cutoffs
+                f"SELECT * FROM board_sites WHERE {where} ORDER BY id", (cutoff,)
             ) as cursor:
                 sites = [self._site(row) for row in await cursor.fetchall()]
             await db.execute(
                 f"UPDATE board_sites SET status = 'expired', closed_at = ? WHERE {where}",
-                (now, *cutoffs),
+                (now, cutoff),
             )
             return sites
 

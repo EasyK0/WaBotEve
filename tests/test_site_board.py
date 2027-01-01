@@ -15,7 +15,6 @@ from wabot.servers import ServerSettings, SiteBoardSettings
 from wabot.site_board import (
     CLAIM_SECONDS,
     OFF,
-    OPEN_SITE_SECONDS,
     REPORT_COOLDOWN_SECONDS,
     BoardButton,
     SiteBoard,
@@ -257,15 +256,15 @@ async def test_late_done_is_counted_without_a_reminder(repository):
     assert (await repository.stats(GUILD))["total"] == 1
 
 
-async def test_only_unclaimed_reports_expire(repository):
-    open_site, _ = await report(repository, now=1000, guild="999")
+async def test_only_claims_expire(repository):
+    await report(repository, now=1000, guild="999")
     claimed, _ = await report(repository, system="niarja", now=1000)
     await repository.claim_board_site(claimed.id, "7", "Runner", 1001)
-    assert await repository.expire_board_sites(1000 + HOUR - 1, HOUR) == []
-    expired = await repository.expire_board_sites(1000 + HOUR, HOUR)
-    assert [site.id for site in expired] == [open_site.id]
-    active = await repository.active_board_sites(GUILD)
-    assert [site.id for site in active] == [claimed.id]
+    assert await repository.expire_board_sites(1001 + HOUR - 1, HOUR) == []
+    expired = await repository.expire_board_sites(1001 + HOUR, HOUR)
+    assert [site.id for site in expired] == [claimed.id]
+    assert await repository.active_board_sites(GUILD) == []
+    assert len(await repository.active_board_sites("999")) == 1
 
 
 async def test_board_message_is_stored_per_server(repository):
@@ -497,7 +496,6 @@ async def test_board_deletes_other_peoples_messages(board):
 
 
 async def test_unclaimed_reports_stay_until_someone_clicks(board, repository):
-    assert OPEN_SITE_SECONDS is None
     channel = Mock(spec=discord.TextChannel)
     partial = Mock()
     partial.delete = AsyncMock()
@@ -1410,8 +1408,8 @@ async def test_an_open_or_claimed_report_blocks_the_same_system_after_the_cooldo
 async def test_a_claim_expires_after_an_hour_and_its_pilot_can_still_finish(repository):
     site, _ = await report(repository)
     await repository.claim_board_site(site.id, "7", "Runner", 1001)
-    assert await repository.expire_board_sites(1001 + HOUR - 1, None, HOUR) == []
-    expired = await repository.expire_board_sites(1001 + HOUR, None, HOUR)
+    assert await repository.expire_board_sites(1001 + HOUR - 1, HOUR) == []
+    expired = await repository.expire_board_sites(1001 + HOUR, HOUR)
     assert [s.id for s in expired] == [site.id]
     assert await repository.active_board_sites(GUILD) == []
     # The expired claim no longer blocks the shared site.
