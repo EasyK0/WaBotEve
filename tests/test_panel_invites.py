@@ -110,12 +110,12 @@ async def test_invite_codes_make_one_account_each_with_their_roles(tmp_path):
 
         # A shared code works many times and gives its roles, also when approval is on.
         await login(client, "boss")
-        body = {"mode": "approval", "code": "cartel762", "code_roles": ["mapintel"]}
+        body = {"mode": "approval", "code": "sample762", "code_roles": ["mapintel"]}
         assert (await client.put("/api/users-signup", json=body, headers=HEADERS)).status == 200
-        bad = {"mode": "approval", "code": "cartel762", "code_roles": ["nope"]}
+        bad = {"mode": "approval", "code": "sample762", "code_roles": ["nope"]}
         assert (await client.put("/api/users-signup", json=bad, headers=HEADERS)).status == 400
         for name in ("perun", "dazh"):
-            assert (await register(client, name, "cartel762")).status == 200
+            assert (await register(client, name, "sample762")).status == 200
             assert load_users(store_at(tmp_path / "auth.json"))[name]["roles"].keys() == {
                 "mapintel"
             }
@@ -123,12 +123,12 @@ async def test_invite_codes_make_one_account_each_with_their_roles(tmp_path):
 
         # Closed sign-up still takes a one-time code, nothing else.
         await login(client, "boss")
-        body = {"mode": "off", "code": "cartel762", "code_roles": ["mapintel"]}
+        body = {"mode": "off", "code": "sample762", "code_roles": ["mapintel"]}
         assert (await client.put("/api/users-signup", json=body, headers=HEADERS)).status == 200
         closed = await (
             await client.post("/api/users-invites", json={"roles": []}, headers=HEADERS)
         ).json()
-        assert (await register(client, "svarog", "cartel762")).status == 403
+        assert (await register(client, "svarog", "sample762")).status == 403
         assert (await register(client, "svarog")).status == 403
         assert (await register(client, "svarog", closed["code"])).status == 200
 

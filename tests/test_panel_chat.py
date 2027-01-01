@@ -237,8 +237,7 @@ async def test_chat_is_kept_on_the_server_and_only_for_live(tmp_path):
 
 
 async def test_chat_allows_twenty_messages_a_minute(tmp_path):
-    """the owner removed the limit on 2026-11-30; the fix plan he accepted on 2026-12-01 brought
-    back a loose one: 20 messages a minute per person."""
+    """At most 20 messages a minute per person."""
     client = await chat_client(tmp_path)
     try:
         await login(client, "kowal")
