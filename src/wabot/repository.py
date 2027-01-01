@@ -250,7 +250,7 @@ class Repository:
             return self._timer(existing), False
         # One site has one payout: /timer and the site board's Done never count it twice.
         if reject_duplicate_payout:
-            await self._reject_duplicate_payout(db, guild_id, system, payout_at)
+            await self._reject_duplicate_payout(db, guild_id, payout_at)
         await self._check_limits(db, str(guild_id), str(author_id), max_per_author, max_per_guild)
         async with db.execute(
             """INSERT INTO timers (
@@ -286,7 +286,6 @@ class Repository:
     async def _reject_duplicate_payout(
         db: aiosqlite.Connection,
         guild_id: str,
-        system: str,
         payout_at: int,
         exclude_id: int | None = None,
         outcome: str = "No second completion was recorded.",
@@ -322,7 +321,6 @@ class Repository:
             await self._reject_duplicate_payout(
                 db,
                 timer.guild_id,
-                timer.system,
                 payout_at,
                 exclude_id=timer_id,
                 outcome="Nothing was changed.",

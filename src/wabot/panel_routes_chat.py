@@ -156,8 +156,8 @@ class ChatRoutes:
         except sqlite3.Error:
             return False
 
-    def _online(self, room: str = "live") -> list[str]:
-        """The same list in both chats: who has the page open (`room` kept for callers)."""
+    def _online(self) -> list[str]:
+        """Who has the page open: the same list in both chats."""
         now = self.clock()
         seen_here = self.chat_seen.setdefault("page", {})
         for user, (seen, _) in list(seen_here.items()):
@@ -173,7 +173,7 @@ class ChatRoutes:
             if self.user_status(login) != "invisible"
         }
 
-    def _online_avatars(self, room: str = "live") -> dict:
+    def _online_avatars(self) -> dict:
         """Shown name -> avatar for the people in the online list."""
         seen = self._shown_online()
         # Every chat poll asks for every online person's picture (n polls x n people), so the
@@ -333,8 +333,8 @@ class ChatRoutes:
             "muted": self.chat_muted(name),
             "reactions": list(CHAT_REACTIONS),
             "translate": bool(self.deepl_key()),
-            "online": self._online(room),
-            "online_avatars": self._online_avatars(room),
+            "online": self._online(),
+            "online_avatars": self._online_avatars(),
             "messages": messages,
         }
 
@@ -354,8 +354,8 @@ class ChatRoutes:
                 {
                     "version": int(since),
                     "same": True,
-                    "online": self._online(room),
-                    "online_avatars": self._online_avatars(room),
+                    "online": self._online(),
+                    "online_avatars": self._online_avatars(),
                     "mine": self.own_state(request),
                 }
             )
