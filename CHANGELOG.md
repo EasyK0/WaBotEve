@@ -11,6 +11,7 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 - **Ops:** the page no longer asks for or lists a service that is not part of WaBotEve.
 - **Windows installer:** Windows shows the real version of the program (it said 1.26.5), and the manual next to the installer is called Manual.md.
 - **Log of the web panel:** it now says when the audit log, the blocked logins or an alert for the admin could not be saved, and when the audit log could not be read.
+- **Alert about a blocked login:** it names only the place to lift the block on the page, Account → Blocked logins.
 
 ## [2.19.0] - 2026-12-30
 

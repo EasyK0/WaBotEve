@@ -732,7 +732,7 @@ if [ -n "$DOMAIN" ]; then
   if curl -fsS -o /dev/null --max-time 30 "https://$DOMAIN/"; then
     echo "HTTPS works."
   else
-    echo "HTTPS is not ready yet. If it stays like this, send: journalctl -u caddy -n 30"
+    echo "HTTPS is not ready yet. If it stays like this, see: journalctl -u caddy -n 30"
   fi
 elif [ -n "$address" ]; then
   echo "Web panel: http://$address:$PANEL_PORT  (only from devices in your Tailscale network)"

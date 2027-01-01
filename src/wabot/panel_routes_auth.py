@@ -265,8 +265,7 @@ class AuthRoutes:
             self.audit(request, f"login blocked for {what} after {wrong} wrong passwords")
             self._login_alert(
                 f"🔒 Web panel: logging in is blocked for a day for the {what} after {wrong} "
-                "wrong passwords. Unblock it under Account → Blocked logins (or run "
-                "ODBLOKUJ_LOGOWANIE.bat).",
+                "wrong passwords. Unblock it under Account → Blocked logins.",
                 kind="ip",
                 who=key,
             )
