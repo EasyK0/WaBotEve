@@ -461,7 +461,7 @@ Fixes and hardening from the December security and bug review.
 - GIF favourites follow a renamed account and are removed with a deleted one.
 - A payout time typed up to 3 minutes ahead counts as today.
 - An error in the 7.62 list check no longer stops the bot.
-- Intel counts and dates follow the page language. The Jobs link is gone.
+- Intel counts and dates follow the page language. The link to another app on the same server is gone.
 - Ops (OpsBoard 0.4.0): a failed answer is shown in red and retried instead of made-up "all OK" numbers; a widget with odd data no longer blanks the page.
 - Passwords use stronger scrypt settings; older hashes are replaced at the next login.
 - The site address comes from the server settings, not from request headers. Moderators cannot change the 7.62 list or no-Discord rights.
@@ -557,7 +557,7 @@ Fixes after a layout review of the new look:
 
 - New look for the whole web panel, in the style of the Ops dashboard: a sidebar menu on the left instead of the top bar (icons only on narrow windows and on the Map page, so the map keeps its width), rounded cards, plain-case headings and a light theme next to the dark one. The switch is at the bottom of the sidebar (on a phone: a round button on Home) and is remembered in the browser. The map, the bot log and the site banner stay dark in the light theme.
 - Home greets you and shows four numbers above the tiles: sites done today, sites this week with a small chart, ISK this week and the busiest hour (the last three for roles that see Statistics).
-- The sidebar also has Home and, for admins, Jobs and Ops.
+- The sidebar also has Home and, for admins, Ops.
 - Only the look changed: pages, buttons, the map and the chats work as before.
 
 ## [1.20.2] - 2026-12-15
@@ -570,8 +570,8 @@ Fixes after a layout review of the new look:
 
 ## [1.20.0] - 2026-12-15
 
-- New admin tile **Ops** on Home (next to Jobs): a dashboard of the server, the site and its services at `/ops/`, for panel admins only. It is the [OpsBoard](https://github.com/EasyK0/OpsBoard) page built into the panel, and the cards can be moved, resized, added, removed and renamed (the layout is kept in the browser). Light and dark theme.
-- What it shows, refreshed every 5 seconds from the new admin-only `/api/ops`: CPU, RAM, disk, load and uptime of the VPS; the site's response time (through Caddy); visits and logged-in people per day for the last 7 days; logins (from the activity log) and chat messages per day; who is on the site now; errors in the last 24 hours (bot log ERROR lines and panel answers with HTTP 500); the last activity-log entries and bot errors; the state of the `wabot`, `wabot-panel`, `caddy` and `jobscout` services; and how many days the HTTPS certificate has left.
+- New admin tile **Ops** on Home: a dashboard of the server, the site and its services at `/ops/`, for panel admins only. It is the [OpsBoard](https://github.com/EasyK0/OpsBoard) page built into the panel, and the cards can be moved, resized, added, removed and renamed (the layout is kept in the browser). Light and dark theme.
+- What it shows, refreshed every 5 seconds from the new admin-only `/api/ops`: CPU, RAM, disk, load and uptime of the VPS; the site's response time (through Caddy); visits and logged-in people per day for the last 7 days; logins (from the activity log) and chat messages per day; who is on the site now; errors in the last 24 hours (bot log ERROR lines and panel answers with HTTP 500); the last activity-log entries and bot errors; the state of the `wabot`, `wabot-panel` and `caddy` services and of another app on the same server; and how many days the HTTPS certificate has left.
 - Disk use is counted like `df` and also works on Windows (the desktop panel).
 - Visit and people counters are kept for 14 days in `ops-stats.json` in the panel folder. No new libraries; nothing is sent anywhere.
 
@@ -612,8 +612,8 @@ Fixes after a layout review of the new look:
 
 ## [1.17.4] - 2026-12-10
 
-- Server install: the Caddy site of the public panel now imports `/etc/caddy/wabot-site.d/*.caddy`, so other apps on the same domain (JobScout under `/jobs/`) keep their settings when WaBotEve is updated.
-- Home: admins get a **Jobs** tile that opens JobScout at `/jobs/`.
+- Server install: the Caddy site of the public panel now imports `/etc/caddy/wabot-site.d/*.caddy`, so other apps on the same domain keep their settings when WaBotEve is updated.
+- Home: admins get a tile that opens another app on the same server.
 
 ## [1.17.3] - 2026-12-10
 

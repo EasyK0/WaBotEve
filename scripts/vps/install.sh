@@ -624,7 +624,7 @@ if [ -n "$DOMAIN" ]; then
 # Written by the WaBotEve installer. HTTPS certificates are fetched automatically.
 $DOMAIN {
 	encode gzip
-	# Other apps on this site (e.g. JobScout under /jobs/) keep their own files here,
+	# Other apps on this site keep their own files here,
 	# so an update of WaBotEve does not remove them.
 	import /etc/caddy/wabot-site.d/*.caddy
 	reverse_proxy 127.0.0.1:$PANEL_PORT
