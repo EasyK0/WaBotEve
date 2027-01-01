@@ -138,7 +138,7 @@ class StatsRoutes:
         status, data = await asyncio.shield(running[(guild, *key)])
         return web.json_response(data, status=status)
 
-    def isk_per_site(self, key: str = "isk_per_site") -> dict:
+    def payout_per_system(self, key: str) -> dict:
         return dict.fromkeys(panel_data.SYSTEMS, PAYOUT[key])
 
     async def intel(self, request: web.Request) -> web.Response:
@@ -148,8 +148,9 @@ class StatsRoutes:
         # The same numbers for everyone for a minute: many open Intel tabs ask the
         # database once.
         guild = self._guild(request)
-        isk, lp = self.isk_per_site(), self.isk_per_site("lp_per_site")
-        key = (guild, period, json.dumps([isk, lp], sort_keys=True))
+        isk = self.payout_per_system("isk_per_site")
+        lp = self.payout_per_system("lp_per_site")
+        key = (guild, period)
         cache = self._intel_cache
         hit = cache.get(key)
         if hit is not None and self.clock() - hit[0] < INTEL_CACHE_SECONDS:
@@ -166,8 +167,8 @@ class StatsRoutes:
         return web.json_response(
             {
                 "ok": True,
-                "isk_per_site": self.isk_per_site(),
-                "lp_per_site": self.isk_per_site("lp_per_site"),
+                "isk_per_site": self.payout_per_system("isk_per_site"),
+                "lp_per_site": self.payout_per_system("lp_per_site"),
             }
         )
 
