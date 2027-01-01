@@ -27,12 +27,8 @@ async def test_ops_numbers_are_for_admins_only(client, files):  # noqa: F811
     client.panel.show_status = show
     data = await (await client.get("/api/ops")).json()
     assert data["live"] is True and data["user"] == "admin"
-    assert [s["name"] for s in data["services"]][:4] == [
-        "Discord bot",
-        "Web panel",
-        "Caddy / HTTPS",
-        "JobScout",
-    ]
+    names = [s["name"] for s in data["services"]]
+    assert names == ["Discord bot", "Web panel", "Caddy / HTTPS"]
     assert data["services"][0]["label"] == "OK" and data["services"][0]["b"] == "2 restarts"
     assert len(data["week"]["days"]) == 7 and len(data["errorTrend"]) == 12
     # The week runs Monday to Sunday (EVE time); the numbers end at today.

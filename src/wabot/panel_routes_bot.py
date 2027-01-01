@@ -35,7 +35,6 @@ STATUS_PROPERTIES = (
     "ActiveEnterTimestamp",
     "NRestarts",
     "MainPID",
-    "LoadState",
 )
 
 
