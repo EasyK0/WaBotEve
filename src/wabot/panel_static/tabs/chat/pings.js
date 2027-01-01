@@ -8,7 +8,7 @@ import { chatCall, clearSent, renderChat, setChatMode } from '/tabs/chat/chat-vi
 import { UI, map, saveUi } from '/tabs/map/map.js';
 export {
   PINGS, SEV_COLOURS, answersView, bodyWithMentions, clearPings, closePingMenu, fillPingGates, fillPingSystems,
-  initPings, noticeAnswers, openPingMenu, openPings, pingLine, pingView, pingsIn, renderBell
+  initPings, noticeAnswers, openPingMenu, pingLine, pingView, pingsIn, renderBell
 };
 
 // Intel pings: a fixed list, so each reader gets the words in their page language.

@@ -4,7 +4,7 @@ import { chat, roomAllowed } from '/tabs/chat/chat.js';
 import { placeChat } from '/tabs/chat/chat-view.js';
 import { UI, applyUi, map, pageZoom, saveUi } from '/tabs/map/map.js';
 import { tabs } from '/core/tabs.js';
-export { applyWidgets, closeMapMenus, initMapWindows, mwFloat, mwPhone, mwState, raise, renderShowMenu, showOutside, sizeMapToPage };
+export { applyWidgets, closeMapMenus, initMapWindows, mwPhone, mwState, raise, renderShowMenu, showOutside, sizeMapToPage };
 
 // Windows on the map (like Wanderer): they can float over the map, are dragged by their bar (and snap
 // to the edges and to each other), resized from the corner or folded (double-click on the bar).
