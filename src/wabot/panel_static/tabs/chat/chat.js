@@ -7,9 +7,7 @@ import { showNote, sounds } from '/tabs/chat/sounds.js';
 import { PINGS, noticeAnswers, pingLine } from '/tabs/chat/pings.js';
 import { dropPhoto, renderChat, setChatMode } from '/tabs/chat/chat-view.js';
 import { map } from '/tabs/map/map.js';
-export {
-  CHAT_SEEN_KEY, avatarImg, chat, renderOnline, roomAllowed, roomApi, roomKey, roomTab, storeGet
-};
+export { avatarImg, chat, renderOnline, roomAllowed, roomApi, roomTab };
 
 // Chat on Live: kept on the server, so it survives a refresh. It is also checked on other
 // tabs, so the Live tab shows how many messages are new (and "@" when someone wrote your name).
@@ -77,7 +75,7 @@ class Chat {
     const below = $('#chatNewBelow');
     if (!this.data || tab !== roomTab(this.room) || document.hidden || !this.inSight()) { below.classList.add('hidden'); return; }
     const last = this.data.messages.reduce((a, m) => Math.max(a, m.id), 0);
-    const seen = storeGet(roomKey(CHAT_SEEN_KEY, this.room));
+    const seen = this.seenId(this.room);
     if (!this.follow) {
       // Reading older messages: what came in below is not read yet.
       const fresh = this.data.messages.filter(m => m.id > seen && !m.mine).length;
@@ -95,8 +93,8 @@ class Chat {
     for (const room of ['live', 'map']) {
       const data = this.rooms[room].data;
       // A new device starts with everything read, not "150 new".
-      if (data && roomAllowed(room) && !storeGet(roomKey(CHAT_SEEN_KEY, room))) storeSet(roomKey(CHAT_SEEN_KEY, room), data.messages.reduce((a, m) => Math.max(a, m.id), 0) || 1);
-      const seen = storeGet(roomKey(CHAT_SEEN_KEY, room));
+      if (data && roomAllowed(room) && !this.seenId(room)) storeSet(roomKey(CHAT_SEEN_KEY, room), data.messages.reduce((a, m) => Math.max(a, m.id), 0) || 1);
+      const seen = this.seenId(room);
       const fresh = data && roomAllowed(room) ? data.messages.filter(m => m.id > seen && !m.mine) : [];
       const atMe = fresh.some(m => m.mentions_me || loudPing(m.ping));
       total += fresh.length;

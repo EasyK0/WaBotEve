@@ -1,5 +1,5 @@
 import { $, NAMES, SYSTEMS, guild, previewRole } from '/core/i18n.js';
-import { el, isk, qp, viewApi } from '/core/dom.js';
+import { el, isk, qp, svgEl, viewApi } from '/core/dom.js';
 import { canSee } from '/core/roles.js';
 import { kpi, perDay } from '/tabs/intel/intel.js';
 export { homeKpis };
@@ -8,12 +8,9 @@ export { homeKpis };
 // of Ranking) are read once a minute.
 const homeWeek = {at: 0, data: null, of: ''};
 function kpiSpark(values) {
-  const max = Math.max(1, ...values), svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  const line = document.createElementNS(svg.namespaceURI, 'path');
-  line.setAttribute('d', values.map((v, i) => (i ? 'L' : 'M') + (i / Math.max(1, values.length - 1) * 100) + ' ' + (30 - v / max * 27)).join(' '));
-  svg.setAttribute('viewBox', '0 0 100 30'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'kspark');
-  svg.append(line);
-  return svg;
+  const max = Math.max(1, ...values);
+  const d = values.map((v, i) => (i ? 'L' : 'M') + (i / Math.max(1, values.length - 1) * 100) + ' ' + (30 - v / max * 27)).join(' ');
+  return svgEl('svg', {viewBox: '0 0 100 30', preserveAspectRatio: 'none', class: 'kspark'}, svgEl('path', {d}));
 }
 function homeKpi(icon, label, value, hint, chart) {
   const card = kpi(label, value, hint);

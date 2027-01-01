@@ -1,5 +1,5 @@
 import { $, $$, me, sysName, tab, tr, withSystemNames } from '/core/i18n.js';
-import { api, el, keepFocus, notice, now, viewApi, when } from '/core/dom.js';
+import { api, el, keepFocus, notice, now, svgEl, viewApi, when } from '/core/dom.js';
 import { statusIcon } from '/core/player-status.js';
 import { chat, roomAllowed } from '/tabs/chat/chat.js';
 import {
@@ -9,7 +9,7 @@ import { renderChat } from '/tabs/chat/chat-view.js';
 import { duration } from '/tabs/intel/intel.js';
 import { applyWidgets, mwPhone, mwState, raise, sizeMapToPage } from '/tabs/map/map-windows.js';
 import { tabs } from '/core/tabs.js';
-export { UI, applyUi, initUi, map, pageZoom, saveUi, svgEl };
+export { UI, applyUi, initUi, map, pageZoom, saveUi };
 
 // Pochven map -----------------------------------------------------------------
 // 27 systems with their gates; people pin notes on systems ("what's happening where").
@@ -23,15 +23,7 @@ const MAP_KIND_ORDER = ['hostile', 'caution', 'friendly', 'info'];
 // A note kind this page does not know yet is drawn as Info.
 const mapKind = kind => MAP_KINDS[kind] || MAP_KINDS.info;
 const KRAI_COLOURS = {perun: 'var(--krai-perun)', svarog: 'var(--krai-svarog)', veles: 'var(--krai-veles)'};
-const MAP_SCALE = 2, SVGNS = 'http://www.w3.org/2000/svg';
-function svgEl(tag, attrs={}, ...children) {
-  const node = document.createElementNS(SVGNS, tag);
-  for (const [key, value] of Object.entries(attrs)) {
-    if (key === 'text') node.textContent = value; else node.setAttribute(key, value);
-  }
-  node.append(...children.filter(c => c !== null && c !== undefined));
-  return node;
-}
+const MAP_SCALE = 2;
 // A system's card and the marks above it, in layout units (map.css has the same numbers).
 const CARD_W = 146, CARD_H = 54, MARKS_H = 24;
 // The newest ping on each system shows on the map for 20 minutes (pulsing for the first 5).

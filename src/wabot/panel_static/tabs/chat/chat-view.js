@@ -1,10 +1,10 @@
 import { $, $$, me, previewRole, tr } from '/core/i18n.js';
-import { api, el, hm, isStale, notice, send, stamp, when } from '/core/dom.js';
+import { api, el, hm, isStale, notice, send, stamp, svgEl, when } from '/core/dom.js';
 import { avatarImg, chat, renderOnline, roomApi } from '/tabs/chat/chat.js';
 import {
   answersView, bodyWithMentions, noticeAnswers, pingLine, pingView, renderBell
 } from '/tabs/chat/pings.js';
-import { map, svgEl } from '/tabs/map/map.js';
+import { map } from '/tabs/map/map.js';
 import { tabs } from '/core/tabs.js';
 export { chatAnswer, chatCall, clearSent, dropPhoto, initChatView, placeChat, renderChat, setChatMode };
 

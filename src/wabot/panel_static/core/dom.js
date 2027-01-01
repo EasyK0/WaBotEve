@@ -3,13 +3,22 @@ import { showLogin } from '/core/login.js';
 import { control } from '/core/status.js';
 export {
   api, clearNotice, countdown, dateLang, dateOnly, el, hm, initDom, isStale, isk, keepFocus, notice, now, pad, q,
-  qp, send, stamp, viewApi, viewChanged, when
+  qp, send, stamp, svgEl, viewApi, viewChanged, when
 };
 
 function el(tag, attrs={}, ...children) {
   const node = document.createElement(tag);
   for (const [key, value] of Object.entries(attrs)) {
     if (key === 'class') node.className = value; else if (key === 'text') node.textContent = value; else node.setAttribute(key, value);
+  }
+  node.append(...children.filter(c => c !== null && c !== undefined));
+  return node;
+}
+const SVGNS = 'http://www.w3.org/2000/svg';
+function svgEl(tag, attrs={}, ...children) {
+  const node = document.createElementNS(SVGNS, tag);
+  for (const [key, value] of Object.entries(attrs)) {
+    if (key === 'text') node.textContent = value; else node.setAttribute(key, value);
   }
   node.append(...children.filter(c => c !== null && c !== undefined));
   return node;

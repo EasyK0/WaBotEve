@@ -6,9 +6,7 @@ import { api, clearNotice, el, notice, viewChanged } from '/core/dom.js';
 import { refreshTab } from '/core/refresh.js';
 import { tabs } from '/core/tabs.js';
 import { statusIcon } from '/core/player-status.js';
-import {
-  CHAT_SEEN_KEY, avatarImg, chat, roomAllowed, roomKey, roomTab, storeGet
-} from '/tabs/chat/chat.js';
+import { avatarImg, chat, roomAllowed, roomTab } from '/tabs/chat/chat.js';
 import { renderMyRoles } from '/tabs/account/role-parts.js';
 import { disablePush } from '/tabs/chat/push.js';
 import { placeChat } from '/tabs/chat/chat-view.js';
@@ -65,7 +63,7 @@ async function loadRoles() { takeRoles(await api('/api/roles')); }
 
 function openTab(name) {
   if (!$('[data-panel="' + name + '"]') || (!me.admin && (name === 'bot' || name === 'settings')) || (name === 'activity' && !me.sees_everyone)) name = 'home';
-  const seenBefore = {live: storeGet(CHAT_SEEN_KEY), map: storeGet(roomKey(CHAT_SEEN_KEY, 'map'))};
+  const seenBefore = {live: chat.seenId('live'), map: chat.seenId('map')};
   if (!canSee(name)) name = ROLE_TABS.find(t => me.tabs.includes(t)) || 'account';
   // Another tab starts at its top, not where the last one was scrolled to.
   if (name !== tab) window.scrollTo(0, 0);

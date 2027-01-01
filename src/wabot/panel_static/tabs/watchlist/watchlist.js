@@ -1,5 +1,5 @@
 import { $ } from '/core/i18n.js';
-import { api, el, isk, notice, when } from '/core/dom.js';
+import { api, el, isk, notice, svgEl, when } from '/core/dom.js';
 export { initWatchlist, loadWatch };
 
 // Watchlist -------------------------------------------------------------------
@@ -51,12 +51,9 @@ function spark(days) {
   if (days.length < 2) return null;
   const values = days.map(d => d.average), lo = Math.min(...values), hi = Math.max(...values);
   const points = values.map((v, i) => (i / (values.length - 1) * 100).toFixed(2) + ',' + (hi === lo ? 20 : 38 - (v - lo) / (hi - lo) * 36).toFixed(2)).join(' ');
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 100 40'); svg.setAttribute('preserveAspectRatio', 'none'); svg.setAttribute('class', 'spark');
-  const line = document.createElementNS('http://www.w3.org/2000/svg', 'polyline');
-  line.setAttribute('points', points); line.setAttribute('fill', 'none'); line.setAttribute('stroke', 'currentColor');
-  line.setAttribute('stroke-width', '1.5'); line.setAttribute('vector-effect', 'non-scaling-stroke');
-  svg.style.color = 'var(--amber)'; svg.append(line);
+  const svg = svgEl('svg', {viewBox: '0 0 100 40', preserveAspectRatio: 'none', class: 'spark'},
+    svgEl('polyline', {points, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'vector-effect': 'non-scaling-stroke'}));
+  svg.style.color = 'var(--amber)';
   return svg;
 }
 

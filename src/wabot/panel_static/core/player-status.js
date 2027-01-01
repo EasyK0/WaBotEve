@@ -1,10 +1,9 @@
 import { $, me, previewRole } from '/core/i18n.js';
-import { api, el, notice } from '/core/dom.js';
+import { api, el, notice, svgEl } from '/core/dom.js';
 import { applyAccess, openTab } from '/core/roles.js';
 import { refreshTab } from '/core/refresh.js';
 import { reloadPage } from '/core/status.js';
 import { tabs } from '/core/tabs.js';
-import { svgEl } from '/tabs/map/map.js';
 export { STATUS_ORDER, STATUS_WORDS, closeStatusMenu, initStatusMenu, learnMine, statusIcon };
 
 // Statuses, like Discord's: each one is a shape, a colour and a word, so nobody has
