@@ -267,7 +267,6 @@ ANSWERS_BY_KIND = {
     "pingfc": ("ok",),
     "zkill": ("omw", "tackle", "checking", "cant"),
 }
-ALL_ANSWERS = tuple(dict.fromkeys(a for answers in ANSWERS_BY_KIND.values() for a in answers))
 
 
 # The same answers as reactions on Discord: a reaction there is an answer here.

@@ -335,12 +335,6 @@ class Panel(
             path="/",
         )
 
-    def is_admin(self, name: str) -> bool:
-        try:
-            return bool((self.store.account(name) or {}).get("admin"))
-        except sqlite3.Error:
-            return False
-
     def end_sessions(self, name: str, keep: str | None = None) -> None:
         kept = self._key(keep) if keep else None
         for key, (owner, _, _) in list(self._sessions().items()):

@@ -30,7 +30,8 @@ def test_every_ping_kind_has_its_colour():
 
 
 def test_answer_words_are_the_same_on_the_page():
-    assert set(panel_map.ANSWER_LABELS) == set(panel_map.ALL_ANSWERS) == set(panel_map.ANSWER_EMOJI)
+    answers = {answer for given in panel_map.ANSWERS_BY_KIND.values() for answer in given}
+    assert set(panel_map.ANSWER_LABELS) == answers == set(panel_map.ANSWER_EMOJI)
     for name in ("tabs/chat/pings.js", "sw.js"):
         source = (STATIC / name).read_text(encoding="utf-8")
         pairs = re.findall(r"(\w+): \['([^']+)', (?:'([^']+)'|\"([^\"]+)\")\]", source)

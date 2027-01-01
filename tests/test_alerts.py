@@ -9,7 +9,7 @@ from wabot.alerts import (
     ALERT_COOLDOWN_SECONDS,
     OUTAGE_ALERT_SECONDS,
     AdminAlerts,
-    parse_alerts_admin,
+    parse_alerts,
 )
 from wabot.models import Timer
 from wabot.queue import DeliveryQueue
@@ -78,15 +78,15 @@ def alerts(admin="900", clock=None):
 
 
 def test_parse_alerts_admin_id():
-    assert parse_alerts_admin(None) is None
-    assert parse_alerts_admin({"admin_user_id": None}) is None
-    assert parse_alerts_admin({"admin_user_id": ""}) is None
-    assert parse_alerts_admin({"admin_user_id": "123"}) == "123"
+    assert parse_alerts(None).admin_user_id is None
+    assert parse_alerts({"admin_user_id": None}).admin_user_id is None
+    assert parse_alerts({"admin_user_id": ""}).admin_user_id is None
+    assert parse_alerts({"admin_user_id": "123"}).admin_user_id == "123"
     # The alerts channel of the first betas is ignored, not an error.
-    assert parse_alerts_admin({"channel_id": "123"}) is None
+    assert parse_alerts({"channel_id": "123"}).admin_user_id is None
     for bad in ({"admin_user_id": "abc"}, {"channel": "1"}, "123"):
         with pytest.raises(ValueError):
-            parse_alerts_admin(bad)
+            parse_alerts(bad)
 
 
 async def test_alert_never_pings_and_repeats_at_most_every_30_minutes():

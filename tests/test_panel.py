@@ -15,7 +15,6 @@ from wabot.panel_core import (
     check_password,
     hash_password,
     load_users,
-    save_password,
 )
 from wabot.panel_routes_auth import LOCKOUT_SECONDS, LOGIN_FAILURES, SESSION_SECONDS
 from wabot.panel_routes_bot import apply_admin, apply_server, read_log, settings_view
@@ -53,7 +52,7 @@ def files(tmp_path):
     (tmp_path / "config.json").write_bytes(json_bytes(config()))
     (tmp_path / "logs").mkdir()
     (tmp_path / "logs" / "wabot.log").write_text("line one\nline two\n", encoding="utf-8")
-    save_password(store_at(tmp_path / "panel-auth.json"), "correct horse battery")
+    set_user(store_at(tmp_path / "panel-auth.json"), "admin", "correct horse battery", admin=True)
     return tmp_path
 
 

@@ -556,10 +556,6 @@ class MediaRoutes:
         response[AVATAR_RESPONSE] = True
         return response
 
-    @property
-    def chat_images(self) -> Path | None:
-        return self._images("live")
-
     def _images(self, room: str) -> Path | None:
         path = self._chat_file(room)
         if path is None:

@@ -60,7 +60,8 @@ def _discord_id(value, label: str) -> str | None:
 
 
 def parse_alerts(value) -> AlertSettings:
-    """The `alerts` configuration object; no admin and no channel turns alerts off."""
+    """The `alerts` configuration object; no admin and no channel turns alerts off, an empty
+    admin ID only the direct messages."""
     if value is None:
         return AlertSettings()
     # `channel_id` is accepted and ignored: the first betas used an alerts channel.
@@ -77,11 +78,6 @@ def parse_alerts(value) -> AlertSettings:
             value.get("list_channel_id"), "channel ID for 7.62 list alerts"
         ),
     )
-
-
-def parse_alerts_admin(value) -> str | None:
-    """Only the admin of the `alerts` object; an empty admin ID turns direct messages off."""
-    return parse_alerts(value).admin_user_id
 
 
 class AdminAlerts:
@@ -226,10 +222,3 @@ class AdminAlerts:
         if key in self._down:
             self._down.discard(key)
             self.notify(f"up:{key}", f"{label} works again.")
-
-
-class NoAlerts(AdminAlerts):
-    """Stand-in used by workers created without a bot (tests, maintenance commands)."""
-
-    def __init__(self):
-        super().__init__(None, None, None)

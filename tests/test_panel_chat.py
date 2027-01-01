@@ -387,14 +387,15 @@ def test_chat_photo_folder_keeps_under_its_cap(tmp_path, monkeypatch):
         chat_path=tmp_path / "panel" / "chat.json",
         clock=lambda: 5000.0,
     )
-    panel.chat_images.mkdir(parents=True)
+    folder = tmp_path / "panel" / "chat-images"
+    folder.mkdir(parents=True)
     for number in range(3):
         name = f"{number:032x}.png"
-        (panel.chat_images / name).write_bytes(PNG)
+        (folder / name).write_bytes(PNG)
         panel._add_chat("kowal", "", name)
     kept = [m["image"] for m in panel.chat()["messages"]]
     assert kept == [None, f"{1:032x}.png", f"{2:032x}.png"]
-    assert sorted(p.name for p in panel.chat_images.iterdir()) == kept[1:]
+    assert sorted(p.name for p in folder.iterdir()) == kept[1:]
 
 
 async def test_chat_reply_react_edit_mentions_online_and_mute(tmp_path):

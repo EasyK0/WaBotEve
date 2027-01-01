@@ -378,11 +378,6 @@ async def set_user_async(
     set_user(store, name, password, hashed=hashed, **options)
 
 
-def save_password(store: PanelStore, password: str) -> None:
-    """Older single-password form: sets the password of the `admin` account."""
-    set_user(store, LEGACY_USER, password, admin=True)
-
-
 # Web application -----------------------------------------------------------
 
 
