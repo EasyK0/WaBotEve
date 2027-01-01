@@ -15,6 +15,8 @@ from pathlib import Path
 
 import aiosqlite
 
+from wabot.models import is_discord_id
+
 from .models import PAGE_SIZE, SYSTEMS, TIMER_SECONDS, BoardSite, RankEntry, RankPage, Timer
 
 log = logging.getLogger(__name__)
@@ -725,11 +727,7 @@ class Repository:
             and re.fullmatch(r"web:[A-Za-z0-9][A-Za-z0-9._-]{1,63}", author_id) is not None
         )
         for value in (guild_id,) if web_pilot else (guild_id, author_id):
-            if (
-                not isinstance(value, str)
-                or not re.fullmatch(r"[1-9][0-9]{0,19}", value)
-                or int(value) >= 2**64
-            ):
+            if not is_discord_id(value):
                 raise ValueError("Enter a valid Discord server and user ID.")
         if system not in SYSTEMS or type(count) is not int or not 0 <= count <= 1_000_000:
             raise ValueError("Choose a system and a completion count from 0 to 1000000.")

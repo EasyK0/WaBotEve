@@ -1,3 +1,4 @@
+import re
 from dataclasses import dataclass
 
 SYSTEMS = {"kino": "Kino", "niarja": "Niarja", "archee": "Archee"}
@@ -5,6 +6,14 @@ TIMER_SECONDS = 1380
 GRACE_SECONDS = 300
 POLL_SECONDS = 5
 PAGE_SIZE = 10
+
+
+def is_discord_id(value) -> bool:
+    return (
+        isinstance(value, str)
+        and re.fullmatch(r"[1-9][0-9]{0,19}", value) is not None
+        and int(value) < 2**64
+    )
 
 
 @dataclass(frozen=True, slots=True)

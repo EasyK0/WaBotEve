@@ -7,6 +7,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, fields
 from decimal import Decimal, InvalidOperation
 
+from wabot.models import is_discord_id
+
 DATACASTER_TYPE_ID = 55831
 DATACASTER_NAME = "Triglavian Transconduit Datacaster"
 DATACASTER_PRICE_FLOOR = Decimal("500000")
@@ -130,11 +132,7 @@ class MarketSettings:
     def __post_init__(self) -> None:
         if type(self.enabled) is not bool:
             raise ValueError("market.enabled must be a boolean.")
-        if self.channel_id is not None and (
-            not isinstance(self.channel_id, str)
-            or not re.fullmatch(r"[1-9][0-9]{0,19}", self.channel_id)
-            or int(self.channel_id) >= 2**64
-        ):
+        if self.channel_id is not None and not is_discord_id(self.channel_id):
             raise ValueError("market.channel_id must be a Discord channel ID string.")
         if self.enabled and self.channel_id is None:
             raise ValueError("Set MARKET_CHANNEL_ID or market.channel_id before enabling reports.")

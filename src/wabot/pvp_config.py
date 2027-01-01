@@ -3,6 +3,8 @@
 import re
 from dataclasses import dataclass, field, fields
 
+from wabot.models import is_discord_id
+
 ROUTE_SYSTEMS = ("Kino", "Niarja", "Archee")
 
 
@@ -49,17 +51,9 @@ class PvpSettings:
                 raise ValueError(f"Invalid EVE alliance ID: {alliance}")
         if len(set(self.alliance_ids)) != len(self.alliance_ids):
             raise ValueError("The alliance list contains duplicate IDs.")
-        if self.alliance_channel is not None and (
-            not isinstance(self.alliance_channel, str)
-            or not re.fullmatch(r"[1-9][0-9]{0,19}", self.alliance_channel)
-            or int(self.alliance_channel) >= 2**64
-        ):
+        if self.alliance_channel is not None and not is_discord_id(self.alliance_channel):
             raise ValueError("Invalid Discord channel ID for alliance kills.")
-        if self.pochven_channel is not None and (
-            not isinstance(self.pochven_channel, str)
-            or not re.fullmatch(r"[1-9][0-9]{0,19}", self.pochven_channel)
-            or int(self.pochven_channel) >= 2**64
-        ):
+        if self.pochven_channel is not None and not is_discord_id(self.pochven_channel):
             raise ValueError("Invalid Discord channel ID for all Pochven kills.")
         if self.alliance_ids and self.alliance_channel is None:
             raise ValueError("Enter a Discord channel ID for alliance kills and losses.")
@@ -71,22 +65,14 @@ class PvpSettings:
             raise ValueError("pvp.enabled must be a boolean.")
         for name in ("role_id",):
             value = getattr(self, name)
-            if value is not None and (
-                not isinstance(value, str)
-                or not re.fullmatch(r"[1-9][0-9]{0,19}", value)
-                or int(value) >= 2**64
-            ):
+            if value is not None and not is_discord_id(value):
                 raise ValueError(f"pvp.{name} must be a Discord ID string or null.")
         if not isinstance(self.system_channels, dict):
             raise ValueError("pvp.system_channels must map system names to channel IDs.")
         for system, channel in self.system_channels.items():
             if system not in ROUTE_SYSTEMS:
                 raise ValueError("Choose Kino, Niarja or Archee for killmail routing.")
-            if (
-                not isinstance(channel, str)
-                or not re.fullmatch(r"[1-9][0-9]{0,19}", channel)
-                or int(channel) >= 2**64
-            ):
+            if not is_discord_id(channel):
                 raise ValueError(f"Invalid Discord channel ID for {system}.")
         if self.enabled and not (self.pochven_active or self.alliance_feed_active):
             raise ValueError("Add a system and channel ID before enabling monitoring.")

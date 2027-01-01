@@ -7,12 +7,13 @@ from __future__ import annotations
 
 import asyncio
 import logging
-import re
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
 
 import discord
+
+from wabot.models import is_discord_id
 
 log = logging.getLogger(__name__)
 ALERT_COOLDOWN_SECONDS = 30 * 60
@@ -50,11 +51,7 @@ class AlertSettings:
 def _discord_id(value, label: str) -> str | None:
     if value is None or value == "":
         return None
-    if (
-        not isinstance(value, str)
-        or re.fullmatch(r"[1-9][0-9]{0,19}", value) is None
-        or int(value) >= 2**64
-    ):
+    if not is_discord_id(value):
         raise ValueError(f"The {label} must be a valid Discord ID.")
     return value
 

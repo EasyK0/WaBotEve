@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
-import re
 from dataclasses import asdict, dataclass, field, replace
 
 from wabot.market_config import MarketSettings
+from wabot.models import is_discord_id
 from wabot.pvp_config import PvpSettings
 
 FEATURES = ("timers", "market", "pvp")
@@ -21,14 +21,6 @@ FEATURE_DESCRIPTIONS = {
 }
 FEATURE_TABS = {"timers": "Timers", "market": "Market", "pvp": "PvP"}
 MAX_NAME_LENGTH = 60
-
-
-def _snowflake(value) -> bool:
-    return (
-        isinstance(value, str)
-        and re.fullmatch(r"[1-9][0-9]{0,19}", value) is not None
-        and int(value) < 2**64
-    )
 
 
 BOARD_SYSTEMS = ("kino", "niarja", "archee")
@@ -62,7 +54,7 @@ class SiteBoardSettings:
             "map_chat_channel_id",
         ):
             value = getattr(self, name)
-            if value is not None and not _snowflake(value):
+            if value is not None and not is_discord_id(value):
                 raise ValueError("Site board channel and role IDs must be valid Discord IDs.")
         chats = [c for c in (self.chat_channel_id, self.map_chat_channel_id) if c is not None]
         if len(set(chats)) < len(chats) or {self.channel_id, self.timer_channel_id} & set(chats):
@@ -137,14 +129,14 @@ class ServerSettings:
     site_board: SiteBoardSettings = field(default_factory=SiteBoardSettings)
 
     def __post_init__(self):
-        if self.guild_id is not None and not _snowflake(self.guild_id):
+        if self.guild_id is not None and not is_discord_id(self.guild_id):
             raise ValueError("The server ID must be a valid Discord ID.")
         if not isinstance(self.name, str) or len(self.name) > MAX_NAME_LENGTH:
             raise ValueError(f"The server name can have at most {MAX_NAME_LENGTH} characters.")
         for name in FEATURES:
             if type(getattr(self, name)) is not bool:
                 raise ValueError(f"Switch {name} must be true or false.")
-        if self.market_channel_id is not None and not _snowflake(self.market_channel_id):
+        if self.market_channel_id is not None and not is_discord_id(self.market_channel_id):
             raise ValueError("The market channel ID must be a valid Discord ID.")
         if not isinstance(self.pvp_settings, PvpSettings):
             raise ValueError("Invalid server PvP settings.")

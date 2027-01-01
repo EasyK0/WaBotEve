@@ -27,6 +27,7 @@ from wabot.alerts import parse_alerts
 from wabot.backup import _validate_database, restore_database
 from wabot.market_config import _ENV_FIELDS, MarketSettings
 from wabot.messages import MessageSettings
+from wabot.models import is_discord_id
 from wabot.pvp_config import PvpSettings
 from wabot.servers import parse_servers
 
@@ -53,11 +54,7 @@ def validate_config(config: object) -> dict:
     if not isinstance(guilds, list) or not guilds:
         raise ValueError("Enter the ID of at least one Discord server.")
     for guild in guilds:
-        if (
-            not isinstance(guild, str)
-            or not re.fullmatch(r"[1-9][0-9]{0,19}", guild)
-            or int(guild) >= 2**64
-        ):
+        if not is_discord_id(guild):
             raise ValueError("The server ID must be a valid Discord ID.")
     if len(set(guilds)) != len(guilds):
         raise ValueError("The server list contains duplicate IDs.")

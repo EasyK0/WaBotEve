@@ -2,10 +2,11 @@
 
 import json
 import os
-import re
 from dataclasses import dataclass, field
 from decimal import Decimal
 from pathlib import Path
+
+from wabot.models import is_discord_id
 
 from .alerts import parse_alerts
 from .market_config import MarketSettings
@@ -118,11 +119,7 @@ class Settings:
                 "guild_ids must be a non-empty list of Discord server ID strings."
             )
         for guild in guilds:
-            if (
-                not isinstance(guild, str)
-                or not re.fullmatch(r"[1-9][0-9]{0,19}", guild)
-                or int(guild) >= 2**64
-            ):
+            if not is_discord_id(guild):
                 raise ConfigurationError(
                     "Replace guild_ids placeholders with Discord server ID strings."
                 )
