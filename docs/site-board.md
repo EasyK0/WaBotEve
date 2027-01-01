@@ -27,7 +27,7 @@ On **Timers → Site board** enter the board channel ID and the three role IDs, 
   - The system comes from the board; only the time is typed.
   - The site counts toward `/stats` and `/rank` like `/timer`.
   - A malformed time is rejected with the same message as `/timer`.
-  - Done more than 23 minutes after the payout records the site for the statistics, without a ping.
+  - Done more than 23 minutes after the payout records the site for the statistics, without a respawn reminder.
   - A second entry for the same system and payout time is rejected, whether it comes from Done or `/timer`.
   - The respawn reminder goes to the reminder channel (the board channel unless you set another one).
   - The statistics point goes to the pilot who pressed Done.

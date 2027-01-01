@@ -4,6 +4,8 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+- **Corrected in the documents:** the waits after wrong passwords in docs/web-panel.md, and the steps for the reminder without a ping in docs/acceptance.md and docs/site-board.md.
+
 ## [2.19.0] - 2026-12-30
 
 - **Loot on Live:** a new card **Loot from the site** for everyone who sees Live. Copy your cargo before the site and again after it, paste both, and the page shows what dropped and what it is worth in Jita. Ammo and paste you used are not taken off, blueprints are not counted.
