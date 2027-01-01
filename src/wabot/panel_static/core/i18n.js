@@ -8,9 +8,6 @@ export {
   tab, tr, useLang, withSystemNames
 };
 
-// Page languages (2026-12-01). The page is written in English; for 中文 and Русский the
-// words are swapped in from /i18n/<lang>.json while the page draws them. What people write
-// (chat, names, notes, forum posts) carries translate="no" and is never changed.
 // Light or dark look, kept in this browser; dark until someone picks light.
 const THEME_KEY = 'wabot.theme';
 function applyTheme() {
@@ -20,19 +17,23 @@ function applyTheme() {
   const button = document.getElementById('themeBtn');
   if (button) button.textContent = light ? '☾' : '☀';
 }
+
+// Page languages. The page is written in English; for 中文 and Русский the words are swapped
+// in from /i18n/<lang>.json while the page draws them. What people write (chat, names, notes,
+// forum posts) carries translate="no" and is never changed.
 const LANGS = {en: 'English', zh: '中文', ru: 'Русский'};
 const I18N = {lang: 'en', exact: new Map(), patterns: [], observer: null, loading: false};
 const I18N_ATTRS = ['placeholder', 'title', 'aria-label', 'label', 'alt'];
 const I18N_INLINE = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'A', 'CODE', 'BR', 'KBD', 'SMALL']);
 const LANG_KEY = 'wabotLang';
-const I18N_BUILD = '__PAGE_BUILD__';  // the server writes the page build here (audit 3)
+const I18N_BUILD = '__PAGE_BUILD__';  // the server writes the page build here
 function storedLang() { try { return localStorage.getItem(LANG_KEY) || ''; } catch { return ''; } }
 function rememberLang(lang) { try { localStorage.setItem(LANG_KEY, lang); } catch { /* private window */ } }
 function guessLang() {
   const link = location.hash.match(/(?:^#|&)lang=(en|zh|ru)\b/);  // invite links carry the code's language
   if (link) {
-    // Read once and taken out of the address (audit 3, M3): left there it beat the account's
-    // own language after every reload, and the page reloaded itself without end.
+    // Read once and taken out of the address: left there it would beat the account's own
+    // language after every reload, and the page would reload itself without end.
     const rest = location.hash.slice(1).split('&').filter(p => !/^lang=/.test(p)).join('&');
     try { history.replaceState(null, '', location.pathname + location.search + (rest ? '#' + rest : '')); } catch { /* old browser */ }
     rememberLang(link[1]);
@@ -159,7 +160,7 @@ async function loadLang(lang) {
 }
 // The account's language wins after login; a change of language reloads the page.
 // One reload per language change: a second one for the same language within a minute is a
-// loop (audit 3, M3), so the page stays as it is.
+// loop, so the page stays as it is.
 function langReload(lang) {
   const key = 'wabotLangReload', mark = lang + '@' + Math.floor(Date.now() / 60000);
   try { if (sessionStorage.getItem(key) === mark) return; sessionStorage.setItem(key, mark); } catch { /* private window */ }
@@ -170,7 +171,7 @@ function useLang(lang) {
   rememberLang(lang);
   if (!$('#app').classList.contains('hidden')) { langReload(lang); return; }  // the map and chat too
   // A second dictionary while the first is still loading would leave the page half in one
-  // language and half in the other, with two observers (audit 6, 6B-2): a reload instead.
+  // language and half in the other, with two observers: a reload instead.
   if (I18N.lang === 'en' && !I18N.loading) loadLang(lang).catch(() => {}); else langReload(lang);
 }
 let i18nReady = null;  // set by initI18n: settled once the page language's words are in

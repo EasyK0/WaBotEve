@@ -3,7 +3,7 @@ import { el, isk, q, qp, viewApi, when } from '/core/dom.js';
 import { tabFailed, tabOk } from '/core/tab-errors.js';
 export { initRanking, refreshHistory, refreshRanking, renderRanking };
 
-// Ranking, history, killfeed --------------------------------------------------
+// Ranking, history ------------------------------------------------------------
 
 function renderRanking(root, rows) {
   root.textContent = '';

@@ -9,7 +9,7 @@ export {
   systemPlayers
 };
 
-// Players on the map (2.13.0). The server decides who is in the answer; this file only draws
+// Players on the map. The server decides who is in the answer; this file only draws
 // it. An answer that takes a right away also takes the players off an open map at once.
 const PLAYERS_EMPTY = {you: null, full: false, outage: null, players: []};
 let shown = PLAYERS_EMPTY, version = '', filter = 'all';

@@ -1,8 +1,6 @@
 /* Live: the site card and its actions. */
 
 @layer tabs {
-  /* Live */
-
   .siteacts {
     display: flex;
     gap: 8px;
@@ -15,7 +13,7 @@
     width: 90px;
   }
 
-  /* The payout time with its ▲ ▼ beside it (2.8.0). */
+  /* The payout time with its ▲ ▼ beside it. */
   .payoutfield {
     display: flex;
     gap: 4px;

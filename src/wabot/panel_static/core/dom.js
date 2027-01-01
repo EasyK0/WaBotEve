@@ -43,7 +43,7 @@ async function api(path, options={}) {
   return data;
 }
 // An answer asked for before the view changed (server, killboard filter, "View as" role,
-// login) is dropped instead of drawn over the new view (audit 5, 5C-5): viewGen counts the
+// login) is dropped instead of drawn over the new view: viewGen counts the
 // changes like logGen does for the log, and the next refresh asks again.
 let viewGen = 0;
 function viewChanged() { viewGen++; }
@@ -58,9 +58,9 @@ const isStale = e => !!(e && e.stale);
 let noticeTimer = null;
 function notice(text, kind='info', withRestart=false) {
   const box = $('#notice');
-  // Never scroll (audit 2): someone typing in the map chat keeps their place. When the
-  // notice's own spot at the top of the page is not fully in sight (even a few pixels up,
-  // 2.9.3), it floats over the screen instead.
+  // Never scroll: someone typing in the map chat keeps their place. When the
+  // notice's own spot at the top of the page is not fully in sight (even a few pixels up),
+  // it floats over the screen instead.
   const page = box.parentElement, end = page.getBoundingClientRect().bottom;
   box.className = 'notice show ' + kind;
   box.textContent = text;

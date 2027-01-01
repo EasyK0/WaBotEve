@@ -37,9 +37,9 @@ const PINGS = {
   reship: {e: '🔧', label: 'Reship', sev: 'amber', general: true},
   standdown: {e: '🛑', label: 'Stand down', sev: 'ok', general: true},
   pingfc: {e: '⭐', label: 'FC ping', sev: 'amber', general: true},
-  zkill: {e: '💀', label: 'Kills', sev: 'amber', shared: true},  // a card from Share on the map (1.29.0)
+  zkill: {e: '💀', label: 'Kills', sev: 'amber', shared: true},  // a card from Share on the map
 };
-// Quick answers under a ping (2026-12-02): one per person, the same again takes it back.
+// Quick answers under a ping: one per person, the same again takes it back.
 // The server says which answers fit each ping (Sending scout under Need a scout…).
 // Everyone can answer, the one who pinged too.
 const PING_ANSWERS = {omw: ['🚀', 'On my way'], checking: ['👀', 'Checking'], cant: ['❌', "Can't come"], tackle: ['🎯', 'Sending tackle'],
@@ -50,7 +50,7 @@ function answersView(m, muted) {
   if (muted || me.preview) {
     if (!m.answers || !m.answers.length) return null;
     // An answer this page does not know yet (the server was updated, the page waits to reload)
-    // is left out instead of stopping the whole chat (audit 6, 6B-4).
+    // is left out instead of stopping the whole chat.
     return el('div', {class: 'answered', translate: 'no'}, ...m.answers.filter(a => PING_ANSWERS[a.key]).map((a, i) =>
       el('span', {}, document.createTextNode((i ? ' · ' : '') + PING_ANSWERS[a.key][0] + ' '), el('span', {translate: 'yes', text: PING_ANSWERS[a.key][1]}), document.createTextNode(': ' + a.names.join(', ')))));
   }
@@ -109,7 +109,7 @@ function fillPingSystems() {
   select.append(el('option', {value: '', text: 'Whole map'}),
     ...[...map.layout.systems].sort((a, b) => a.name.localeCompare(b.name)).map(x => el('option', {value: x.name, text: sysName(x.name) === x.name ? x.name : sysName(x.name) + ' · ' + x.name, translate: 'no'})));
 }
-// Gate camp and bubbles can sit on one gate of the system (2026-12-01).
+// Gate camp and bubbles can sit on one gate of the system.
 const GATE_PINGS = new Set(['gatecamp', 'bubbles']);
 function fillPingGates() {
   const select = $('#pingGate'), system = $('#pingSystem').value, was = select.value;

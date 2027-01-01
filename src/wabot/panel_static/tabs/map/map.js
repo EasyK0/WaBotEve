@@ -14,13 +14,13 @@ export { UI, applyUi, initUi, map, pageZoom, saveUi, svgEl };
 // Pochven map -----------------------------------------------------------------
 // 27 systems with their gates; people pin notes on systems ("what's happening where").
 // The layout comes from the server once; notes refresh with the tab like the chat.
-// Each system is a card (2.13.0): its name, one line about it, and above it a mark for
+// Each system is a card: its name, one line about it, and above it a mark for
 // everything there: players by status, kills, notes, a ping. Zoomed out, cards become dots.
 
 const MAP_KINDS = {hostile: ['Hostiles', 'var(--danger)', '☠️'], caution: ['Caution', 'var(--amber)', '⚠️'],
   friendly: ['Friendly', 'var(--ok)', '🛡️'], info: ['Info', 'var(--kino)', 'ℹ️']};
 const MAP_KIND_ORDER = ['hostile', 'caution', 'friendly', 'info'];
-// A note kind this page does not know yet is drawn as Info (audit 6, 6B-4).
+// A note kind this page does not know yet is drawn as Info.
 const mapKind = kind => MAP_KINDS[kind] || MAP_KINDS.info;
 const KRAI_COLOURS = {perun: 'var(--krai-perun)', svarog: 'var(--krai-svarog)', veles: 'var(--krai-veles)'};
 const MAP_SCALE = 2, SVGNS = 'http://www.w3.org/2000/svg';
@@ -38,7 +38,7 @@ const CARD_W = 146, CARD_H = 54, MARKS_H = 24;
 const PING_SHOW_SECONDS = 20 * 60, PING_PULSE_SECONDS = 5 * 60;
 // Moving and zooming (in the stage's CSS pixels, so the page size setting does not matter)
 const stageSize = () => ({width: $('#mapStage').clientWidth, height: $('#mapStage').clientHeight});
-// 0.1: all of Pochven fits on a 320 px wide phone (iPhone SE) too (audit 3, H2).
+// 0.1: all of Pochven fits on a 320 px wide phone (iPhone SE) too.
 const MAP_MIN_K = 0.1, MAP_MAX_K = 4;
 const mapZoom = k => Math.min(MAP_MAX_K, Math.max(MAP_MIN_K, k));
 const TINY_K = 0.55;  // below this zoom a card's text would be too small to read: dots
@@ -81,7 +81,7 @@ class PochvenMap {
       if (pointers.size === 1) {
         start = {p: local(e), view: {...this.view}, sys: e.target.closest('.sysg'), moved: false, target: e.target.closest('.sysg') || e.target, x: e.clientX, y: e.clientY};
         // A long press opens the ping or gate menu on every phone: iPhones never send the
-        // right-click event for it (audit 2).
+        // right-click event for it.
         if (e.pointerType !== 'mouse') {
           const held = start;
           held.timer = setTimeout(() => {
@@ -227,9 +227,8 @@ class PochvenMap {
     const names = [...new Set([...this.layout.systems.map(s => sysName(s.name)), ...(tabs.mapPlayers.playerNames?.() || [])])];
     $('#mapNames').replaceChildren(...names.sort((a, b) => a.localeCompare(b)).map(value => el('option', {value})));
   }
-  // The system names came after the map was drawn (a slow line, the map's own window): the
-  // map, the ping list and the chat are drawn again in the page language. The hook was called
-  // when systems.json arrived but never defined (audit 6, 6B-3).
+  // The system names can arrive after the map is drawn (a slow line, the map's own window):
+  // then the map, the ping list and the chat are drawn again in the page language.
   onSystemNames() {
     if (this.layout) { this.build(); this.drawNotes(); }
     const select = $('#pingSystem');
@@ -294,7 +293,7 @@ class PochvenMap {
       const g = el('span', {class: 'gateping' + (now() - m.at < PING_PULSE_SECONDS ? ' pulse' : ''), 'data-sys': system, 'data-gate': gate, title: pingLine(m.ping) + ' · ' + m.name,
         style: `left:${ax + (bx - ax) * t}px;top:${ay + (by - ay) * t}px;--k:${SEV_COLOURS[def.sev]}`, text: def.e});
       // Right-click, a tap or a long press on the marker: the gate's menu, with "Clear"
-      // (2026-12-01; tap for iPhones, audit 2).
+      // (the tap is for iPhones).
       g.addEventListener('contextmenu', e => { if (openPingMenu(system, e.clientX, e.clientY, gate)) e.preventDefault(); });
       this.gatePings.append(g);
     }

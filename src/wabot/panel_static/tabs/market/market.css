@@ -1,8 +1,6 @@
 /* Market: item search and the verdict. */
 
 @layer tabs {
-  /* Market */
-
   .locations {
     font-size: 14px;
     color: var(--muted);

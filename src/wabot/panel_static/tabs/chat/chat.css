@@ -23,7 +23,7 @@
     border-radius: 0 12px 12px 0;
   }
 
-  /* The next message of the same person (2.19.0): close under the one before, its time
+  /* The next message of the same person: close under the one before, its time
      in the avatar's column while the pointer is on it or it is tapped. */
   .chatmsg.cont {
     min-height: 0;

@@ -3,7 +3,7 @@ import { api, dateOnly, el, keepFocus, notice, viewApi, when } from '/core/dom.j
 import { statusIcon } from '/core/player-status.js';
 export { finishEsi, initEsi, refreshEsi };
 
-// My characters (2.13.0): connect, change and disconnect the own EVE characters. EVE asks only
+// My characters: connect, change and disconnect the own EVE characters. EVE asks only
 // for what is ticked here; the features come from the server (panel_esi.FEATURES).
 let own = null;
 

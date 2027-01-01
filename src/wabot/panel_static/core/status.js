@@ -9,8 +9,8 @@ export { control, initStatus, refreshStatus, reloadPage, restoreDraft };
 const STATES = {active: ['ok', 'Bot online'], activating: ['warn', 'Bot starting'], deactivating: ['warn', 'Bot stopping'],
   inactive: ['bad', 'Bot offline'], failed: ['bad', 'Bot crashed'], reloading: ['warn', 'Bot reloading']};
 
-// After an update on the server every open page reloads itself (2026-12-02): it waits
-// while someone is typing, says so once (audit 2), and keeps an unsent chat message: it is
+// After an update on the server every open page reloads itself: it waits
+// while someone is typing, says so once, and keeps an unsent chat message: it is
 // saved before the reload and put back afterwards, also when the page reloads while hidden.
 // The build this page came with is written into it by the server.
 let pageBuild = '__PAGE_BUILD__', pageOutdated = false, reloadNoticed = false;
@@ -62,7 +62,7 @@ async function refreshStatus() {
     $('#dot').className = 'dot ' + cls; $('#dot2').className = 'dot ' + cls;
     $('#botState').textContent = text;
     $('#stateText').textContent = text + (s.pending ? ' (' + s.pending + ' requested…)' : '');
-    // A request the server helper has not taken for a minute (audit 3): say so to the admin.
+    // A request the server helper has not taken for a minute: say so to the admin.
     const stale = $('#controlStale');
     if (stale) {
       stale.classList.toggle('hidden', !s.pending_stale);
@@ -76,7 +76,7 @@ async function refreshStatus() {
   } catch { /* the next refresh tries again */ }
 }
 
-// Start/Restart/Stop (tester report 2026-12-21): all off while a request is on its way or
+// Start/Restart/Stop: all off while a request is on its way or
 // waits on the server (a stale one may be replaced), Start off while the bot runs.
 let botState = null, botPending = null, controlBusy = false;
 function controlButtons() {

@@ -140,7 +140,7 @@ function initSettings() {
     try { showApps(await api('/api/admin-apps', {method: 'PUT', body: {hidden}})); notice('EVE apps page saved.'); }
     catch (e) { notice(e.message, 'error'); }
   };
-  // An empty field keeps the saved key; Remove key turns the feature off (tester report 2026-12-21).
+  // An empty field keeps the saved key; Remove key turns the feature off.
   $('#saveDeeplKey').onclick = async () => {
     const key = $('#deeplKey').value;
     if (!key.trim()) { notice('Paste a key first. The saved key stays.'); return; }

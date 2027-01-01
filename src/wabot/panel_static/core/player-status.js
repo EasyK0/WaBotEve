@@ -7,7 +7,7 @@ import { tabs } from '/core/tabs.js';
 import { svgEl } from '/tabs/map/map.js';
 export { STATUS_ORDER, STATUS_WORDS, closeStatusMenu, initStatusMenu, learnMine, statusIcon };
 
-// Statuses (2.13.0), like Discord's: each one is a shape, a colour and a word, so nobody has
+// Statuses, like Discord's: each one is a shape, a colour and a word, so nobody has
 // to tell them apart by colour alone. The menu opens from the own picture, top right.
 const STATUS_WORDS = {online: 'Online', idle: 'Idle (AFK)', dnd: 'Do Not Disturb', invisible: 'Invisible',
   offline: 'Offline', nodata: 'No data', warn: 'Needs a new login'};

@@ -16,8 +16,6 @@ import { map } from '/tabs/map/map.js';
 import { sizeMapToPage } from '/tabs/map/map-windows.js';
 export { applyAccess, canSee, initRoles, loadRoles, openTab, setPreview, takeRoles };
 
-// Tabs and servers ----------------------------------------------------------
-
 // Roles and the admin's "View as" preview -------------------------------------
 
 // Also asked while the session ends and nobody is logged in any more: then nothing.
@@ -26,7 +24,7 @@ function applyAccess() {
   // The previewed role: the admin's own names stay as written.
   const viewing = me.preview && (me.roles.some(role => !role.built_in) ? me.preview : tr(me.preview));
   $('#me').textContent = '';
-  // The name stays as written; only " · admin" and " · viewing as" are page words (audit 5, 5C-4).
+  // The name stays as written; only " · admin" and " · viewing as" are page words.
   $('#me').append(el('span', {class: 'avstatus'}, avatarImg(me.avatar), me.preview ? '' : statusIcon(me.status)), el('span', {class: 'hide-sm', text: me.name, translate: 'no'}),
     me.preview ? el('span', {class: 'hide-sm', text: tr(' · viewing as {0}').replace('{0}', () => viewing), translate: 'no'}) : el('span', {class: 'hide-sm', text: me.admin ? ' · admin' : ''}));
   $('#appVersion').textContent = me.version ? 'v' + me.version : '';
@@ -69,7 +67,7 @@ function openTab(name) {
   if (!$('[data-panel="' + name + '"]') || (!me.admin && (name === 'bot' || name === 'settings')) || (name === 'activity' && !me.sees_everyone)) name = 'home';
   const seenBefore = {live: storeGet(CHAT_SEEN_KEY), map: storeGet(roomKey(CHAT_SEEN_KEY, 'map'))};
   if (!canSee(name)) name = ROLE_TABS.find(t => me.tabs.includes(t)) || 'account';
-  // Another tab starts at its top, not where the last one was scrolled to (2.9.3).
+  // Another tab starts at its top, not where the last one was scrolled to.
   if (name !== tab) window.scrollTo(0, 0);
   setTab(name); clearNotice();
   $('#tabError').classList.toggle('hidden', true);
@@ -94,8 +92,8 @@ function openTab(name) {
 }
 
 function initRoles() {
-  // A fresh page keeps nothing of the account (audit 4, C-2), but only once the server ended the
-  // session (audit 5, 5C-3): after a 502 the cookie still works, so the page says so and stays.
+  // A fresh page keeps nothing of the account, but only once the server ended the
+  // session: after a 502 the cookie still works, so the page says so and stays.
   $('#logout').onclick = async () => { await disablePush(); chat.pushChecked = false; try { await api('/api/logout', {method: 'POST'}); } catch (e) { notice(tr('Could not log out: {0} Try again.').replace('{0}', tr(e.message)), 'error'); return; } location.reload(); };
   $('#viewAs').onchange = () => setPreview($('#viewAs').value);
   $('#previewExit').onclick = () => setPreview(null);

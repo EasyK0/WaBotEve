@@ -2,8 +2,7 @@ import { $, tab, tr } from '/core/i18n.js';
 import { hm, isStale } from '/core/dom.js';
 export { tabFailed, tabLoaded, tabOk };
 
-// A tab whose data cannot be loaded says so, with the time of the data it still shows
-// (audit 3, M5); before, errors were swallowed and old numbers looked current.
+// A tab whose data cannot be loaded says so, with the time of the data it still shows.
 const tabLoaded = {};
 function tabFailed(e, which = tab) {
   if (which !== tab || isStale(e)) return;

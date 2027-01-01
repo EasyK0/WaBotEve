@@ -21,18 +21,18 @@ export { initLogin, langOptions, showApp, showLogin };
 
 let timers = [];
 // expired: a request got 401 (api). When someone was logged in on this page, the session
-// ended while it was in use, and a fresh page keeps nothing of the account (audit 5, 5C-1):
+// ended while it was in use, and a fresh page keeps nothing of the account:
 // the photo waiting in the chat, the /link code, typed passwords, the roster text...
 function showLogin(expired) {
   const wasIn = me !== null;
   timers.forEach(clearInterval); timers = []; setPreviewRole(null); chat.pushChecked = false; chat.pushOn = false;
-  clearInterval(tabs.discord.discordTimer); tabs.discord.setDiscordTimer?.(null);  // audit 5, 5C-2
+  clearInterval(tabs.discord.discordTimer); tabs.discord.setDiscordTimer?.(null);
   viewChanged();
-  // Nothing of the last account stays in the page for the next one (audit 3).
+  // Nothing of the last account stays in the page for the next one.
   setMe(null); chat.reset(); setRoles(null); setRealAdmin(false);
   map.forget(); map.leaveFull(); tabs.mapPlayers.resetPlayers?.(); tabs.activity.resetActivity?.();
   closeStatusMenu(); closePingMenu(); closeMapMenus();
-  // ... and none of its admin views either (audit 4, C-2): logs, audit, users, invites.
+  // ... and none of its admin views either: logs, audit, users, invites.
   tabs.log.resetLog?.();
   tabs.accounts.resetAccounts?.();
   for (const id of ['#log', '#audit', '#users', '#myRoles', '#inviteList', '#blocks', '#mapRightsLog', '#esiCharacters']) { const box = $(id); if (box) box.textContent = ''; }
@@ -76,7 +76,7 @@ async function showApp() {
   $('#login').classList.add('hidden'); $('#app').classList.remove('hidden');
   try { setMe(await api('/api/me')); }
   catch (e) { if ($('#login').classList.contains('hidden')) { notice(e.message, 'error'); setTimeout(showApp, 5000); } return; }
-  // The page's own language first (audit 6, 6B-2): an account answer that came before the
+  // The page's own language first: an account answer that came before the
   // dictionary reloaded the page for the language that was still loading.
   await i18nReady;
   if (!me) return;
@@ -87,7 +87,7 @@ async function showApp() {
   renderAvatar({});
   timers = [setInterval(() => { if (!document.hidden) refreshStatus(); }, 10000),
             setInterval(() => refreshTab(true), 5000), setInterval(() => tabs.live.tick?.(), 1000)];
-  // Only for this login (audit 4, C-3): after a logout or a 401 (showLogin clears me) it stops.
+  // Only for this login: after a logout or a 401 (showLogin clears me) it stops.
   const who = me;
   const retry = step => step().catch(() => { if (me === who) setTimeout(() => { if (me === who) retry(step); }, 5000); });
   if (realAdmin || me.moderator) await retry(loadRoles);

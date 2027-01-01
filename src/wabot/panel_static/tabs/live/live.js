@@ -50,7 +50,7 @@ function siteView(site) {
   if (active) return {state: 'Site reported · ' + NAMES[active.system], big: 'Found: ' + active.finder, cls: 'hot', here: active.system,
     sub: 'reported at ' + hm(active.found_at) + ' · waiting for a runner'};
   // A site marked bugged is the news until the next one is reported or finished (the
-  // server drops it then, or after 3 hours): not "Up somewhere" (2026-12-18).
+  // server drops it then, or after 3 hours): not "Up somewhere".
   const bug = site.bugged;
   if (bug) return {state: 'Site bugged · ' + NAMES[bug.system], big: 'Bugged', cls: 'calm', here: null, bugged: bug.system,
     sub: 'marked at ' + hm(bug.at) + ' by ' + bug.by + ' · report the next site when it spawns'};
@@ -101,7 +101,7 @@ function shiftTime(value, minutes) {
 }
 // The payout time: until the pilot changes it, it follows the EVE clock (tick), so at Done it says
 // now. ▲ ▼ change it by a minute (held: again and again), the wheel and ↑ ↓ only on the selected
-// field, so scrolling the page never changes it (since 2026-12-20).
+// field, so scrolling the page never changes it.
 function payoutField() {
   const input = el('input', {type: 'text', inputmode: 'numeric', maxlength: '5', placeholder: 'HH:MM', id: 'payoutTime',
     'aria-label': 'Payout time in EVE time'});
@@ -184,7 +184,7 @@ function renderSiteActions() {
   if (siteBusy) $$('#siteActions button').forEach(b => b.disabled = true);
 }
 
-// "Site bugged" sits on its own, away from the other buttons, and asks first (2026-12-03):
+// "Site bugged" sits on its own, away from the other buttons, and asks first:
 // the first click only opens the question, which closes by itself after 15 seconds.
 function bugZone(active) {
   const zone = el('div', {class: 'sitebug'});
@@ -193,7 +193,7 @@ function bugZone(active) {
     clearTimeout(timer);
     zone.textContent = '';
     const open = el('button', {class: 'btn secondary bugbtn', type: 'button', text: '⚠️ Site bugged'});
-    open.disabled = siteBusy;  // closed by the timer while another action is on its way (audit 6, 6B-1)
+    open.disabled = siteBusy;  // closed by the timer while another action is on its way
     open.title = 'The site broke in the game and cannot be finished? Take it off the board and tell Discord.';
     open.onclick = asking;
     zone.append(open);
@@ -212,7 +212,7 @@ function bugZone(active) {
   return zone;
 }
 
-// One site action at a time (audit 6, 6B-1): buttons drawn again while one is on its way
+// One site action at a time: buttons drawn again while one is on its way
 // (the bugged question closing by itself after 15 s, a refresh) must not send a second one.
 let siteBusy = false;
 async function siteAction(body) {

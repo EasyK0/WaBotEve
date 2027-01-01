@@ -10,8 +10,8 @@ const VERDICT_COLOURS = {good: 'var(--ok)', neutral: 'var(--amber)', weak: 'var(
 const RETRY_MS = 10000, RETRIES = 6;  // a card the server asked to slow down tries again
 const ids = w => w.items.map(i => i.type_id);
 
-// Loads and saves run one after another, each from the list the one before left (2.9.3
-// report: a quick second add or remove sent the old list and undid the first change).
+// Loads and saves run one after another, each from the list the one before left: a
+// quick second add or remove must not send the old list and undo the first change.
 function queued(job) {
   const run = saving.then(job);
   saving = run.catch(() => {});
@@ -71,7 +71,7 @@ function card(item) {
   const box = el('div', {class: 'witem'}, el('h3', {text: item.name}), status);
   const remove = el('button', {class: 'x', title: 'Stop following', text: '×'});
   // The card keeps its place, only hidden, until the pointer leaves the list, so the next
-  // card does not slide under the cursor and get removed by a second click (2.9.3 report).
+  // card does not slide under the cursor and get removed by a second click.
   remove.onclick = () => {
     box.classList.add('gone'); cards.delete(item.type_id); removing.add(item.type_id);
     saveWatch(w => ({items: ids(w).filter(id => id !== item.type_id), window: w.window}))
@@ -127,7 +127,7 @@ function initWatchlist() {
       const q = $('#itemSearch').value.trim(), box = $('#itemResults');
       if (q.length < 2) { box.classList.add('hidden'); return; }
       const {items} = await api('/api/items?q=' + encodeURIComponent(q)).catch(() => ({items: []}));
-      // A slower answer for what was typed before must not replace the newer list (audit 6, 6B-7).
+      // A slower answer for what was typed before must not replace the newer list.
       if (asked !== searchGen) return;
       box.textContent = '';
       for (const item of items) {

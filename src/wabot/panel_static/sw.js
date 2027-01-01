@@ -1,4 +1,4 @@
-// Notifications for the panel (2026-12-01): @your name and Fight / Need help pings,
+// Notifications for the panel: @your name and Fight / Need help pings,
 // also when the page is minimized or closed. A push carries what happened, encrypted for
 // this browser; an older subscription without keys asks the panel with the login cookie.
 const ANSWERS = {omw: ['🚀', 'On my way'], checking: ['👀', 'Checking'], cant: ['❌', "Can't come"], tackle: ['🎯', 'Sending tackle'],
@@ -9,8 +9,8 @@ const PINGS = {fight: ['⚔️', 'Fight'], help: ['🆘', 'Need help'], tackled:
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
 
-// System names as the EVE client shows them in this language, like sysName() on the page
-// (audit 3). Loaded once per worker.
+// System names as the EVE client shows them in this language, like sysName() on the page.
+// Loaded once per worker.
 let systemNames = null;
 async function systems(lang) {
   if (!lang || lang === 'en') return name => name;
@@ -46,7 +46,7 @@ async function fetchPending() {
 }
 
 // One notification per system and kind (Fight in Kino), so a fight gives one that counts
-// up instead of a pile of them (fix plan 2026-12-01).
+// up instead of a pile of them.
 async function show(data) {
   const items = (data && data.items) || [];
   const tr = await words(data && data.lang);

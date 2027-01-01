@@ -7,7 +7,7 @@ import { chat } from '/tabs/chat/chat.js';
 import { map } from '/tabs/map/map.js';
 export { refreshTab };
 
-// One refresh at a time per tab (2.9.3, 2.12.1): the 5 s timer skips a round while the last
+// One refresh at a time per tab: the 5 s timer skips a round while the last
 // one still waits for a slow answer; a refresh asked for by hand (server, role, back to the
 // page) runs right after it. Another tab and the chat do not wait for it.
 const running = {}, again = {};
@@ -36,7 +36,7 @@ async function refreshOnce(which) {
       $('#homeLive').replaceChildren(view.state, view.cls ? '' : ' · ' + view.big);
       await tabs.home.homeKpis(overview);
     }
-    // No Live tab (or a preview of such a role): nothing of it stays on Home (1.26.5).
+    // No Live tab (or a preview of such a role): nothing of it stays on Home.
     else if (tab === 'home') { $('#homeKpis').replaceChildren(); $('#homeLive').textContent = ''; }
     else if (tab === 'live') await tabs.live.refreshLive();
     else if (tab === 'map') await map.refresh();

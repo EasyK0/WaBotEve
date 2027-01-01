@@ -2,7 +2,7 @@ import { $ } from '/core/i18n.js';
 import { api, el, isStale, isk, notice, viewApi, when } from '/core/dom.js';
 export { initLoot, refreshLoot };
 
-// Loot on Live (2.19.0) ---------------------------------------------------------
+// Loot on Live ---------------------------------------------------------------------
 // A pilot pastes the cargo hold from before and after the site; what grew is the loot.
 // Saved runs belong to the account and nobody else sees them.
 

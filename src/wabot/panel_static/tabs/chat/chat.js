@@ -13,7 +13,7 @@ export {
 
 // Chat on Live: kept on the server, so it survives a refresh. It is also checked on other
 // tabs, so the Live tab shows how many messages are new (and "@" when someone wrote your name).
-// Two rooms share this one chat box (2026-12-01): "live" on the Live tab and "map" on the
+// Two rooms share this one chat box: "live" on the Live tab and "map" on the
 // Map tab, with intel pings. The box moves to the tab that is open; both rooms are checked.
 // One Chat, `chat`, keeps what the chat files share; each file keeps what only it uses.
 class Chat {
@@ -51,7 +51,7 @@ class Chat {
   async poll(room, force) {
     const st = this.rooms[room];
     // One question per room at a time: a slow answer (over 5 s) and the next round asking
-    // the same "since" brought the same messages and rang their pings twice (2.9.3).
+    // the same "since" would bring the same messages and ring their pings twice.
     if (st.busy && !force) return;
     st.busy = true;
     try { await this.pollOnce(room, st, force); } finally { st.busy = false; }
@@ -79,9 +79,9 @@ class Chat {
     const last = this.data.messages.reduce((a, m) => Math.max(a, m.id), 0);
     const seen = storeGet(roomKey(CHAT_SEEN_KEY, this.room));
     if (!this.follow) {
-      // Reading older messages: what came in below is not read yet (audit 3, M4).
+      // Reading older messages: what came in below is not read yet.
       const fresh = this.data.messages.filter(m => m.id > seen && !m.mine).length;
-      // Always there while scrolled up (1.26.2): one click goes back to the newest message.
+      // Always there while scrolled up: one click goes back to the newest message.
       below.classList.remove('hidden');
       below.textContent = tr(fresh ? fresh + ' new below ↓' : 'Jump to the newest ↓');
       return;

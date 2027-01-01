@@ -19,7 +19,7 @@ async function loadDiscord() {
   } else {
     state.textContent = data.available ? 'Not linked' : 'Not available on this server';
     state.style.color = '';
-    // An old /link code is not left on show (audit 5, 5C-1); Get a code makes a new one.
+    // An old /link code is not left on show; Get a code makes a new one.
     $('#discordCode').textContent = ''; $('#discordCode').classList.add('hidden');
   }
   $('#discordGet').classList.toggle('hidden', !!data.linked || !data.available);

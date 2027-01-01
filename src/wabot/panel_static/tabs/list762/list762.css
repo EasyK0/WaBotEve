@@ -1,8 +1,6 @@
 /* 7.62 list: the pilots table, packs, the forum post view and the daily check. */
 
 @layer tabs {
-  /* 7.62 list */
-
   .plist th {
     cursor: pointer;
     white-space: nowrap;

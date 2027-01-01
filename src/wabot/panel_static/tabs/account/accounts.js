@@ -253,10 +253,10 @@ function renderBlocks(blocks) {
   const table = el('table', {class: 'kb'});
   for (const b of blocks) {
     const who = b.key.split(':').slice(1).join(':');
-    // The cell keeps the name as written (translate=no), so the words are translated here
-    // (audit 6, 6B-5); a function, so a "$" in the name is not read as a replace pattern.
+    // The cell keeps the name as written (translate=no), so the words are translated here;
+    // a function, so a "$" in the name is not read as a replace pattern.
     // A made-up login waits like a real one (the login form must not tell them apart); here
-    // the admin sees that no such account exists (tester report 2026-12-21).
+    // the admin sees that no such account exists.
     const what = tr(b.key.startsWith('ip:') ? 'address {0}' : b.unknown ? 'login {0} (no such account)' : b.key.startsWith('pw:') ? 'account {0} (changing its password)' : 'account {0}')
       .replace('{0}', () => who);
     const when = b.at ? stamp(b.at) : '';
@@ -385,7 +385,7 @@ function initAccounts() {
     } catch (e) { refused(e); }
   };
   // A typed login of an existing account shows its admin right: a new password alone keeps
-  // it (tester report 2026-12-21: a reset without the box ticked took admin away).
+  // it, and a reset without the box ticked would take admin away.
   const existing = () => people.find(u => u.username.toLowerCase() === $('#newUser').value.trim().toLowerCase());
   let filled = false;  // the box was set by a login that is being typed on ("boss", then "boss2")
   $('#newUser').oninput = () => { const old = existing(); if (old || filled) $('#newUserAdmin').checked = !!old?.admin; filled = !!old; };

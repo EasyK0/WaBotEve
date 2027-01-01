@@ -1,8 +1,6 @@
 /* My watchlist: one card per item with its price line. */
 
 @layer tabs {
-  /* Watchlist */
-
   .witem {
     background: var(--card2);
     padding: 14px;

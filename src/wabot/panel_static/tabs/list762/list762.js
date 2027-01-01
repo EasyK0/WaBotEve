@@ -28,7 +28,7 @@ async function refreshList() {
     return {...post, owner: post.title.replace(/\s*\(\d+ accounts?\)\s*$/, ''), accounts: m ? +m[1] : null,
       status: !m ? '' : /^🚫/m.test(head) ? 'banned' : /^💤/m.test(head) ? 'inactive' : ''};
   }).sort((a, b) => (a.accounts !== null) - (b.accounts !== null) || (b.accounts || 0) - (a.accounts || 0) || a.title.localeCompare(b.title));
-  // Keyed by pilot names: no prototype, so a pilot called "Constructor" is not Object's (audit 7, 7B-2).
+  // Keyed by pilot names: no prototype, so a pilot called "Constructor" is not Object's.
   list.ids = Object.create(null);
   list.now = Object.create(null);
   for (const p of list.pilots) {
@@ -67,7 +67,7 @@ function renderChanges(changes) {
   }
 }
 let rosterData = null;
-// One 7.62 list change at a time (audit 7, 7B-3): a double click on Add, Undo or Ignore sent
+// One 7.62 list change at a time: a double click on Add, Undo or Ignore sent
 // the second request after the first had already taken the character off the check list.
 let rosterBusy = false;
 async function rosterPost(body) {
@@ -87,7 +87,7 @@ function rosterRow(c, packs) {
   select.append(el('option', {value: '', text: 'Pick a pack…'}));
   if (same.length) select.append(el('optgroup', {label: c.corp || 'Same corporation'}, ...same.map(pk => el('option', {value: value(pk), text: label(pk)}))));
   select.append(el('optgroup', {label: same.length ? 'Other packs' : 'All packs'}, ...rest.map(pk => el('option', {value: value(pk), text: label(pk)}))));
-  // An owner's next pack is not on the forum yet: "New pack…" names it (2026-12-04).
+  // An owner's next pack is not on the forum yet: "New pack…" names it.
   select.append(el('option', {value: NEW_PACK, text: 'New pack…'}));
   const guess = packs.find(pk => pk.pack + ' (' + pk.owner + ')' === c.guess);
   // A possible new pack gets no suggestion: its guess is the owner's old pack.
@@ -119,7 +119,7 @@ function rosterRow(c, packs) {
     el('td', {}, select, fresh), el('td', {}, el('div', {class: 'row', style: 'gap:6px;flex-wrap:nowrap'}, add, ignore)));
 }
 const NEW_PACK = 'new-pack';  // every pack's value is "owner|pack": this one has no "|"
-// Possible new packs: the characters that attack together, one box per group (2026-12-04).
+// Possible new packs: the characters that attack together, one box per group.
 function renderNewPacks(fresh, packs, owners) {
   const lists = $('#rosterOwners'); lists.textContent = '';
   lists.append(...owners.map(o => el('option', {value: o})));
@@ -158,7 +158,7 @@ async function refreshRosterNew(data) {
   const asked = !data.running_since && data.requested_at && data.requested_at > (data.checked_at || 0);
   const run = data.last_run || {};
   const analysed = run.profiles || run.profiles_waiting ? ' · ' + (run.profiles || 0) + " characters' killmails read this check" + (run.profiles_waiting ? ', ' + run.profiles_waiting + ' wait for the next check' : '') : '';
-  // Separate text nodes: each part is translated on its own (audit 4, F-3).
+  // Separate text nodes: each part is translated on its own.
   $('#rosterState').replaceChildren(...[asked ? 'Check asked, the bot starts it within 5 minutes. Before that: ' : '', state, analysed].filter(Boolean));
   $('#rosterIntro').textContent = 'Every day the bot reads the killmails of the packs\' corporations and counts how often a character that is not on the list attacks together with a pack, in the same ship as the pack. '
     + (data.auto_kills || 5) + ' or more such killmails: added to that pack automatically. ' + (data.likely_kills || 2) + ' or more: a likely alt for you to confirm. For those characters and the ones already added it then reads their own last 100 killmails: the ships they fly and the hours they play. Nothing is written to the forum.';
@@ -185,7 +185,7 @@ async function refreshRosterNew(data) {
       el('td', {class: 'nw', text: dateOnly(c.at)}), el('td', {}, el('div', {class: 'row', style: 'gap:6px;flex-wrap:nowrap'}, undo, remove))));
   }
   if (!auto.length) autoTable.append(el('tr', {}, el('td', {colspan: 6, class: 'muted', text: 'Nobody yet.'})));
-  // Added by hand: a wrong pack is taken back with Undo (2026-12-04).
+  // Added by hand: a wrong pack is taken back with Undo.
   const added = data.added || [];
   $('#rosterAddedLabel').textContent = 'Added on the site · ' + (data.added_total || added.length);
   const addedTable = $('#rosterAddedRows'); addedTable.textContent = '';
@@ -318,7 +318,7 @@ function inlineMd(text) {
   if (last < text.length) out.push(document.createTextNode(text.slice(last)));
   return out;
 }
-// The forum's account states, as page words (audit 5, 5C-4); the class keeps the raw state.
+// The forum's account states, as page words; the class keeps the raw state.
 const STATUS_TEXT = {active: 'Active', inactive: 'Inactive', banned: 'Banned'};
 // Where a pack usually kills: its part of Pochven first, then the system (less important).
 function huntText(p, long) {
@@ -332,7 +332,7 @@ function huntText(p, long) {
 function pilotChip(name, hit, drag, mark) {
   const id = list.ids[name.toLowerCase()], now = (list.now || {})[name.toLowerCase()];
   const attrs = {class: 'pilot' + (hit ? ' hit' : '') + (drag ? ' drag' : '') + (mark ? ' site' : ''),
-    // Each part translated on its own: glued together they matched no entry (audit 6, 6B-6).
+    // Each part translated on its own: glued together they matched no entry.
     title: [mark, now ? 'Listed as ' + name : '', id ? 'Open on zKillboard' : 'Not found in EVE', drag ? 'drag to another pack' : ''].filter(Boolean).map(tr).join(' · ')};
   const chip = id
     ? el('a', {...attrs, href: 'https://zkillboard.com/character/' + encodeURIComponent(id) + '/', target: '_blank', rel: 'noopener noreferrer'}, img('char', id, 32, 20), el('span', {text: now || name}))
@@ -383,13 +383,13 @@ function openPost(post, highlight) {
   const perPack = Object.create(null); mine.forEach(p => { perPack[p.pack] = (perPack[p.pack] || 0) + 1; });
   const packNames = Object.keys(perPack);
   const canMove = !!me && canSee('roster') && packNames.length > 1;
-  // Admins and editors (the 7.62 list right) remove empty packs from the site (2026-12-04).
+  // Admins and editors (the 7.62 list right) remove empty packs from the site.
   const canEdit = !!me && canSee('roster');
   const hidden = new Set((list.hidden || []).filter(k => k.startsWith(post.owner + '|')).map(k => k.slice(post.owner.length + 1)));
   const headings = new Set();
   const ownerBanned = mine.some(p => p.owner_banned);
   // What the pilots on the site say about a pack now (moved, added, banned, last seen),
-  // so the post's descriptions follow the list instead of the forum text (2026-12-04).
+  // so the post's descriptions follow the list instead of the forum text.
   const most = values => {
     const count = {}; let best = '';
     for (const v of values) if (v) { count[v] = (count[v] || 0) + 1; if (!best || count[v] > count[best]) best = v; }
@@ -462,7 +462,7 @@ function openPost(post, highlight) {
     headEl.append(...inlineMd(headText.replace(/\(\d+ accounts?\)/, '(' + total + ' accounts)')));
     const rows = mine.filter(x => x.pack === pack);
     if (total && canEdit) {
-      // Admins and editors mark a pack banned on the site (2026-12-04); the forum stays.
+      // Admins and editors mark a pack banned on the site; the forum stays.
       const here = rows.some(x => x.banned_here), target = pack;
       if (here) headEl.append(el('span', {class: 'tag', title: tr('Marked banned on the site'), text: tr('🚫 Banned')}));
       // A banned player's packs are switched with the player's button at the top.
@@ -536,7 +536,7 @@ function openPost(post, highlight) {
   closePack();
   // Packs made on the site (an owner's next pack) are not on the forum yet: drawn after it.
   // A post with pack headings: every other pack is one made on the site, also when forum
-  // pilots were dragged into it later (it vanished then, 2026-12-04). A post without them
+  // pilots were dragged into it later. A post without them
   // lists its pilots already, so only packs of site-added pilots are drawn.
   const siteOnly = packNames.filter(n => n && !headings.has(n) && (headings.size || mine.every(p => p.pack !== n || p.added)));
   for (const name of siteOnly) {
@@ -557,13 +557,13 @@ function openPost(post, highlight) {
     body.append(el('div', {class: 'row', style: 'margin-top:10px'}, show));
   }
   const source = 'From the Discord forum' + (changed ? ' · ' + changed + ' added or moved on the site (dotted)' : '') + (canMove ? ' · drag a pilot onto another pack to move it' : '');
-  // The whole player banned on the site, every pack (2026-12-04).
+  // The whole player banned on the site, every pack.
   let banOwner = null;
   if (canEdit && mine.length) {
     banOwner = el('button', {class: 'btn secondary', text: tr(ownerBanned ? 'Player not banned' : 'Mark player banned'), title: tr('All packs of this player, only on the site. The forum post stays as it is.')});
     banOwner.onclick = () => packView(post, {action: ownerBanned ? 'unban_owner' : 'ban_owner', owner: post.owner});
   }
-  // The owner on top, then one table per pack (2026-12-11); the forum post stays below, folded.
+  // The owner on top, then one table per pack; the forum post stays below, folded.
   let hitRow = null;
   const ownerStatus = ownerBanned || post.status === 'banned' ? 'banned' : post.status === 'inactive' ? 'inactive' : 'active';
   const lastSeen = Math.max(0, ...mine.map(p => p.last_seen || 0));

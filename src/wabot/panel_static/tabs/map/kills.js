@@ -12,7 +12,7 @@ import { UI, map, saveUi } from '/tabs/map/map.js';
 import { renderShowMenu } from '/tabs/map/map-windows.js';
 export { mkAllowed, mkBySystem, mkChatCard, mkMark, mkOptions, mkRefresh, mkSysCard, mkToggle };
 
-// Kills on the Pochven map (1.29.0): the Killboard's zKillboard feed drawn on the systems, a
+// Kills on the Pochven map: the Killboard's zKillboard feed drawn on the systems, a
 // card in the System window and "Share" into the map chat (and so to Discord). Off in the
 // Show menu or with K; each browser keeps its own choice, like the chat sounds.
 // A gang is 3+ kills within 10 minutes or 8+ pilots on one kill (panel_data.kill_share too).

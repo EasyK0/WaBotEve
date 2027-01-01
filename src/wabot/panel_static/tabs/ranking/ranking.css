@@ -1,8 +1,6 @@
 /* Ranking: places and medals. */
 
 @layer tabs {
-  /* Ranking */
-
   /* Fixed widths: Live's today and this-week tables keep the same columns. */
   .ranktab {
     table-layout: fixed;

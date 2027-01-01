@@ -18,7 +18,7 @@ class SoundPlayer {
     } catch { this.ctx = null; }
     return this.ctx;
   }
-  // Sound settings, per browser (2026-12-01).
+  // Sound settings, per browser.
   settings() {
     const s = UI.sound || {};
     return {at: s.at !== false, alarm: s.alarm !== false, red: s.red !== false, all: !!s.all, vol: typeof s.vol === 'number' ? s.vol : 70};

@@ -9,7 +9,7 @@ import { tabs } from '/core/tabs.js';
 export { chatAnswer, chatCall, clearSent, dropPhoto, initChatView, placeChat, renderChat, setChatMode };
 
 // A chat answer goes to the room it was asked from: when the person moved to the other room
-// in the meantime, it is only kept for that room (audit 4, C-1). True when it was drawn.
+// in the meantime, it is only kept for that room. True when it was drawn.
 function chatAnswer(room, data) {
   if (room === chat.room) { renderChat(data); return true; }
   if (chat.rooms[room]) { chat.rooms[room].data = data; chat.rooms[room].version = data.version; }
@@ -39,7 +39,7 @@ function setChatMode(mode) {  // {kind: reply|edit, message} or null
   if (mode.kind === 'edit') input.value = m.text;
   chatCount(); input.focus();
 }
-// The 500 characters a message can have (2.9.3): nothing is cut off any more; from 450 on a
+// The 500 characters a message can have: nothing is cut off; from 450 on a
 // counter shows how many are used, red above the limit, and Send says it is too long.
 const CHAT_MAX = 500;
 function chatCount() {
@@ -48,15 +48,14 @@ function chatCount() {
   box.classList.toggle('over', n > CHAT_MAX);
   box.textContent = n + '/' + CHAT_MAX;
 }
-// Where the chat list stands when a tab is opened (2026-12-01): at the first message
-// not read yet, under a "New messages" line, or at the bottom when everything is read.
+// When a tab is opened the chat list always stands at the newest message; unread ones keep
+// the "New messages" line above them.
 let chatNewFrom = 0;
 function placeChat(seen) {
   const list = $('#chatList'), data = chat.data;
   const firstNew = data && data.messages.find(m => m.id > seen && !m.mine);
   chatNewFrom = firstNew ? firstNew.id : 0;
   if (data) renderChat(data);
-  // Always the newest message (1.26.4); unread ones keep their "New messages" line above.
   // For a few seconds the list holds on to the bottom while avatars and photos load.
   chat.follow = true; chatPin = Date.now() + 4000;
   const put = () => { list.scrollTop = list.scrollHeight; };
@@ -95,7 +94,7 @@ function renderChat(data) {
   const mine = data.messages.find(m => m.mine); if (mine) chat.myName = mine.name;
   let prev = null;
   for (const m of data.messages) {
-    // Like Discord (2.19.0): more messages of one person within 7 minutes stand under the
+    // Like Discord: more messages of one person within 7 minutes stand under the
     // first one without the avatar and the name again. A reply, a ping, another day or the
     // "New messages" line starts with the name again.
     const cont = sameWriter(prev, m) && !(chatNewFrom && m.id === chatNewFrom);
@@ -125,7 +124,7 @@ function renderChat(data) {
     const src = m.image || m.gif;  // a GIF from Klipy has no copy here
     if (src) {
       const img = el('img', {src, alt: 'Photo from ' + m.name, loading: 'lazy'});
-      // A photo that loads or fails (its box shrinks) keeps the newest message in sight (2.9.3).
+      // A photo that loads or fails (its box shrinks) keeps the newest message in sight.
       img.onload = img.onerror = () => { if (stick || chat.follow) list.scrollTop = list.scrollHeight; };
       img.onclick = () => openPhoto(src);
       const pic = el('div', {class: 'pic'}, img);
@@ -208,7 +207,7 @@ function renderChat(data) {
   chat.pingMentions(); chat.updateUnread(); renderBell();
   if (chat.room === 'map') { map.drawPings(); noticeAnswers(data); }
 }
-// The Translate button (2.5.0): the server asks DeepL once per message and language.
+// The Translate button: the server asks DeepL once per message and language.
 // What was translated stays in this page, also when the list is drawn again.
 const translations = new Map();  // "room:id" -> {src, text, show} or {src, pending}
 function messageBody(m, room) {
@@ -449,7 +448,7 @@ function initChatView() {
     if ((!text && !chatPhoto && !(chat.mode && chat.mode.kind === 'edit')) || chat.sending) return;
     if (text.length > CHAT_MAX) { notice('A message has at most {0} characters.'.replace('{0}', CHAT_MAX), 'error'); input.focus(); return; }
     chat.sending = true; $('#chatSend').disabled = true;
-    const room = chat.room;  // the answer and the cleared input belong to this room (audit 4, C-1)
+    const room = chat.room;  // the answer and the cleared input belong to this room
     try {
       if (chatPhoto) {
         const headers = {'X-Wabot-Panel': '1', 'Content-Type': chatPhoto.blob.type};

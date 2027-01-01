@@ -3,7 +3,7 @@ import { dateOnly, el, keepFocus, now, viewApi, when } from '/core/dom.js';
 import { learnMine, statusIcon } from '/core/player-status.js';
 export { initActivity, refreshActivity, resetActivity };
 
-// Activity (2.13.0): who plays, who only looks. For admins and FCs; the server refuses others.
+// Activity: who plays, who only looks. For admins and FCs; the server refuses others.
 let data = null, asked = 0, onlyCheck = false, sortBy = 'reasons', down = true;
 const DAY = 86400;
 

@@ -8,7 +8,7 @@ import { tabs } from '/core/tabs.js';
 export { initPage };
 
 function initPage() {
-  // An eye on every password box shows what was typed (2026-12-01).
+  // An eye on every password box shows what was typed.
   for (const input of $$('input[type=password]')) {
     const eye = el('button', {type: 'button', class: 'pweye', title: 'Show password', 'aria-label': 'Show password', 'aria-pressed': 'false', text: '👁'});
     const wrap = el('span', {class: 'pwwrap'});

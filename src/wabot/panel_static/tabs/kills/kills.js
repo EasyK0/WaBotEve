@@ -110,10 +110,10 @@ function renderKillStats(data) {
   root.append(...cards);
 }
 
-// ISK killed and lost by the 7.62 alliances anywhere in EVE (2.1.0). Days and weeks are
+// ISK killed and lost by the 7.62 alliances anywhere in EVE. Days and weeks are
 // EVE time (UTC), weeks Monday to Sunday; the server sums them, this only draws them.
 let iskPeriod = 'today', iskMonth = '';
-// The killboard button's text: 7.62, ISEEU, ARK.
+// The killboard button's text: 7.62, ISEEU, Texas.
 const groupLabel = () => ($(`#killViews button[data-view="${killView}"]`) || {}).textContent || killView;
 const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const utcDate = (stamp, options) => new Date(stamp * 1000).toLocaleDateString(dateLang(), {timeZone: 'UTC', ...options});
