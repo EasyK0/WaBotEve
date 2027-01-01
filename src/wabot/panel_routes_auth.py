@@ -120,7 +120,7 @@ class AuthRoutes:
         """Forget old wrong-password and sign-up counters; never keep more than
         MAX_LIMIT_ENTRIES of each."""
         now = self.clock()
-        if not force and now - getattr(self, "_swept_at", -1e9) < LIMIT_SWEEP_SECONDS:
+        if not force and now - self._swept_at < LIMIT_SWEEP_SECONDS:
             if max(len(self.login_tries), len(self.failures)) <= MAX_LIMIT_ENTRIES:
                 return
         self._swept_at = now
@@ -181,7 +181,7 @@ class AuthRoutes:
     def login_blocks(self) -> dict:
         """{"ip:…" or "user:…": {"at", "wrong"}}; kept in the database, so a restart keeps
         them (login-blocks.json before 2.0.0). A database error is raised, nothing kept."""
-        if not hasattr(self, "_blocks"):
+        if self._blocks is None:
             path = self._blocks_path()
             data = self.store.document("login-blocks", path, backup=True) if path else None
             data = data if isinstance(data, dict) else {}
@@ -279,8 +279,6 @@ class AuthRoutes:
         does not hide the alert about another. The next one says how many were
         held back."""
         now = self.clock()
-        if not isinstance(getattr(self, "_alerted", None), dict):
-            self._alerted = {}
         key = (kind, who)
         last, held = self._alerted.get(key, (None, 0))
         if last is not None and now - last < ALERT_EVERY_SECONDS:
@@ -347,13 +345,13 @@ class AuthRoutes:
         )
 
     def password_busy(self) -> bool:
-        return getattr(self, "_password_waiting", 0) >= PASSWORD_QUEUE
+        return self._password_waiting >= PASSWORD_QUEUE
 
     async def password_ok(self, stored: dict, password: str) -> bool:
         """scrypt is slow on purpose: in a thread, so the page stays quick for everyone."""
-        if not hasattr(self, "_password_checks"):
+        if self._password_checks is None:
             self._password_checks = asyncio.Semaphore(PASSWORD_CHECKS)
-        self._password_waiting = getattr(self, "_password_waiting", 0) + 1
+        self._password_waiting += 1
         try:
             async with self._password_checks:
                 return await asyncio.to_thread(check_password, stored, password)

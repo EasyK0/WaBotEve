@@ -224,6 +224,24 @@ class Panel(
     crabs_at: float = 0.0
     gif_cache: dict = field(default_factory=dict)  # (words, page) -> (time, answer)
     ops: Ops | None = field(default=None, repr=False)  # admin Ops dashboard, made by create_app
+    # Logging in (panel_routes_auth).
+    _swept_at: float = field(default=-1e9, repr=False)  # the last clean-up of the counters
+    _blocks: dict | None = field(default=None, repr=False)  # None: not read from the database yet
+    _alerted: dict = field(
+        default_factory=dict, repr=False
+    )  # (kind, who) -> (last alert, held back)
+    _password_checks: asyncio.Semaphore | None = field(default=None, repr=False)
+    _password_waiting: int = field(default=0, repr=False)
+    # The bot service (panel_routes_bot).
+    _status_cache: tuple | None = field(default=None, repr=False)  # (time, systemctl values)
+    _status_task: asyncio.Future | None = field(default=None, repr=False)
+    _status_refresh: asyncio.Future | None = field(default=None, repr=False)
+    _control_at: float = field(default=-1e9, repr=False)  # the last start, stop or restart
+    # Answers shared for some seconds (panel_routes_chat, panel_routes_stats).
+    _online_cache: tuple | None = field(default=None, repr=False)  # (time, who, avatars)
+    _shared_cache: dict = field(default_factory=dict, repr=False)  # (guild, ...) -> (time, answer)
+    _shared_running: dict = field(default_factory=dict, repr=False)  # (guild, ...) -> its read
+    _intel_cache: dict = field(default_factory=dict, repr=False)  # key -> (time, answer)
 
     # The key for the EVE logins, a file outside the backup (install.sh makes it).
     esi_key_path: Path | None = None

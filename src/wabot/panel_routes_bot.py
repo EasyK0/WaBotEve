@@ -219,10 +219,10 @@ class BotRoutes:
     async def _service_status(self) -> dict:
         """systemctl show, at most once every STATUS_CACHE_SECONDS for everyone together;
         requests that come while it runs wait for the same call."""
-        cached = getattr(self, "_status_cache", None)
+        cached = self._status_cache
         if cached is not None and self.clock() - cached[0] < STATUS_CACHE_SECONDS:
             return cached[1]
-        running = getattr(self, "_status_task", None)
+        running = self._status_task
         if running is None or running.done():
 
             async def ask() -> dict:
@@ -238,12 +238,12 @@ class BotRoutes:
         return await asyncio.shield(running)
 
     async def status(self, request: web.Request) -> web.Response:
-        if request[PANEL_ACCESS][0] is not None and getattr(self, "_status_cache", None):
+        if request[PANEL_ACCESS][0] is not None and self._status_cache:
             # Everyone but admins only needs the state: the last known one is enough while
             # a fresh one is fetched in the background.
             values = self._status_cache[1]
             if self.clock() - self._status_cache[0] >= STATUS_CACHE_SECONDS:
-                running = getattr(self, "_status_task", None)
+                running = self._status_task
                 if running is None or running.done():
                     self._status_refresh = asyncio.ensure_future(self._service_status())
         else:
@@ -289,9 +289,7 @@ class BotRoutes:
             with contextlib.suppress(OSError):
                 self.control_path.unlink()
             waiting = None
-        if waiting is not None or self.clock() - getattr(self, "_control_at", -1e9) < (
-            CONTROL_SECONDS
-        ):
+        if waiting is not None or self.clock() - self._control_at < CONTROL_SECONDS:
             return error("The bot is still handling the last request. Wait a few seconds.", 429)
         self._control_at = self.clock()
         # A root service watches this file and runs systemctl for the bot service only.

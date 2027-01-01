@@ -113,13 +113,13 @@ class StatsRoutes:
         """Ranking and History are the same for everyone: one answer per guild every few
         seconds, not one database scan per viewer every 5 s."""
         guild = self._guild(request)
-        cache = self.__dict__.setdefault("_shared_cache", {})
+        cache = self._shared_cache
         hit = cache.get((guild, *key))
         if hit is not None and 0 <= self.clock() - hit[0] < SHARED_DATA_SECONDS:
             return web.json_response(hit[1])
         # One database read at a time per answer: the viewers who ask while it runs get the
         # same one, also when 600 pages are opened at once.
-        running = self.__dict__.setdefault("_shared_running", {})
+        running = self._shared_running
         if (guild, *key) not in running:
 
             async def read():
@@ -150,7 +150,7 @@ class StatsRoutes:
         guild = self._guild(request)
         isk, lp = self.isk_per_site(), self.isk_per_site("lp_per_site")
         key = (guild, period, json.dumps([isk, lp], sort_keys=True))
-        cache = getattr(self, "_intel_cache", {})
+        cache = self._intel_cache
         hit = cache.get(key)
         if hit is not None and self.clock() - hit[0] < INTEL_CACHE_SECONDS:
             return web.json_response(hit[1])

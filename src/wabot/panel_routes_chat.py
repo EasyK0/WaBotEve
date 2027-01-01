@@ -179,7 +179,7 @@ class ChatRoutes:
         # Every chat poll asks for every online person's picture (n polls x n people), so the
         # same list is answered from memory for 10 s.
         key = tuple(sorted((login, shown) for login, (_, shown) in seen.items()))
-        hit = self.__dict__.get("_online_cache")
+        hit = self._online_cache
         if hit is not None and hit[1] == key and 0 <= self.clock() - hit[0] < 10:
             return dict(hit[2])
         urls = self.avatar_urls(seen)
