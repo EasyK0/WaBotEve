@@ -4,6 +4,9 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+- **Statistics:** the tab has its own script, so it still opens when the script of the 7.62 list could not be loaded.
+- **Documents:** docs/pvp-and-messages.md says which form config.example.json has, and that two market settings in .env need it.
+
 ## [2.19.2] - 2027-01-01
 
 - **Documents:** a shorter README for people who do not play EVE, with new pictures of the web panel. The permissions, pings and commands on Discord are in docs/discord-setup.md, and the page list in docs/web-panel.md has sections. Corrected: the reminder pings nobody, the waits after wrong passwords, and what the chat connected to the web panel needs.

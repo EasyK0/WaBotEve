@@ -35,7 +35,7 @@ Corrections show in both `/stats` and `/rank`, and future completions add on top
 
 ## Upgrading older configurations
 
-Older single-server configurations are converted automatically. An old PvP `channel_id` becomes a shared channel for Kino, Niarja and Archee when no per-system channels exist. Old thresholds, cooldowns and unused summary-alert templates are ignored and removed at the next save. The current per-server format is:
+Older single-server configurations are converted automatically. An old PvP `channel_id` becomes a shared channel for Kino, Niarja and Archee when no per-system channels exist. Old thresholds, cooldowns and unused summary-alert templates are ignored and removed at the next save. `config.example.json` still has the single-server form: `MARKET_REPORT_ENABLED` and `MARKET_CHANNEL_ID` in `.env` turn the market report on only with that form. The current per-server format, an entry of the list `servers`, is:
 
 ```json
 {
