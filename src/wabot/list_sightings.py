@@ -13,9 +13,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from wabot.panel_link import read_json
+from wabot.roster_watch import WATCH_FILE
 
 log = logging.getLogger(__name__)
-WATCH_FILE = "roster-watch.json"  # written by the daily 7.62 list check (roster_watch.py)
 PREFIX = "📋 **7.62 in Pochven** —"
 MAX_SHIPS_SHOWN = 6
 

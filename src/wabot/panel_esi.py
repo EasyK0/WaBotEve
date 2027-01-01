@@ -32,6 +32,8 @@ from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
 from cryptography.hazmat.primitives.asymmetric.utils import encode_dss_signature
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
+from wabot.panel_push import unb64url
+
 LOG = logging.getLogger("wabot.panel")
 
 SSO_URL = "https://login.eveonline.com"
@@ -147,13 +149,9 @@ def eve_day(at: float) -> str:
     return time.strftime("%Y-%m-%d", time.gmtime(max(0, at)))
 
 
-def _unb64(text: str) -> bytes:
-    return base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
-
-
 def signature_ok(key: dict, signed: bytes, signature: bytes) -> bool:
     """One of the two kinds of keys EVE's SSO publishes."""
-    number = {name: int.from_bytes(_unb64(key[name])) for name in "nexy" if name in key}
+    number = {name: int.from_bytes(unb64url(key[name])) for name in "nexy" if name in key}
     try:
         if key.get("kty") == "RSA":
             public = rsa.RSAPublicNumbers(number["e"], number["n"]).public_key()
@@ -365,8 +363,8 @@ class Esi:
         """What a signed access token says. EsiDown when it is not one of EVE's for us."""
         try:
             head, body, signature = token.split(".")
-            header, said = json.loads(_unb64(head)), json.loads(_unb64(body))
-            signed, signature = f"{head}.{body}".encode(), _unb64(signature)
+            header, said = json.loads(unb64url(head)), json.loads(unb64url(body))
+            signed, signature = f"{head}.{body}".encode(), unb64url(signature)
             kid = header["kid"]
         except (AttributeError, KeyError, TypeError, ValueError):
             raise EsiDown("unreadable token") from None

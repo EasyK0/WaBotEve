@@ -12,7 +12,6 @@ import threading
 import time
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
-from decimal import Decimal
 from pathlib import Path
 
 from wabot.item_catalog import ItemCatalog
@@ -20,6 +19,7 @@ from wabot.market_analysis import analyze
 from wabot.market_config import MarketSettings
 from wabot.market_esi import ESIClient
 from wabot.market_report import analyze_orders, group_orders
+from wabot.panel_data import _number
 from wabot.panel_store import STORE_NAME, PanelStore
 
 WINDOWS = (7, 14, 30, 90, 180, 365)
@@ -51,10 +51,6 @@ ORDER_SECONDS = 5 * 60
 HISTORY_SECONDS = 60 * 60
 CATALOG_DAYS = 7  # how often the server gets CCP's item list again (new ships, items)
 CACHE_KEPT = 500  # items per cache (orders, history)
-
-
-def _number(value: Decimal | None) -> float | None:
-    return None if value is None else float(value)
 
 
 @dataclass
