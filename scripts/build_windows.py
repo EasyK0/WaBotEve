@@ -112,6 +112,9 @@ def main():
         ),
     )
     shutil.copyfile(ROOT / "docs" / "windows-launcher.md", output / "Manual.md")
+    (output / "images").mkdir(exist_ok=True)
+    for name in ("market-analysis.png", "market.png", "pvp.png"):  # shown in Manual.md
+        shutil.copyfile(ROOT / "docs" / "images" / name, output / "images" / name)
     shutil.copyfile(ROOT / "docs" / "pvp-and-messages.md", output / "pvp-and-messages.md")
     shutil.copyfile(ROOT / "docs" / "site-board.md", output / "site-board.md")
     print(f"Installer ready: {installer}")
