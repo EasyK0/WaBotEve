@@ -14,6 +14,8 @@ from wabot.desktop_support import DesktopProfile, atomic_write, json_bytes, read
 from wabot.repository import Repository
 
 ROOT = Path(__file__).resolve().parents[1]
+# The database version is the number of the newest migration.
+SCHEMA = max(int(path.name[:3]) for path in (ROOT / "src/wabot/migrations").glob("*.sql"))
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{CC340B42-F94C-4F3F-B250-6148294B287F}_is1"
 
 
@@ -79,9 +81,9 @@ def main():
         )
         report["offline_database_check"] = True
         with closing(sqlite3.connect(data / "data" / "bot.sqlite3")) as database:
-            assert database.execute("PRAGMA user_version").fetchone()[0] == 3
+            assert database.execute("PRAGMA user_version").fetchone()[0] == SCHEMA
             assert database.execute("SELECT COUNT(*) FROM completion_totals").fetchone() is not None
-        report["schema_version"] = 3
+        report["schema_version"] = SCHEMA
         run([str(worker), "--smoke-gui", "--data-dir", str(data)], timeout=15)
         run([str(launcher), "--smoke-gui", "--data-dir", str(data)], timeout=15)
         report["launcher_gui"] = True

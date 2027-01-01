@@ -22,6 +22,7 @@ from pathlib import Path
 
 from filelock import FileLock
 
+from wabot import __version__ as APP_VERSION
 from wabot.alerts import parse_alerts
 from wabot.backup import _validate_database, restore_database
 from wabot.market_config import _ENV_FIELDS, MarketSettings
@@ -29,7 +30,6 @@ from wabot.messages import MessageSettings
 from wabot.pvp_config import PvpSettings
 from wabot.servers import parse_servers
 
-APP_VERSION = "2.19.0"
 MAX_DATABASE_BYTES = 512 * 1024 * 1024
 # Safety copies made before an import; older ones are removed.
 KEEP_IMPORT_BACKUPS = 3

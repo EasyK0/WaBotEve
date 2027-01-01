@@ -1,4 +1,4 @@
-"""Build the personal Windows installer from this bot's existing configuration."""
+"""Build the Windows installer, with the existing settings or without any."""
 
 import argparse
 import hashlib
@@ -87,6 +87,7 @@ def main():
             f"/DPayloadDir={output / 'Wabot'}",
             f"/DSeedDir={seed}",
             f"/DOutputPath={output}",
+            f"/DAppVersion={APP_VERSION}",
             str(ROOT / "packaging" / "windows" / "wabot.iss"),
         ],
         check=True,
@@ -110,7 +111,7 @@ def main():
             }
         ),
     )
-    shutil.copyfile(ROOT / "docs" / "windows-launcher.md", output / "Instrukcja.md")
+    shutil.copyfile(ROOT / "docs" / "windows-launcher.md", output / "Manual.md")
     shutil.copyfile(ROOT / "docs" / "pvp-and-messages.md", output / "pvp-and-messages.md")
     shutil.copyfile(ROOT / "docs" / "site-board.md", output / "site-board.md")
     print(f"Installer ready: {installer}")

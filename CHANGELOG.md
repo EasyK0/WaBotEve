@@ -9,6 +9,7 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 - **Corrected in the README:** the respawn reminder pings nobody (since 2.9.3), and a table shows what may ping whom; the chat connected to the web panel needs the Message Content Intent; the permissions of each optional part; when a reminder is not sent again and when it can appear twice.
 - **Corrected in the documents:** the waits after wrong passwords in docs/web-panel.md, and the steps for the reminder without a ping in docs/acceptance.md and docs/site-board.md.
 - **Ops:** the page no longer asks for or lists a service that is not part of WaBotEve.
+- **Windows installer:** Windows shows the real version of the program (it said 1.26.5), and the manual next to the installer is called Manual.md.
 
 ## [2.19.0] - 2026-12-30
 

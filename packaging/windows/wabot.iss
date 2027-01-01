@@ -7,11 +7,14 @@
 #ifndef OutputPath
   #error OutputPath is required
 #endif
+#ifndef AppVersion
+  #error AppVersion is required
+#endif
 
 [Setup]
 AppId={{CC340B42-F94C-4F3F-B250-6148294B287F}
 AppName=Wabot
-AppVersion=1.26.5
+AppVersion={#AppVersion}
 AppPublisher=Wabot
 DefaultDirName={localappdata}\Programs\Wabot
 DefaultGroupName=Wabot
