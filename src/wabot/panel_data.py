@@ -202,7 +202,7 @@ def history(
         f"{REAL} ORDER BY payout_at DESC, id DESC LIMIT ?",
         (guild_id, limit),
     ).fetchall()
-    # Each pilot under the newest name, as in Ranking: "deman" and "Deman" are one pilot.
+    # Each pilot under the newest name, as in Ranking: "mira" and "Mira" are one pilot.
     newest = latest_names(db, guild_id) if rows else {}
     return [
         {

@@ -38,7 +38,7 @@ MAX_USERS = 200
 # Sign-up: "approval" (an admin approves new accounts), "code" (an invite code is
 # needed), "open" (anyone, at once) or "off".
 SIGNUP_MODES = ("approval", "code", "open", "off")
-# Capital letters are fine since 2026-12-01 ("Kowal77"); two logins may not differ only in case.
+# Capital letters are fine since 2026-12-01 ("Mira77"); two logins may not differ only in case.
 USERNAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{1,31}")
 LEGACY_USER = "admin"
 # OWASP's minimum for scrypt (audit 2026-12-16; it was 2**14 with p=1). 64 MiB and about

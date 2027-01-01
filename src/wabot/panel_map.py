@@ -151,7 +151,7 @@ NOTE_KINDS = ("hostile", "caution", "friendly", "info")
 # Intel pings in the map chat (2026-12-01): a fixed list, so every reader sees the ping in
 # their own page language. A ping can name a system and how many there are.
 # Pochven rules (2026-12-01): no cynos, no capitals, so no hot drops; people come in through
-# filaments and wormholes instead. List picked by the owner the same day.
+# filaments and wormholes instead.
 PINGS = (
     "fight",
     "hostiles",
@@ -229,7 +229,7 @@ LOUD_PING_SECONDS = 10
 # The other pings (scout, our fleet, clear...): the same one about the same system (and gate)
 # from the same person once every QUIET_PING_SECONDS, so it is one card on Discord, not three.
 QUIET_PING_SECONDS = 120
-# These pings reach everyone on Discord with @everyone (2026-12-18, confirmed 2026-12-20:
+# These pings reach everyone on Discord with @everyone (2026-12-18:
 # map pings do, the site reminder does not; Need help since 2026-12-23); the rest stay quiet.
 EVERYONE_PINGS = frozenset({"fight", "help"})
 # The colour of a ping card on Discord (2026-12-20): red alarms, amber calls, green all-clear,

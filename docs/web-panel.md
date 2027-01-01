@@ -82,7 +82,7 @@ Since 2.13.0 a player can connect up to 5 EVE characters under **My characters**
 - **What is kept**: the last position and ship, never a history. Daily numbers are deleted after 30 days. Disconnecting a character deletes its login, position and ship and tells EVE to end the login.
 - **Stored logins** are encrypted with `/etc/wabot/esi.key`; no page, log or answer of the server shows them. The key is not in the nightly backup: after a restore on another server, save the Client Secret again and the players log in again.
 
-## What admins do (stage 1)
+## What admins do
 
 - **Status**: version, running or stopped, since when, restarts, and a pending start/stop request.
 - **Start / Restart / Stop** the bot (Stop asks first).

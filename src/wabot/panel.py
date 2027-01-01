@@ -1,4 +1,4 @@
-"""Web panel for a bot running on a Linux server (1.13.0, stage 1).
+"""Web panel for a bot running on a Linux server (1.13.0).
 
 By default the panel is reached only through Tailscale: requests from other
 addresses are refused. In public mode (PANEL_PUBLIC=1) it sits behind an HTTPS
