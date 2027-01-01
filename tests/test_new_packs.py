@@ -422,7 +422,7 @@ async def test_replies_of_other_people_are_not_part_of_the_post(owner):
         for item in (
             message("## Pack Delta (1 accounts)", 11),
             message("- **Oracle** (1): Delta One", 11),
-            message("yooo its mne", 22),
+            message("nice ships", 22),
             message("https://klipy.com/gifs/stalking-spying", 22),
             message("- **Naga** (1): Delta Two", 11),
         ):
@@ -442,7 +442,7 @@ async def test_replies_of_other_people_are_not_part_of_the_post(owner):
     client.get_channel.return_value = channel
     data = await read_forum(client, 77, 100.0)
     text = data["threads"][0]["text"]
-    assert "yooo" not in text and "klipy" not in text
+    assert "nice ships" not in text and "klipy" not in text
     assert text.splitlines() == [
         "## Pack Delta (1 accounts)",
         "- **Oracle** (1): Delta One",
