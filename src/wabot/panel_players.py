@@ -17,7 +17,7 @@ from wabot.panel_core import shown_name
 STATUSES = ("online", "idle", "dnd", "invisible")
 POCHVEN = {sid for sid, *_ in panel_map.SYSTEMS}
 DAY = 86400
-# Reasons to check (the group's decisions, 2026-12-22).
+# Reasons to check (2026-12-22).
 WATCH_DAYS = 3  # opened the map on this many days...
 QUIET_SECONDS = 7 * DAY  # ...without playing for this long; also "no login"
 SAME_SYSTEM_SECONDS = 7 * DAY  # never left the system since connecting...

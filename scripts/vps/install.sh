@@ -575,7 +575,7 @@ ufw default allow outgoing >/dev/null
 ufw --force enable >/dev/null
 
 # SSH with keys only, once root has a key (audit 2026-12-16): password guessing at root
-# stops. Without a key nothing changes, so nobody is locked out; netcup's own console
+# stops. Without a key nothing changes, so nobody is locked out; the host's own console
 # keeps working either way.
 if [ -s /root/.ssh/authorized_keys ] && [ -d /etc/ssh/sshd_config.d ]; then
   cat > /etc/ssh/sshd_config.d/10-wabot-keys-only.conf <<'SSHD'
