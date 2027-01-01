@@ -4,6 +4,7 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+- **New pictures of the web panel:** Live, Map, Statistics, Ops and Home as they look now, with invented players. The old animation and the old Ranking picture are gone; the launcher pictures say that they show version 1.10.0.
 - **Corrected in the documents:** the waits after wrong passwords in docs/web-panel.md, and the steps for the reminder without a ping in docs/acceptance.md and docs/site-board.md.
 
 ## [2.19.0] - 2026-12-30
