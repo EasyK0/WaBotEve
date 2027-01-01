@@ -98,7 +98,7 @@ async def test_a_new_password_keeps_the_admin_right_and_the_waiting_state(tmp_pa
 def test_password_rules_beyond_the_length():
     assert password_problem(PASSWORD, "bob") is None
     assert "spaces" in password_problem(" " * 10)
-    assert "login" in password_problem("Testpilot77", "testpilot77")
+    assert "login" in password_problem("KestrelNyx", "kestrelnyx")
     for simple in ("1234567890", "0987654321", "aaaaaaaaaa", "abcdefghijk", "qwertyuiop"):
         assert "too simple" in password_problem(simple), simple
     assert "cannot be used" in password_problem("long enough \ud800")
