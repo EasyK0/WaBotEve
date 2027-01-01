@@ -9,13 +9,13 @@ from aiohttp import web
 from wabot import panel_map
 from wabot.panel_core import (
     CLEARS_PER_MINUTE,
-    LOG,
     PANEL_ACCESS,
     PANEL_PREVIEW,
     PANEL_USER,
     error,
     json_body,
     load_users,
+    log,
     plain_number,
     shown_name,
 )
@@ -59,7 +59,7 @@ class MapRoutes:
             try:
                 self.store.save_document("map-notes", state)
             except sqlite3.Error as exc:
-                LOG.warning("map notes not saved: %s", exc)
+                log.warning("map notes not saved: %s", exc)
 
     def _map_view(self, request: web.Request) -> dict:
         name = request[PANEL_USER]

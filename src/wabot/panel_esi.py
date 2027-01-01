@@ -34,7 +34,7 @@ from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 from wabot.panel_push import unb64url
 
-LOG = logging.getLogger("wabot.panel")
+log = logging.getLogger("wabot.panel")
 
 SSO_URL = "https://login.eveonline.com"
 ESI_URL = "https://esi.evetech.net/latest"
@@ -523,7 +523,7 @@ class Esi:
         except NeedsLogin:
             c.needs_login, c.online, live.access = True, None, ""
         except EsiDown as exc:
-            LOG.info("ESI: nothing new for character %s: %s", c.character_id, exc)
+            log.info("ESI: nothing new for character %s: %s", c.character_id, exc)
             live.failed += 1
             live.failed_at = now
             others = [
@@ -603,7 +603,7 @@ class Esi:
                     if await self.update(c):
                         self._changed.append(c)
             except Exception as exc:  # only this character; asked again when it is due
-                LOG.warning("ESI: character %s: %s", c.character_id, type(exc).__name__)
+                log.warning("ESI: character %s: %s", c.character_id, type(exc).__name__)
             finally:
                 del self._asking[c.character_id]
 
@@ -628,7 +628,7 @@ class Esi:
                 try:
                     await self.round()
                 except Exception as exc:  # the next round tries again
-                    LOG.warning("ESI round failed: %s", type(exc).__name__)
+                    log.warning("ESI round failed: %s", type(exc).__name__)
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(stop.wait(), ROUND_SECONDS)
 
@@ -642,7 +642,7 @@ class Esi:
         try:
             self._write()
         except Exception as exc:  # the panel still closes in order
-            LOG.warning("ESI: the last answers were not saved: %s", type(exc).__name__)
+            log.warning("ESI: the last answers were not saved: %s", type(exc).__name__)
         if self._session is not None:
             await self._session.close()
 
@@ -715,7 +715,7 @@ class Esi:
                 raise EsiDown(f"SSO {status}")
             said = await self.claims(body.get("access_token"))
         except EsiDown as exc:
-            LOG.warning("EVE login failed: %s", exc)
+            log.warning("EVE login failed: %s", exc)
             raise EsiProblem("EVE did not confirm this login. Try again.") from None
         refresh, problem = body.get("refresh_token"), None
         old = self.characters.get(said["id"])

@@ -18,7 +18,7 @@ from uuid import uuid4
 from .models import Timer
 from .repository import Repository
 
-logger = logging.getLogger(__name__)
+log = logging.getLogger(__name__)
 BACKUP_INTERVAL_SECONDS = 24 * 60 * 60
 _BACKUP_NAME = re.compile(r"wabot-\d{8}T\d{12}Z-[0-9a-f]{8}\.sqlite3")
 
@@ -168,11 +168,11 @@ class BackupManager:
             finally:
                 temporary.unlink(missing_ok=True)
                 _remove_sidecars(temporary)
-            logger.info("Local database backup created: %s", destination.name)
+            log.info("Local database backup created: %s", destination.name)
             if self.offsite_directory:
                 await asyncio.to_thread(_publish_copy, destination, self.offsite_directory)
                 await asyncio.to_thread(_rotate, self.offsite_directory, self.keep)
-                logger.info("Offsite database backup copied: %s", destination.name)
+                log.info("Offsite database backup copied: %s", destination.name)
             await asyncio.to_thread(_rotate, self.directory, self.keep)
             return destination
 
@@ -188,13 +188,13 @@ class BackupManager:
             except Exception as exc:
                 # An unreadable directory must not kill the worker (and with it the bot);
                 # take a snapshot now, and the loop below reports a failure if it fails.
-                logger.warning(
+                log.warning(
                     "Could not check existing database backups (%s); creating one now.",
                     type(exc).__name__,
                 )
                 age = None
             if age is not None and 0 <= age < BACKUP_INTERVAL_SECONDS:
-                logger.info("Recent database backup found; the next one is due later.")
+                log.info("Recent database backup found; the next one is due later.")
                 try:
                     await asyncio.wait_for(self._stop.wait(), timeout=BACKUP_INTERVAL_SECONDS - age)
                 except TimeoutError:
@@ -203,7 +203,7 @@ class BackupManager:
                 try:
                     await self.create_backup()
                 except Exception as exc:
-                    logger.error(
+                    log.error(
                         "Database backup failed (%s); retrying in one hour.", type(exc).__name__
                     )
                     if self.on_failure is not None:
@@ -289,7 +289,7 @@ async def restore_database(source: Path, destination: Path, now: int) -> None:
         finally:
             await repository.close()
         suppressed = await asyncio.to_thread(_finish_restore, temporary, destination, int(now))
-        logger.info(
+        log.info(
             "Database restored; %s past-due reminders suppressed; completion reports preserved.",
             suppressed,
         )

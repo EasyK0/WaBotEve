@@ -24,7 +24,7 @@ from pathlib import Path
 
 from wabot import __version__
 
-LOG = logging.getLogger("wabot.panel")
+log = logging.getLogger("wabot.panel")
 SAMPLE_SECONDS = 5  # CPU, RAM
 SLOW_SECONDS = 30  # response time, people online, saving the day counters
 POINTS = 60
@@ -127,7 +127,7 @@ class Ops:
                 data = panel.store.document("ops-stats", self.stats_path)
             except sqlite3.Error as exc:
                 # Counted but not saved this time, never over the stored days.
-                LOG.warning("Ops day counters not read: %s", exc)
+                log.warning("Ops day counters not read: %s", exc)
                 self.stats_path = None
                 data = None
             if isinstance(data, dict) and isinstance(data.get("days"), dict):

@@ -17,7 +17,6 @@ from wabot.panel_core import (
     CHAT_MAX_TEXT,
     CLEARS_PER_MINUTE,
     KLIPY_FILE,
-    LOG,
     PANEL,
     PANEL_ACCESS,
     PANEL_PREVIEW,
@@ -30,6 +29,7 @@ from wabot.panel_core import (
     error,
     json_body,
     load_users,
+    log,
     plain_number,
     save_users,
     shown_name,
@@ -75,7 +75,7 @@ async def discord_chat(app):
             try:
                 panel.take_discord()
             except Exception as exc:  # the next round tries again
-                LOG.warning("Discord chat failed: %s", type(exc).__name__)
+                log.warning("Discord chat failed: %s", type(exc).__name__)
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop.wait(), 2)
 
@@ -146,7 +146,7 @@ class ChatRoutes:
         try:
             self.store.save_chat(room, self.chat(room), saved, imported)
         except (sqlite3.Error, OSError) as exc:
-            LOG.warning("%s chat not saved: %s", room, exc)
+            log.warning("%s chat not saved: %s", room, exc)
             return
         self._chat_saved[room] = saved
 
@@ -458,7 +458,7 @@ class ChatRoutes:
             try:
                 panel_chat.write_event(self.link_folder / panel_chat.OUT_DIR, event, self.clock)
             except OSError as exc:
-                LOG.warning("Chat reaction not passed to Discord: %s", exc)
+                log.warning("Chat reaction not passed to Discord: %s", exc)
         return web.json_response(self._chat_view(request))
 
     def _answers_view(self, message: dict, name: str, accounts: dict | None = None) -> list[dict]:
@@ -557,7 +557,7 @@ class ChatRoutes:
             try:
                 panel_chat.write_event(self.link_folder / panel_chat.OUT_DIR, event, self.clock)
             except OSError as exc:
-                LOG.warning("Ping answer not passed to Discord: %s", exc)
+                log.warning("Ping answer not passed to Discord: %s", exc)
 
     def _push_answer(self, message: dict, name: str, answer: str) -> None:
         center = self.push_center()
@@ -823,7 +823,7 @@ class ChatRoutes:
             if op == "edit" and card:
                 message["card_edit"] = written
         except OSError as exc:
-            LOG.warning("Live chat message not passed to Discord: %s", exc)
+            log.warning("Live chat message not passed to Discord: %s", exc)
 
     def take_discord(self) -> None:
         """Adds what was written in the Discord chat channels to the panel's chats."""
@@ -836,7 +836,7 @@ class ChatRoutes:
             try:
                 self._from_discord(event, path)
             except (OSError, ValueError, TypeError, KeyError, AttributeError) as exc:
-                LOG.warning("A Discord chat message was skipped: %s", type(exc).__name__)
+                log.warning("A Discord chat message was skipped: %s", type(exc).__name__)
             panel_chat.drop_event(path)
 
     def _discord_text(self, event: dict, links: dict) -> str:

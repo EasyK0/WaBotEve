@@ -24,7 +24,7 @@ SESSION_COOKIE = "wabot_session"
 REMEMBER_SECONDS = 30 * 24 * 60 * 60
 # The name a "nolink" account uses on the site board instead of a Discord name.
 BOARD_NAME = panel_link.BOARD_NAME
-LOG = logging.getLogger("wabot.panel")  # one name for all panel modules
+log = logging.getLogger("wabot.panel")  # panel.py and the panel_routes_* modules
 WEB_ID_PREFIX = panel_link.WEB_ID_PREFIX
 CHAT_MAX_TEXT = 500
 # Someone who had the chat open this recently hears it on the page; no push then.
@@ -214,9 +214,9 @@ def import_users(store: PanelStore, path: Path) -> None:
     else:
         users = data.get("users") if isinstance(data, dict) else None
     if not isinstance(users, dict):
-        LOG.warning("%s not imported: not a panel accounts file", path)
+        log.warning("%s not imported: not a panel accounts file", path)
     elif load_users(store):
-        LOG.warning("%s not imported: the panel database has accounts already", path)
+        log.warning("%s not imported: the panel database has accounts already", path)
     else:
         save_users(store, users, imported=path)
 

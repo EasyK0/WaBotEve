@@ -18,7 +18,7 @@ from .transport import (
     UnknownDeliveryError,
 )
 
-logger = logging.getLogger(__name__)
+log = logging.getLogger(__name__)
 
 
 class ReminderRepository(Protocol):
@@ -70,7 +70,7 @@ class DeliveryQueue:
         try:
             self.on_problem(timer_id, timer, status, reason)
         except Exception as exc:
-            logger.warning("Reminder problem report failed (%s)", type(exc).__name__)
+            log.warning("Reminder problem report failed (%s)", type(exc).__name__)
 
     def stop(self) -> None:
         """Stop after the current request and its database update have finished."""
@@ -80,14 +80,14 @@ class DeliveryQueue:
         if self._running:
             raise RuntimeError("The reminder worker is already running.")
         self._running = True
-        logger.info("Reminder worker started")
+        log.info("Reminder worker started")
         try:
             while not self._stop.is_set():
                 try:
                     processed = await self.run_once()
                 except Exception as exc:
                     # Exception text and tracebacks may contain credentials or request data.
-                    logger.error("Reminder worker operation failed (%s)", type(exc).__name__)
+                    log.error("Reminder worker operation failed (%s)", type(exc).__name__)
                     processed = False
                 if processed:
                     continue
@@ -97,7 +97,7 @@ class DeliveryQueue:
                     pass
         finally:
             self._running = False
-            logger.info("Reminder worker stopped")
+            log.info("Reminder worker stopped")
 
     async def run_once(self) -> bool:
         """Claim and process at most one timer, returning whether a timer was claimed."""
@@ -106,7 +106,7 @@ class DeliveryQueue:
                 recovered = await self.repository.recover_sending()
                 self._recovered = True
                 for timer_id in recovered:
-                    logger.warning(
+                    log.warning(
                         "Timer ID: %s delivery_unknown after restart; no automatic retry",
                         timer_id,
                     )
@@ -122,7 +122,7 @@ class DeliveryQueue:
             try:
                 await self._deliver(timer)
             except Exception as exc:
-                logger.error(
+                log.error(
                     "Timer ID: %s delivery state could not be persisted (%s); "
                     "sending records require recovery",
                     timer.id,
@@ -138,7 +138,7 @@ class DeliveryQueue:
             await self.repository.update_delivery(
                 timer.id, "skipped_expired", last_error="Reminder is over five minutes late."
             )
-            logger.info("Timer ID: %s skipped_expired", timer.id)
+            log.info("Timer ID: %s skipped_expired", timer.id)
             self._problem(timer.id, timer, "skipped_expired", "It was over five minutes late.")
             return
 
@@ -146,11 +146,11 @@ class DeliveryQueue:
             delivery = await self.sender.send(timer, delayed=late_by >= 30)
         except ExpiredDeliveryError as exc:
             await self.repository.update_delivery(timer.id, "skipped_expired", last_error=str(exc))
-            logger.info("Timer ID: %s skipped_expired before POST", timer.id)
+            log.info("Timer ID: %s skipped_expired before POST", timer.id)
             self._problem(timer.id, timer, "skipped_expired", str(exc))
         except PermanentDeliveryError as exc:
             await self.repository.update_delivery(timer.id, "failed", last_error=str(exc))
-            logger.warning("Timer ID: %s failed: %s", timer.id, exc)
+            log.warning("Timer ID: %s failed: %s", timer.id, exc)
             self._problem(timer.id, timer, "failed", str(exc))
         except TransientDeliveryError as exc:
             delay = (5, 15, 30, 60)[min(max(timer.attempt_count - 1, 0), 3)]
@@ -163,7 +163,7 @@ class DeliveryQueue:
                     "skipped_expired",
                     last_error="No retry is possible within the five-minute delivery window.",
                 )
-                logger.warning("Timer ID: %s skipped_expired after transient failure", timer.id)
+                log.warning("Timer ID: %s skipped_expired after transient failure", timer.id)
                 self._problem(
                     timer.id,
                     timer,
@@ -177,7 +177,7 @@ class DeliveryQueue:
                     next_attempt_at=next_attempt_at,
                     last_error=str(exc),
                 )
-                logger.warning("Timer ID: %s retry at %s: %s", timer.id, next_attempt_at, exc)
+                log.warning("Timer ID: %s retry at %s: %s", timer.id, next_attempt_at, exc)
         except asyncio.CancelledError:
             # A forced cancellation can occur after Discord accepted the request.
             await asyncio.shield(
@@ -185,7 +185,7 @@ class DeliveryQueue:
                     timer.id, "delivery_unknown", last_error="Delivery was interrupted."
                 )
             )
-            logger.warning("Timer ID: %s delivery_unknown after interruption", timer.id)
+            log.warning("Timer ID: %s delivery_unknown after interruption", timer.id)
             self._problem(timer.id, timer, "delivery_unknown", "Sending was interrupted.")
             raise
         except Exception as exc:
@@ -195,7 +195,7 @@ class DeliveryQueue:
                 else "Unexpected delivery failure; outcome is unknown."
             )
             await self.repository.update_delivery(timer.id, "delivery_unknown", last_error=error)
-            logger.warning("Timer ID: %s delivery_unknown: %s", timer.id, error)
+            log.warning("Timer ID: %s delivery_unknown: %s", timer.id, error)
             self._problem(timer.id, timer, "delivery_unknown", error)
         else:
             await self.repository.update_delivery(
@@ -205,6 +205,6 @@ class DeliveryQueue:
                 message_id=delivery.message_id,
                 last_error=delivery.warning,
             )
-            logger.info("Timer ID: %s sent; message_id=%s", timer.id, delivery.message_id)
+            log.info("Timer ID: %s sent; message_id=%s", timer.id, delivery.message_id)
             if delivery.warning:
-                logger.warning("Timer ID: %s %s", timer.id, delivery.warning)
+                log.warning("Timer ID: %s %s", timer.id, delivery.warning)

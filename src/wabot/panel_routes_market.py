@@ -8,7 +8,7 @@ import contextlib
 from aiohttp import web
 
 from wabot import panel_data
-from wabot.panel_core import LOG, PANEL, PANEL_USER, error, json_body
+from wabot.panel_core import PANEL, PANEL_USER, error, json_body, log
 
 # ESI lookups per person (the page asks one per item, 30 at most). Answers from the server's
 # cache are not counted: three visits to the tab with 30 items would reach the limit.
@@ -37,9 +37,9 @@ async def item_catalog(app):
                 return
             try:
                 if await asyncio.to_thread(panel.market_watch.refresh_catalog):
-                    LOG.info("Item catalog updated from CCP")
+                    log.info("Item catalog updated from CCP")
             except Exception as exc:  # tomorrow tries again
-                LOG.warning("Item catalog update failed: %s", type(exc).__name__)
+                log.warning("Item catalog update failed: %s", type(exc).__name__)
             wait = 86400
 
     task = asyncio.create_task(run())

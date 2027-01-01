@@ -16,7 +16,6 @@ from wabot.panel_core import (
     BASE_TABS,
     DEFAULT_LANG,
     LANGUAGES,
-    LOG,
     PANEL_ACCESS,
     PANEL_PREVIEW,
     PANEL_USER,
@@ -31,6 +30,7 @@ from wabot.panel_core import (
     error,
     json_body,
     load_users,
+    log,
     name_in_use,
     save_users,
     set_user_async,
@@ -755,5 +755,5 @@ class UsersRoutes:
             except FileNotFoundError:
                 pass  # nothing was written yet
             except OSError as exc:
-                LOG.warning("audit log not read (%s)", type(exc).__name__)
+                log.warning("audit log not read (%s)", type(exc).__name__)
         return web.json_response({"lines": [line.rstrip("\n") for line in reversed(lines)]})

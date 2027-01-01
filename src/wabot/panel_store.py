@@ -25,7 +25,7 @@ from contextlib import contextmanager
 from importlib.resources import files
 from pathlib import Path
 
-LOG = logging.getLogger(__name__)
+log = logging.getLogger(__name__)
 
 STORE_NAME = "panel.sqlite3"
 CONFLICT = "This account was changed at the same moment somewhere else. Try again."
@@ -347,12 +347,12 @@ def import_json(path: Path | None, *, backup: bool = False):
         try:
             data = json.loads(copy.read_text(encoding="utf-8"))
         except (OSError, ValueError) as exc:
-            LOG.warning("%s not imported: %s", copy, exc)
+            log.warning("%s not imported: %s", copy, exc)
             continue
         if backup and not isinstance(data, dict):
-            LOG.warning("%s not imported: not a JSON object", copy)
+            log.warning("%s not imported: not a JSON object", copy)
             continue
         if copy is not path:
-            LOG.warning("%s is damaged: its last good copy %s was imported", path, copy)
+            log.warning("%s is damaged: its last good copy %s was imported", path, copy)
         return data
     return None

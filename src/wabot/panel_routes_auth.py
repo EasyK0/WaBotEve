@@ -20,7 +20,6 @@ from wabot.desktop_support import atomic_write
 from wabot.panel_core import (
     DEFAULT_LANG,
     LANGUAGES,
-    LOG,
     MIN_PASSWORD_LENGTH,
     PANEL_ACCESS,
     PANEL_PREVIEW,
@@ -35,6 +34,7 @@ from wabot.panel_core import (
     error,
     json_body,
     load_users,
+    log,
     meant_accounts,
     name_in_use,
     needs_rehash,
@@ -193,7 +193,7 @@ class AuthRoutes:
             try:
                 self.store.save_document("login-blocks", self._blocks)
             except sqlite3.Error as exc:
-                LOG.warning("login blocks not saved (%s)", type(exc).__name__)
+                log.warning("login blocks not saved (%s)", type(exc).__name__)
 
     def login_wait(
         self, address: str, name: str = "", known: bool = False, place: bool = False
@@ -367,7 +367,7 @@ class AuthRoutes:
             body = {"text": text[:900], "created_at": int(self.clock())}
             atomic_write(folder / f"{secrets.token_hex(8)}.json", json.dumps(body).encode())
         except OSError as exc:
-            LOG.warning("admin alert not handed to the bot (%s)", type(exc).__name__)
+            log.warning("admin alert not handed to the bot (%s)", type(exc).__name__)
 
     async def blocks_view(self, request: web.Request) -> web.Response:
         rows = [
@@ -709,7 +709,7 @@ class AuthRoutes:
                 invites[key] = entry
                 self._save_invites(invites)
             if isinstance(exc, sqlite3.Error):
-                LOG.exception("sign-up could not save the account")
+                log.exception("sign-up could not save the account")
                 return error("Server error. Try again in a moment.", 500)
             if str(exc) == "That login name is taken.":
                 return error("This login is taken. Choose another one.", 409)

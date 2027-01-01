@@ -33,7 +33,6 @@ from wabot.panel_core import (
     AVATAR_RESPONSE,
     BASE_TABS,
     BUILT_IN_ROLES,
-    LOG,
     PANEL,
     PANEL_ACCESS,
     PANEL_PREVIEW,
@@ -44,6 +43,7 @@ from wabot.panel_core import (
     error,
     import_users,
     load_users,
+    log,
     printable,
     set_user,
 )
@@ -295,7 +295,7 @@ class Panel(
         try:
             self.store.save_sessions(self.sessions, now, imported)
         except sqlite3.Error as exc:
-            LOG.warning("Logins not saved: %s", exc)
+            log.warning("Logins not saved: %s", exc)
 
     @staticmethod
     def _key(token: str) -> str:
@@ -392,7 +392,7 @@ class Panel(
             with self.audit_path.open("a", encoding="utf-8") as stream:
                 stream.write(line)
         except OSError as exc:
-            LOG.warning("audit log not written (%s)", type(exc).__name__)
+            log.warning("audit log not written (%s)", type(exc).__name__)
 
     # Roles: what an account may open
 
@@ -503,7 +503,7 @@ async def unreadable(request: web.Request, handler):
     try:
         return await handler(request)
     except sqlite3.Error:
-        LOG.exception("panel request %s %s failed", request.method, request.path)
+        log.exception("panel request %s %s failed", request.method, request.path)
         return error("Server error. Try again in a moment.", 503)
 
 
@@ -585,7 +585,7 @@ async def guard(request: web.Request, handler):
         raise  # 404, 405…: their headers come from secure_headers below
     except Exception:
         # Never a stack trace for the visitor; the log has it.
-        LOG.exception("panel request %s %s failed", request.method, path)
+        log.exception("panel request %s %s failed", request.method, path)
         if panel.ops is not None:
             panel.ops.count_error()
         return error("Server error. Try again in a moment.", 500)
