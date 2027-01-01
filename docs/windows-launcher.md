@@ -4,6 +4,12 @@
 
 Reinstalling keeps existing settings, the database and the saved token. Uninstalling removes the program and shortcuts, but keeps your data in `%LOCALAPPDATA%\Wabot`.
 
+| Market analysis | Market settings | PvP settings |
+|---|---|---|
+| ![Market analysis page of the launcher](images/market-analysis.png) | ![Market settings of the launcher](images/market.png) | ![PvP settings of the launcher](images/pvp.png) |
+
+<sub>Launcher of version 1.10.0 with demo data. Newer versions can look different.</sub>
+
 ## First start
 
 1. Open **Wabot Launcher** from the desktop or the Start menu.
@@ -11,7 +17,7 @@ Reinstalling keeps existing settings, the database and the saved token. Uninstal
 3. Add your Discord server with **+ Add server**, then choose the features for it on **Server features**.
 4. Click **▶ Start bot**. On the first start, and after a configuration change, the launcher registers slash commands automatically. The status turns to *Bot running* once the bot is connected to Discord.
 
-**■ Stop** and closing the launcher both stop the bot after it finishes the current work. The bot only runs while the launcher and the PC are on; for 24/7 operation use the [Docker deployment](../README.md#deploying-with-docker). **Check installation** validates the configuration and database without connecting to Discord. Logs are shown in the window and saved under `data/logs` in the data folder.
+**■ Stop** and closing the launcher both stop the bot after it finishes the current work. The bot only runs while the launcher and the PC are on; for 24/7 operation use the [Docker deployment](../README.md#bot-only-with-docker). **Check installation** validates the configuration and database without connecting to Discord. Logs are shown in the window and saved under `data/logs` in the data folder.
 
 The token is encrypted with [Windows DPAPI](https://learn.microsoft.com/en-us/windows/win32/api/dpapi/nf-dpapi-cryptprotectdata) for your Windows account, and it is redacted from the logs.
 
