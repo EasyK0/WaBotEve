@@ -420,7 +420,7 @@ class PushCenter:
                 if session is None:
                     return await self.post(endpoint, headers, body)
                 return await self.post(endpoint, headers, body, session)
-            except Exception:  # noqa: BLE001 - a push service being down is not our error
+            except Exception:  # a push service being down is not our error
                 return None
 
         if self.post is not http_post:

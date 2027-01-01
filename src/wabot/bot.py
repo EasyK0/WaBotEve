@@ -58,6 +58,8 @@ class Wabot(discord.Client):
         self.handlers = CommandHandlers(repository, settings)
         servers = settings.server_settings
         buttons_only = settings.buttons_only_guilds()
+        # Each server gets only the commands of its enabled features. Commands are
+        # registered remotely only by the explicit `sync` CLI command.
         register_commands(
             self.tree,
             self.handlers,
@@ -82,8 +84,6 @@ class Wabot(discord.Client):
         if self.market is not None:
             self.market_handlers = MarketCommands(self.market, self.handlers)
             register_market_commands(self.tree, self.market_handlers, self._guilds("market"))
-        # Each server gets only the commands of its enabled features. Commands are
-        # registered remotely only by the explicit `sync` CLI command.
         self.sender.board_channels = dict(buttons_only)
         self.alerts = AdminAlerts(
             self,
