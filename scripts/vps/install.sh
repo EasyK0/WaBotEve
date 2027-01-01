@@ -26,15 +26,15 @@ DATA=/var/lib/wabot
 ETC=/etc/wabot
 SETTINGS=/etc/wabot/bot
 PANEL_PORT=8787
-# Audit 6 (6D-5): the domain goes into the Caddyfile and the HTTPS check, so it must be a
-# plain public host name (letters, digits, hyphens, at least one dot), nothing Caddy could
-# read as more configuration.
+# The domain goes into the Caddyfile and the HTTPS check, so it must be a plain public host
+# name (letters, digits, hyphens, at least one dot), nothing Caddy could read as more
+# configuration.
 valid_domain() {
   # [[ =~ ]] and not grep: grep would pass a value with a newline if one line matches.
   local re='^([A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$'
   [ "${#1}" -le 253 ] && [[ $1 =~ $re ]]
 }
-# The build backend for `pip install` of the bot itself, pinned like requirements.txt (6D-4).
+# The build backend for `pip install` of the bot itself, pinned like requirements.txt.
 SETUPTOOLS="setuptools==80.9.0"
 
 [ "$(id -u)" = 0 ] || { echo "Run this as root."; exit 1; }
@@ -51,24 +51,24 @@ echo "== System packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq python3 python3-venv unzip curl ufw unattended-upgrades >/dev/null
-# Security updates from Debian install themselves every day (audit 2026-12-16).
+# Security updates from Debian install themselves every day.
 cat > /etc/apt/apt.conf.d/20auto-upgrades <<'APT'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 APT
 id wabot >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin wabot
 
-# Audit 4 (D-4): the new code and its own venv are prepared next to the old ones while the
-# bot still runs; the services stop only for the swap. Audit 5 (5D-2): the previous code
-# stays in app.old/venv.old until the update has gone through (COMMITTED=1, after the bot was
-# started). If anything fails before that, finish() puts the previous code back, whatever
-# step failed, and starts again what was running.
+# The new code and its own venv are prepared next to the old ones while the bot still runs;
+# the services stop only for the swap. The previous code stays in app.old/venv.old until the
+# update has gone through (COMMITTED=1, after the bot was started). If anything fails before
+# that, finish() puts the previous code back, whatever step failed, and starts again what was
+# running.
 TMP=""
 RUNNING=""
 BOT_WAS_RUNNING=0
 SWAPPED=0
 COMMITTED=0
-# finish() may run after the SSH connection dropped: a failed echo must not stop it (5D-1).
+# finish() may run after the SSH connection dropped: a failed echo must not stop it.
 say() { echo "$@" 2>/dev/null || true; }
 # The panel database as it was before the new code: a newer version of it stays closed to the
 # previous code. SQLite keeps the version (user_version) in bytes 60-63 of the file.
@@ -135,18 +135,18 @@ python3 -m venv "$APP/venv.new"
   || { echo "Python 3.11 or newer is needed (python3 is older)."; exit 1; }
 # python -m pip, not bin/pip: the venv is renamed below and bin/pip keeps the old path.
 "$APP/venv.new/bin/python" -m pip install -q --disable-pip-version-check -r "$APP/app.new/requirements.txt"
-# Audit 6 (6D-4): no build isolation, which would fetch the newest setuptools from PyPI and
-# run it as root on every update; the pinned one is installed into the new venv instead.
+# No build isolation, which would fetch the newest setuptools from PyPI and run it as root on every
+# update; the pinned one is installed into the new venv instead.
 "$APP/venv.new/bin/python" -m pip install -q --disable-pip-version-check "$SETUPTOOLS"
 "$APP/venv.new/bin/python" -m pip install -q --disable-pip-version-check --no-deps "$APP/app.new" \
   --no-build-isolation
 
-# An update leaves a bot the admin stopped on purpose stopped (5D-5).
+# An update leaves a bot the admin stopped on purpose stopped.
 UPDATE=0
 [ -e /etc/systemd/system/wabot.service ] && UPDATE=1
-# Stop to swap: a dropped SSH connection must not cut this short (5D-1). Every unit is
+# Stop to swap: a dropped SSH connection must not cut this short. Every unit is
 # stopped, whatever its state: a bot waiting to restart after a crash is "activating", not
-# "active", and would otherwise start on half-swapped code (5D-4). The path unit goes too, so
+# "active", and would otherwise start on half-swapped code. The path unit goes too, so
 # no panel request starts the bot in between.
 trap '' HUP
 for unit in wabot-panel wabot-control.path wabot; do
@@ -180,7 +180,7 @@ install -d -m 770 -o root -g wabot "$SETTINGS"
 if [ -f "$ETC/config.json" ] && [ ! -f "$SETTINGS/config.json" ]; then
   mv "$ETC/config.json" "$SETTINGS/config.json"
 fi
-# install -d follows a symlink and would chown its target: the wabot user owns $DATA (audit 3).
+# install -d follows a symlink and would chown its target: the wabot user owns $DATA.
 [ -L "$DATA/panel" ] && rm -f -- "$DATA/panel"
 install -d -m 750 -o wabot -g wabot "$DATA" "$DATA/panel"
 
@@ -209,8 +209,8 @@ set -euo pipefail
 export CONFIG_PATH=/etc/wabot/bot/config.json DATABASE_PATH=/var/lib/wabot/bot.sqlite3
 export PANEL_AUTH_PATH=/etc/wabot/bot/panel-auth.json
 cd /var/lib/wabot
-# Audit 4: -P keeps the wabot-writable working folder off sys.path (D-1), and the command
-# never gets root's terminal as its own (TIOCSTI, D-2): a new pty when typing at a terminal,
+# -P keeps the wabot-writable working folder off sys.path, and the command never gets
+# root's terminal as its own (TIOCSTI): a new pty when typing at a terminal,
 # otherwise a new session without a controlling terminal.
 as_wabot() {
   if [ -t 0 ]; then
@@ -228,9 +228,8 @@ case "${1:-}" in
   panel-users) as_wabot /opt/wabot/venv/bin/python -P -m wabot.panel users ;;
   panel-password) as_wabot /opt/wabot/venv/bin/python -P -m wabot.panel user admin --admin ;;
 esac
-# Audit 5 (5D-6): wabot.env is read as data, never run as a script by root. Only the
-# variables the bot knows are taken over, each value as written (one pair of quotes removed,
-# as systemd does for the service).
+# wabot.env is read as data, never run as a script by root. Only the variables the bot knows are
+# taken over, each value as written (one pair of quotes removed, as systemd does for the service).
 cr="$(printf '\r')" q="'"
 if [ -f /etc/wabot/wabot.env ]; then
   while IFS= read -r line || [ -n "$line" ]; do
@@ -268,8 +267,7 @@ if not isinstance(token, str):
 token = token.strip()
 if not token:
     sys.exit("The package has no bot token.")
-# Audit 5 (5D-6): one line of token characters only, nothing a shell or systemd could read
-# as more than the value.
+# One line of token characters only, nothing a shell or systemd could read as more than the value.
 if not re.fullmatch(r"[A-Za-z0-9._-]+", token):
     sys.exit("The bot token in the package is not valid: export the package again.")
 with open(sys.argv[2], "w", encoding="utf-8") as env:
@@ -294,7 +292,7 @@ fi
 
 [ -f "$SETTINGS/config.json" ] || { echo "No settings yet: run install.sh with your export package."; exit 1; }
 [ -f "$ETC/wabot.env" ] || { echo "No bot token yet: run install.sh with your export package."; exit 1; }
-# -h: the wabot user can write in $SETTINGS, so never follow a symlink as root (audit 3).
+# -h: the wabot user can write in $SETTINGS, so never follow a symlink as root.
 chown -h wabot:wabot "$SETTINGS/config.json"
 
 # The key of the EVE logins in the panel database (panel_esi.py), made once and kept. The
@@ -314,9 +312,9 @@ cat > /etc/systemd/system/wabot.service <<'UNIT'
 Description=WaBotEve Discord bot
 After=network-online.target
 Wants=network-online.target
-# Audit 5 (5D-3): no start limit. A start backs up the database only when the newest backup
-# is a day old (audit 4, E-4), and a restart once a minute rides out a Discord or DNS outage
-# of any length instead of giving up after a few minutes.
+# No start limit. A start backs up the database only when the newest backup is a day old, and a
+# restart once a minute rides out a Discord or DNS outage of any length instead of giving up after
+# a few minutes.
 StartLimitIntervalSec=0
 
 [Service]
@@ -364,18 +362,18 @@ UNIT
 if [ -n "$DOMAIN" ]; then
   PANEL_LISTEN="--host 127.0.0.1 --port $PANEL_PORT"
   PANEL_PUBLIC=1
-  # Audit 7 (6A-6): the panel's own address from the settings, not from request headers
-  # (VAPID `sub` of web push). DOMAIN passed valid_domain above. Empty in Tailscale mode.
+  # The panel's own address from the settings, not from request headers (VAPID `sub` of web push).
+  # DOMAIN passed valid_domain above. Empty in Tailscale mode.
   PANEL_ORIGIN="https://$DOMAIN"
 else
-  # Tailscale only: listen on the Tailscale address alone (audit 4, D-5); the address
-  # filter in the panel stays as a second check. Until tailscaled has brought the address
-  # up after a reboot, the panel fails to start and systemd retries every 5 s.
+  # Tailscale only: listen on the Tailscale address alone; the address filter in the panel stays as
+  # a second check. Until tailscaled has brought the address up after a reboot, the panel fails to
+  # start and systemd retries every 5 s.
   address="$(tailscale ip -4 2>/dev/null | head -1 || true)"
   case "$address" in
     "" | *[!0-9.]*)
-      # Never on every address (audit 2026-12-16): without Tailscale the panel is only
-      # reachable on this server itself until install.sh runs again.
+      # Never on every address: without Tailscale the panel is only reachable on this server itself
+      # until install.sh runs again.
       echo "Warning: no Tailscale address found; the panel listens on this server only."
       echo "         Run install.sh again once Tailscale is up."
       address=""
@@ -436,11 +434,10 @@ WantedBy=multi-user.target
 UNIT
 
 # The panel asks for start/stop/restart by writing a file; only this root helper acts on it.
-# Audit 3 (H1): the panel folder belongs to the wabot user, so nothing in it is trusted. The
-# old helper's `mv -f request request.taking` followed a planted symlink (a way to root).
-# Audit 4 (D-6): moving the request out to a root folder crosses the service's bind mounts
-# (EXDEV), so mv copied it, a whole planted folder too, as root. Now the request is read in
-# place: only a plain file, opened without following a symlink and without waiting on a FIFO
+# The panel folder belongs to the wabot user, so nothing in it is trusted. The request is read
+# in place and never moved: mv follows a planted symlink (a way to root), and across the
+# service's bind mounts (EXDEV) it copies, a whole planted folder too, as root. Only a plain
+# file is read, opened without following a symlink and without waiting on a FIFO
 # (dd nofollow,nonblock, so a swap after the test changes nothing), and at most 64 bytes.
 cat > /usr/local/sbin/wabot-control <<'CTL'
 #!/usr/bin/env bash
@@ -457,13 +454,13 @@ fi
 # GNU rm -r never follows a symlink and stays on this file system.
 rm -rf --one-file-system -- "$request"
 case "$action" in
-  # A start from the panel also clears a crash-loop stop (StartLimitBurst of wabot.service).
+  # A start from the panel also clears an earlier failed state of the service.
   start|restart) systemctl reset-failed wabot.service >/dev/null 2>&1; exec systemctl "$action" wabot.service ;;
   stop) exec systemctl stop wabot.service ;;
 esac
 CTL
 chmod 755 /usr/local/sbin/wabot-control
-rm -rf --one-file-system -- /var/lib/wabot/panel/request.taking  # left by the old helper
+rm -rf --one-file-system -- /var/lib/wabot/panel/request.taking  # left by older versions
 cat > /etc/systemd/system/wabot-control.service <<'UNIT'
 [Unit]
 Description=Start, stop or restart the bot on a web panel request
@@ -491,10 +488,9 @@ PathExists=/var/lib/wabot/panel/request
 WantedBy=multi-user.target
 UNIT
 
-# A full copy every night (audit 2026-12-16): the bot's own backups hold only the database,
-# so panel accounts, chat, map notes, push keys, settings and the token were never copied.
-# Root only, in /var/backups/wabot, the newest 14 kept. KOPIA_SERWERA.bat on the PC makes
-# a fresh one and downloads it.
+# A full copy every night, because the bot's own backups hold only its database: this one
+# also has panel accounts, chat, map notes, push keys, settings and the token. Root only, in
+# /var/backups/wabot, the newest 14 kept. Run wabot-fullbackup as root to make one at once.
 cat > /usr/local/sbin/wabot-fullbackup <<'FULL'
 #!/usr/bin/env bash
 # Prints the path of the new archive as its last line.
@@ -516,8 +512,8 @@ source.close()' /var/lib/wabot/bot.sqlite3 "$tmp/bot.sqlite3"
   db=(-C "$tmp" bot.sqlite3)
 fi
 if [ -f /var/lib/wabot/panel/panel.sqlite3 ]; then
-  # The panel's own database (2.0.0): accounts, logins, chats and the panel's small
-  # settings and lists, copied the same way.
+  # The panel's own database: accounts, logins, chats and the panel's small settings and lists,
+  # copied the same way.
   python3 -c 'import sqlite3, sys
 source = sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True)
 target = sqlite3.connect(sys.argv[2])
@@ -565,8 +561,8 @@ systemctl enable --now wabot-fullbackup.timer >/dev/null 2>&1 || true
 systemctl restart wabot-control.path
 
 echo "== Firewall"
-# The firewall is switched on, not only given rules (audit 2026-12-16). SSH is allowed
-# first, so the connection running this script is never cut.
+# The firewall is switched on, not only given rules. SSH is allowed first, so the connection
+# running this script is never cut.
 ufw allow OpenSSH >/dev/null
 # The panel port itself is only open on the Tailscale network.
 ufw allow in on tailscale0 to any port "$PANEL_PORT" proto tcp >/dev/null
@@ -574,9 +570,8 @@ ufw default deny incoming >/dev/null
 ufw default allow outgoing >/dev/null
 ufw --force enable >/dev/null
 
-# SSH with keys only, once root has a key (audit 2026-12-16): password guessing at root
-# stops. Without a key nothing changes, so nobody is locked out; the host's own console
-# keeps working either way.
+# SSH with keys only, once root has a key: password guessing at root stops. Without a key nothing
+# changes, so nobody is locked out; the host's own console keeps working either way.
 if [ -s /root/.ssh/authorized_keys ] && [ -d /etc/ssh/sshd_config.d ]; then
   cat > /etc/ssh/sshd_config.d/10-wabot-keys-only.conf <<'SSHD'
 # Written by the WaBotEve installer: log in with an SSH key, never a password.
@@ -602,8 +597,8 @@ done
 
 if [ -n "$DOMAIN" ]; then
   echo "== Public panel over HTTPS: $DOMAIN"
-  # Caddy from its own repository (audit 2026-12-16): Debian's 2.6.2 has open security
-  # problems. Not fatal: without the repository the Caddy already installed keeps running.
+  # Caddy from its own repository: Debian's 2.6.2 has open security problems. Not fatal: without
+  # the repository the Caddy already installed keeps running.
   if [ ! -f /etc/apt/sources.list.d/caddy-stable.list ]; then
     apt-get install -y -qq debian-keyring debian-archive-keyring apt-transport-https gnupg >/dev/null
     if curl -1sLf 'https://dl.cloudsmith.io/public/caddy/stable/gpg.key' \
@@ -636,16 +631,16 @@ CADDY
     ufw allow 443/tcp >/dev/null
   fi
   systemctl enable caddy >/dev/null 2>&1
-  # Audit 6 (6D-6): not fatal. A failed start (port 80/443 taken, say) used to put the old
-  # code back under the new units (panel on 127.0.0.1 only); now the update goes through
-  # and the admin is told what to check.
+  # Not fatal: after a failed start (port 80/443 taken, say) the update still goes through
+  # and the admin is told what to check. Going back here would put the old code under the
+  # new units.
   systemctl restart caddy \
     || echo "Warning: Caddy did not start. See: journalctl -u caddy -n 30 (is port 80/443 in use?)"
 elif systemctl is-active --quiet caddy 2>/dev/null \
   || grep -qs '^# Written by the WaBotEve installer' /etc/caddy/Caddyfile; then
-  # Audit 6 (6D-3): also a Caddy with our site that is not running right now (failed, or
-  # stopped by hand) would come back after a reboot and pass the internet on to a panel
-  # that trusts loopback in Tailscale mode. It is disabled, and our site is taken out.
+  # Also a Caddy with our site that is not running right now (failed, or stopped by hand) would
+  # come back after a reboot and pass the internet on to a panel that trusts loopback in Tailscale
+  # mode. It is disabled, and our site is taken out.
   echo "== Closing the public panel"
   systemctl disable --now caddy >/dev/null 2>&1 || true
   if grep -qs '^# Written by the WaBotEve installer' /etc/caddy/Caddyfile; then
@@ -657,8 +652,8 @@ elif systemctl is-active --quiet caddy 2>/dev/null \
   fi
 fi
 
-# Panel accounts are in the panel database since 2.0.0. Listing them also reads an older
-# panel-auth.json in first (once; the file stays), so an update never asks for the admin
+# Panel accounts are in the panel database. Listing them also reads a panel-auth.json from
+# before 2.0.0 in first (once; the file stays), so an update never asks for the admin
 # password again. A panel database the new code cannot open, or an accounts file that could
 # not be read, stops the update before the new panel starts or a new admin is made (an
 # `admin` in the database would keep the file's accounts out for good). exit 1 puts the
@@ -683,7 +678,7 @@ elif [ -z "$panel_users" ]; then
     echo "   Password: at least 10 characters; nothing is shown while typing."
     until wabot-cli panel-password; do echo "Try again."; done
   else
-    # Audit 6 (6D-7): without a terminal the question can never be answered (endless loop).
+    # Without a terminal the question can never be answered (endless loop).
     echo "== Web panel: no admin account yet. Set its password later: wabot-cli panel-password"
   fi
 fi
@@ -694,11 +689,11 @@ if [ -n "$PKG" ]; then
   # First install from the Windows launcher: the same token must never run in two places.
   echo
   echo "The same bot token must never run in two places at once."
-  # No terminal (6D-7): the answer is no, instead of `set -e` stopping here and putting the
+  # No terminal: the answer is no, instead of `set -e` stopping here and putting the
   # previous code back over the database that was just imported.
   read -r -p "Is the bot on your Windows PC stopped (launcher closed)? [y/N] " answer || answer=n
 elif [ "$UPDATE" = 1 ] && [ "$BOT_WAS_RUNNING" != 1 ]; then
-  # Audit 5 (5D-5): an update keeps a bot the admin had stopped stopped.
+  # An update keeps a bot the admin had stopped stopped.
   answer=keep
 fi
 case "$answer" in
@@ -722,7 +717,7 @@ case "$answer" in
     echo "Bot not started. Stop the Windows bot, then run: wabot-cli sync && systemctl start wabot"
     ;;
 esac
-# The update went through (5D-2): only now is the previous code removed.
+# The update went through: only now is the previous code removed.
 COMMITTED=1
 rm -rf "$APP/app.old" "$APP/venv.old" "$APP/db.old"
 # The export package held the bot token in plain text; the PC keeps its own copy.
