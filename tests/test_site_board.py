@@ -377,7 +377,7 @@ async def test_failed_ping_drops_the_report(board, repository):
 
 
 async def test_ping_keeps_the_site_when_only_the_message_lookup_fails(board, repository):
-    """Audit 5, 5B-3: the ping is out, so the site (and its cooldown) stays."""
+    """The ping is out, so the site (and its cooldown) stays."""
     first = interaction(user=1, name="Finder")
     first.original_response.side_effect = discord.HTTPException(Mock(status=503), "x")
     await board.button(first, "find", "kino")
@@ -1256,7 +1256,7 @@ async def test_discord_moderators_release_anyones_site(board, repository):
     assert await repository.active_board_sites(GUILD) == []
 
 
-# Site bugged (2026-12-03) ---------------------------------------------------
+# Site bugged --------------------------------------------------------------------------
 
 
 def ping_channel(board):

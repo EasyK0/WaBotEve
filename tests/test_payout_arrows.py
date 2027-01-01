@@ -1,4 +1,4 @@
-"""Live: the payout time follows the EVE clock and ▲ ▼ change it a minute at a time (2.8.0)."""
+"""Live: the payout time follows the EVE clock and ▲ ▼ change it a minute at a time."""
 
 from page_source import STATIC, _function, _node, _translate, needs_node
 

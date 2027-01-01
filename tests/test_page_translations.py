@@ -1,4 +1,4 @@
-"""Audit 3, package 13: what the page loads (translations with the build, every server
+"""What the page loads (translations with the build, every server
 message translated) and the phone map limits in the page script."""
 
 import ast
@@ -54,7 +54,7 @@ async def test_translations_carry_the_page_build(tmp_path):
 
 def _template(node: ast.expr, n: list[int]) -> str:
     """The message text with every part not written out in the code as {0}, {1}, …: the
-    f-string fields and the values glued on with + (audit 4, F-2)."""
+    f-string fields and the values glued on with +."""
     if isinstance(node, ast.Constant) and isinstance(node.value, str):
         return node.value
     if isinstance(node, ast.JoinedStr):

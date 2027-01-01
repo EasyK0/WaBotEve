@@ -223,7 +223,7 @@ async def test_control_writes_only_known_requests(client):
 
 
 async def test_a_stale_control_request_stops_blocking_and_is_shown(client):
-    # Audit 3: a request the root helper never took blocked every new one with 429 forever.
+    # A request the root helper never took must not block every new one with 429 forever.
     import os
     import time
 
@@ -350,7 +350,7 @@ def test_old_single_password_file_becomes_the_admin_account(tmp_path):
         control_path=tmp_path / "request",
         show_status=lambda service: None,
     )
-    store = panel.store  # 2.0.0: the file is read into the panel database once
+    store = panel.store  # the file is read into the panel database once
     assert path.exists() and not (tmp_path / "panel-auth.json.migrated").exists()
     users = load_users(store)
     assert list(users) == ["admin"] and users["admin"]["admin"] is True

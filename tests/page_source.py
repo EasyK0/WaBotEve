@@ -1,8 +1,8 @@
-"""The panel page's own scripts and styles, read as the tests need them (1.28.0).
+"""The panel page's own scripts and styles, read as the tests need them.
 
-Since 1.28.0 the page is split into files: shared code in core/, one folder per tab in
-tabs/, and main.js last. Since the ES modules (ADR 0004) index.html loads main.js only and
-the browser loads the others in the order their imports give; the helpers here read them in
+The page is split into files: shared code in core/, one folder per tab in
+tabs/, and main.js last. index.html loads main.js only and
+the browser loads the others in the order their imports give (ADR 0004); the helpers here read them in
 that order, so a check on "the page's script" sees all of it. What each module does at
 start-up, main.js calls in its own order (ADR 0007). The tabs' own modules main.js loads
 afterwards with import(), each on its own (core/tabs.js).

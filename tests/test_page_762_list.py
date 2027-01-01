@@ -1,4 +1,4 @@
-"""Audit 7, the page (7B-1..7B-3): the site's own words on a forum post (a translate="no"
+"""The 7.62 list on the page: the site's own words on a forum post (a translate="no"
 box) in the page language, maps keyed by pilot and pack names without a prototype, and one
 7.62 list change at a time."""
 
@@ -10,7 +10,7 @@ from page_source import HTML, SCRIPT, _function, _translate, needs_node
 OPEN_POST = _function("openPost")
 
 
-# 7B-1: buttons and notes on a forum post are translated by hand -------------------------------
+# Buttons and notes on a forum post are translated by hand -----------------------------
 
 SITE_WORDS = [
     "← All pilots",
@@ -58,7 +58,7 @@ def test_site_words_on_a_forum_post_have_translations(lang):
     assert [t for t, o in zip(texts, out, strict=True) if t == o] == []
 
 
-# 7B-2: name-keyed maps without a prototype ----------------------------------------------------
+# Name-keyed maps without a prototype --------------------------------------------------
 
 
 def test_name_keyed_maps_have_no_prototype():
@@ -70,7 +70,7 @@ def test_name_keyed_maps_have_no_prototype():
     assert "const perOwner = Object.create(null);" in refresh
 
 
-# 7B-3: one list change at a time --------------------------------------------------------------
+# One list change at a time ------------------------------------------------------------
 
 
 @pytest.mark.parametrize("name", ["rosterPost", "movePilot", "packView"])

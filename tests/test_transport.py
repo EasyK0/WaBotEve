@@ -109,7 +109,7 @@ def test_no_mention_permission_is_needed_and_nothing_warns():
         assert payload["content"].startswith("Delayed reminder — A new site is expected.")
         assert "@" not in payload["content"]
         assert payload["allowed_mentions"]["parse"] == []
-        assert delivery.warning is None  # the reminder never pings @everyone (2026-12-20)
+        assert delivery.warning is None  # the reminder never pings @everyone
 
     asyncio.run(scenario())
 
@@ -278,7 +278,7 @@ def test_board_servers_get_a_reminder_without_the_timer_command():
     timer = make_timer()
     plain = reminder_payload(timer, delayed=False, mention_everyone=True)
     board = reminder_payload(timer, delayed=False, mention_everyone=True, board_channel="555")
-    # No @everyone (2026-12-20): the card alone.
+    # No @everyone: the card alone.
     assert board["content"] == ""
     assert board["allowed_mentions"] == plain["allowed_mentions"]
     assert board["allowed_mentions"]["parse"] == []

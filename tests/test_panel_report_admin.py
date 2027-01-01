@@ -1,4 +1,4 @@
-"""Tester report 2026-12-21 (2.9.3): accounts, roles, login, admin settings, bot control."""
+"""Accounts, roles, login, admin settings, bot control."""
 
 import asyncio
 import json

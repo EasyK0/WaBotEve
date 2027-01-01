@@ -1,4 +1,4 @@
-"""The root helper that turns a panel request into systemctl (audit 3, H1; audit 4, D-6).
+"""The root helper that turns a panel request into systemctl.
 
 The helper is taken out of scripts/vps/install.sh, pointed at temporary folders and run with a
 fake systemctl that only records what it was asked. It needs a POSIX bash with coreutils.
@@ -61,7 +61,7 @@ def test_a_plain_request_runs_once(run):
     (run.panel / "request").write_text("restart\n")
     assert run() == RESTART
     assert not (run.panel / "request").exists()
-    assert list(run.private.iterdir()) == []  # nothing is moved out any more (audit 4, D-6)
+    assert list(run.private.iterdir()) == []  # nothing is moved out
     assert run() == RESTART  # nothing new: no request
 
 

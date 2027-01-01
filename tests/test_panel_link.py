@@ -461,7 +461,6 @@ def test_forum_names_reads_multibox_pack_lines():
 
 
 async def test_a_code_links_once_even_after_unlink(tmp_path):
-    """Audit B8."""
     clock = [1000.0]
     bridge, _ = make_bridge(tmp_path, clock)
     write_code(tmp_path, "ABCD-2345", "kowal", 1600)
@@ -471,7 +470,7 @@ async def test_a_code_links_once_even_after_unlink(tmp_path):
 
 
 def test_the_bot_writes_a_heartbeat_the_panel_reads(tmp_path):
-    """Fix plan, package 5: no site actions pile up for a bot that is off."""
+    """No site actions pile up for a bot that is off."""
     clock = [1000.0]
     bridge, _ = make_bridge(tmp_path, clock)
     panel = Panel(
@@ -491,7 +490,7 @@ def test_the_bot_writes_a_heartbeat_the_panel_reads(tmp_path):
     assert panel.bot_alive()
 
 
-# Site bugged (2026-12-03) ---------------------------------------------------
+# Site bugged --------------------------------------------------------------------------
 
 
 def test_bridge_keeps_the_latest_bug_per_server(tmp_path):
@@ -640,7 +639,7 @@ async def test_the_bug_rights_follow_a_role_change_or_removal_at_once(tmp_path):
 
 async def test_the_bug_rights_are_worked_out_again_only_after_a_change(tmp_path, monkeypatch):
     """Every Live overview checks site-bug-rights.json; it reads all accounts only when
-    the panel database changed since the last check (load test 2026-12-18)."""
+    the panel database changed since the last check."""
     from wabot.panel_core import load_users, save_users
 
     client, folder, _ = await panel_client(tmp_path)

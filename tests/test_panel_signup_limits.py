@@ -1,4 +1,4 @@
-"""Audit 3, package 14: sign-up limits, the bot status cache, wrong-password counters and
+"""Sign-up limits, the bot status cache, wrong-password counters and
 alerts, and the Discord link code limit."""
 
 import asyncio

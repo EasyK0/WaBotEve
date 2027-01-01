@@ -110,7 +110,7 @@ def test_overview_shows_what_the_board_shows(database):
 
 def test_the_open_site_is_found_through_the_status_index(database):
     """Not by reading every site a system ever had: that was most of each overview's time
-    with a year of sites (load test 2026-12-18)."""
+    with a year of sites."""
     db = panel_data.connect(database)
     plans = []
     real = db.execute
@@ -206,7 +206,7 @@ def test_intel_goes_back_month_by_month(database):
     assert sum(d["done"] for d in before["daily"]) == done[1]
     ahead = panel_data.intel(db, GUILD, "2099-01", NOW, {})
     assert ahead["systems"]["all"]["done"] == 0 and ahead["daily"] == []
-    # The month browser stops at the first month with a record (tester report 2.9.3).
+    # The month browser stops at the first month with a record.
     assert ahead["first"] == this_month["first"] in (last, today.strftime("%Y-%m"))
     with pytest.raises(ValueError):
         panel_data.intel(db, GUILD, "2026-13", NOW, {})
@@ -268,8 +268,8 @@ async def test_a_viewer_sees_live_data_but_changes_nothing(viewer, tmp_path):
 
 
 async def test_viewers_asking_at_once_share_one_ranking_read(viewer, monkeypatch):
-    """600 pages opened at once each read the ranking while the first read still ran (load
-    test 2026-12-18): now the ones who ask meanwhile wait for the same answer."""
+    """Many pages opened at once do not each read the ranking: the ones who ask while the
+    first read runs wait for the same answer."""
     import asyncio
     import time
 
@@ -391,7 +391,7 @@ def test_kino_niarja_and_archee_share_one_site(database):
 
 
 async def test_periods_count_by_payout_and_corrections_only_all_time(tmp_path):
-    """Audit 2 (M13, B2): a Done clicked the next morning counts on the payout's day in
+    """A Done clicked the next morning counts on the payout's day in
     Ranking too; a correction changes only the all-time total."""
     import sqlite3
 
@@ -430,7 +430,7 @@ async def test_periods_count_by_payout_and_corrections_only_all_time(tmp_path):
 
 
 async def test_web_pilots_can_be_corrected(tmp_path):
-    """Audit B10: "web:<login>" pilots (site buttons without Discord) too."""
+    """The "web:<login>" pilots (site buttons without Discord)."""
     repo = Repository(tmp_path / "bot.sqlite3")
     await repo.initialize()
     await repo.set_statistic(

@@ -1,4 +1,4 @@
-"""Audit 7 of src/wabot/panel.py: regression tests."""
+"""The limit on characters added to the 7.62 list by hand."""
 
 import json
 
@@ -22,7 +22,7 @@ def _files(folder, waiting):
 
 @pytest.mark.parametrize("action", ["new_pack", "add_many"])
 async def test_7a1_added_stays_capped_when_many_are_added_at_once(tmp_path, action):
-    """7A-1: add_many and new_pack skipped the 5000 cap on review["added"]."""
+    """add_many and new_pack keep the 5000 cap on review["added"] too."""
     folder = tmp_path / "panel"
     folder.mkdir()
     waiting = {

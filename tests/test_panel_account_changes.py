@@ -1,4 +1,4 @@
-"""Audit 3, package 12: accounts that change while a request waits for scrypt, look-alike
+"""Accounts that change while a request waits for scrypt, look-alike
 names and the moderator's rights."""
 
 

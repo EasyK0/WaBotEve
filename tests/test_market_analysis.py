@@ -130,8 +130,8 @@ def test_best_weekday_needs_two_weeks():
 
 
 def test_seven_day_window_with_quiet_days_trend_and_best_weekday():
-    # 2.9.3 report: ESI had 6 trading days in the 7-day window, the trend was always
-    # +0.0 % (7 days against the same 7 days) and the best day was always empty.
+    # With 6 trading days in the 7-day window the trend must not be +0.0 % (7 days against
+    # the same 7 days) and the best day must not be empty.
     days = history(range(100, 130))
     del days[-3]
     week = analyze(days, None, None, today=TODAY, window=7)

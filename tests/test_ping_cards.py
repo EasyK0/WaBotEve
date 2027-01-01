@@ -1,4 +1,4 @@
-"""Map pings on Discord as cards with answer buttons (2026-12-20)."""
+"""Map pings on Discord as cards with answer buttons."""
 
 import json
 import re

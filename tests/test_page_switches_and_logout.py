@@ -1,5 +1,5 @@
-"""Audit 4, package 19: the page after a room switch, a logout and a log reopened while it
-loads (C-1..C-4), and words that were glued together before translating (F-3)."""
+"""The page after a room switch, a logout and a log reopened while it loads, and words that
+were glued together before translating."""
 
 import json
 import re
@@ -11,7 +11,7 @@ from page_source import SCRIPT, _function, _node, needs_node
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
 
 
-# C-1: a chat answer for the room it was asked from ----------------------------------------
+# A chat answer for the room it was asked from -----------------------------------------
 
 
 def test_chat_answers_are_not_drawn_into_the_other_room():
@@ -41,7 +41,7 @@ def test_chat_answer_keeps_the_other_rooms_data_without_drawing_it():
     assert _node(code) == {"a": False, "b": True, "drawn": [3], "map": 7, "live": 3}
 
 
-# C-2 / C-3: logout ---------------------------------------------------------------------------
+# Logout -------------------------------------------------------------------------------
 
 
 def test_logout_reloads_the_page():
@@ -68,7 +68,7 @@ def test_start_up_retries_stop_after_a_logout():
     assert "if (me !== who) return;" in show
 
 
-# C-4: the bot log ----------------------------------------------------------------------------
+# The bot log --------------------------------------------------------------------------
 
 
 @needs_node
@@ -106,7 +106,7 @@ def test_opening_the_bot_tab_starts_a_new_log_generation():
     assert "if (name === 'bot') { tabs.log.resetLog?.();" in _function("openTab")
 
 
-# F-3: translations of glued texts ------------------------------------------------------------
+# Translations of glued texts ----------------------------------------------------------
 
 GLUED = [
     "Exit preview",

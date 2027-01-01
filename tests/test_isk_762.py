@@ -1,4 +1,4 @@
-"""7.62 ISK killed and lost per EVE day, week and month (2.1.0)."""
+"""7.62 ISK killed and lost per EVE day, week and month."""
 
 from datetime import UTC, datetime
 
@@ -57,7 +57,7 @@ def test_days_weeks_months_and_split():
     assert data["week"]["pochven"]["killed"] == 1e9
     assert data["last"]["other"]["killed"] == 3e8
     assert [d["killed"] for d in data["days"]] == [1e9, 0, 0, 0, 0, 0, 0]
-    # Last week draws its own days, not this week's (tester report 2.9.3).
+    # Last week draws its own days, not this week's.
     assert [d["killed"] for d in data["last"]["days"]] == [0, 0, 0, 0, 0, 3e8, 0]
     assert data["month"]["key"] == "2026-09" and len(data["month"]["days"]) == 30
     assert data["first"] == "2026-08"

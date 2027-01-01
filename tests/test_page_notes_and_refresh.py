@@ -1,4 +1,4 @@
-"""Fixes of 2.12.1: what the 2.12.0 changes broke or left open."""
+"""Map notes, quiet pings and the refresh of the page; duplicate payouts in the database."""
 
 import asyncio
 import json

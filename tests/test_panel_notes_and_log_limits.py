@@ -1,4 +1,4 @@
-"""Audit 5, package 23 (5A-1..5A-6): the chat view reads the accounts once, map notes
+"""The chat view reads the accounts once, map notes
 have limits, the audit log keeps the admin's entries, a moderator cannot bring the
 Moderator right back by leaving a role out, a global limit on taken logins, and a
 login is not overwritten by the old remembered session."""
@@ -68,7 +68,7 @@ async def put_board_name(client, value):
     return await client.put("/api/me/board-name", json={"board_name": value}, headers=HEADERS)
 
 
-# 5A-1: one GET /api/chat reads the accounts file a few times, not once per reaction
+# One GET /api/chat reads the accounts file a few times, not once per reaction
 async def test_chat_view_reads_accounts_once(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     try:
@@ -106,7 +106,7 @@ async def test_chat_view_reads_accounts_once(tmp_path, monkeypatch):
         await client.close()
 
 
-# 5A-2: one account cannot fill the map and push other people's notes out
+# One account cannot fill the map and push other people's notes out
 async def test_map_notes_capped_per_person_and_rate(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     try:
@@ -170,7 +170,7 @@ async def test_full_map_refuses_instead_of_cutting_others(tmp_path, monkeypatch)
         await client.close()
 
 
-# 5A-3: no audit entry for nothing changed, a limit on changes, more rotated files
+# No audit entry for nothing changed, a limit on changes, more rotated files
 async def test_board_name_and_lang_spam_limited(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     try:
@@ -224,7 +224,7 @@ async def test_audit_keeps_five_old_files(tmp_path, monkeypatch):
         await client.close()
 
 
-# 5A-6: a new login is not replaced by the old remembered session the browser sent
+# A new login is not replaced by the old remembered session the browser sent
 async def test_login_not_overwritten_by_old_session(tmp_path, monkeypatch):
     client = await start(tmp_path, monkeypatch)
     try:
@@ -242,7 +242,7 @@ async def test_login_not_overwritten_by_old_session(tmp_path, monkeypatch):
         await client.close()
 
 
-# 5A-5: a limit on taken logins from all addresses together
+# A limit on taken logins from all addresses together
 async def test_taken_logins_limited_globally(tmp_path, monkeypatch):
     monkeypatch.setattr(panel_routes_auth, "TAKEN_NAMES_PER_HOUR", 30)
     client = await start(tmp_path, monkeypatch, signup="approval")

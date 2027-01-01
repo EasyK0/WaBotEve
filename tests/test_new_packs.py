@@ -1,4 +1,4 @@
-"""An owner's next pack (2026-12-04): characters that attack together without a listed pack
+"""An owner's next pack: characters that attack together without a listed pack
 are a possible new pack, not alts of the owner's old pack. Plus taking a character back out
 of a wrong pack ("Undo"), removing an empty pack from the site, and forum replies of other
 people left out of the pack list."""
@@ -537,7 +537,7 @@ async def test_admins_and_editors_mark_a_pack_banned_on_the_site(tmp_path):
 
 
 def test_a_site_pack_with_a_dragged_forum_pilot_stays_on_the_post():
-    # It vanished when one forum pilot was dragged into it (2026-12-04).
+    # It stays also when one forum pilot is dragged into it.
     view = _function("openPost")
     assert "(headings.size || mine.every(p => p.pack !== n || p.added))" in view
     assert "action: here ? 'unban_pack' : 'ban_pack'" in view

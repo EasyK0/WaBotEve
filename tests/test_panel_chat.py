@@ -1,4 +1,4 @@
-"""Role Trusted+ (site buttons without Discord) and the chat on Live (2026-11-30)."""
+"""Role Trusted+ (site buttons without Discord) and the chat on Live."""
 
 import json
 import zlib
@@ -504,7 +504,7 @@ async def test_chat_reply_react_edit_mentions_online_and_mute(tmp_path):
         await login(client, "boss")
         await client.put("/api/chat-mute/kowal", json={"muted": False}, headers=HEADERS)
         await login(client, "kowal")
-        for room, version in seen.items():  # an open page is told at its next question (2.14.11)
+        for room, version in seen.items():  # an open page is told at its next question
             data = await (await client.get(f"/api/{room}?since={version}", headers=HEADERS)).json()
             assert not data.get("same") and data["muted"] is False
         assert (

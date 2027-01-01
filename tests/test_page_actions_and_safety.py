@@ -1,5 +1,5 @@
-"""Audit 6, the page (6B-1..6B-7): one site action at a time with the "Site bugged" question,
-the page language loading race, the system-name hook that was never defined, unknown answer
+"""One site action at a time with the "Site bugged" question,
+the page language loading race, system names that arrive late, unknown answer
 and note kinds from a newer server, words left in English, and item search answers out of
 order. Plus guards for the page's XSS rules (no HTML from data, rel=noopener, no inline code)."""
 
@@ -21,7 +21,7 @@ STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
 WORKER = (STATIC / "sw.js").read_text(encoding="utf-8")
 
 
-# 6B-1: one site action at a time --------------------------------------------------------------
+# One site action at a time ------------------------------------------------------------
 
 
 def test_a_site_action_is_not_sent_while_another_is_on_its_way():
@@ -64,7 +64,7 @@ def test_two_clicks_send_one_site_action():
     assert _node(code) == ["gone", "claim"]
 
 
-# 6B-2: the page language and the account's language ----------------------------------------
+# The page language and the account's language -----------------------------------------
 
 
 def test_the_account_language_waits_for_the_page_dictionary():
@@ -87,7 +87,7 @@ def test_a_second_dictionary_is_not_loaded_while_the_first_is_on_its_way():
     assert "loading: false" in SCRIPT[: SCRIPT.index("const I18N_ATTRS")]
 
 
-# 6B-3: the system names that arrive after the map ------------------------------------------
+# The system names that arrive after the map -------------------------------------------
 
 
 def test_system_names_that_arrive_late_draw_the_map_again():
@@ -98,7 +98,7 @@ def test_system_names_that_arrive_late_draw_the_map_again():
     assert "fillPingSystems()" in hook and "renderChat(chat.data)" in hook
 
 
-# 6B-4: kinds a newer server sends -------------------------------------------------------------
+# Kinds a newer server sends -----------------------------------------------------------
 
 
 def test_unknown_answers_and_note_kinds_do_not_stop_the_page():
@@ -119,7 +119,7 @@ def test_map_kind_falls_back_to_info():
     assert _node(code) == ["Hostiles", "Info", "Info"]
 
 
-# 6B-5 and 6B-6: words left in English ---------------------------------------------------------
+# Words left in English ----------------------------------------------------------------
 
 
 def test_blocked_addresses_and_accounts_are_translated_in_the_page():
@@ -162,7 +162,7 @@ def test_the_left_over_words_are_translated(lang):
     assert "10.0.0.1" in out[0] and "Rifter, Merlin" in out[4] and "18-22" in out[8]
 
 
-# 6B-7: item search answers out of order --------------------------------------------------------
+# Item search answers out of order -----------------------------------------------------
 
 
 def test_an_older_item_search_answer_does_not_replace_a_newer_one():
@@ -221,7 +221,7 @@ def test_links_made_from_forum_text_are_web_addresses_only():
     assert "rel: 'noopener noreferrer'" in md
 
 
-# The pilots' table of Statistics (2.18.0) ------------------------------------------------------
+# The pilots' table of Statistics ------------------------------------------------------
 
 
 @needs_node

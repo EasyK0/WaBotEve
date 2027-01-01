@@ -1,4 +1,4 @@
-"""The Pochven map tab and the notes people pin on its systems (2026-12-01)."""
+"""The Pochven map tab and the notes people pin on its systems."""
 
 from aiohttp.test_utils import TestClient, TestServer
 from panel_accounts import set_user, store_at
@@ -94,7 +94,7 @@ async def test_map_notes_are_shared_checked_and_expire(tmp_path):
             headers=HEADERS,
         )
 
-        # Everyone with the map notes removes any note (2026-12-01).
+        # Everyone with the map notes removes any note.
         await login(client, "mira")
         notes = (await (await client.get("/api/map")).json())["notes"]
         assert [(n["system"], n["mine"], n["can_delete"]) for n in notes] == [
@@ -160,7 +160,7 @@ async def test_a_system_holds_a_limited_number_of_notes(tmp_path):
                 "/api/map/notes", json={"system": "Vale", "text": f"n{i}"}, headers=HEADERS
             )
             assert response.status == 200
-            clock[0] += 7  # under the note limit of audit 5 (5A-2)
+            clock[0] += 7  # under the limit of notes per minute
         response = await client.post(
             "/api/map/notes", json={"system": "Vale", "text": "one more"}, headers=HEADERS
         )

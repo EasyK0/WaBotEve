@@ -1,4 +1,4 @@
-"""Audit 2, package 10: files that cannot be read do not wipe data; payouts merge."""
+"""Files that cannot be read do not wipe data; payouts merge."""
 
 import asyncio
 import base64
@@ -62,7 +62,7 @@ async def start(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize("damage", ["{cut", '{"notes": [{"id": 1, "until": "x"}]}'])
 async def test_map_notes_survive_a_damaged_old_file(tmp_path, monkeypatch, damage):
-    """2.0.0: the notes are in the panel database. A damaged map-notes.json left from
+    """The notes are in the panel database. A damaged map-notes.json left from
     before gives no error, and the file stays as it was."""
     (tmp_path / "panel").mkdir()
     path = tmp_path / "panel" / "map-notes.json"
@@ -94,7 +94,6 @@ async def test_bot_control_takes_one_request_at_a_time(tmp_path, monkeypatch):
 
 
 def test_two_watchlists_saved_at_once_are_both_kept(tmp_path):
-    """Audit B7."""
     import threading
     from types import SimpleNamespace
 
@@ -116,7 +115,7 @@ def test_two_watchlists_saved_at_once_are_both_kept(tmp_path):
 
 
 async def test_every_answer_has_the_safety_headers(tmp_path, monkeypatch):
-    """Audit 2, package 6: errors from the framework too; odd input gives no 500."""
+    """Errors from the framework too; odd input gives no 500."""
     client = await start(tmp_path, monkeypatch)
     try:
         for response in (

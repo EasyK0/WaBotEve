@@ -1,4 +1,4 @@
-"""Avatars (2026-12-01): own picture, else Discord, else a default; uploads locked down."""
+"""Avatars: own picture, else Discord, else a default; uploads locked down."""
 
 import json
 import struct

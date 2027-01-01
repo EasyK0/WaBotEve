@@ -1,4 +1,4 @@
-"""An admin renames a panel account: the shown name changes, the login stays (2.17.0)."""
+"""An admin renames a panel account: the shown name changes, the login stays."""
 
 import json
 
@@ -127,7 +127,7 @@ async def test_bridge_keeps_the_first_login_as_the_board_id(tmp_path):
 
 
 async def test_skill_plans_tab_is_gone_and_eve_apps_link_instead(tmp_path):
-    # 2.6.0: the Remap Planner is on the public EVE apps page, no longer framed in a tab.
+    # The Remap Planner is on the public EVE apps page, not framed in a tab.
     client, _, _ = await panel_client(tmp_path)
     try:
         page = await client.get("/")

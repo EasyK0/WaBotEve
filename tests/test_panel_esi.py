@@ -1,4 +1,4 @@
-"""EVE characters, who sees whom on the map, statuses and the Activity window (2.13.0)."""
+"""EVE characters, who sees whom on the map, statuses and the Activity window."""
 
 import asyncio
 import base64
@@ -282,7 +282,7 @@ async def test_view_as_shows_what_the_role_would_see(site):
     answer = await site.get("boss", "/api/players", **{"X-Wabot-View-As": "fleet"})
     assert answer["full"] is False and answer["players"] == []
     await site.get("boss", "/api/activity", 403, **{"X-Wabot-View-As": "fleet"})
-    # The admin's own character does not open the map for a role that does not (2.16.0).
+    # The admin's own character does not open the map for a role that does not.
     await site.connect("boss", 9, "Boss Man")
     await site.approve("mira")
     for role, you, seen in (("-", "waiting", 1), ("live", "waiting", 1), ("fleet", "ok", 2)):
@@ -809,7 +809,7 @@ async def test_removing_an_account_deletes_its_logins(site):
         assert rows == (0,)
 
 
-# The bug hunt before the first deploy (2.14.5) -------------------------------------------
+# Logins, limits of ESI and outages ----------------------------------------------------
 
 
 def hold(site, path):
@@ -1026,7 +1026,7 @@ async def test_the_other_windows_of_a_person_learn_their_status_and_fc(site):
     assert (await site.get("mira", "/api/status"))["mine"]["sees_everyone"] is True
 
 
-# The second round of the hunt (2.14.6) ---------------------------------------------------
+# After an outage and after a removal --------------------------------------------------
 
 
 async def two_players(site):
@@ -1108,7 +1108,7 @@ async def test_a_deleted_account_takes_its_eve_login_and_its_place_in_the_chat(s
     assert (await site.get("mira", "/api/chat"))["online"] == ["mira"]
 
 
-# The third round of the hunt (2.14.7) ----------------------------------------------------
+# When a part of EVE does not answer ---------------------------------------------------
 
 
 def answers(site, status, *paths):
@@ -1161,7 +1161,7 @@ async def test_a_refused_character_does_not_come_back_with_its_old_place(site, g
         assert set(await site.seen("mira")) == {"Mira Vexx"}
 
 
-# The fourth round of the hunt (2.14.8) ---------------------------------------------------
+# When ESI answers only now and then ---------------------------------------------------
 
 
 async def test_nobody_vanishes_while_esi_answers_only_now_and_then(site):
@@ -1205,7 +1205,7 @@ async def test_view_as_says_nothing_about_the_own_role(site):
     assert (await site.get("boss", "/api/status"))["mine"]["roles"] == []
 
 
-# The fifth round of the hunt (2.14.9) ----------------------------------------------------
+# Errors of EVE and two admins at once -------------------------------------------------
 
 
 @pytest.mark.parametrize("trouble", [(400, "/v2/oauth/token"), (502, "/characters/2/")])
@@ -1244,7 +1244,7 @@ async def test_two_admins_saving_at_once_do_not_undo_each_other(site):
     assert site.panel.esi.client() == ("new-app", "new-secret")
 
 
-# The sixth round of the hunt (2.14.10) ---------------------------------------------------
+# Days without an answer ---------------------------------------------------------------
 
 
 @pytest.mark.parametrize("trouble", ["login taken back", "outage"])

@@ -1,4 +1,4 @@
-"""Kills on the Pochven map (1.29.0): the shared card, its Discord embed, answers as reactions."""
+"""Kills on the Pochven map: the shared card, its Discord embed, answers as reactions."""
 
 from test_discord_chat import MAP, chat_client, out_events
 from test_panel_link import HEADERS, login

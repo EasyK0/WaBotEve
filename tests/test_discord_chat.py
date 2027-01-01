@@ -1,4 +1,4 @@
-"""The Live chat shared with Discord channels (1.17.0)."""
+"""The Live chat shared with Discord channels."""
 
 import json
 from types import SimpleNamespace

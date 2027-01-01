@@ -1,4 +1,4 @@
-"""EVE apps: the public /apps page and its show/hide card in Settings (2.6.0)."""
+"""EVE apps: the public /apps page and its show/hide card in Settings."""
 
 from test_discord_chat import chat_client
 from test_panel_link import HEADERS, login

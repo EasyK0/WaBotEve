@@ -1,4 +1,4 @@
-"""Audit 7 (7D): the 7.62 list check (roster_watch) and install.sh."""
+"""The 7.62 list check (roster_watch) with malformed data, and the address of a public panel."""
 
 import json
 import re
@@ -9,7 +9,7 @@ from wabot.roster_watch import WatchApi, _cached_ids
 INSTALL = Path(__file__).resolve().parents[1] / "scripts" / "vps" / "install.sh"
 
 
-# 7D-1 ----------------------------------------------------------------------------------
+# Character IDs kept from earlier checks -----------------------------------------------
 
 
 def test_cached_ids_never_take_a_corporation_named_like_a_pilot(tmp_path):
@@ -33,7 +33,7 @@ def test_cached_ids_skip_keys_python_reads_as_digits_but_cannot_convert(tmp_path
     assert _cached_ids(tmp_path) == {"kowal": 7}
 
 
-# 7D-2 ----------------------------------------------------------------------------------
+# Malformed answers --------------------------------------------------------------------
 
 
 def api_answering(answer):
@@ -89,7 +89,7 @@ async def test_one_malformed_killmail_does_not_fail_the_whole_check(tmp_path):
     assert state["new"]["999"]["name"] == "Newbie"  # killmail 100 was still read
 
 
-# 7D-3 ----------------------------------------------------------------------------------
+# The address of a public panel --------------------------------------------------------
 
 
 def test_public_panel_gets_its_origin_from_the_installer():

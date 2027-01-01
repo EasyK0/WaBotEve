@@ -1,4 +1,4 @@
-"""scripts/vps/install.sh, audit 5 (5D-1..5D-7): update rollback, SIGHUP, restarts, token, CI.
+"""scripts/vps/install.sh: update rollback, SIGHUP, restarts, token, CI.
 
 The swap and finish() are cut out of install.sh and run in bash on temporary folders, with
 systemctl as a shell function that only records its calls. Nothing else of the script runs.
@@ -131,7 +131,7 @@ def starts(calls):
 
 
 def test_a_failure_after_the_swap_puts_the_old_code_back(sim):
-    # 5D-2: wabot-cli check (or anything later) fails after the swap.
+    # wabot-cli check (or anything later) fails after the swap.
     sim.layout()
     result, calls, app = sim("false\n")
     assert result.returncode == 1
@@ -140,7 +140,7 @@ def test_a_failure_after_the_swap_puts_the_old_code_back(sim):
 
 
 def test_rollback_does_not_depend_on_what_was_running(sim):
-    # 5D-2: before, nothing was put back when no service had been running.
+    # The old code comes back also when no service had been running.
     sim.layout()
     result, calls, app = sim("false\n", states="")
     assert version(app) == {"app": "old", "venv": "old"}
@@ -158,7 +158,7 @@ def test_a_successful_update_keeps_the_new_code_and_removes_the_old(sim):
 @pytest.mark.parametrize("commit", [False, True])
 @pytest.mark.parametrize("newer", [False, True])
 def test_a_rollback_puts_a_newer_panel_database_back(sim, tmp_path, newer, commit):
-    # 2.14.9: the new code had already moved the database to its version, which the previous
+    # The new code has already moved the database to its version, which the previous
     # code refuses. In the same version what was written since then stays.
     sim.layout()
     file = tmp_path / "data" / "panel" / "panel.sqlite3"
@@ -192,7 +192,7 @@ def test_a_failure_after_the_commit_changes_nothing(sim):
 
 
 def test_sighup_after_the_swap_rolls_back_and_starts_again(sim):
-    # 5D-1: a dropped SSH connection used to end with status 0 and nothing started.
+    # A dropped SSH connection ends with an error and everything is started again.
     sim.layout()
     result, calls, app = sim("kill -HUP $$\nsleep 1\n" + COMMIT)
     assert result.returncode == 129
@@ -201,7 +201,7 @@ def test_sighup_after_the_swap_rolls_back_and_starts_again(sim):
 
 
 def test_sighup_during_the_stop_does_not_cut_the_swap_short(sim):
-    # 5D-1: HUP is ignored from the stop to the end of the swap.
+    # HUP is ignored from the stop to the end of the swap.
     sim.layout()
     result, calls, app = sim(COMMIT + "exit 0\n", env={"HUP_ON_STOP": "1"})
     assert result.returncode == 0, result.stderr
@@ -209,7 +209,7 @@ def test_sighup_during_the_stop_does_not_cut_the_swap_short(sim):
 
 
 def test_finish_works_with_a_dead_terminal(sim):
-    # 5D-1: echo to a closed terminal failed and set -e ended finish() before systemctl.
+    # echo to a closed terminal fails: with set -e it must not end finish() before systemctl.
     sim.layout()
     result, calls, app = sim("exec 1>&- 2>&-\nfalse\n")
     assert result.returncode == 1
@@ -218,7 +218,7 @@ def test_finish_works_with_a_dead_terminal(sim):
 
 
 def test_a_crash_looping_bot_is_stopped_and_started_again(sim):
-    # 5D-4: "activating" (auto-restart) counts as running; every unit is stopped.
+    # "activating" (auto-restart) counts as running; every unit is stopped.
     sim.layout()
     result, calls, app = sim("false\n", states="wabot=activating wabot-panel=inactive")
     stops = [c for c in calls if c.startswith("stop ")][:3]  # finish() stops again later
@@ -231,14 +231,13 @@ def test_a_crash_looping_bot_is_stopped_and_started_again(sim):
     [("wabot-panel=active", "bot=0"), ("wabot=activating", "bot=1"), ("wabot=active", "bot=1")],
 )
 def test_bot_was_running_is_recorded_for_the_update(sim, states, flag):
-    # 5D-5
     sim.layout()
     _, calls, _ = sim('echo "bot=$BOT_WAS_RUNNING" >> "$LOG"\n' + COMMIT, states=states)
     assert flag in calls
 
 
 def test_a_swap_cut_off_halfway_is_put_back(sim):
-    # 5D-2: app moved to app.old, then the next mv fails (app.new missing).
+    # app moved to app.old, then the next mv fails (app.new missing).
     app = sim.layout()
     shutil.rmtree(app / "app.new")
     result, calls, app = sim(COMMIT)
@@ -249,7 +248,7 @@ def test_a_swap_cut_off_halfway_is_put_back(sim):
 
 
 def test_start_brings_back_app_old_when_app_is_missing(sim):
-    # 5D-2: a run killed (SIGKILL, power) between the two mv left only app.old.
+    # A run killed (SIGKILL, power) between the two mv leaves only app.old.
     app = sim.layout()
     (app / "app").rename(app / "app.old")
     result, calls, app = sim(COMMIT)
@@ -260,7 +259,7 @@ def test_start_brings_back_app_old_when_app_is_missing(sim):
 
 
 def test_old_code_is_removed_only_after_the_bot_was_started():
-    # 5D-2: no rm of app.old right after the swap.
+    # No rm of app.old right after the swap.
     removal = TEXT.index('rm -rf "$APP/app.old" "$APP/venv.old" "$APP/db.old"\n')
     assert removal > TEXT.index("    systemctl start wabot\n")
     assert removal > TEXT.index("wabot-cli check\n")
@@ -271,7 +270,6 @@ def test_old_code_is_removed_only_after_the_bot_was_started():
 
 
 def test_bot_restarts_every_minute_without_a_start_limit():
-    # 5D-3
     lines = BOT.splitlines()
     assert "RestartSec=60" in lines and "Restart=always" in lines
     assert "StartLimitIntervalSec=0" in lines
@@ -279,7 +277,6 @@ def test_bot_restarts_every_minute_without_a_start_limit():
 
 
 def test_update_keeps_a_stopped_bot_stopped():
-    # 5D-5
     tail = TEXT[TEXT.index("answer=y\n") :]
     assert 'elif [ "$UPDATE" = 1 ] && [ "$BOT_WAS_RUNNING" != 1 ]; then' in tail
     assert "  answer=keep\n" in tail
@@ -302,7 +299,6 @@ def test_update_keeps_a_stopped_bot_stopped():
     ],
 )
 def test_token_writer_refuses_anything_but_token_characters(tmp_path, token, ok):
-    # 5D-6
     credentials = tmp_path / "credentials.json"
     credentials.write_text(json.dumps({"discord_token": token}), encoding="utf-8")
     env = tmp_path / "wabot.env"
@@ -322,7 +318,7 @@ def test_token_writer_refuses_anything_but_token_characters(tmp_path, token, ok)
 
 
 def test_cli_reads_wabot_env_as_data(tmp_path):
-    # 5D-6: no `. /etc/wabot/wabot.env` as root.
+    # No `. /etc/wabot/wabot.env` as root.
     assert ". /etc/wabot/wabot.env" not in CLI and "set -a" not in CLI
     shell = bash()
     if shell is None:
@@ -358,7 +354,6 @@ def test_cli_reads_wabot_env_as_data(tmp_path):
 
 
 def test_workflows_pin_actions_and_drop_the_release_credentials():
-    # 5D-7
     workflows = ROOT / ".github" / "workflows"
     for name in ("ci.yml", "release.yml"):
         text = (workflows / name).read_text(encoding="utf-8")

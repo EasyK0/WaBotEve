@@ -1,4 +1,4 @@
-"""The panel's own database (2.0.0): accounts, logins, chats and the small panel-only
+"""The panel's own database: accounts, logins, chats and the small panel-only
 files are read in once from the old JSON files, which stay as they were."""
 
 import json
@@ -370,7 +370,7 @@ def test_the_small_panel_files_move_into_the_database_once(tmp_path):
     }
 
 
-# A database error on the first read (review 2026-12-18) ------------------------------
+# A database error on the first read ---------------------------------------------------
 
 
 def fail_once(monkeypatch, store, method):
@@ -480,7 +480,7 @@ def test_failed_reads_of_the_small_files_are_never_kept(tmp_path, monkeypatch):
     assert store.document("ops-stats")["days"] == {"2026-12-17": {"visits": 5, "people": []}}
 
 
-# Accounts changed at the same moment (review 2026-12-18) -----------------------------
+# Accounts changed at the same moment --------------------------------------------------
 
 
 def test_the_command_line_and_a_sign_up_at_the_same_moment_both_stay(tmp_path, monkeypatch):
@@ -536,7 +536,7 @@ def test_a_save_writes_only_what_the_caller_changed(tmp_path):
     assert load_users(PanelStore(path))["boss"]["lang"] == "en"
 
 
-# A database of a newer version, the command line as root (review 2026-12-18) ---------
+# A database of a newer version, the command line as root ------------------------------
 
 
 def test_a_newer_database_stops_the_panel_with_one_clear_line(tmp_path, monkeypatch):

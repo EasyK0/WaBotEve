@@ -1,4 +1,4 @@
-"""Map, Live and chat fixes from the 2.9.3 test report."""
+"""The map, the notices and the chat: typing, refreshing, limits and links."""
 
 import json
 
@@ -65,7 +65,7 @@ def test_map_search_says_when_nothing_matches_and_tabs_start_at_the_top():
         assert "No system or player called {0}." in words
         assert "You sent this ping a moment ago: it is still in the map chat." in words
     assert "if (name !== tab) window.scrollTo(0, 0);" in read("core/roles.js")
-    # Fit leaves room for the buttons and the legend; the windows start where no system is (2.13.0).
+    # Fit leaves room for the buttons and the legend; the windows start where no system is.
     assert "(r.height - top - bottom) / (y1 - y0)" in read("tabs/map/map.js")
 
 

@@ -1,4 +1,4 @@
-"""Audit 3, package 15: map notes of others, photos, mentions after edits and renames,
+"""Map notes of others, photos, mentions after edits and renames,
 push limits and the push file."""
 
 import struct
@@ -42,7 +42,7 @@ async def test_someone_elses_map_note_needs_an_unmuted_account_and_a_budget(tmp_
             response = await client.post("/api/map/notes", json=body, headers=HEADERS)
             assert response.status == 200, await response.text()
             ids.append(max(n["id"] for n in (await response.json())["notes"]))
-            client.clock[0] += 7  # under the note limit of audit 5 (5A-2)
+            client.clock[0] += 7  # under the limit of notes per minute
         users = load_users(store_at(client.auth))
         users["mod"]["chat_muted"] = True
         save_users(store_at(client.auth), users)

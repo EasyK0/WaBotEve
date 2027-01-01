@@ -1,4 +1,4 @@
-"""Small look fixes from the site review of 2026-12-19."""
+"""Headings, cards and labels of the page."""
 
 from page_source import STATIC
 

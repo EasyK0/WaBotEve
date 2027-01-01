@@ -1,4 +1,4 @@
-"""Audit 7 (6A-6): the VAPID `sub` comes from PANEL_ORIGIN set by install.sh, not from headers."""
+"""The VAPID `sub` comes from PANEL_ORIGIN set by install.sh, not from headers."""
 
 from test_panel_push import PHONE
 from test_panel_push import login as push_login

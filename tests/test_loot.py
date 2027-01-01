@@ -1,4 +1,4 @@
-"""Loot on Live (2.19.0): reading pasted cargo, the difference, prices and private runs."""
+"""Loot on Live: reading pasted cargo, the difference, prices and private runs."""
 
 import pytest
 from aiohttp.test_utils import TestClient, TestServer

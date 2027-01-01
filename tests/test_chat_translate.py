@@ -1,4 +1,4 @@
-"""The Translate button in the chats and its DeepL settings (2.5.0)."""
+"""The Translate button in the chats and its DeepL settings."""
 
 from unittest.mock import AsyncMock
 

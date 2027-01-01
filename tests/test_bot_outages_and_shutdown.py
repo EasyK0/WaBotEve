@@ -1,4 +1,4 @@
-"""Audit 5 (5E-1..5E-8): backups, killmail delivery and shutdown of the bot."""
+"""Backups, killmail delivery and shutdown of the bot when something fails."""
 
 import asyncio
 import json
@@ -41,7 +41,7 @@ async def _run_briefly(manager):
     return failures
 
 
-# 5E-1 ------------------------------------------------------------------------
+# The backup worker and odd file names -------------------------------------------------
 
 
 async def test_backup_worker_survives_snapshot_with_impossible_date(tmp_path):
@@ -74,7 +74,7 @@ def test_snapshot_list_skips_names_with_invalid_dates(tmp_path):
     assert bogus.exists()  # never treated as one of ours, so never rotated away
 
 
-# 5E-6 ------------------------------------------------------------------------
+# Snapshots removed by another backup --------------------------------------------------
 
 
 def test_rotation_tolerates_snapshot_removed_by_concurrent_backup(tmp_path, monkeypatch):
@@ -93,7 +93,7 @@ def test_rotation_tolerates_snapshot_removed_by_concurrent_backup(tmp_path, monk
     assert len(original(tmp_path)) == 7
 
 
-# 5E-4 ------------------------------------------------------------------------
+# Killmails during a Discord outage ----------------------------------------------------
 
 
 async def test_short_discord_outage_does_not_drop_fresh_kill(monitor):  # noqa: F811
@@ -149,7 +149,7 @@ async def test_transient_failures_are_bounded_by_kill_age(monitor):  # noqa: F81
     assert worker.state["killmail_deliveries"]["1:22"]["status"] == "expired"
 
 
-# 5E-3 ------------------------------------------------------------------------
+# Killmails that are on their way when the bot stops -----------------------------------
 
 
 async def test_interrupted_post_becomes_unknown_and_is_pruned_not_retried(monitor):  # noqa: F811
@@ -242,7 +242,7 @@ async def test_close_cancels_hung_killmail_post_after_timeout(tmp_path, monkeypa
     assert cancelled == [True]
 
 
-# 5E-2 ------------------------------------------------------------------------
+# Alliance kills after an outage -------------------------------------------------------
 
 
 def _alliance_kill(kill_id, when):
@@ -319,7 +319,7 @@ async def test_transient_alliance_failures_do_not_use_up_attempts(monitor):  # n
     assert worker.state["alliance_kills"]["a:7:33"]["attempts"] == 0
 
 
-# 5E-8 ------------------------------------------------------------------------
+# Delivery markers and the clock -------------------------------------------------------
 
 
 async def test_kill_stamped_ahead_of_local_clock_is_not_pinged_twice(monitor):  # noqa: F811
@@ -358,7 +358,7 @@ async def test_old_markers_without_kill_time_are_still_pruned(monitor):  # noqa:
     assert "9:22" not in worker.state["killmail_deliveries"]
 
 
-# 5E-7 ------------------------------------------------------------------------
+# The bot token in old import copies ---------------------------------------------------
 
 TOKEN = "example-token-for-offline-tests.abcdef.abcdefghijklmnopqrstuvwxyz"
 

@@ -1,4 +1,4 @@
-"""Audit 4 (B-1, B-3, B-4, B-5): push keys, market file mode, killboard names, redirects."""
+"""Push keys, market file mode, killboard names, redirects."""
 
 import os
 import stat
@@ -33,7 +33,7 @@ AUTH = b64url(b"a" * 16)
 PING = {"id": 1, "room": "map", "name": "x", "text": "t", "ping": {"kind": "fight"}}
 
 
-# B-1 -----------------------------------------------------------------------
+# Push keys that are not valid ---------------------------------------------------------
 
 
 def test_a_key_off_the_curve_is_refused():
@@ -96,7 +96,7 @@ async def test_the_panel_does_not_keep_a_key_off_the_curve(tmp_path):
         await client.close()
 
 
-# B-5 -----------------------------------------------------------------------
+# Redirects ----------------------------------------------------------------------------
 
 
 async def test_a_push_never_follows_a_redirect():
@@ -120,7 +120,7 @@ async def test_a_push_never_follows_a_redirect():
     assert calls and calls[0].get("allow_redirects") is False
 
 
-# B-3 -----------------------------------------------------------------------
+# The mode of the market files ---------------------------------------------------------
 
 
 def test_saving_a_watchlist_leaves_the_umask_alone(tmp_path, monkeypatch):
@@ -146,7 +146,7 @@ def test_saving_a_watchlist_leaves_the_umask_alone(tmp_path, monkeypatch):
         assert mode == 0o600
 
 
-# B-4 -----------------------------------------------------------------------
+# Names on the killboard ---------------------------------------------------------------
 
 
 async def test_one_wrong_id_does_not_hide_every_name(tmp_path):

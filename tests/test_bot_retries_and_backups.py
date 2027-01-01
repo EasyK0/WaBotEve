@@ -1,4 +1,4 @@
-"""Audit 4, package 21 (E-1..E-8): PvP retries, delivery markers, shutdown, backups, caches."""
+"""PvP retries, delivery markers, shutdown, backups, caches."""
 
 import asyncio
 import json
@@ -27,7 +27,7 @@ from wabot.pvp import KILL_MAX_ATTEMPTS, MAX_KILL_AGE_SECONDS
 from wabot.repository import Repository
 from wabot.roster_watch import WATCH_FILE, RosterWatch
 
-# E-1 -------------------------------------------------------------------------
+# Killmails that could not be posted ---------------------------------------------------
 
 
 async def test_kills_held_back_by_permissions_are_not_sent_hours_later(monitor):  # noqa: F811
@@ -81,7 +81,7 @@ async def test_kill_still_fresh_is_retried_and_sent(monitor):  # noqa: F811
     assert worker.state["kills"] == {}
 
 
-# E-2 -------------------------------------------------------------------------
+# Delivery markers and the saved state -------------------------------------------------
 
 
 async def test_old_delivery_markers_are_pruned(monitor):  # noqa: F811
@@ -105,7 +105,7 @@ async def test_old_delivery_markers_are_pruned(monitor):  # noqa: F811
 
 
 async def test_pvp_state_is_serialized_on_the_event_loop(tmp_path, monkeypatch):
-    # 5E-5: json.dumps holds the GIL, so a worker thread bought nothing; it stays inline.
+    # json.dumps holds the GIL, so a worker thread would gain nothing.
     repo = Repository(tmp_path / "bot.sqlite3")
     await repo.initialize()
     calls = []
@@ -124,7 +124,7 @@ async def test_pvp_state_is_serialized_on_the_event_loop(tmp_path, monkeypatch):
         await repo.close()
 
 
-# E-3 -------------------------------------------------------------------------
+# The 7.62 list check at shutdown ------------------------------------------------------
 
 
 class SlowApi:
@@ -159,7 +159,7 @@ async def test_roster_watch_stops_during_a_long_check(tmp_path):
     assert state["running_since"] is None and not state.get("error")
 
 
-# E-4 / E-5 -------------------------------------------------------------------
+# Snapshots of the database ------------------------------------------------------------
 
 
 @pytest.fixture
@@ -224,7 +224,7 @@ async def test_snapshot_leaves_no_wal_files_and_uses_a_rollback_journal(repo, tm
         assert db.execute("PRAGMA journal_mode").fetchone()[0] == "delete"
 
 
-# E-6 -------------------------------------------------------------------------
+# Caches with a limit ------------------------------------------------------------------
 
 
 def test_esi_cache_is_bounded():
@@ -248,7 +248,7 @@ async def test_pvp_name_cache_is_bounded(monitor, monkeypatch):  # noqa: F811
     assert list(worker._names) == [("character", 3), ("character", 4), ("character", 5)]
 
 
-# E-7 -------------------------------------------------------------------------
+# Copies made before an import ---------------------------------------------------------
 
 
 @pytest.mark.skipif(os.name != "nt", reason="DPAPI requires Windows")
@@ -284,7 +284,7 @@ def test_before_import_copy_has_no_plain_token_and_only_a_few_are_kept(tmp_path)
     assert profile.token() == TOKEN
 
 
-# E-8 -------------------------------------------------------------------------
+# Shutdown of a worker -----------------------------------------------------------------
 
 
 async def test_failed_worker_shutdown_task_is_kept_referenced():

@@ -1,4 +1,4 @@
-"""Audit 4, package 17: moderators and other moderators, sign-up without listing
+"""Moderators and other moderators, sign-up without listing
 accounts, the lock on discord-links.json, request size and the API inventory."""
 
 import base64
@@ -23,7 +23,7 @@ def b64(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).decode().rstrip("=")
 
 
-# A-1: a moderator never makes, changes or removes moderators ----------------------
+# A moderator never makes, changes or removes moderators -------------------------------
 
 
 async def test_a_moderator_cannot_make_or_remove_moderators(tmp_path, monkeypatch):
@@ -73,7 +73,7 @@ async def test_a_moderator_cannot_make_or_remove_moderators(tmp_path, monkeypatc
         await client.close()
 
 
-# A-2: sign-up does not tell which logins exist ------------------------------------
+# Sign-up does not tell which logins exist ---------------------------------------------
 
 
 async def test_sign_up_with_a_code_does_not_list_accounts(tmp_path, monkeypatch):
@@ -113,7 +113,7 @@ async def test_taken_logins_count_toward_a_limit(tmp_path, monkeypatch):
         await client.close()
 
 
-# B-2: both sides change discord-links.json only under one lock --------------------
+# Both sides change discord-links.json only under one lock -----------------------------
 
 
 def _watch_links(monkeypatch):
@@ -175,7 +175,7 @@ async def test_bot_and_panel_write_discord_links_under_the_lock(tmp_path, monkey
     assert panel_link.read_json(tmp_path / panel_link.LINKS_FILE) == {}
 
 
-# F-4: request size and every API route behind a rule ------------------------------
+# Request size and every API route behind a rule ---------------------------------------
 
 
 async def test_a_large_request_body_is_refused(tmp_path, monkeypatch):
@@ -202,7 +202,7 @@ PERSONAL_ROUTES = {
     "/api/me/board-name",
     "/api/me/lang",
     "/api/me/status",
-    "/api/activity",  # the handler lets only admins and FCs in (2.13.0)
+    "/api/activity",  # the handler lets only admins and FCs in
     "/api/esi",
     "/api/esi/login",
     "/api/esi/finish",
@@ -214,7 +214,7 @@ PERSONAL_ROUTES = {
     "/api/avatars/{kind}/{name}",
     "/api/status",
     "/api/guilds",
-    "/api/apps",  # the same texts as the public page /apps (2.6.0)
+    "/api/apps",  # the same texts as the public page /apps
 }
 
 
@@ -252,7 +252,7 @@ def test_every_api_route_is_admin_tab_or_personal(tmp_path):
     assert PERSONAL_ROUTES <= found  # the list names no route that is gone
 
 
-# B-1: notification keys that cannot be used are refused at once ------------------
+# Notification keys that cannot be used are refused at once ----------------------------
 
 
 async def test_push_subscription_with_bad_keys_is_refused(tmp_path):

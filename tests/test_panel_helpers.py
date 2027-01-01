@@ -1,4 +1,4 @@
-"""Audit 6, 6C-1..6C-7: the panel's helper modules (forum parsing, names, killboard
+"""The panel's helper modules (forum parsing, names, killboard
 values, Discord avatars, /link tries, market cache, push bookkeeping)."""
 
 import json
@@ -15,7 +15,7 @@ from wabot.panel_market import CACHE_KEPT, MarketWatch
 from wabot.panel_names import NameCache, Names, NamesNotFound
 from wabot.panel_push import PushCenter
 
-# 6C-1 ----------------------------------------------------------------------------------
+# Parsing the forum posts --------------------------------------------------------------
 
 
 def test_long_forum_lines_are_parsed_in_linear_time():
@@ -48,7 +48,7 @@ def test_pack_headers_and_corporations_read_as_before():
     assert first["owner"] == "Owner"
 
 
-# 6C-2 ----------------------------------------------------------------------------------
+# Current names from ESI ---------------------------------------------------------------
 
 
 async def test_one_unknown_id_does_not_stop_current_names(tmp_path):
@@ -71,7 +71,7 @@ async def test_one_unknown_id_does_not_stop_current_names(tmp_path):
     assert all(666 not in call for call in calls)
 
 
-# 6C-3 ----------------------------------------------------------------------------------
+# Killmail values ----------------------------------------------------------------------
 
 
 def test_killmail_values_that_are_not_finite_are_left_out():
@@ -84,7 +84,7 @@ def test_killmail_values_that_are_not_finite_are_left_out():
     json.dumps(entry, allow_nan=False)  # what the browser can parse
 
 
-# 6C-4 ----------------------------------------------------------------------------------
+# Discord avatars ----------------------------------------------------------------------
 
 
 def _avatar_bridge(tmp_path, error):
@@ -117,7 +117,7 @@ async def test_a_user_discord_does_not_know_loses_the_avatar(tmp_path):
     assert link["avatar"] is None and not (folder / "kept.png").exists()
 
 
-# 6C-5 ----------------------------------------------------------------------------------
+# Tries with a /link code --------------------------------------------------------------
 
 
 def test_old_link_tries_are_forgotten(tmp_path):
@@ -131,7 +131,7 @@ def test_old_link_tries_are_forgotten(tmp_path):
     assert list(bridge._tries) == [10**9]
 
 
-# 6C-6 ----------------------------------------------------------------------------------
+# The market cache ---------------------------------------------------------------------
 
 
 async def test_failed_market_lookups_do_not_grow_the_cache(tmp_path):
@@ -154,7 +154,7 @@ async def test_failed_market_lookups_do_not_grow_the_cache(tmp_path):
     assert len(store) == CACHE_KEPT and store[-1][1] == "orders"
 
 
-# 6C-7 ----------------------------------------------------------------------------------
+# Push subscriptions -------------------------------------------------------------------
 
 
 def test_taking_a_push_reads_the_subscriptions_once(tmp_path):

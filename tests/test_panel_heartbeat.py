@@ -1,4 +1,4 @@
-"""Audit 3, package 16: the bot heartbeat and remembered market failures."""
+"""The bot heartbeat and remembered market failures."""
 
 import asyncio
 import json

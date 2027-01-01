@@ -1,4 +1,4 @@
-"""Statistics, History and Ranking labels that say what they count (2026-12-19 site check)."""
+"""Statistics, History and Ranking labels that say what they count."""
 
 import pytest
 from page_source import HTML, SCRIPT, _function, _translate, needs_node

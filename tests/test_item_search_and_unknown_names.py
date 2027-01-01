@@ -1,4 +1,4 @@
-"""Audit 7, 7C-1..7C-2: the panel's helper modules (market item search, unknown names)."""
+"""Market item search and names ESI does not know."""
 
 import time
 
@@ -7,7 +7,7 @@ from wabot.item_catalog import CatalogItem, ItemCatalog
 from wabot.panel_market import MarketWatch
 from wabot.panel_names import NameCache
 
-# 7C-1 ----------------------------------------------------------------------------------
+# Market item search -------------------------------------------------------------------
 
 
 def test_a_huge_item_search_does_not_burn_the_cpu(tmp_path):
@@ -30,7 +30,7 @@ def test_item_search_still_finds_items(tmp_path):
     assert watch.search("  trit   trit ") == [{"type_id": 1, "name": "Tritanium"}]
 
 
-# 7C-2 ----------------------------------------------------------------------------------
+# Names ESI does not know --------------------------------------------------------------
 
 
 async def test_names_esi_does_not_know_are_not_kept_forever(tmp_path, monkeypatch):

@@ -41,7 +41,7 @@ def test_custom_timer_uses_actual_values_and_does_not_expand_injected_fields():
     timer = Timer(42, "100", "10", "20", "30", "@everyone {timer_id}", "kino", 0, 1380, 1)
     messages = MessageSettings({"timer_reminder": "{mention}Go to {system}! {timer_id} — {author}"})
     result = reminder_payload(timer, delayed=False, mention_everyone=True, messages=messages)
-    # The site reminder never pings @everyone (2026-12-20): {mention} stays empty.
+    # The site reminder never pings @everyone: {mention} stays empty.
     assert result["content"].startswith("Go to Kino! 42")
     assert "@everyone" not in result["content"] and result["allowed_mentions"]["parse"] == []
     assert "{timer\\_id}" in result["content"]

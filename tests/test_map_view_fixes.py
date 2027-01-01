@@ -1,4 +1,4 @@
-"""The map and role preview fixes of 2026-12-19, read from the page's files."""
+"""The map, its windows and the role preview, read from the page's files."""
 
 from page_source import STATIC, html
 
@@ -54,7 +54,7 @@ def test_the_map_windows_keep_only_a_size_the_person_chose():
 
 
 def test_notes_chat_and_players_share_one_window():
-    # Before 2.13.0 they were windows of their own and could cover each other.
+    # One window for the three, so they cannot cover each other.
     page = html()
     assert [w for w in ("sys", "main", "out", "notes", "chat") if f'data-w="{w}"' in page] == [
         "sys",
@@ -86,7 +86,7 @@ def test_kills_have_their_own_colour_and_one_skull_everywhere():
     assert read("core/tokens.css").count("#ff7a1a") == 1
 
 
-# The bug hunt before the first deploy (2.14.5) ------------------------------------------
+# Windows, keyboard and the open page --------------------------------------------------
 
 
 def test_the_languages_start_whatever_a_menu_button_holds():
@@ -147,7 +147,7 @@ def test_players_that_cannot_be_loaded_are_said_on_the_map():
         assert '"The players cannot be loaded right now."' in read(f"i18n/{lang}.json")
 
 
-# The second round of the hunt (2.14.6) --------------------------------------------------
+# Two windows, slow answers and what is being written ----------------------------------
 
 
 def test_the_login_form_comes_when_the_session_ends_on_the_map():

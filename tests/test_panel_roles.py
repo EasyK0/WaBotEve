@@ -1,4 +1,4 @@
-"""Roles that add up, as on Discord (2.16.0, docs/adr/0010)."""
+"""Roles that add up, as on Discord (docs/adr/0010)."""
 
 import re
 from pathlib import Path

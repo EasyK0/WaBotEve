@@ -1,6 +1,5 @@
-"""Audit 5, package 24: the page after a session ends while it is in use (5C-1, 5C-2), a
-logout the server did not take (5C-3), words left in English (5C-4) and answers that arrive
-after the view changed (5C-5)."""
+"""The page after a session ends while it is in use, a logout the server did not take, words
+left in English and answers that arrive after the view changed."""
 
 import json
 import re
@@ -12,7 +11,7 @@ from page_source import HTML, SCRIPT, _function, _node, needs_node
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
 
 
-# 5C-1: a session that ends while the page is in use -----------------------------------------
+# A session that ends while the page is in use -----------------------------------------
 
 
 def test_a_401_reloads_the_page_when_someone_was_logged_in():
@@ -55,7 +54,7 @@ def test_the_reload_after_an_expired_session_happens_at_most_once_a_minute():
     assert _node(code) == {"a": True, "b": False, "c": True, "reloads": 2}
 
 
-# 5C-2: the /link check stops with the session -----------------------------------------------
+# The /link check stops with the session -----------------------------------------------
 
 
 def test_the_link_check_stops_on_the_login_screen():
@@ -65,7 +64,7 @@ def test_the_link_check_stops_on_the_login_screen():
     assert "if (!me || tab !== 'account'" in get
 
 
-# 5C-3: logout ---------------------------------------------------------------------------------
+# Logout -------------------------------------------------------------------------------
 
 
 def test_logout_reloads_only_after_the_server_ended_the_session():
@@ -78,7 +77,7 @@ def test_logout_reloads_only_after_the_server_ended_the_session():
         assert "Could not log out: {0} Try again." in words, lang
 
 
-# 5C-4: words that stayed in English -----------------------------------------------------------
+# Words that stayed in English ---------------------------------------------------------
 
 SAMPLES = [
     "since 12:00 · found by bob",
@@ -128,7 +127,7 @@ def test_the_left_over_english_words_are_translated(lang):
     assert "Kino" in out[9] and "20%" in out[9]
 
 
-# 5C-5: answers from before the view changed ---------------------------------------------------
+# Answers from before the view changed -------------------------------------------------
 
 
 def test_view_reads_go_through_the_view_generation():

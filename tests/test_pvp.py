@@ -196,7 +196,7 @@ async def configure_routes(worker, routes):
 async def test_routes_forward_every_kill_and_allow_shared_channel(monitor):
     worker, _, _ = monitor
     await configure_routes(worker, {"Kino": "22", "Niarja": "22", "Archee": "33"})
-    # A pod with implants is sent; an empty one (10k ISK or less) is not (2.2.3).
+    # A pod with implants is sent; an empty one (10k ISK or less) is not.
     pod = packet(1, capsule=True)
     pod["zkb"]["totalValue"] = 3e8
     worker.feed = Feed(

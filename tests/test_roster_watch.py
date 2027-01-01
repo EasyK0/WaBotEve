@@ -88,7 +88,7 @@ class FakeAlerts:
 
     async def send(self, key, text, *, prefix="", channel_id=None):
         self.sent.append((key, prefix, text))
-        # The 7.62 list alerts go to their own channel (2.3.0).
+        # The 7.62 list alerts go to their own channel.
         self.channels.append(channel_id)
 
 
@@ -964,7 +964,7 @@ async def test_pack_gets_its_usual_part_of_pochven_and_system(tmp_path):
 
 
 async def test_a_failed_check_is_tried_again_the_same_day(tmp_path):
-    """Fix plan, package 5: after 30 min, 1 h and 2 h, then the next day."""
+    """After 30 min, 1 h and 2 h, then the next day."""
     folder, world, clock, alerts, watch = setup(tmp_path)
 
     class Broken(FakeApi):
@@ -981,7 +981,7 @@ async def test_a_failed_check_is_tried_again_the_same_day(tmp_path):
 
 
 async def test_a_damaged_state_file_falls_back_to_its_last_good_copy(tmp_path):
-    """Audit 2: one bad write does not wipe the automatically added characters."""
+    """One bad write does not wipe the automatically added characters."""
     folder, world, clock, alerts, watch = setup(tmp_path)
     await watch.check()
     clock[0] += 60
@@ -995,7 +995,7 @@ async def test_a_damaged_state_file_falls_back_to_its_last_good_copy(tmp_path):
 
 
 async def test_a_killmail_esi_did_not_return_is_read_next_time(tmp_path):
-    # Audit 3 (M9): it is asked for again by ID; the cursor does not go back, so the
+    # It is asked for again by ID; the cursor does not go back, so the
     # killmails that were read are not counted a second time.
     folder, world, clock, alerts, watch = setup(tmp_path)
     world["kills"][CORP_ONE] = [100, 101, 102]

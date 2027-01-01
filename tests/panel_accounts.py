@@ -1,4 +1,4 @@
-"""Panel accounts in tests (2.0.0: they are read from panel-auth.json into panel.sqlite3)."""
+"""Panel accounts in tests, and a running panel to log in to."""
 
 import asyncio
 import json

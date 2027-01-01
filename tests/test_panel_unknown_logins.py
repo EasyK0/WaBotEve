@@ -1,4 +1,4 @@
-"""Audit 6 (panel.py, 6A-1..6A-4): logging in does not tell which logins exist (by the
+"""Logging in does not tell which logins exist (by the
 time of the answer or by the waits), a look-alike login cannot be signed up, and a
 request with an unknown charset is a 400, not a server error."""
 
@@ -62,8 +62,8 @@ async def login(client, name, password=PASSWORD, address="10.0.0.1"):
 
 
 async def test_an_unknown_login_runs_scrypt_like_a_known_one(tmp_path, monkeypatch):
-    """6A-1: an unknown login answered without scrypt (~50 ms quicker), so the answer
-    time told which logins exist."""
+    """Answered without scrypt an unknown login would be ~50 ms quicker, and the answer
+    time would tell which logins exist."""
     client = await start(tmp_path, monkeypatch)
     checked = []
     real = panel_core.check_password
@@ -87,8 +87,8 @@ async def test_an_unknown_login_runs_scrypt_like_a_known_one(tmp_path, monkeypat
 
 
 async def test_an_unknown_login_waits_like_a_known_one(tmp_path, monkeypatch):
-    """6A-2: only existing accounts got the account's waits, so after 10 wrong passwords
-    from a few addresses a new address saw "try again in 30 seconds" for a real login
+    """If only existing accounts got the account's waits, after 10 wrong passwords from a
+    few addresses a new address would see "try again in 30 seconds" for a real login
     and "wrong login or password" for a made-up one."""
     client = await start(tmp_path, monkeypatch)
     try:
@@ -110,7 +110,7 @@ async def test_an_unknown_login_waits_like_a_known_one(tmp_path, monkeypatch):
 
 
 def test_guesses_at_an_unknown_login_raise_no_alert(tmp_path):
-    """6A-2: the waits of a made-up login are quiet: no audit line, no Discord alert."""
+    """The waits of a made-up login are quiet: no audit line, no Discord alert."""
     panel = Panel(
         config_path=tmp_path / "config.json",
         log_path=tmp_path / "wabot.log",
@@ -129,7 +129,7 @@ def test_guesses_at_an_unknown_login_raise_no_alert(tmp_path):
 
 
 def test_a_look_alike_login_is_taken():
-    """6A-3: a board name could not imitate a login ("b o b"), but a new login could."""
+    """A new login cannot imitate another one ("b o b"), like a board name."""
     users = {"bob": {}, "boss": {"web_id": "Big.Boss"}}
     for copy in ("B.o.b", "b_o_b", "B-O-B", "bigboss", "big_boss"):
         assert name_in_use(users, copy), copy
@@ -156,8 +156,8 @@ async def test_a_look_alike_login_cannot_sign_up_or_be_renamed_to(tmp_path, monk
 
 
 async def test_an_unknown_charset_is_a_bad_request_not_a_server_error(tmp_path, monkeypatch):
-    """6A-4: aiohttp decodes the body with the charset the request names; one Python does
-    not know raised LookupError, a 500 with a stack trace in the log, before logging in."""
+    """aiohttp decodes the body with the charset the request names; one Python does not
+    know raises LookupError, which must not become a 500 before logging in."""
     client = await start(tmp_path, monkeypatch)
     bogus = {**HEADERS, "Content-Type": "application/json; charset=no-such-charset"}
     body = json.dumps({"username": "pilot", "password": PASSWORD}).encode()
@@ -176,8 +176,8 @@ async def test_an_unknown_charset_is_a_bad_request_not_a_server_error(tmp_path, 
 
 
 async def test_the_762_list_is_read_off_the_event_loop(tmp_path, monkeypatch):
-    """6A-5: list_rows() and roster_names() parse up to 2000 forum pilots (tens of ms);
-    they ran on the event loop and held up every other request meanwhile."""
+    """list_rows() and roster_names() parse up to 2000 forum pilots (tens of ms); on the
+    event loop they would hold up every other request meanwhile."""
     import threading
 
     client = await start(tmp_path, monkeypatch)

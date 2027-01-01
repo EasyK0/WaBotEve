@@ -1,7 +1,7 @@
 """Structure checks for the panel page's own code (panel_static, not the Ops build).
 
 A second top-level function with the same name silently replaces the first in a classic
-script (the second spark() did, 1.21.0), and an #id the script asks for but the page never
+script (a second spark() once did), and an #id the script asks for but the page never
 has fails only when that code runs.
 """
 

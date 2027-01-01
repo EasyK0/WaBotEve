@@ -1,4 +1,4 @@
-"""Audit 6 (6D-1..6D-7): the site board (take-back spam, answering in time) and the VPS
+"""The site board (take-back spam, answering in time) and the VPS
 installer (Caddy left on, unpinned build backend, domain check, Caddy failure, no terminal).
 
 install.sh is never run: its text is checked, and a few small pieces are cut out and run in
@@ -41,7 +41,7 @@ def bash() -> str | None:
     return shutil.which("bash")
 
 
-# 6D-1: report -> Release (take back) -> report pinged the role again and again ----------
+# Report, Release, report again must not ping the role every time ----------------------
 
 
 async def test_take_back_works_once_then_waits_so_a_role_cannot_be_spammed(board, repository):  # noqa: F811
@@ -89,7 +89,7 @@ async def test_take_back_limit_also_on_the_web_and_ends_after_the_window(board, 
     assert (await report_and_take_back(finder, "kino"))[0]
 
 
-# 6D-2: Discord wants an answer within 3 seconds; notices and deletes came first ----------
+# Discord wants an answer within 3 seconds ---------------------------------------------
 
 
 async def test_bugged_yes_is_answered_before_the_slow_discord_calls(board, repository):  # noqa: F811
@@ -138,7 +138,7 @@ async def test_take_back_on_discord_is_answered_before_the_ping_goes(board, repo
     assert await repository.active_board_sites(GUILD) == []
 
 
-# 6D-3: --tailscale-only left an enabled but stopped Caddy (and our site) in place -------
+# --tailscale-only and a Caddy that is stopped but enabled -----------------------------
 
 CLOSE = piece("elif systemctl is-active --quiet caddy 2>/dev/null", "\nfi\n")
 
@@ -177,7 +177,7 @@ def test_tailscale_only_leaves_a_foreign_stopped_caddy_alone(tmp_path):
     assert "disable" not in calls and "respond hi" in after
 
 
-# 6D-4: pip built the bot with the newest setuptools from PyPI, run as root ---------------
+# The build backend that pip runs as root ----------------------------------------------
 
 
 def test_bot_is_built_with_a_pinned_setuptools_without_build_isolation():
@@ -196,7 +196,7 @@ def test_bot_is_built_with_a_pinned_setuptools_without_build_isolation():
     ]
 
 
-# 6D-5: the domain went into the Caddyfile unchecked --------------------------------------
+# The domain is checked before it goes into the Caddyfile ------------------------------
 
 
 def test_domain_is_checked_before_anything_stops_and_before_the_caddyfile():
@@ -228,7 +228,7 @@ def test_domain_is_checked_before_anything_stops_and_before_the_caddyfile():
     assert TEXT.index("holds no valid domain name") < TEXT.index("cat > /etc/caddy/Caddyfile")
 
 
-# 6D-6: a Caddy that did not start rolled the code back under the new units ---------------
+# A Caddy that does not start ----------------------------------------------------------
 
 
 def test_caddy_failure_is_a_warning_not_a_rollback():
@@ -236,7 +236,7 @@ def test_caddy_failure_is_a_warning_not_a_rollback():
     assert re.search(r"^\s*systemctl restart caddy\s*$", TEXT, re.M) is None
 
 
-# 6D-7: without a terminal: rollback after an import, endless password loop ---------------
+# Without a terminal -------------------------------------------------------------------
 
 
 def test_runs_without_a_terminal_neither_roll_back_nor_loop():
@@ -247,7 +247,7 @@ def test_runs_without_a_terminal_neither_roll_back_nor_loop():
 
 
 def test_the_first_admin_is_asked_for_only_when_the_panel_has_no_account():
-    # 2.0.0: the accounts are in the panel database. Listing them reads an older
+    # The accounts are in the panel database. Listing them reads an older
     # panel-auth.json in first, so an update that still has the file is not asked again.
     check = piece("if ! panel_users=", "\nfi\nsystemctl restart")
     assert '"$(wabot-cli panel-users </dev/null)"' in check

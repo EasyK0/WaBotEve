@@ -211,7 +211,7 @@ async def test_sell_verdict_uses_the_chosen_window(client):
 
 
 async def test_cached_market_answers_do_not_count_against_the_lookup_limit(client):
-    # 2.9.3 report: 30 items and three visits to the tab within a minute blocked every card.
+    # 30 items and three visits to the tab within a minute must not block every card.
     await post(client, "/api/login", {"username": "admin", "password": "admin password 1"})
     for _ in range(200):
         response = await client.get("/api/watch/1?window=7")

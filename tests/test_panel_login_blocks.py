@@ -1,4 +1,4 @@
-"""Wrong passwords: growing waits, then a block only an admin lifts (2026-12-01)."""
+"""Wrong passwords: growing waits, then a block only an admin lifts."""
 
 import asyncio
 import json
@@ -100,7 +100,7 @@ async def test_waits_grow_then_the_address_is_blocked_and_the_admin_told(tmp_pat
 
 
 async def test_nobody_can_lock_an_account_from_many_addresses(tmp_path, monkeypatch):
-    """Fix plan 2026-12-01: an account only ever waits, and a browser that logged in to
+    """An account only ever waits, and a browser that logged in to
     it before is not stopped by someone else guessing its password."""
     client = await start(tmp_path, monkeypatch)
     client.panel.public = True
@@ -155,7 +155,7 @@ def test_the_bot_forwards_panel_alerts_to_the_admin(tmp_path):
 
 
 async def test_a_burst_of_parallel_logins_is_counted(tmp_path, monkeypatch):
-    """Audit 2, H1: tries sent at the same moment cannot slip past the counter."""
+    """Tries sent at the same moment cannot slip past the counter."""
     import asyncio
 
     client = await start(tmp_path, monkeypatch)
@@ -171,7 +171,7 @@ async def test_a_burst_of_parallel_logins_is_counted(tmp_path, monkeypatch):
 
 
 async def test_home_address_skips_the_account_wait_and_alerts_are_grouped(tmp_path, monkeypatch):
-    """Audit 2, M2 and M21: a stranger keeps guessing; the owner at home (a new browser)
+    """A stranger keeps guessing; the owner at home (a new browser)
     still gets in, admins can end the wait, and they get one message an hour."""
     client = await start(tmp_path, monkeypatch)
     client.panel.public = True
@@ -226,7 +226,6 @@ async def test_a_good_login_does_not_clear_guesses_at_another_account(tmp_path, 
 
 
 async def test_sign_ups_count_per_ipv6_block(tmp_path, monkeypatch):
-    """Audit 2, M3/M4."""
     client = await start(tmp_path, monkeypatch)
     client.panel.public = True
     options = store_at(tmp_path / "auth.json")
@@ -253,7 +252,7 @@ async def test_sign_ups_count_per_ipv6_block(tmp_path, monkeypatch):
 
 
 async def test_changing_the_password_checks_one_at_a_time(tmp_path, monkeypatch):
-    """Audit 2, M20: parallel guesses at the current password are counted; the address
+    """Parallel guesses at the current password are counted; the address
     is not blocked for everyone else."""
     import asyncio
 
@@ -270,7 +269,7 @@ async def test_changing_the_password_checks_one_at_a_time(tmp_path, monkeypatch)
 
 
 async def test_one_browser_stays_known_for_two_accounts(tmp_path, monkeypatch):
-    """Audit 2: the device cookie is shared by the accounts used in a browser; a new
+    """The device cookie is shared by the accounts used in a browser; a new
     password forgets the browsers that knew the old one."""
     client = await start(tmp_path, monkeypatch)
     try:

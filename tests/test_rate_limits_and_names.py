@@ -1,4 +1,4 @@
-"""Audit 5, 5B-1, 5B-2, 5B-4 and 5B-5: per-channel rate limits, character IDs from
+"""Per-channel rate limits, character IDs from
 names.json, /link off the event loop and failed panel actions."""
 
 import json
@@ -21,7 +21,7 @@ from wabot.transport import DiscordReminderSender, TransientDeliveryError
 GUILD = "111111111111111111"
 
 
-# 5B-1 ----------------------------------------------------------------------------------
+# Rate limits per channel --------------------------------------------------------------
 
 
 class Response:
@@ -97,7 +97,7 @@ async def test_expired_channel_pauses_are_forgotten():
     assert "111" not in send._channel_limited_until
 
 
-# 5B-2 ----------------------------------------------------------------------------------
+# Character IDs from names.json --------------------------------------------------------
 
 
 async def test_a_corporation_named_like_a_pilot_is_not_its_character_id(tmp_path):
@@ -148,7 +148,7 @@ async def test_an_old_names_json_still_answers_for_characters(tmp_path):
     assert await cache.character_ids(["Kowal", "Corp Name"]) == {"Kowal": 7}
 
 
-# 5B-4 ----------------------------------------------------------------------------------
+# Work off the event loop --------------------------------------------------------------
 
 
 async def test_link_command_defers_and_waits_off_the_event_loop(tmp_path):
@@ -197,7 +197,7 @@ async def test_avatar_bookkeeping_runs_off_the_event_loop(tmp_path):
     assert link["avatar"] is None and link["avatar_at"] == 10_000_000
 
 
-# 5B-5 ----------------------------------------------------------------------------------
+# Panel actions that fail --------------------------------------------------------------
 
 
 async def test_a_failing_action_is_answered_and_the_batch_goes_on(tmp_path):

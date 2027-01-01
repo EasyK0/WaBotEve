@@ -1,4 +1,4 @@
-"""The admin Ops dashboard: /ops/ page and /api/ops numbers (1.20.0)."""
+"""The admin Ops dashboard: /ops/ page and /api/ops numbers."""
 
 import re
 import time
@@ -87,7 +87,7 @@ def test_ops_bundle_matches_the_panel_menu_and_name():
 
 
 def test_live_events_put_the_newest_first_within_a_minute():
-    """Tester report 2.9.3: lines of one minute came oldest first."""
+    """Lines of one minute come newest first too."""
     audit = [
         "2026-12-21 10:05:01Z  admin  1.2.3.4  login",
         "2026-12-21 10:05:40Z  admin  1.2.3.4  user created",

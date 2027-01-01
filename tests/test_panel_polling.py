@@ -1,4 +1,4 @@
-"""What an open page asks the server for, and how often (load test 2026-12-18): the site
+"""What an open page asks the server for, and how often: the site
 board and both chats every 5 s, the tables beside the board only when they may have
 changed, and a page in the background only the chats."""
 

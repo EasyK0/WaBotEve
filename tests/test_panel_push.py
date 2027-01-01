@@ -1,4 +1,4 @@
-"""Web push (2026-12-01): @name and Fight / Need help pings ring on a minimized page."""
+"""Web push: @name and Fight / Need help pings ring on a minimized page."""
 
 import asyncio
 import base64
@@ -297,7 +297,7 @@ def browser_decrypt(private, p256dh, auth, body):
 
 
 async def test_pushes_carry_the_ping_encrypted_and_end_with_the_login(tmp_path):
-    """Fix plan 2026-12-01: every push shows something, only that browser can read it,
+    """Every push shows something, only that browser can read it,
     and a browser that logged out gets nothing."""
     clock, sent = [1000.0], []
     client = await start(tmp_path, clock, sent)

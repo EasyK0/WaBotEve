@@ -1,4 +1,4 @@
-"""Page fixes from the 2026-12-19 review: EVE days, empty statistics, translations, ranking widths."""
+"""The numbers on the page: EVE days, empty statistics, translations, ranking widths."""
 
 import pytest
 from page_source import HTML, STATIC, _function, _node, _translate, needs_node
@@ -24,7 +24,7 @@ def test_statistics_month_follows_the_server_clock():
     script = read("tabs/list762/list762.js")
     assert "const eveMonth = () => new Date(now() * 1000).toISOString().slice(0, 7);" in script
     assert "$('#intelNext').disabled = shown >= eveMonth();" in script
-    # Tester report 2.9.3: ‹ stops at the first month with a record, and the header names
+    # ‹ stops at the first month with a record, and the header names
     # the month the answer is for.
     assert "$('#intelPrev').disabled = shown <= (data.first || eveMonth());" in script
     assert "/^\\d{4}-\\d{2}$/.test(data.period) ? data.period : intelMonth" in script
@@ -66,7 +66,7 @@ def test_the_new_labels_are_translated(lang):
         assert done != text, (lang, text)
 
 
-def test_tester_report_293_page_fixes():
+def test_killboard_and_ranking_draw_what_was_asked_for():
     kills = read("tabs/kills/kills.js")
     # Last week draws its own days; the biggest kill is the server's 24 h one, and in the
     # group views only a kill, never a loss.

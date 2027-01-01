@@ -1,4 +1,4 @@
-"""Fix plan 2026-12-01, package 1: removed accounts, broken sign-ups, View as."""
+"""Removed accounts, broken sign-ups, View as, and the limits of pings and the chat."""
 
 import asyncio
 import json
@@ -138,7 +138,7 @@ async def test_view_as_and_the_audit_log(tmp_path, monkeypatch):
 
 
 async def test_pings_on_one_gate_can_be_cleared(tmp_path, monkeypatch):
-    """2026-12-01: the gate menu clears the camp on that gate, both ends, nothing else."""
+    """The gate menu clears the camp on that gate, both ends, nothing else."""
     client = await start(tmp_path, monkeypatch)
     try:
         await login(client, "boss")
@@ -161,7 +161,7 @@ async def test_pings_on_one_gate_can_be_cleared(tmp_path, monkeypatch):
 
 
 async def test_quick_answers_under_a_ping(tmp_path, monkeypatch):
-    """2026-12-02: "On my way" and the like under a ping, one per person."""
+    """"On my way" and the like under a ping, one per person."""
     client = await start(tmp_path, monkeypatch)
     try:
         users = load_users(store_at(tmp_path / "auth.json"))
@@ -211,7 +211,7 @@ async def test_quick_answers_under_a_ping(tmp_path, monkeypatch):
 
 
 async def test_open_pages_learn_about_an_update(tmp_path, monkeypatch):
-    """2026-12-02: the status carries a fingerprint of the page; a new one after an
+    """The status carries a fingerprint of the page; a new one after an
     update makes every open page reload itself."""
     client = await start(tmp_path, monkeypatch)
     try:
@@ -223,7 +223,7 @@ async def test_open_pages_learn_about_an_update(tmp_path, monkeypatch):
 
 
 async def test_chat_limits_and_mute_cover_every_action(tmp_path, monkeypatch):
-    """Audit 2 + package 4: answers, photos, clears and red pings have limits; a muted
+    """Answers, photos, clears and red pings have limits; a muted
     account cannot clear pings or pin notes; answer pushes are not urgent and come once
     a minute; board names are unique; mentions are kept as sent."""
     client = await start(tmp_path, monkeypatch)

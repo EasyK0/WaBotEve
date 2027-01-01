@@ -1,4 +1,4 @@
-"""Page languages (EN/ZH/RU), the map chat with intel pings and logins with capitals (2026-12-01)."""
+"""Page languages (EN/ZH/RU), the map chat with intel pings and logins with capitals."""
 
 import json
 
@@ -217,7 +217,7 @@ def test_clean_ping():
 
 
 def test_gate_camp_sits_on_one_gate():
-    """2026-12-01: a gate camp on the Kino gate to Otela, not on the whole system."""
+    """A gate camp on the Kino gate to Otela, not on the whole system."""
     camp = {"kind": "gatecamp", "system": "kino", "gate": "otela", "count": 4}
     assert panel_map.clean_ping(camp) == {
         "kind": "gatecamp",
