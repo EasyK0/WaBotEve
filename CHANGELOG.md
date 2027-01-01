@@ -4,6 +4,8 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.19.2] - 2027-01-01
+
 - **Documents:** a shorter README for people who do not play EVE, with new pictures of the web panel. The permissions, pings and commands on Discord are in docs/discord-setup.md, and the page list in docs/web-panel.md has sections. Corrected: the reminder pings nobody, the waits after wrong passwords, and what the chat connected to the web panel needs.
 - **Licences:** the licences of React and Tailwind CSS, which the Ops dashboard contains, are in its folder.
 - **Tests:** the files are named by what they test.
