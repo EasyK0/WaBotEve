@@ -108,7 +108,6 @@ Browsers ──► Caddy ──► panel (wabot.panel) ────► panel.sql
 - [docs/pvp-and-messages.md](docs/pvp-and-messages.md): killmail channels, channel tests, message templates, statistics corrections
 - [docs/windows-launcher.md](docs/windows-launcher.md): installer, launcher, item catalog, moving data
 - [docs/acceptance.md](docs/acceptance.md): manual checks on a real Discord server
-- [docs/specification.txt](docs/specification.txt): original requirements (in Polish). The reminder described there still pinged `@everyone`; since 2.9.3 it does not
 
 ## License
 
