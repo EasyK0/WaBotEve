@@ -227,9 +227,8 @@ class Panel(
     # Logging in (panel_routes_auth).
     _swept_at: float = field(default=-1e9, repr=False)  # the last clean-up of the counters
     _blocks: dict | None = field(default=None, repr=False)  # None: not read from the database yet
-    _alerted: dict = field(
-        default_factory=dict, repr=False
-    )  # (kind, who) -> (last alert, held back)
+    # (kind, who) -> (last alert, alerts held back since)
+    _alerted: dict = field(default_factory=dict, repr=False)
     _password_checks: asyncio.Semaphore | None = field(default=None, repr=False)
     _password_waiting: int = field(default=0, repr=False)
     # The bot service (panel_routes_bot).
