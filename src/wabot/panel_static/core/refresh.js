@@ -47,7 +47,7 @@ async function refreshOnce(which) {
     else if (tab === 'kills') await tabs.kills.refreshKills('#kills', 150);
     else if (tab === 'list762') await tabs.list762.refreshList();
     else if (tab === 'market') await tabs.market.refreshMarket();
-    else if (tab === 'intel') await tabs.list762.refreshIntel();
+    else if (tab === 'intel') await tabs.intel.refreshIntel();
     else if (tab === 'bot') await tabs.log.refreshLog();
     tabOk(which);
   } catch (e) { if (!isStale(e)) tabFailed(e, which); }  // the next refresh tries again

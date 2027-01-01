@@ -1,7 +1,7 @@
 import { $, NAMES, SYSTEMS, guild, previewRole } from '/core/i18n.js';
 import { el, isk, qp, svgEl, viewApi } from '/core/dom.js';
 import { canSee } from '/core/roles.js';
-import { kpi, perDay } from '/tabs/intel/intel.js';
+import { kpi, perDay } from '/core/figures.js';
 export { homeKpis };
 
 // Home: the numbers above the tiles. The last 7 days (a rolling 7 x 24 h, not the Monday week

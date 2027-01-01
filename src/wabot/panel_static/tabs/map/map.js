@@ -6,7 +6,7 @@ import {
   PINGS, SEV_COLOURS, clearPings, fillPingGates, fillPingSystems, openPingMenu, pingLine, pingsIn
 } from '/tabs/chat/pings.js';
 import { renderChat } from '/tabs/chat/chat-view.js';
-import { duration } from '/tabs/intel/intel.js';
+import { duration } from '/core/figures.js';
 import { applyWidgets, mwPhone, mwState, raise, sizeMapToPage } from '/tabs/map/map-windows.js';
 import { tabs } from '/core/tabs.js';
 export { UI, applyUi, initUi, map, pageZoom, saveUi };

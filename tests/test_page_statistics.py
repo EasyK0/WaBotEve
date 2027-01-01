@@ -21,7 +21,7 @@ def test_last_seen_counts_eve_days_on_the_server_clock():
 
 
 def test_statistics_month_follows_the_server_clock():
-    script = read("tabs/list762/list762.js")
+    script = read("tabs/intel/intel.js")
     assert "const eveMonth = () => new Date(now() * 1000).toISOString().slice(0, 7);" in script
     assert "$('#intelNext').disabled = shown >= eveMonth();" in script
     # ‹ stops at the first month with a record, and the header names
@@ -32,7 +32,7 @@ def test_statistics_month_follows_the_server_clock():
 
 
 def test_empty_periods_show_a_dash_not_zero_isk():
-    script = read("tabs/list762/list762.js")
+    script = read("tabs/intel/intel.js")
     assert "const money = (s, v) => s.done ? isk(v) : '–';" in script
     for value in ("all.isk_per_day", "all.isk_total", "all.lp_per_day", "all.lp_total"):
         assert f"money(all, {value})" in script
@@ -87,8 +87,9 @@ def test_killboard_and_ranking_draw_what_was_asked_for():
     assert "...(empty ? [] : [banner]), packTables, forum);" in lists
     # Statistics: the daily chart of All time says it shows 30 days; month clicks drop
     # answers for the month before.
-    assert "'Sites done per day · last 30 days'" in lists
-    assert "intelMonth = d.toISOString().slice(0, 7); viewChanged();" in lists
+    intel = read("tabs/intel/intel.js")
+    assert "'Sites done per day · last 30 days'" in intel
+    assert "intelMonth = d.toISOString().slice(0, 7); viewChanged();" in intel
     assert 'id="dailyTitle"' in HTML
     # Settings counts the whole list after Save list, not only the extra names.
     settings = read("tabs/settings/settings.js")

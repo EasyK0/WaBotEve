@@ -1,7 +1,7 @@
 import { $, $$ } from '/core/i18n.js';
 import { api, dateLang, el, isStale, isk, notice, now, viewApi, viewChanged, when } from '/core/dom.js';
 import { openTab } from '/core/roles.js';
-import { groupText, img, killName, kpi, systemName } from '/tabs/intel/intel.js';
+import { groupText, img, killName, kpi, systemName } from '/core/figures.js';
 export { initKills, refreshKills, setKillOpen, setRosterLoaded };
 
 // Killboard: our own zKillboard for Pochven. Names come from the server.

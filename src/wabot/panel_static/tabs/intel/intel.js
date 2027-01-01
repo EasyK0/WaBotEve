@@ -1,41 +1,80 @@
-import { el, pad } from '/core/dom.js';
-export { bars, duration, groupText, img, killName, kpi, perDay, systemName };
+import { $, $$, NAMES, SYSTEMS } from '/core/i18n.js';
+import { dateLang, el, isk, now, pad, qp, viewApi, viewChanged } from '/core/dom.js';
+import { bars, duration, kpi, perDay } from '/core/figures.js';
+import { tabFailed, tabOk } from '/core/tab-errors.js';
+export { initIntel, refreshIntel };
 
-// Intel -----------------------------------------------------------------------
+// Months follow EVE time (UTC) on the server's clock, not the browser's: the first month is
+// picked when the tab first draws, after the page has learned the server's clock.
+const eveMonth = () => new Date(now() * 1000).toISOString().slice(0, 7);
+let intelPeriod = 'month', intelMonth = '';
+async function refreshIntel() {
+  intelMonth ||= eveMonth();
+  const {data} = await viewApi('/api/intel' + qp('period=' + (intelPeriod === 'month' ? intelMonth : intelPeriod)));
+  $('#intelMonthNav').classList.toggle('hidden', intelPeriod !== 'month');
+  // The header and the arrows follow the answer: ‹ stops at the first month with a record.
+  const shown = /^\d{4}-\d{2}$/.test(data.period) ? data.period : intelMonth;
+  $('#intelMonthName').textContent = new Date(shown + '-01T00:00:00Z').toLocaleDateString(dateLang(), {month: 'long', year: 'numeric', timeZone: 'UTC'});
+  $('#intelPrev').disabled = shown <= (data.first || eveMonth());
+  $('#intelNext').disabled = shown >= eveMonth();
+  $('#dailyTitle').textContent = intelPeriod === 'all' ? 'Sites done per day · last 30 days' : 'Sites done per day';
+  const all = data.systems.all;
+  // A period without sites has no ISK or LP: '–', not 0.00 (the server sends 0).
+  const money = (s, v) => s.done ? isk(v) : '–';
+  const k = $('#kpis'); k.textContent = '';
+  k.append(
+    kpi('Avg run time', duration(all.avg_run), 'median ' + duration(all.median_run)),
+    kpi('Sites done / day', perDay(all.done_per_day), all.done + ' in total'),
+    kpi('Sites reported / day', perDay(all.reported_per_day), all.reported + ' reported'),
+    kpi('ISK / day', money(all, all.isk_per_day), money(all, all.isk_total) + ' in total (fixed payout per site)'),
+    kpi('LP / day', money(all, all.lp_per_day), money(all, all.lp_total) + ' LP in total'),
+    kpi('Respawn pickup', duration(all.avg_pickup), 'respawn → next report'));
 
-function duration(seconds) {
-  if (seconds === null || seconds === undefined) return '–';
-  seconds = Math.round(seconds);
-  if (seconds >= 3600) return Math.floor(seconds / 3600) + 'h ' + pad(Math.floor(seconds % 3600 / 60)) + 'm';
-  return Math.floor(seconds / 60) + 'm ' + pad(seconds % 60) + 's';
-}
-const perDay = v => (v === null || v === undefined) ? '–' : v.toFixed(v < 10 ? 1 : 0);
+  const rows = [
+    ['Sites done', s => String(s.done)], ['Done per day', s => perDay(s.done_per_day)],
+    ['Reported per day', s => perDay(s.reported_per_day)], ['Avg run time', s => duration(s.avg_run)],
+    ['Median run time', s => duration(s.median_run)], ['Fastest run', s => duration(s.fastest_run)],
+    ['Respawn pickup', s => duration(s.avg_pickup)],
+    ['ISK per site', s => s.isk_per_site === null ? '–' : isk(s.isk_per_site)], ['ISK total', s => money(s, s.isk_total)],
+    ['ISK per day', s => money(s, s.isk_per_day)],
+    ['LP per site', s => s.lp_per_site === null ? '–' : isk(s.lp_per_site)], ['LP total', s => money(s, s.lp_total)],
+    ['LP per day', s => money(s, s.lp_per_day)]];
+  const table = el('table');
+  table.append(el('tr', {}, el('th'), ...SYSTEMS.map(n => el('th', {class: 'n'}, el('span', {class: 'tag ' + n, text: NAMES[n]}))), el('th', {class: 'n', text: 'All'})));
+  for (const [label, value] of rows) {
+    table.append(el('tr', {}, el('td', {class: 'muted', text: label}),
+      ...SYSTEMS.map(n => el('td', {class: 'n', text: value(data.systems[n])})), el('td', {class: 'n total', text: value(all)})));
+  }
+  $('#intelSystems').textContent = ''; $('#intelSystems').append(table);
 
-function kpi(label, value, hint) {
-  return el('div', {class: 'kpi'}, el('div', {class: 'k', text: label}), el('div', {class: 'v', text: value}), hint ? el('div', {class: 'h', text: hint}) : null);
+  $('#daily').textContent = '';
+  $('#daily').append(bars(data.daily.map(d => d.done), data.daily.map(d => d.day.slice(8)), 'sites'));
+  $('#hours').textContent = '';
+  $('#hours').append(bars(data.hours, data.hours.map((_, h) => pad(h)), 'sites'));
+
+  const pilots = el('table');
+  pilots.append(el('tr', {}, el('th', {text: 'Pilot'}), el('th', {class: 'n', text: 'Done'}), el('th', {class: 'n', text: 'Reported'}),
+    el('th', {class: 'n', text: 'Per day'}), el('th', {class: 'n', text: 'Avg run'}), el('th', {class: 'n', text: '% of sites'}), el('th', {class: 'n', text: 'ISK'}), el('th', {class: 'n', text: 'LP'})));
+  for (const p of data.pilots) {
+    pilots.append(el('tr', {}, el('td', {text: p.pilot}), el('td', {class: 'n', text: String(p.done)}), el('td', {class: 'n', text: String(p.reported)}),
+      el('td', {class: 'n', text: perDay(p.per_day)}), el('td', {class: 'n', text: duration(p.avg_run)}), el('td', {class: 'n', text: p.done ? perDay(100 * p.done / all.done) + '%' : '–'}),
+      // A pilot who only reported sites earned nothing: '–' like the other empty cells.
+      el('td', {class: 'n total', text: p.isk ? isk(p.isk) : '–'}), el('td', {class: 'n', text: p.lp ? isk(p.lp) : '–'})));
+  }
+  $('#intelPilots').textContent = '';
+  $('#intelPilots').append(data.pilots.length ? pilots : el('p', {class: 'empty', text: 'No sites in this period yet.'}));
 }
 
-function bars(values, labels, title) {
-  const max = Math.max(1, ...values);
-  const wrap = el('div');
-  const chart = el('div', {class: 'bars'});
-  values.forEach((v, i) => chart.append(el('div', {style: 'height:' + (v / max * 100) + '%', title: labels[i] + ': ' + v + ' ' + (v === 1 ? title.replace(/s$/, '') : title)})));
-  const axis = el('div', {class: 'axis'});
-  labels.forEach((l, i) => axis.append(el('span', {text: values.length > 12 && i % Math.ceil(values.length / 8) ? '' : l})));
-  wrap.append(chart, axis);
-  return wrap;
+function initIntel() {
+  $$('#intelPeriods button').forEach(b => b.onclick = () => {
+    intelPeriod = b.dataset.intel; viewChanged();
+    $$('#intelPeriods button').forEach(x => x.classList.toggle('active', x === b));
+    refreshIntel().then(() => tabOk('intel'), e => tabFailed(e, 'intel'));
+  });
+  for (const [id, step] of [['#intelPrev', -1], ['#intelNext', 1]]) $(id).onclick = () => {
+    const d = new Date(intelMonth + '-01T00:00:00Z');
+    d.setUTCMonth(d.getUTCMonth() + step);
+    intelMonth = d.toISOString().slice(0, 7); viewChanged();
+    refreshIntel().then(() => tabOk('intel'), e => tabFailed(e, 'intel'));
+  };
 }
-
-// Pictures and names of the killboard, also used by the 7.62 list and the kills on the map.
-const IMG = 'https://images.evetech.net/';
-function img(kind, id, size, px) {
-  if (!id) return el('span', {style: 'display:inline-block;width:' + px + 'px;height:' + px + 'px'});
-  const path = kind === 'char' ? 'characters/' + id + '/portrait' : kind === 'corp' ? 'corporations/' + id + '/logo' :
-    kind === 'alli' ? 'alliances/' + id + '/logo' : kind === 'render' ? 'types/' + id + '/render' : 'types/' + id + '/icon';
-  return el('img', {src: IMG + path + '?size=' + size, width: px, height: px, alt: '', loading: 'lazy'});
-}
-function killName(names, id, fallback) { return id ? (names[id] || '#' + id) : (fallback || '–'); }
-function groupText(names, p) {
-  return [p.corporation ? killName(names, p.corporation) : null, p.alliance ? killName(names, p.alliance) : null].filter(Boolean).join(' / ');
-}
-function systemName(kill, names) { return kill.system || killName(names, kill.system_id, '?'); }

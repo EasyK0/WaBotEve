@@ -106,6 +106,7 @@ src/wabot/panel_static/
     base.css, layout.css, components.css
     i18n.js             page languages (EN/ZH/RU) and dates
     dom.js              $(), el(), api(), notice()
+    figures.js          tiles, bar charts, pictures and names that several tabs draw
     login.js, roles.js, refresh.js, status.js, tab-errors.js, page.js, guilds.js,
     player-status.js
     tabs.js             loads the tab modules one by one with import(): a tab that fails to

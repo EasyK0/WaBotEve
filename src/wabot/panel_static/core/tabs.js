@@ -13,6 +13,7 @@ const TAB_MODULES = {
   esi: '/tabs/esi/esi.js',
   gifs: '/tabs/chat/gifs.js',
   home: '/tabs/home/home.js',
+  intel: '/tabs/intel/intel.js',
   kills: '/tabs/kills/kills.js',
   list762: '/tabs/list762/list762.js',
   live: '/tabs/live/live.js',

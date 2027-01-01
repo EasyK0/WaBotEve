@@ -2,7 +2,7 @@ import { me, sysName, tab, tr } from '/core/i18n.js';
 import { api, el, isStale, isk, notice, now, viewApi } from '/core/dom.js';
 import { canSee, openTab } from '/core/roles.js';
 import { statusIcon } from '/core/player-status.js';
-import { groupText, killName, systemName } from '/tabs/intel/intel.js';
+import { groupText, killName, systemName } from '/core/figures.js';
 import { tabs } from '/core/tabs.js';
 import { chat, roomAllowed } from '/tabs/chat/chat.js';
 import { sounds } from '/tabs/chat/sounds.js';
