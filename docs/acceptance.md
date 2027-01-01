@@ -15,7 +15,7 @@ Run `python -m pytest -q` with `requirements-dev.txt` and the package installed.
 
 ## On a Discord server (after configuration)
 
-Use a separate test server: these tests post real reminder messages (they never ping `@everyone`, since 2.9.3). Create a plain text channel, give the bot *View Channel* and *Send Messages*, and sync the commands.
+Use a separate test server: these tests post real reminder messages (they never ping `@everyone`). Create a plain text channel, give the bot *View Channel* and *Send Messages*, and sync the commands.
 
 1. At 20:25 EVE time, run `/timer time:20:20 system:Kino`. The confirmation should show payout 20:20, respawn 20:43, a Timer ID and +1, with no ping.
 2. Run `/stats` and `/rank`. Note the totals and confirm that only this author and Kino went up by one.
@@ -31,9 +31,9 @@ You can use current UTC times instead of the ones above, as long as you keep the
 ## 24/7 hosting (on the VPS)
 
 - Run Compose on the external host. Check the persistent volume, the single replica and the restart policy.
-- Turn the owner's PC off and leave the VPS running. From another device, run `/timer` and confirm the reminder arrives later.
+- Turn your own PC off and leave the VPS running. From another device, run `/timer` and confirm the reminder arrives later.
 - Restart the VPS and check that timers and data survive and that no second worker starts.
 - Check the latest backup log and the actual off-site copy. Restore a snapshot onto a separate test volume: old reminders must be skipped and totals kept.
 - For every step, record the date, server, Timer ID, scheduled and actual time, and the result.
 
-Don't sign off a deployment before these checks pass. Local tests can't prove behaviour on real Discord, or that the bot keeps running with the owner's PC switched off.
+The automated tests can't prove behaviour on real Discord, or that the bot keeps running with your PC switched off. Only these checks show that.

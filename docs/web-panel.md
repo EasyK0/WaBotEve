@@ -1,44 +1,113 @@
 # Linux server and web panel
 
-Since 1.13.0 the bot can run 24/7 on a small Linux server (tested on Debian 13 with Python 3.13) with a web panel next to it. The panel runs in one of two modes:
+The bot can run 24/7 on a small Linux server (tested on Debian 13 with Python 3.13) with a web panel next to it. The panel runs in one of two modes:
 
 - **Tailscale only** (default): reachable only through [Tailscale](https://tailscale.com), a private network between your own devices.
 - **Public**: `https://<server name>` in any browser, with an automatic HTTPS certificate (Caddy). Install with `bash install.sh --public [DOMAIN]`; `--tailscale-only` closes it again. The choice is remembered for updates.
 
 Every person logs in with their own account.
 
-## What everyone sees
+## Pages
 
-- **Home** (since 1.16.0): opens after login; one tile per page the account may see, with a line on what it is for (admins also get Bot and Settings in an Admin row). The Live tile shows where the site is, Live and Map their unread chat. The header has only the red triangle (it leads back Home), the bot status and your name; Account is in the sidebar for everybody (since 2.12.2) and opens from your name too. **Log out** and the page size buttons are at the bottom of Account.
-- **Live**: the one site that Kino, Niarja and Archee share: where it is reported or being run, or the respawn countdown from the last finished site in any of the three; per system the last finish and done today; top pilots of the week; recent finishes and kills.
-- **Loot on Live** (since 2.19.0): everyone who sees Live pastes the cargo hold from before and after the site; the page shows what was gained and its Jita value (Fuzzwork's summary for Jita 4-4, The Forge for what Jita does not sell). Used ammo is listed and never taken off, blueprints are left out, lines that cannot be read are named. Save run keeps the loot, not the pasted cargo, in the table `loot_runs` of `panel.sqlite3` under the account: the last 500 runs. Only the account itself reads its runs, they go when the account is removed, and Ranking, History and Statistics do not use them.
-- **Ranking**: finished sites per pilot and system, today / this week / this month / all time (EVE time).
-- **Killboard**: our own killboard for every Pochven system (the last 60 kills): victim ship, pilot, corporation and alliance, final blow, system, value and attackers; click a kill for the attackers with ships, weapons and damage, and destroyed / dropped value. The killmail opens on the right of the list and stays in view while the list scrolls; on screens narrower than 1100 px it slides in over the list (full width on a phone). ×, Esc, a click outside or a second click on the kill closes it. The **7.62** tab keeps the kills and losses of the alliances chosen for the Discord alliance feed. Names come from the EVE item catalogue and ESI and are kept in `/var/lib/wabot/panel/names.json`; pictures load from `images.evetech.net`.
-- **History** and **Market** (the last report the bot sent to Discord, written to `/var/lib/wabot/panel/market.json`).
-- **Intel**: average and median run time (I'm running it → payout), wait for a runner, respawn pickup (respawn → next report), sites reported and done per day, ISK and LP per site / day / pilot from the fixed payout per site (1,608,750,000 ISK and 128,704 LP, shown under Settings), busiest hours and a daily trend.
+What an account sees depends on its roles ([Roles](#roles)). Home, EVE apps, Account, My characters, Killboard, 7.62 list and the map without its notes are open to every account.
 
-- **My watchlist** (Market): each account searches EVE items, follows up to 30 and chooses 7 to 365 days of history for the sell-timing verdict. The panel reads ESI itself; lists live in the panel database, `/var/lib/wabot/panel/panel.sqlite3`.
+- **Home** opens after login: one tile per page the account may see, with a line on what it is for (admins also get Bot and Settings in an Admin row). The Live tile shows where the site is, Live and Map their unread chat. The header has only the red triangle (it leads back Home), the bot status and your name; Account is in the sidebar and opens from your name too. **Log out** and the page size buttons are at the bottom of Account.
+- **Live** (role Live or Site runner): the one site that Kino, Niarja and Archee share: where it is reported or being run, or the respawn countdown from the last finished site in any of the three; per system the last finish and done today; top pilots of the week; recent finishes and kills.
+- **Loot on Live**: everyone who sees Live pastes the cargo hold from before and after the site; the page shows what was gained and its Jita value (Fuzzwork's summary for Jita 4-4, The Forge for what Jita does not sell). Used ammo is listed and never taken off, blueprints are left out, lines that cannot be read are named. Save run keeps the loot, not the pasted cargo, in the table `loot_runs` of `panel.sqlite3` under the account: the last 500 runs. Only the account itself reads its runs, they go when the account is removed, and Ranking, History and Statistics do not use them.
+- **Ranking** (role Statistics): finished sites per pilot and system, today / this week / this month / all time (EVE time).
+- **History** and **Market** (role Statistics): the finished sites, and the last report the bot sent to Discord, written to `/var/lib/wabot/panel/market.json`.
+- **Statistics** (role Statistics): average and median run time (I'm running it → payout), wait for a runner, respawn pickup (respawn → next report), sites reported and done per day, ISK and LP per site / day / pilot from the fixed payout per site (1,608,750,000 ISK and 128,704 LP, shown under Settings), busiest hours and a daily trend.
+- **My watchlist** (on Market): each account searches EVE items, follows up to 30 and chooses 7 to 365 days of history for the sell-timing verdict. The panel reads ESI itself; lists live in the panel database, `/var/lib/wabot/panel/panel.sqlite3`.
 
-- **Site board from the page**: after linking Discord (Account → Discord: press Get a code, type `/link CODE` on the Discord server with the site board), the Live tab shows the board's buttons: Kino / Niarja / Archee when the site is found, I'm running it, Gone, and Done with the payout time or Release for the pilot running it. The bot does exactly what the Discord buttons do, as the linked Discord user, and checks that this user is still on the server. Codes work once for 10 minutes and are stored as hashes; only the bot writes the links (`/var/lib/wabot/panel/discord-links.json`). Unlink at any time on the same card. A new `/link` command needs `wabot-cli sync`, which the update script runs.
+**View as** in the header shows an admin the page as somebody with one role, or without any, sees it (the server then also applies only those rights), with an Exit preview bar.
 
-- **7.62 list** tab: every character of the multibox forum in one table with owner, pack, corporation (zKillboard link), ship, peak hours (*TZ*) and status (active, inactive, banned). The peak is the shortest run of hours, 2 to 12 and over midnight too, that holds 70% of a pilot's recent killmails (EVE time; a killmail 60 days old counts half), shown with that share, e.g. `20–23 · 72%`, or *all day* when 70% needs more than 12 hours. It comes from the killmails the daily check reads anyway (no extra requests): the pilot's own once it is on 10 killmails, else its pack's (a killmail counts once for the pack however many of its pilots are on it; also 10 needed), else the forum's peak, shown without a share; the cell's tooltip says which. To have peaks from the start, the bot also reads each pack corporation's older zKillboard pages back to 90 days (hours only, at most 3,000 killmails a run, a round every 3 hours until done); until then a line next to the forum and check times shows how many corporations are done. The owner's post, its pack list and the owner's *peak EVE* use the pack's peak the same way. Search matches pilot, owner, pack, corporation and ship; filter by status or owner; click a column to sort. A side list shows the forum posts (owners, largest first, 🚫 banned and 💤 inactive marked); clicking one shows the post split like on Discord: pack headings, ship groups and every pilot as a chip that opens zKillboard. Searching the side list for a pilot opens the owner's post with that pilot highlighted, and clicking an owner in the table opens the post too.
-- **7.62 list, sub-tabs**: **List** (the table and the forum posts), **Changes** (what the daily check found in the last 7 days) and **New characters** with the number waiting, for admins and people with the **7.62 editor** role (or another role that opens *Edit 7.62 list*). They can Add, Ignore and Check now, and nothing else an admin can; every decision is in the activity log.
-- **7.62 list, moving pilots**: open an owner's post from the side list and drag a pilot onto another pack of the same owner (admins and people with the 7.62 editor role; with a mouse, not on a phone). The pilot takes the new pack's corporation, peak hours and status in the table and in the daily check; in the post it is drawn like the forum would have it: in the new pack, in the group of its ship (a new group when the pack has none, from the ship on its last killmail for added characters), with a dashed frame; the numbers in the group, the pack heading, the pack list and *Accounts* are counted again. Characters added from the daily check are shown the same way and take the pack's corporation, peak hours, status and the owner's note. Dragging it back undoes the move. Moves are kept in `roster-review.json`; the Discord forum is never edited, so a pilot later moved on the forum itself should be dragged back here.
-- **7.62 list, character analysis**: for the characters added on the site and for the likely alts, the daily check reads each one's own last 100 killmails from zKillboard and ESI: the ship flown most, other ships with a fair share (the forum's "also") and the peak hours by the same rule as above (shortest window with 70% of the recent killmails, 2–12 hours; needs 10 killmails). An added character shows its own ship and peak in the table and stands in that ship's group in the owner's post. A candidate shows *Flies · TZ* next to the pack's hours (the pack's own peak, else the forum's), in red when they share no hour, and is then never added automatically; *all day* fits any pack. To stay light on a small server and inside zKillboard's limit of one request per second, at most 40 characters are analysed per check and each again after 7 days; the status line says how many wait.
-- **7.62 list, daily check**: once a day after 12:00 UTC (after downtime) the bot checks the listed characters in EVE and writes `roster-watch.json` to the panel folder. The table shows Status, TZ and **Last seen** right after the pilot, the pack under the owner, and under the corporation "now: …" marked *moved* when the pilot left it. **Last seen** is the days since the last killmail, linking to it, with the ship. A pack with a killmail in the last 30 days is active; after 30 days without one it turns inactive (banned stays banned). Below the table, **Changes · last 7 days** lists new characters, corporation moves and pack status changes. **New characters** sorts the characters that are on the killmails of the packs' corporations but not on the list. The bot counts the killmails on which such a character attacks together with at least two listed pilots of one pack, flying the same ship as most of them (shown as *in the pack's ship / with the pack / all killmails*). With 5 or more such killmails, making up most of what the character was seen on, and in the pack's corporation, the character is **added automatically** to that pack (listed with a **Remove** button; the checkbox *Add the sure ones automatically* turns this off). With 2 or more it is a **likely alt**: the pack is picked, **Add** or **Ignore** one by one, or *Add all to the suggested packs* / *Ignore all*. Everyone else is under **Others in the same corporations**, folded away, with its own *Ignore all*. Added characters show a note on the list ("Added automatically" or "Added from the daily check"); ignored or removed ones are never proposed again. **Check now** asks the bot for a run within 5 minutes. **Add a corporation as a pack** (owner, pack name, corporation ID or zKillboard link) makes a whole corporation of one player's alts an owner's pack: every character of it is put into that pack, the waiting ones at once and the ones later checks find even with automatic adding off; **Remove** stops that. Decisions are kept in `roster-review.json`; the Discord forum is never edited. The bot sends a short summary of the day's changes as a DM to the alert admin (Settings → admin ID); the first run only sets the starting point. Data comes from ESI and zKillboard (one request per second, at most 200 new killmails per corporation per day).
-- **Killboard history**: the board keeps the last 150 Pochven killmails. When the bot starts with fewer than 75, it fills the board once from zKillboard's latest Pochven killmails (details from ESI). Kills saved by older versions (without victim and attackers) are hidden and fetched again.
-- **7.62 pilots**: the bot reads the 7.62 list from a Discord forum every 15 minutes (Settings → forum channel ID, Read the forum now; extra names can be typed below) and the Killboard's 7.62 tab shows the pilots with portraits; their kills and losses in Pochven count there, and their names are highlighted. When the forum lists multibox packs (lines like `- **Barghest** (10), also **Raven**: Name One, Name Two`), the bot takes the characters from those lines only; otherwise it takes one name per line and leaves out lines that are not EVE characters. The forum needs Message Content Intent for the bot (Discord Developer Portal → Bot); without it the panel says so. `wabot-cli forum-check CHANNEL_ID` reads the forum once, prints what it found and points the panel at it.
-- **Invite codes** (Account → Invite codes, admins): Generate code makes a code like `ABCD-2345` with the roles you pick (or none), for 1, 5, 10, 25, 100 or unlimited accounts and 1, 7, 30 or 90 days (and a note for whom); the list shows how many accounts each code has made. The person types it when creating an account, or opens the link `https://…/#invite=ABCD-2345`, and gets in at once with those roles, also when sign-up needs approval. A code stops when it is used up, expires or is deleted, or when the admin who made it is removed or is no admin any more (every admin sees every code: delete the others and change the shared code when you remove one you do not trust); the list shows each waiting code in full with Copy code and Copy link. One-time codes also work when sign-up is set to "Only with a one-time code" (closed); the login page then shows "I have an invite code". With sign-up set to "Only with an invite code", nobody gets in without one (an optional shared code still works many times). The shared code gets its own roles (Sign-up → Roles for the shared code), so one code in a Discord post can let many people in; it also skips approval.
-- **Name**: the page is called Cartel // Pochven.
-- **Roles** add up, as on Discord: see [Roles](#roles). **View as** in the header shows the page as somebody with one role, or without any, sees it (the server then also applies only those rights), with an Exit preview bar.
+People create their own account on the login page. By default it waits until an admin or a moderator approves it under Account (other modes: invite code, open, off).
 
-People create their own account on the login page. By default it waits until an admin or a moderator approves it under Account (other modes: invite code, open, off). What an account may do then depends on its roles (below). The sections below are for admins and, where it says so, for moderators.
+### Site buttons and Discord
+
+After linking Discord, the Live tab shows the site board's buttons: Kino / Niarja / Archee when the site is found, I'm running it, Gone, and Done with the payout time or Release for the pilot running it. To link, press Get a code under Account → Discord and type `/link CODE` on the Discord server with the site board.
+
+The bot does exactly what the Discord buttons do, as the linked Discord user, and checks that this user is still on the server. Codes work once for 10 minutes and are stored as hashes; only the bot writes the links (`/var/lib/wabot/panel/discord-links.json`). Unlink at any time on the same card. A new `/link` command needs `wabot-cli sync`, which the update script runs.
+
+### Invite codes
+
+Admins make them under Account → Invite codes. Generate code makes a code like `ABCD-2345` with the roles you pick (or none), for 1, 5, 10, 25, 100 or unlimited accounts and 1, 7, 30 or 90 days (and a note for whom). The person types it when creating an account, or opens the link `https://…/#invite=ABCD-2345`, and gets in at once with those roles, also when sign-up needs approval.
+
+The list shows each waiting code in full with Copy code and Copy link, and how many accounts it has made. A code stops when it is used up, expires or is deleted, or when the admin who made it is removed or is no admin any more. Every admin sees every code: delete the others and change the shared code when you remove an admin you do not trust.
+
+One-time codes also work when sign-up is set to "Only with a one-time code" (closed); the login page then shows "I have an invite code". With sign-up set to "Only with an invite code", nobody gets in without one. An optional shared code works many times and has its own roles (Sign-up → Roles for the shared code), so one code in a Discord post can let many people in; it also skips approval.
+
+## Killboard
+
+Our own killboard keeps the last 150 Pochven killmails: victim ship, pilot, corporation and alliance, final blow, system, value and attackers. Click a kill for the attackers with ships, weapons and damage, and destroyed / dropped value. The killmail opens on the right of the list and stays in view while the list scrolls; on screens narrower than 1100 px it slides in over the list (full width on a phone). ×, Esc, a click outside or a second click on the kill closes it.
+
+When the bot starts with fewer than 75 killmails, it fills the board once from zKillboard's latest Pochven killmails (details from ESI). Kills saved by older versions (without victim and attackers) are hidden and fetched again. Names come from the EVE item catalogue and ESI and are kept in `/var/lib/wabot/panel/names.json`; pictures load from `images.evetech.net`.
+
+The **7.62** tab keeps the kills and losses of the alliances chosen for the Discord alliance feed. It also shows the pilots of the 7.62 list with portraits; their kills and losses in Pochven count there, and their names are highlighted.
+
+## 7.62 list
+
+The list holds player characters that one Discord forum keeps, several per player ("multibox packs"). The site reads the forum and never edits it.
+
+### Reading the forum
+
+The bot reads the forum every 15 minutes (Settings → forum channel ID, Read the forum now; extra names can be typed below). When the forum lists packs (lines like `- **Barghest** (10), also **Raven**: Name One, Name Two`), the bot takes the characters from those lines only; otherwise it takes one name per line and leaves out lines that are not EVE characters.
+
+The forum needs Message Content Intent for the bot (Discord Developer Portal → Bot); without it the panel says so. `wabot-cli forum-check CHANNEL_ID` reads the forum once, prints what it found and points the panel at it.
+
+### The table and the posts
+
+Every character is in one table with owner, pack, corporation (zKillboard link), ship, peak hours (*TZ*) and status (active, inactive, banned). Search matches pilot, owner, pack, corporation and ship; filter by status or owner; click a column to sort.
+
+A side list shows the forum posts (owners, largest first, 🚫 banned and 💤 inactive marked). Clicking one shows the post split like on Discord: pack headings, ship groups and every pilot as a chip that opens zKillboard. Searching the side list for a pilot opens the owner's post with that pilot highlighted, and clicking an owner in the table opens the post too.
+
+Next to **List** there are two more tabs. **Changes** shows what the daily check found in the last 7 days. **New characters**, with the number waiting, is for admins and people with the **7.62 editor** role (or another role that opens *Edit 7.62 list*): they can Add, Ignore and Check now, and nothing else an admin can. Every decision is in the activity log.
+
+### Peak hours
+
+The peak is the shortest run of hours, 2 to 12 and over midnight too, that holds 70% of a pilot's recent killmails (EVE time; a killmail 60 days old counts half), shown with that share, e.g. `20–23 · 72%`, or *all day* when 70% needs more than 12 hours.
+
+It comes from the killmails the daily check reads anyway (no extra requests): the pilot's own once it is on 10 killmails, else its pack's (a killmail counts once for the pack however many of its pilots are on it; also 10 needed), else the forum's peak, shown without a share. The cell's tooltip says which. The owner's post, its pack list and the owner's *peak EVE* use the pack's peak the same way.
+
+To have peaks from the start, the bot also reads each pack corporation's older zKillboard pages back to 90 days (hours only, at most 3,000 killmails a run, a round every 3 hours until done); until then a line next to the forum and check times shows how many corporations are done.
+
+### Daily check
+
+Once a day after 12:00 UTC (after downtime) the bot checks the listed characters in EVE and writes `roster-watch.json` to the panel folder. Data comes from ESI and zKillboard (one request per second, at most 200 new killmails per corporation per day). The first run only sets the starting point. The bot sends a short summary of the day's changes as a DM to the alert admin (Settings → admin ID). **Check now** asks the bot for a run within 5 minutes.
+
+The table then shows **Last seen**: the days since the last killmail, linking to it, with the ship. Under the corporation it says "now: …", marked *moved*, when the pilot left it. A pack with a killmail in the last 30 days is active; after 30 days without one it turns inactive (banned stays banned).
+
+**New characters** sorts the characters that are on the killmails of the packs' corporations but not on the list. The bot counts the killmails on which such a character attacks together with at least two listed pilots of one pack, flying the same ship as most of them (shown as *in the pack's ship / with the pack / all killmails*):
+
+- With 5 or more such killmails, making up most of what the character was seen on, and in the pack's corporation, the character is **added automatically** to that pack (listed with a **Remove** button; the checkbox *Add the sure ones automatically* turns this off).
+- With 2 or more it is a **likely alt**: the pack is picked, **Add** or **Ignore** one by one, or *Add all to the suggested packs* / *Ignore all*.
+- Everyone else is under **Others in the same corporations**, folded away, with its own *Ignore all*.
+
+Added characters show a note on the list ("Added automatically" or "Added from the daily check"); ignored or removed ones are never proposed again.
+
+**Add a corporation as a pack** (owner, pack name, corporation ID or zKillboard link) makes a whole corporation of one player's alts an owner's pack: every character of it is put into that pack, the waiting ones at once and the ones later checks find even with automatic adding off; **Remove** stops that. Decisions are kept in `roster-review.json`.
+
+### Character analysis
+
+For the characters added on the site and for the likely alts, the daily check reads each one's own last 100 killmails from zKillboard and ESI: the ship flown most, other ships with a fair share (the forum's "also") and the peak hours by the rule above.
+
+An added character shows its own ship and peak in the table and stands in that ship's group in the owner's post. A candidate shows *Flies · TZ* next to the pack's hours (the pack's own peak, else the forum's), in red when they share no hour, and is then never added automatically; *all day* fits any pack.
+
+To stay light on a small server and inside zKillboard's limit of one request per second, at most 40 characters are analysed per check and each again after 7 days; the status line says how many wait.
+
+### Moving pilots between packs
+
+Admins and people with the 7.62 editor role open an owner's post from the side list and drag a pilot onto another pack of the same owner (with a mouse, not on a phone). Dragging it back undoes the move.
+
+The pilot takes the new pack's corporation, peak hours and status in the table and in the daily check. In the post it is drawn like the forum would have it: in the new pack, in the group of its ship (a new group when the pack has none, from the ship on its last killmail for added characters), with a dashed frame; the numbers in the group, the pack heading, the pack list and *Accounts* are counted again. Characters added from the daily check are shown the same way and take the pack's corporation, peak hours, status and the owner's note.
+
+Moves are kept in `roster-review.json`, so a pilot later moved on the forum itself should be dragged back here.
 
 ## Live chat, map and notifications
 
 - **Live chat**: everyone who sees Live can write. Messages stay on the server (last 500). Photos (📎 or paste, made smaller in the browser, at most 2 MB, removed after 30 days), emoji (`:fire:` or `:` for suggestions), reactions, replies with a quote, and editing or removing your own message in its first 5 minutes. `@name` highlights the message for that person. "Online" lists everyone who has the page open.
 - **Map**: the 27 Pochven systems of Krai Perun, Svarog and Veles with their gates. Drag to move, scroll or pinch to zoom, full screen or a separate window. Click a system for its gates and pin a note (Hostiles, Caution, Friendly, Info) for 1, 3, 6 or 24 hours. The shared window with players, chat and notes sits in a side panel; the system window floats over the map. Undocked under ··· they all float (drag, resize, fold, hide; kept per browser); on a phone they sit under the map.
-- **Players on the map** (since 2.13.0): see [EVE characters](#eve-characters).
+- **Players on the map**: see [EVE characters](#eve-characters).
 - **Status**: a click on your name sets Online, Idle (AFK), Do Not Disturb (no sounds and notifications from the page) or Invisible. It stays until you change it.
 - **Map chat and intel pings**: 📡 Ping (or right-click a system or gate, long-press on a phone) sends one of 17 Pochven pings for a system or a gate (fight, hostiles, gate camp, bubbles, tackled, need help, reinforcements needed, site taken by hostiles, ...) or one of 6 general pings (fleet forming, undock now, get on comms, reship, stand down, FC ping). The system blinks for 5 minutes and keeps a mark for 20. Every ping has quick answers fitted to it (for example Fight: On my way / Sending tackle / Can't come); one answer per person, everyone sees who answered what. On Discord, Fight and Need help ping `@everyone`; the other pings stay quiet. "Clear the pings here" removes the pings of a system or gate.
 - **Sounds and push**: `@your name` plays a chime, Fight, Need help, I'm tackled and Reinforcements needed play an alarm, other red pings beep. 🔔 Sounds sets this per browser and sends a test. With notifications on, the browser also gets these as Web Push notifications (encrypted per browser) when the page is minimized or closed.
@@ -47,7 +116,7 @@ People create their own account on the login page. By default it waits until an 
 
 ## Roles
 
-Since 2.16.0 an account has any number of roles, and each role opens a part of the site ([ADR 0010](adr/0010-roles-add-up.md)). A new account has none.
+An account has any number of roles, and each role opens a part of the site ([ADR 0010](adr/0010-roles-add-up.md)). A new account has none.
 
 - **Everybody, without a role:** Home, EVE apps, Account, My characters, Killboard, 7.62 list and the map without its notes.
 - **Built-in roles** never change, so what they say about themselves is always true:
@@ -72,7 +141,7 @@ Since 2.16.0 an account has any number of roles, and each role opens a part of t
 
 ## EVE characters
 
-Since 2.13.0 a player can connect up to 5 EVE characters under **My characters** and share where they are.
+A player can connect up to 5 EVE characters under **My characters** and share where they are.
 
 - **Set up once**: register an application at [developers.eveonline.com](https://developers.eveonline.com) with the callback address `https://<server name>/esi/callback` and the scopes `esi-location.read_location.v1`, `esi-location.read_ship_type.v1` and `esi-location.read_online.v1`. Paste its Client ID and Client Secret under Settings → EVE login.
 - **Connecting**: the player ticks what the character is used for (now only the map) and logs in on EVE's own page. EVE is asked only for the scopes of the ticked uses.
@@ -174,10 +243,11 @@ The new database reads the restored files at the first start. An archive made on
 | `/var/lib/wabot/bot.sqlite3` | database; `logs/` and `backups/` next to it |
 | `/var/backups/wabot/` | full copy every night (database, panel files, settings, token), root only, newest 14 |
 
+The installer also switches on the firewall (SSH, 80/443 in public mode, the panel port only on Tailscale), daily Debian security updates, Caddy from its own repository, and SSH with keys only once root has a key.
+
 - `systemctl status wabot` / `wabot-panel`: the services.
 - `wabot-cli check | sync | backup | restore FILE`: bot commands as the `wabot` user.
 - `wabot-fullbackup`: a full copy now; it prints the archive's path. To bring one back, stop both services and unpack it with `tar -xzf FILE -C /`. The two databases are at the top of the archive: restore `/bot.sqlite3` with `wabot-cli restore`, and put the panel's back with `rm -f /var/lib/wabot/panel/panel.sqlite3-wal /var/lib/wabot/panel/panel.sqlite3-shm && install -m 600 -o wabot -g wabot /panel.sqlite3 /var/lib/wabot/panel/`.
 
-The installer also switches on the firewall (SSH, 80/443 in public mode, the panel port only on Tailscale), daily Debian security updates, Caddy from its own repository, and SSH with keys only once root has a key.
 - `systemctl stop wabot && wabot-cli reset-stats && systemctl start wabot`: back up the database and start statistics from zero.
 - `wabot-cli panel-user NAME [--admin]`: add an account or set its password; `wabot-cli panel-users` lists them; `wabot-cli panel-password` sets the `admin` password (for a forgotten password).

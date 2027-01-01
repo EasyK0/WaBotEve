@@ -1,6 +1,7 @@
 # Architecture
 
-Wabot is two processes on one Linux server (or one Windows PC), sharing a data folder.
+Wabot is two processes on one Linux server, sharing a data folder. On Windows and in Docker only the
+bot runs, without the panel.
 
 ```
                  Discord                      zKillboard / ESI
@@ -33,6 +34,28 @@ Wabot is two processes on one Linux server (or one Windows PC), sharing a data f
   (for example a site-board button pressed on the page), the bot answers in another file. Each file has one
   writer.
 
+## Reminders, messages and backups
+
+A reminder must not be lost and must not come twice. Each `/timer` is stored in one transaction keyed by
+the Discord `interaction_id`, so an interaction Discord delivers again cannot make a second record. The
+reminders wait in SQLite (`queue.py`): before each request the record moves from `pending` to `sending`,
+and on success to `sent` with the message ID. A file lock stops two bots from using one database.
+
+After a timeout, a broken connection in the middle of a request or a restart while sending, nobody can
+know if the message arrived. The reminder becomes `delivery_unknown`, is not sent again, and the admin
+gets an alert. A missing channel or permission is final too (`failed`).
+
+When it is clear that the message did not arrive, it is tried again: no connection to Discord, HTTP 429
+(with its `retry_after`) and Discord's 5xx errors, after 5, 15, 30 and 60 s within a five-minute window.
+If Discord posted the reminder and still answered with a 5xx error, the reminder can appear twice.
+Killmails and alerts are not sent again after a 5xx answer (`transport.py`). A reminder more than 30 s
+late is labelled `Delayed reminder`, and after 5 minutes it is skipped.
+
+Backups are consistent snapshots through the SQLite Backup API: one at startup unless the last one is
+under a day old, then daily. The newest 7 are kept and the newest one of each of the last 7 days, with
+an optional copy on another mounted folder (`backup.py`). `restore` checks integrity and schema version,
+and marks old reminders as skipped before the queue starts.
+
 ## The panel's server code
 
 One module per feature ([ADR 0005](adr/0005-panel-modules.md)); the route table is in one place.
@@ -46,20 +69,24 @@ src/wabot/
   panel_routes_users.py     accounts, roles, invites, renames, page languages (admins, moderators)
   panel_old_roles.py        the one role per account before 2.16.0, turned into roles that add up
   panel_routes_bot.py       bot status, start/stop/restart, log, settings
-  panel_routes_stats.py     Live overview, Ranking, History, Intel, ISK per site, Killboard
+  panel_routes_stats.py     Live overview, Ranking, History, Statistics, ISK per site, Killboard
   panel_routes_site.py      site board buttons on the page, Discord link
   panel_routes_chat.py      Live chat and map chat, the bridge to Discord
   panel_routes_media.py     avatars, chat photos, GIFs
   panel_routes_push.py      web push
+  panel_routes_translate.py the Translate button of the chats and its settings
   panel_routes_map.py       notes on the Pochven map
+  panel_routes_esi.py       EVE characters, players on the map, statuses, Activity
+  panel_routes_loot.py      Loot on Live and one's own runs
   panel_routes_market.py    Market report, watchlists, the item list update
   panel_routes_roster.py    the 7.62 list and its daily check
+  panel_routes_apps.py      the public EVE apps page and its settings
   panel_routes_page.py      index.html, the page's files, i18n, sw.js, the Ops dashboard
   panel_store.py, panel_data.py, panel_chat.py, panel_map.py, ...   logic and storage the handlers use
 ```
 
 Each `panel_routes_*` module holds one class of handlers (`ChatRoutes`, ...) that `Panel` mixes in, so a
-handler is a method like before and uses the panel's state through `self`. `create_app()` keeps the panel
+handler is a method and uses the panel's state through `self`. `create_app()` keeps the panel
 under the typed key `app[PANEL]` for the middleware and the background work.
 
 ## The web page
@@ -79,12 +106,13 @@ src/wabot/panel_static/
     base.css, layout.css, components.css
     i18n.js             page languages (EN/ZH/RU) and dates
     dom.js              $(), el(), api(), notice()
-    login.js, roles.js, refresh.js, status.js, tab-errors.js, page.js, guilds.js
+    login.js, roles.js, refresh.js, status.js, tab-errors.js, page.js, guilds.js,
+    player-status.js
     tabs.js             loads the tab modules one by one with import(): a tab that fails to
                         load is left out and the rest of the page still starts
   tabs/<tab>/           one folder per tab, its scripts and styles (<tab>.css) together
     home/ live/ map/ chat/ kills/ ranking/ list762/ intel/ market/ watchlist/
-    bot/ settings/ account/ apps/
+    loot/ esi/ activity/ bot/ settings/ account/ apps/
   apps.html             the public EVE apps page (/apps, no login); panel_apps.py fills it in
   i18n/                 words for 中文 and Русский
   sw.js                 service worker (push notifications)
@@ -124,10 +152,10 @@ sends about 47 requests a minute, a hidden page 24.
 
 The server answers from memory where it can: the accounts (one account per check, not a copy of
 all), Ranking and History shared by everyone for 5 s and read once when many pages ask at the
-same moment, Intel for 60 s, the online list's pictures for 10 s. The panel is one process on one core; the load test and the numbers that keep it so are
+same moment, Statistics for 60 s, the online list's pictures for 10 s. The panel is one process on one core; the load test and the numbers that keep it so are
 in [ADR 0008](adr/0008-one-panel-process.md).
 
 ## Decisions
 
-Recorded in [docs/adr](adr/): one short file per decision, never edited once accepted; a changed decision
-gets a new record that replaces the old one.
+Recorded in [docs/adr](adr/): one short file per decision, not rewritten once accepted. A
+changed decision gets a new record; the old one may get a dated note that points to it.

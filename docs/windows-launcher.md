@@ -7,7 +7,7 @@ Reinstalling keeps existing settings, the database and the saved token. Uninstal
 ## First start
 
 1. Open **Wabot Launcher** from the desktop or the Start menu.
-2. On the **Bot token** page, paste the bot token and click **Save token**. You get the token in the [Discord Developer Portal](https://discord.com/developers/applications), on the *Bot* page of your application. The application ID is not the token.
+2. On the **Bot token & alerts** page, paste the bot token and click **Save token**. You get the token in the [Discord Developer Portal](https://discord.com/developers/applications), on the *Bot* page of your application. The application ID is not the token.
 3. Add your Discord server with **+ Add server**, then choose the features for it on **Server features**.
 4. Click **▶ Start bot**. On the first start, and after a configuration change, the launcher registers slash commands automatically. The status turns to *Bot running* once the bot is connected to Discord.
 

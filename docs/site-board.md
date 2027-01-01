@@ -70,4 +70,4 @@ The same alert is sent at most once per 30 minutes.
 
 ## Testing a beta
 
-Use a separate test bot, or stop the main bot first: two bots with the same token send every ping twice. A new version upgrades the database (schema version 5 since 1.15.0). Before upgrading, the bot keeps a copy that the older version can open, next to the database, for example `bot.sqlite3.before-upgrade-v4`. You can also export a data package from the old launcher first.
+Use a separate test bot, or stop the main bot first: two bots with the same token send every ping twice. A new version can upgrade the database. Before upgrading, the bot keeps a copy that the older version can open, next to the database, for example `bot.sqlite3.before-upgrade-v7`, where the number is the older database version. You can also export a data package from the old launcher first.
