@@ -144,7 +144,7 @@ The bot never needs Administrator and never asks for the member list. By default
 |---|---|
 | Timers | View Channel, Send Messages |
 | Market reports and killmails | also Embed Links |
-| Site board | also Read Message History and Manage Messages in its own channel, to keep it clean |
+| Site board | also Embed Links (on a server with a board the reminder channel needs it too), and Read Message History and Manage Messages in its own channel, to keep it clean |
 | Chat connected to the web panel | the privileged Message Content Intent, and Manage Webhooks, Add Reactions, Read Message History and Manage Messages in the chat channels. The bot uses messages only from the channels you set |
 | 7.62 list from a forum | the Message Content Intent, and View Channel and Read Message History in the forum |
 | `@everyone`, `@here` and roles that are not mentionable | Mention Everyone |
@@ -178,7 +178,7 @@ The script installs the bot, the panel, the firewall rules and nightly backups a
 
 ## Deploying with Docker
 
-This starts only the bot. The image has no web panel. It needs Docker with Compose and a host that keeps processes running.
+This starts only the bot: `compose.yaml` has no service for the web panel. It needs Docker with Compose and a host that keeps processes running.
 
 ```sh
 cp config.example.json config.json   # put your server ID in guild_ids
