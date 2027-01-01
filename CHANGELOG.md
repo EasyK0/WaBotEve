@@ -80,13 +80,13 @@ After this update the previous version cannot open the database any more: going 
 
 ## [2.14.12] - 2026-12-22
 
-The eighth round of the bug hunt.
+Bug fixes.
 
 - **Russian:** the numbers of pilots, notes and kills in the System window are no longer cut off, and the headings of the 7.62 list no longer run into each other.
 
 ## [2.14.11] - 2026-12-22
 
-The seventh round of the bug hunt.
+Bug fixes.
 
 - **Chat:** someone who is muted, or may write again, sees it within seconds, without F5. What you type while a message is being sent stays in the box.
 - **Map:** a note being written is left alone while players move. The list of notes is drawn again only when it changed, so its text can be marked and copied.
@@ -95,7 +95,7 @@ The seventh round of the bug hunt.
 
 ## [2.14.10] - 2026-12-22
 
-The sixth round of the bug hunt.
+Bug fixes.
 
 - **Accounts:** a new sign-up stands at the top under "Waiting for approval" and is counted there.
 - **Activity:** days without an answer from EVE no longer count as days in the same system.
@@ -106,7 +106,7 @@ The sixth round of the bug hunt.
 
 ## [2.14.9] - 2026-12-22
 
-The fifth round of the bug hunt.
+Bug fixes.
 
 - **Map:** on a laptop, beside the docked panel, the systems have their names again. Reset layout resets the width of the side panel at once.
 - **Map:** an error of EVE's servers makes nobody disappear, however few characters it reaches. Someone who has just connected a character is not told of an outage from before.
@@ -116,7 +116,7 @@ The fifth round of the bug hunt.
 
 ## [2.14.8] - 2026-12-22
 
-The windows of the map are docked from the start, and the fourth round of the bug hunt.
+The windows of the map are docked from the start. Bug fixes.
 
 - **Map:** players, chat and notes sit in the side panel from the start. "Dock windows in a side panel" under ··· lets them float again; the choice is kept in the browser.
 - **Map:** nobody disappears while EVE answers only now and then, or after it refused everybody for a while.
@@ -126,7 +126,7 @@ The windows of the map are docked from the start, and the fourth round of the bu
 
 ## [2.14.7] - 2026-12-22
 
-The third round of the bug hunt.
+Bug fixes.
 
 - **Map:** nobody disappears when only a part of EVE's data is missing, or when EVE's login server refuses the panel for a while. A character EVE has refused for long does not come back with its old place.
 - **Map:** on an enlarged page the System window opens at a useful height. The Russian cards leave out the word "Край", and a kill less than a minute old says "1m ago", not "now ago".
@@ -137,7 +137,7 @@ The third round of the bug hunt.
 
 ## [2.14.6] - 2026-12-22
 
-The second round of the bug hunt.
+Bug fixes.
 
 - **Login:** when the session ends on the map, the login form comes for everybody. Without a connected character the page stayed open and dead.
 - **EVE login:** nobody disappears from the map in the minute after an outage, or while only EVE's login server is down. A short wait EVE asks for no longer cuts a longer one.
@@ -149,7 +149,7 @@ The second round of the bug hunt.
 
 ## [2.14.5] - 2026-12-22
 
-Fixes from a bug hunt over the whole page.
+Bug fixes for the whole page.
 
 - **Languages:** Chinese and Russian work again, and system names in the chat are links again (broken since 2.13.0).
 - **Map:** a click on a system always opens its window, and that window lies in front. Windows no longer cover each other on a narrow map, a folded chat window really folds, and the docked map no longer jumps.
@@ -217,7 +217,7 @@ The other pages get the look of the new map.
 
 ## [2.12.0] - 2026-12-21
 
-Fixes from the 2.9.3 bug hunt.
+Bug fixes.
 
 - **Map:** a note you are typing no longer disappears when the map refreshes, and the letters you type no longer trigger map shortcuts.
 - **Map:** searching for a system that doesn't exist says so; Fit keeps systems out from under the floating windows.
@@ -456,7 +456,7 @@ Code clean-up, first part. The page looks and works exactly as before (checked o
 
 ## [1.27.0] - 2026-12-16
 
-Fixes and hardening from the December security and bug review.
+Bug fixes and hardening.
 
 - Cancelled timers (spam or mistakes) no longer count in Live, History, Ranking, crab badges or Intel, so the panel and /rank agree.
 - Faster pages: accounts, settings and options are read once per change, Ranking and History are shared for 5 seconds, new database indexes (upgrade to version 6, the old database is kept as a copy), online pictures are reused, hidden browser tabs stop reloading tables.
@@ -513,7 +513,7 @@ Statistics periods are named 7-day average, Month and All time.
 
 ## [1.25.0] - 2026-12-15
 
-Fixes after the second layout review:
+Layout fixes:
 
 - Map: the Send button of the map chat in the side panel is whole again (the message field has its own row there). On a phone, full screen gives the whole screen to the map. On windows up to 1300 px wide the map windows start docked in the side panel instead of floating over the systems (your own choice in Windows is kept); the legend hides in a low window.
 - Home: after switching the server or the previewed role, the week's numbers are read again at once instead of showing the other server's for a minute.
@@ -545,7 +545,7 @@ Fixes after the second layout review:
 
 ## [1.21.1] - 2026-12-15
 
-Fixes after a layout review of the new look:
+Layout fixes for the new look:
 
 - Map: with "Floating windows over the map" off, the map collapsed to a thin strip (the sidebar colour had taken the name of the side panel's width). Full screen covers the screen again in floating mode. A notice no longer covers the map toolbar.
 - Light theme: readable text in the bot log and the activity log, on secondary buttons (Restart, Log out, Copy code...) and on the selected system of the map; warnings (LOSS, Banned, Stop, wrong password, hostiles) are red again instead of the accent colour.
