@@ -1,5 +1,5 @@
--- One site was saved twice (tester report 2.9.3: Niarja 21.09 02:27, timers 3 and 4), so
--- it counted twice in History and Ranking. Only exact copies go: same server, system,
+-- A site could be saved twice and then counted twice in History and Ranking. This removes
+-- the second copies. Only exact copies go: same server, system,
 -- payout minute and pilot, neither cancelled; the lowest id stays. The removed rows are
 -- kept in removed_duplicate_timers so they can be checked or restored by hand.
 CREATE TABLE removed_duplicate_timers AS

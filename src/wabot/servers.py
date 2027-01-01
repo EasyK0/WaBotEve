@@ -45,8 +45,7 @@ class SiteBoardSettings:
     archee_role_id: str | None = None
     # With a working board, /timer is removed so everyone uses the buttons.
     keep_timer_command: bool = False
-    # The web panel's Live chat (1.17.0) and Map chat (1.17.1), copied both ways to these
-    # Discord channels.
+    # The web panel's Live chat and Map chat, copied both ways to these Discord channels.
     chat_channel_id: str | None = None
     map_chat_channel_id: str | None = None
 

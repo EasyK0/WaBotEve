@@ -32,17 +32,17 @@ PUSH_QUIET_SECONDS = 15
 CLEARS_PER_MINUTE = 10
 KLIPY_FILE = re.compile(r"https://static\d*\.klipy\.com/[\w./-]{1,200}\.(?:gif|webp)")
 AUTO_AVATARS = 12
-# Board name and page language changes one account may make (audit 5, 5A-3).
+# Board name and page language changes one account may make.
 PROFILE_CHANGES_PER_HOUR = 20
 MAX_USERS = 200
 # Sign-up: "approval" (an admin approves new accounts), "code" (an invite code is
 # needed), "open" (anyone, at once) or "off".
 SIGNUP_MODES = ("approval", "code", "open", "off")
-# Capital letters are fine since 2026-12-01 ("Mira77"); two logins may not differ only in case.
+# Capital letters are fine ("Mira77"); two logins may not differ only in case.
 USERNAME_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{1,31}")
 LEGACY_USER = "admin"
-# OWASP's minimum for scrypt (audit 2026-12-16; it was 2**14 with p=1). 64 MiB and about
-# a quarter of a second per check; an older hash is replaced at the next good login.
+# OWASP's minimum for scrypt: 64 MiB and about a quarter of a second per check. A hash made
+# with weaker settings is replaced at the next good login.
 SCRYPT = {"n": 2**16, "r": 8, "p": 2}
 SCRYPT_MAXMEM = 256 * 1024 * 1024
 MIN_PASSWORD_LENGTH = 10
@@ -52,11 +52,11 @@ PANEL_USER = web.RequestKey("panel_user", str)
 PANEL_ACCESS = web.RequestKey("panel_access", tuple)
 PANEL_PREVIEW = web.RequestKey("panel_preview", str)
 AVATAR_RESPONSE = web.ResponseKey("wabot_avatar", bool)  # the response is an avatar picture
-# Page languages (2026-12-01). English is the page as written; the others come from
+# Page languages. English is the page as written; the others come from
 # panel_static/i18n/<code>.json. Names are shown in their own language.
 LANGUAGES = {"en": "English", "zh": "中文", "ru": "Русский"}
 DEFAULT_LANG = "en"
-# What an account may open: BASE_TABS, plus what each of its roles adds (2.16.0, ADR 0010).
+# What an account may open: BASE_TABS, plus what each of its roles adds (ADR 0010).
 ROLE_TABS = ("live", "map", "ranking", "history", "kills", "list762", "intel", "market")
 # Rights on top of the tabs.
 # roster: edit the 7.62 list (the daily check's new characters, packs, bans).
@@ -127,11 +127,10 @@ SIMPLE_RUNS = ("01234567890123456789", "abcdefghijklmnopqrstuvwxyz", "qwertyuiop
 
 
 def password_problem(password: str, login: str = "") -> str | None:
-    """Why a new password is refused, or None (tester report 2026-12-21: only the length
-    was checked). Kept small: no word lists."""
+    """Why a new password is refused, or None. Kept small: no word lists."""
     if len(password) < MIN_PASSWORD_LENGTH:
         return f"The password needs at least {MIN_PASSWORD_LENGTH} characters."
-    # A lone surrogate ("\ud800" in the JSON) cannot be encoded: it was a raw Python error.
+    # A lone surrogate ("\ud800" in the JSON) cannot be encoded.
     if any(0xD800 <= ord(c) <= 0xDFFF for c in password):
         return "The password has a character that cannot be used. Choose another one."
     if not password.strip():
@@ -160,8 +159,7 @@ _DUMMY_HASH: list = []
 
 def dummy_hash() -> dict:
     """A stored password nobody knows: an unknown login is checked against it, so it
-    takes as long as a known one and the answer time does not tell which logins exist
-    (audit 6, 6A-1)."""
+    takes as long as a known one and the answer time does not tell which logins exist."""
     if not _DUMMY_HASH:
         _DUMMY_HASH.append(hash_password(secrets.token_urlsafe(24)))
     return _DUMMY_HASH[0]
@@ -193,8 +191,8 @@ def needs_rehash(stored: dict) -> bool:
 
 
 def load_users(store: PanelStore) -> dict:
-    """Panel accounts: {name: {"scrypt": ..., "admin": bool}}, in the panel database since
-    2.0.0. The result is the caller's own copy."""
+    """Panel accounts from the panel database: {name: {"scrypt": ..., "admin": bool}}.
+    The result is the caller's own copy."""
     return store.accounts()
 
 
@@ -240,15 +238,15 @@ def printable(text, limit: int = 300) -> str:
 
 def squash_name(text) -> str:
     """A name without case, spaces, dots, _ - and ': "Big.Boss" and "big boss" are one name
-    on the site board and in the chat (audit 3, M8)."""
+    on the site board and in the chat."""
     return re.sub(r"[\s._\-']+", "", text).casefold() if isinstance(text, str) else ""
 
 
 def name_in_use(users: dict, name: str) -> bool:
     """A login is taken while an account has it, or still uses it as its board ID
     (`web_id`, the first login of a renamed account), or someone else shows it as their
-    board name (audit 3, M8). Look-alikes count too: "B.o.b" is taken while "bob" exists,
-    like a board name (audit 6, 6A-3)."""
+    board name. Look-alikes count too: "B.o.b" is taken while "bob" exists,
+    like a board name."""
     wanted = name.lower() if isinstance(name, str) else name
     squashed = squash_name(name)
     return any(
@@ -329,7 +327,7 @@ def set_user(
 
     `create=True` only makes a new account (a taken name is refused), `create=False` only
     changes one that exists, so a request that waited for scrypt never brings back an
-    account removed meanwhile (audit 3, M1). None (the command line) does either."""
+    account removed meanwhile. None (the command line) does either."""
     if not valid_username(name):
         raise ValueError(
             "A login name has 2-32 characters: letters, digits, dot, dash or underscore."
@@ -370,7 +368,7 @@ def set_user(
 async def set_user_async(
     store: PanelStore, name: str, password: str, *, still=None, **options
 ) -> None:
-    """set_user with scrypt (~40 ms) in a thread; the account is still saved here. still():
+    """set_user with scrypt (slow) in a thread; the account is still saved here. still():
     is who asked for it still logged in, once it is their turn? Many wait behind each other."""
     if not valid_username(name) or password_problem(password, name):
         set_user(store, name, password, **options)  # raises the usual message
@@ -389,8 +387,8 @@ def save_password(store: PanelStore, password: str) -> None:
 
 
 def shown_name(users: dict, user: str) -> str:
-    """board_name() from accounts already read: one read of the file for a whole chat
-    view, not one per reaction (audit 5, 5A-1)."""
+    """board_name() from accounts already read: one copy of them for a whole chat view,
+    not one per reaction."""
     entry = users.get(user)
     name = entry.get("board_name") if isinstance(entry, dict) else None
     return name if isinstance(name, str) and BOARD_NAME.fullmatch(name) else user
@@ -401,15 +399,14 @@ def error(message: str, status: int) -> web.Response:
 
 
 def plain_number(text: str) -> bool:
-    """Digits 0-9 only: "²".isdigit() is true but int("²") fails (audit 2)."""
+    """Digits 0-9 only: "²".isdigit() is true but int("²") fails."""
     return re.fullmatch(r"[0-9]{1,18}", text or "") is not None
 
 
 async def json_body(request: web.Request) -> dict:
     try:
         body = await request.json()
-    # LookupError: a Content-Type with a charset Python does not know ("charset=foo")
-    # was a 500 with a stack trace in the log, also before logging in (audit 6, 6A-4).
+    # LookupError: a Content-Type with a charset Python does not know ("charset=foo").
     except (ValueError, UnicodeDecodeError, RecursionError, LookupError):  # deep nesting
         return {}
     return body if isinstance(body, dict) else {}
@@ -417,7 +414,7 @@ async def json_body(request: web.Request) -> dict:
 
 def clean_chat_text(value) -> str:
     text = value if isinstance(value, str) else ""
-    # Invisible characters go first, so a message of only those is empty (audit 2).
+    # Invisible characters go first, so a message of only those is empty.
     text = "".join(c for c in text if c == "\n" or c.isprintable()).strip()
     return re.sub(r"\n{3,}", "\n\n", text)
 

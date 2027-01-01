@@ -35,18 +35,18 @@ from wabot.panel_core import (
     shown_name,
 )
 
-# Chat on Live (2026-11-30): kept on the server, so a refresh or another device shows it.
+# Chat on Live: kept on the server, so a refresh or another device shows it.
 CHAT_KEEP = 500
 CHAT_SHOWN = 150
-# 2026-12-01: own messages can be edited or removed for 5 minutes; a fixed set of
-# reactions. "Online" (2026-12-01, later): everyone with the page open, on any tab;
-# the page checks the chat every 5 s (a background tab less often, hence the minute).
+# Own messages can be edited or removed for 5 minutes; a fixed set of reactions. "Online":
+# everyone with the page open, on any tab; the page checks the chat every 5 s (a background
+# tab less often, hence the minute).
 CHAT_EDIT_SECONDS = 5 * 60
 CHAT_REACTIONS = ("👍", "🔥", "o7", "😂", "❤️", "👀", "💀", "✅")
 CHAT_ONLINE_SECONDS = 75
-# Fix plan 2026-12-01: at most this many chat messages a minute per person (both chats).
+# At most this many chat messages a minute per person (both chats).
 CHAT_PER_MINUTE = 20  # messages and photos together
-# Audit 2: the other chat actions have their own limits per person.
+# The other chat actions have their own limits per person.
 ANSWERS_PER_MINUTE = 10
 # A Discord button shows nothing for a few seconds: the same click again this soon is not
 # a take-back.
@@ -55,8 +55,8 @@ ANSWER_PUSH_SECONDS = 60  # one push a minute per ping and answerer
 ANSWER_PUSH_MAX_AGE = 6 * 3600  # no pushes for answers to old pings
 LOUD_PINGS_PER_WINDOW = 5  # red pings, any system or kind, per LOUD_WINDOW_SECONDS
 LOUD_WINDOW_SECONDS = 30
-REACTIONS_PER_MINUTE = 30  # reactions one account gives or takes back (audit 3)
-EDITS_PER_MINUTE = 10  # edits of one's own messages (audit 3)
+REACTIONS_PER_MINUTE = 30  # reactions one account gives or takes back
+EDITS_PER_MINUTE = 10  # edits of one's own messages
 CHAT_QUOTE = 90
 # Only mentions the panel makes from @name ping on Discord: a hand-typed <@id>, <@!id>
 # or <@&id> gets a zero-width space and shows as plain text there.
@@ -92,7 +92,7 @@ class ChatRoutes:
 
     @staticmethod
     def _room(request: web.Request) -> str:
-        """ "map" for the chat on the map (2026-12-01), "live" for the chat on Live."""
+        """ "map" for the chat on the map, "live" for the chat on Live."""
         return "map" if request.path.startswith("/api/map-chat") else "live"
 
     def _chat_file(self, room: str) -> Path | None:
@@ -176,8 +176,8 @@ class ChatRoutes:
     def _online_avatars(self, room: str = "live") -> dict:
         """Shown name -> avatar for the people in the online list."""
         seen = self._shown_online()
-        # Every chat poll asked for every online person's picture (n polls x n people,
-        # load test 2026-12-16): the same list is answered from memory for 10 s.
+        # Every chat poll asks for every online person's picture (n polls x n people), so the
+        # same list is answered from memory for 10 s.
         key = tuple(sorted((login, shown) for login, (_, shown) in seen.items()))
         hit = self.__dict__.get("_online_cache")
         if hit is not None and hit[1] == key and 0 <= self.clock() - hit[0] < 10:
@@ -240,7 +240,7 @@ class ChatRoutes:
         name = request[PANEL_USER]
         admin = request[PANEL_ACCESS][0] is None
         now = self.clock()
-        # The accounts are read once for the whole view (audit 5, 5A-1).
+        # The accounts are read once for the whole view.
         try:
             accounts = load_users(self.store)
         except sqlite3.Error:
@@ -398,7 +398,7 @@ class ChatRoutes:
         refused = self._chat_guard(request)
         if refused:
             return refused
-        # The body first, then the message: it may be removed while the body comes (audit 3).
+        # The body first, then the message: it may be removed while the body comes.
         body = await json_body(request)
         message = self._chat_message(request)
         if message is None:
@@ -417,7 +417,7 @@ class ChatRoutes:
                 return error("Slow down a little and try again.", 429)
             message["text"] = text
             message["edited_at"] = int(self.clock())
-            # Who is meant follows the new text; an edit never sends a new push (audit 3).
+            # Who is meant follows the new text; an edit never sends a new push.
             mentioned = self._mentioned(text, message.get("user") or "")
             if mentioned:
                 message["mentions"] = mentioned
@@ -432,7 +432,7 @@ class ChatRoutes:
         refused = self._chat_guard(request)
         if refused:
             return refused
-        body = await json_body(request)  # the body first, then the message (audit 3)
+        body = await json_body(request)  # the body first, then the message
         message = self._chat_message(request)
         if message is None:
             return error("Unknown message.", 404)
@@ -488,7 +488,7 @@ class ChatRoutes:
         return out
 
     async def chat_answer(self, request: web.Request) -> web.Response:
-        """A quick answer under a map ping (2026-12-02), from the answers that fit
+        """A quick answer under a map ping, from the answers that fit
         that ping (panel_map.ANSWERS_BY_KIND). One per person, the one who pinged too; the
         same again takes it back. The one who pinged hears others' answers (a push when
         the page is hidden)."""
@@ -536,9 +536,9 @@ class ChatRoutes:
         self._answers_to_discord(message, {before, answers.get(name)})
 
     def _answers_to_discord(self, message: dict, keys: set) -> None:
-        """A ping card on Discord (2026-12-20) is sent again with the answers on it. On
+        """A ping card on Discord is sent again with the answers on it. On
         older pings and kill cards the bot's reaction stands for everyone on the web who
-        gave this answer (1.29.0), like the chat reactions."""
+        gave this answer, like the chat reactions."""
         if not self._discord_chat_on("map"):
             return
         if message.get("discord_card"):
@@ -569,7 +569,7 @@ class ChatRoutes:
             return  # the page is on screen and rings by itself
         if now - (message.get("at") or 0) > ANSWER_PUSH_MAX_AGE:
             return  # an old ping: nobody waits for answers any more
-        # Changing one's answer back and forth gives one push a minute (audit 2).
+        # Changing one's answer back and forth gives one push a minute.
         key = (message["id"], name)
         if now - self.answer_pushes.get(key, -1e9) < ANSWER_PUSH_SECONDS:
             return
@@ -677,7 +677,7 @@ class ChatRoutes:
         return False
 
     async def _kill_card(self, request: web.Request, value) -> dict | web.Response:
-        """A system's kills from the killfeed for "Share in the map chat" (1.29.0). The
+        """A system's kills from the killfeed for "Share in the map chat". The
         server counts them itself, so a card always matches the killboard."""
         if "kills" not in request[PANEL_ACCESS][1]:
             return error("Your roles do not open this.", 403)
@@ -729,7 +729,7 @@ class ChatRoutes:
         if ping:
             message["ping"] = ping
         mentioned = self._mentioned(text, name)
-        if mentioned:  # who was meant, kept as it was when sent (fix plan, package 4)
+        if mentioned:  # who was meant, kept as it was when sent
             message["mentions"] = mentioned
         chat["messages"].append(message)
         chat["next_id"] += 1
@@ -737,7 +737,7 @@ class ChatRoutes:
         self._push_message(message, room)
         self._to_discord("send", message, room)
 
-    # Live and Map chat <-> Discord (1.17.0, 1.17.1): see wabot.panel_chat -------
+    # Live and Map chat <-> Discord: see wabot.panel_chat -------
 
     def _discord_chat_on(self, room: str) -> bool:
         if self.link_folder is None:
@@ -925,7 +925,7 @@ class ChatRoutes:
         if message is None or not discord_id.isdigit() or not isinstance(emoji, str):
             return
         answer = panel_map.answer_for_emoji(message.get("ping"), emoji) if room == "map" else None
-        if answer is not None:  # a reaction under a ping is a quick answer (1.29.0)
+        if answer is not None:  # a reaction under a ping is a quick answer
             links = panel_link.read_json(self.link_folder / panel_link.LINKS_FILE)
             login = self._discord_login(discord_id, links)
             if login is not None and self.chat_muted(login):
@@ -971,7 +971,7 @@ class ChatRoutes:
         self._save_chat(room)
 
     def _discord_answer(self, event: dict, chat: dict, links: dict) -> None:
-        """A button under a ping card on Discord (2026-12-20), with the web's rules. Someone
+        """A button under a ping card on Discord, with the web's rules. Someone
         without a linked account still counts, as "discord:<id>" under their Discord name."""
         message = next((m for m in chat["messages"] if m["id"] == event.get("id")), None)
         discord_id = str(event.get("discord_id") or "")
@@ -1005,13 +1005,13 @@ class ChatRoutes:
             and not request.get(PANEL_PREVIEW)
             and self.clock() - (removed.get("at") or 0) < CHAT_EDIT_SECONDS
         )
-        # Anyone on the map clears an old intel ping (2026-12-01), not other messages.
+        # Anyone on the map clears an old intel ping, not other messages.
         shared = room == "map" and bool(removed.get("ping")) and not request.get(PANEL_PREVIEW)
         if not admin and not own and not shared:
             if removed.get("user") == request[PANEL_USER]:
                 return error("A message can be removed only in its first 5 minutes.", 403)
             return error("Only a panel admin can remove messages.", 403)
-        if not admin and not own:  # someone else's ping: muted people cannot (package 4)
+        if not admin and not own:  # someone else's ping: muted people cannot
             refused = self._chat_guard(request)
             if refused:
                 return refused
@@ -1028,8 +1028,8 @@ class ChatRoutes:
         return web.json_response(self._chat_view(request))
 
     async def map_chat_clear(self, request: web.Request) -> web.Response:
-        """Removes every intel ping about one system, e.g. after the fight (2026-12-01).
-        Anyone on the map can, like removing one ping; not someone muted (package 4)."""
+        """Removes every intel ping about one system, e.g. after the fight.
+        Anyone on the map can, like removing one ping; not someone muted."""
         refused = self._chat_guard(request)
         if refused:
             return refused
@@ -1044,14 +1044,14 @@ class ChatRoutes:
             return error("Unknown system.", 400)
         gate = body.get("gate")
         if gate not in (None, ""):
-            # Only the gate pings on one connection, both ends (2026-12-01).
+            # Only the gate pings on one connection, both ends.
             gate = panel_map.system_name(gate)
             if gate is None or frozenset((name, gate)) not in panel_map.GATE_PAIRS:
                 return error("Unknown gate.", 400)
 
         def hit(m: dict) -> bool:
             ping = m.get("ping") or {}
-            if not gate:  # the system's own pings; gate camps have their own Clear (audit 2)
+            if not gate:  # the system's own pings; gate camps have their own Clear
                 return ping.get("system") == name and not ping.get("gate")
             return {ping.get("system"), ping.get("gate")} == {name, gate}
 

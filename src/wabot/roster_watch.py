@@ -1,4 +1,4 @@
-"""Daily check of the 7.62 list (1.15.0).
+"""Daily check of the 7.62 list.
 
 The Discord forum stays the base list: owners, packs and bans are set by hand.
 Once a day the bot checks what changed in the game and writes it to
@@ -42,42 +42,41 @@ INACTIVE_DAYS = 30
 FIRST_KILLS_PER_CORP = 50  # first run: the newest killmails of each corporation
 KILLS_PER_CORP = 200  # later runs: everything new, at most one zKillboard page
 MAX_CHANGES = 300
-# How sure the bot is about a character that is not on the list (2026-11-14):
-# a killmail counts when at least PACK_MEMBERS listed pilots of one pack attacked on it
-# and the character flew the same ship as most of them.
+# How sure the bot is about a character that is not on the list: a killmail counts when at least
+# PACK_MEMBERS listed pilots of one pack attacked on it and the character flew the same ship as
+# most of them.
 PACK_MEMBERS = 2
 LIKELY_KILLS = 2  # shown as "likely" on the panel
 AUTO_ADD_KILLS = 5  # added to the pack without asking (an admin can take it off again)
 AUTO_ADD_SHARE = 0.8  # ...when that is most of the killmails the character was seen on
 SCORING = 4  # raise it to read the killmails again after the scoring rules change
-# A new pack (2026-12-04): an owner starts another pack in the same corporation. Its
-# characters attack mostly with each other, at most with a few listed pilots, so the
-# old rules suggested (or auto-added) them to the owner's existing pack. A killmail
-# counts as "own" when NEW_PACK_MEMBERS+ unlisted characters of the packs' corporations
-# attacked on it and they outnumber the listed pilots there.
+# A new pack: an owner starts another pack in the same corporation. Its characters attack mostly
+# with each other, at most with a few listed pilots, and must not be suggested for (or auto-added
+# to) the owner's existing pack. A killmail counts as "own" when NEW_PACK_MEMBERS+ unlisted
+# characters of the packs' corporations attacked on it and they outnumber the listed pilots there.
 NEW_PACK_MEMBERS = 3
 NEW_PACK_KILLS = 2  # own killmails before the character is shown as a possible new pack
 CREW_KEEP = 40  # unlisted characters remembered per character (who it flies with)
-# Where a pack hunts (2026-11-19): players leave each pack parked in one part of Pochven
-# (Krai Veles, Krai Svarog or Krai Perun) and log between them. Counted from the
-# killmails the pack attacked on together (PACK_MEMBERS+), the newest PLACE_KILLS of them.
+# Where a pack hunts: players leave each pack parked in one part of Pochven (Krai Veles, Krai
+# Svarog or Krai Perun) and log between them. Counted from the killmails the pack attacked on
+# together (PACK_MEMBERS+), the newest PLACE_KILLS of them.
 PLACE_KILLS = 200
 POCHVEN = 10000070
-# A character's own history (2026-11-14): which ships it flies and when, like the forum
-# describes a pack. Read for characters added on the site and for likely alts.
+# A character's own history: which ships it flies and when, like the forum describes a pack. Read
+# for characters added on the site and for likely alts.
 PROFILE_KILLS = 100  # the newest killmails of one character
 PROFILES_PER_RUN = 40  # a small server and zKillboard's limit: the rest waits a day
 PROFILE_DAYS = 7  # read again after a week
 PROFILE_MIN_KILLS = 10  # fewer killmails say nothing about hours
-# Peak hours (2026-12-21): the shortest run of hours holding PEAK_SHARE of the recent
-# killmails, 2 to 12 hours long, instead of the forum's fixed six; longer is "all day".
+# Peak hours: the shortest run of hours holding PEAK_SHARE of the recent killmails, 2 to 12 hours
+# long, instead of the forum's fixed six; longer is "all day".
 PEAK_SHARE = 0.7
 PEAK_MIN_HOURS = 2
 PEAK_MAX_HOURS = 12
 PEAK_HALF_LIFE_DAYS = 60  # a killmail this old counts half
 ALL_DAY = "all day"
-# Peak hours from the killmails before the bot watched (2026-12-21): older zKillboard pages
-# of each pack corporation, hours only, a share per run until HISTORY_DAYS back.
+# Peak hours from the killmails before the bot watched: older zKillboard pages of each pack
+# corporation, hours only, a share per run until HISTORY_DAYS back.
 HISTORY_DAYS = 90
 HISTORY_PAGES = 20  # per corporation
 HISTORY_KILLS_PER_RUN = 3000
@@ -91,8 +90,8 @@ ZKILL_CORP = "https://zkillboard.com/api/corporationID/{corp}/"
 USER_AGENT = "Wabot-Pochven/1.15 (7.62 list check)"
 DAY = 86400
 RETRY_DELAYS = (3, 10, 30)  # after a 5xx / 420 / 429 or a dropped connection
-# ESI answers 429 when many killmails are read at once (seen 2026-11-19 on a full re-read):
-# fewer at a time, and on a 429 every request waits for the Retry-After ESI asks for.
+# ESI answers 429 when many killmails are read at once (seen on a full re-read): fewer at a time,
+# and on a 429 every request waits for the Retry-After ESI asks for.
 ESI_PARALLEL = 4
 MAX_RETRY_AFTER = 120
 AFFILIATION_CHUNK = 250  # ESI times out on large batches now and then
@@ -159,7 +158,7 @@ class WatchApi:
                 # Those names wait for the next check; the rest goes on.
                 log.warning("IDs of %s names unavailable (%s)", len(chunk), exc)
                 continue
-            # A malformed answer must not stop the whole check (audit 7).
+            # A malformed answer must not stop the whole check.
             rows = data.get("characters") if isinstance(data, dict) else None
             for row in rows if isinstance(rows, list) else []:
                 if _good(row, "name", str) and _good(row, "id", int):
@@ -243,7 +242,7 @@ def _good(row, key: str, kind: type) -> bool:
 
 
 def _is_hash(value) -> bool:
-    """A killmail hash goes into the ESI path: hex only, never `../` or `?` (audit 7)."""
+    """A killmail hash goes into the ESI path: hex only, never `../` or `?`."""
     return isinstance(value, str) and re.fullmatch(r"[0-9a-fA-F]{1,64}", value) is not None
 
 
@@ -267,7 +266,7 @@ def _where(url: str) -> str:
 def _cached_ids(folder: Path) -> dict[str, int]:
     """Character IDs the panel already looked up (`names.json`: id -> name)."""
     # names.json names corporations, alliances and systems too: one called like a listed
-    # pilot must not answer for its character ID (audit 7, like 5B-2 in panel_names).
+    # pilot must not answer for its character ID (like in panel_names).
     others = read_json(folder / "name-kinds.json").get("others")
     others = {i for i in others if type(i) is int} if isinstance(others, list) else set()
     found = {}
@@ -505,8 +504,8 @@ class RosterWatch:
                 pass
 
     async def _round(self) -> None:
-        """One poll. Its errors are kept away from the bot (audit 2026-12-16): before,
-        a damaged checked_at or a failed save here ended the worker and with it the bot."""
+        """One poll. Its errors are kept away from the bot: a damaged checked_at or a failed
+        save here must not end the worker and with it the bot."""
         if (self.folder / ROSTER_FORUM_FILE).exists() and self.due():
             try:
                 await self._check_until_stopped()
@@ -520,7 +519,7 @@ class RosterWatch:
                 state["checked_at"] = int(self.clock())
                 state["error"] = f"{type(exc).__name__}: {exc}"[:200]
                 state["running_since"] = None
-                # The same day again after 30 min, 1 h and 2 h (fix plan, package 5).
+                # The same day again after 30 min, 1 h and 2 h.
                 tries = int(state.get("retries") or 0) + 1
                 state["retries"] = tries
                 if tries <= len(RETRY_AFTER):
@@ -563,7 +562,7 @@ class RosterWatch:
         known = {row["name"].casefold() for row in rows}
         review = read_json(self.folder / REVIEW_FILE)
         ignored = {str(i) for i in review.get("ignored") or []}
-        # Taken back on the panel ("Undo"): waits for a decision again (2026-12-04).
+        # Taken back on the panel ("Undo"): waits for a decision again.
         ignored |= {str(i) for i in review.get("returned") or {}}
         auto = read_json(self.folder / WATCH_FILE).get("auto") or {}
         added = {k: v for k, v in auto.items() if k not in ignored} | (review.get("added") or {})
@@ -593,8 +592,8 @@ class RosterWatch:
         packs: dict = state.get("packs") or {}
         new: dict = state.get("new") or {}
         cursor: dict = state.get("cursor") or {}
-        # Killmails ESI did not return, read again next time by ID (audit 3, M9): moving the
-        # cursor back read the good ones again and counted their pilots twice.
+        # Killmails ESI did not return, read again next time by ID: moving the cursor back
+        # would read the good ones again and count their pilots twice.
         retry: dict = state.get("kill_retry") or {}
         review = read_json(self.folder / REVIEW_FILE)
         ignored = {str(i) for i in review.get("ignored") or []}
@@ -696,8 +695,8 @@ class RosterWatch:
                 details = await asyncio.gather(
                     *(api.killmail(k, h) for k, h in batch), return_exceptions=True
                 )
-                # Read again next time (a pilot seen only there is not lost, audit 2), by ID,
-                # a few times at most; the ones read now are never read twice.
+                # Read again next time (a pilot seen only there is not lost), by ID, a few times at
+                # most; the ones read now are never read twice.
                 failed = [
                     [k, h, tries.get(k, (h, 0))[1] + 1]
                     for (k, h), d in zip(batch, details, strict=True)
@@ -716,7 +715,7 @@ class RosterWatch:
                             )
                             self._read_hunt(data, kill_id, listed, hunts)
                         except (TypeError, AttributeError, KeyError, ValueError) as exc:
-                            # One malformed killmail must not fail every check (audit 7).
+                            # One malformed killmail must not fail every check.
                             log.info("Killmail %s skipped (%s)", kill_id, type(exc).__name__)
 
             # Pack status from the last time any of its members was seen.
@@ -1097,7 +1096,7 @@ class RosterWatch:
         fleets = {k: v for k, v in fleets.items() if sum(v.values()) >= PACK_MEMBERS}
         attacking = {a.get("character_id") for a in attackers}
         # Unlisted characters of the packs' corporations attacking here: a new pack when
-        # there are enough of them and they outnumber the listed pilots (2026-12-04).
+        # there are enough of them and they outnumber the listed pilots.
         crew = {
             str(a.get("character_id"))
             for a in attackers

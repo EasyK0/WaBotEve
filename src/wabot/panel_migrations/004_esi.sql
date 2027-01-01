@@ -1,4 +1,4 @@
--- EVE characters connected to panel accounts (2.13.0). Only the last position and ship are
+-- EVE characters connected to panel accounts. Only the last position and ship are
 -- kept, never a history. `token` is the ESI refresh token, encrypted (panel_esi.py).
 CREATE TABLE esi_characters (
     character_id INTEGER PRIMARY KEY,

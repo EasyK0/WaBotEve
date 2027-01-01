@@ -1,4 +1,4 @@
-"""Read-only views of the bot's data for the web panel (1.13.0).
+"""Read-only views of the bot's data for the web panel.
 
 The panel never writes the bot database: it opens it read-only and turns sites,
 timers, statistics and the killfeed into plain dictionaries. Market prices live
@@ -30,7 +30,7 @@ HISTORY_MAX = 600  # History's Show more adds 30 rows at a time, up to this many
 REAL = "AND status <> 'cancelled'"
 RECENT_KILLS = 150
 KILL_PARTY = 20
-UNKNOWN_PILOT = "unknown pilot"  # a Discord user with no name on record (audit 3)
+UNKNOWN_PILOT = "unknown pilot"  # a Discord user with no name on record
 
 
 def connect(path: Path) -> sqlite3.Connection:
@@ -60,7 +60,7 @@ def overview(db: sqlite3.Connection, guild_id: str, now: float) -> dict:
     systems = {}
     for system in SYSTEMS:
         # "+": through the status index, to the few open sites, not every site this
-        # system ever had (1700 per system in the load test: most of an overview's time).
+        # system ever had (with 1700 per system that took most of an overview's time).
         site = db.execute(
             "SELECT * FROM board_sites WHERE +guild_id = ? AND +system = ? "
             "AND status IN ('open', 'claimed') ORDER BY id DESC LIMIT 1",
@@ -144,9 +144,9 @@ def ranking(db: sqlite3.Connection, guild_id: str, period: str, now: float) -> l
             (guild_id,),
         ).fetchall()
     else:
-        # A day, week or month counts the sites paid in it, like Live, History and Intel
-        # (audit 2): a late Done click does not move a site to another day, and a
-        # correction (dated when it was made) only changes the all-time total.
+        # A day, week or month counts the sites paid in it, like Live, History and Intel:
+        # a late Done click does not move a site to another day, and a correction (dated
+        # when it was made) only changes the all-time total.
         rows = db.execute(
             f"""SELECT author_id, system, COUNT(*) AS count FROM timers
                WHERE guild_id = ? AND payout_at >= ? {REAL} GROUP BY author_id, system""",
@@ -176,10 +176,10 @@ def ranking(db: sqlite3.Connection, guild_id: str, period: str, now: float) -> l
 
 
 def latest_names(db: sqlite3.Connection, guild_id: str) -> dict[str, str]:
-    """Each pilot's newest name, so Ranking and Intel show the same one (audit 2)."""
+    """Each pilot's newest name, so Ranking and Intel show the same one."""
     # The newest named record per pilot (by time, then corrections after sites, then id),
     # picked by SQLite per table instead of sending the whole history to Python and
-    # sorting it there (277 ms on 150,000 timers, load test 2026-12-16).
+    # sorting it there (277 ms on 150,000 timers).
     newest: dict[str, tuple] = {}
     for source, table, status in ((0, "timers", REAL), (1, "statistics_adjustments", "")):
         for row in db.execute(
@@ -314,8 +314,8 @@ def recent_kill(packet: dict, kill: dict, system_name: str | None) -> dict:
             value = float(value)
         except OverflowError:
             return None
-        # Audit 6 (6C-3): 1e400 from zKillboard is inf, which the panel sends as
-        # "Infinity", and the browser cannot parse the whole killboard any more.
+        # 1e400 from zKillboard is inf. The panel would send it as "Infinity", and the browser
+        # could not parse the whole killboard.
         return value if math.isfinite(value) else None
 
     def party(entry):
@@ -357,7 +357,7 @@ def recent_kill(packet: dict, kill: dict, system_name: str | None) -> dict:
     }
 
 
-# Kills on the Pochven map (1.29.0): a gang is 3+ kills within 10 minutes or 8+ pilots on one
+# Kills on the Pochven map: a gang is 3+ kills within 10 minutes or 8+ pilots on one
 # kill. The page uses the same rule for its marks; a shared card is counted here.
 GANG_KILLS = 3
 GANG_WINDOW = 10 * 60
@@ -452,7 +452,7 @@ def kill_side(kill: dict, alliances: set, pilots: set = frozenset()) -> str | No
     return None
 
 
-# ISK killed and lost by the 7.62 alliances, anywhere in EVE (2.1.0): the bot sums every
+# ISK killed and lost by the 7.62 alliances, anywhere in EVE: the bot sums every
 # killmail into its EVE day (UTC), the panel adds the days up.
 # Alliances with their own killboard button next to 7.62, with the same stats:
 # view key -> (button label, alliance IDs). Their stats are kept under state["isk_<key>"].
@@ -644,9 +644,9 @@ def pack_names(text: str) -> list[str]:
     return names
 
 
-# Audit 6 (6C-1): no lazy group next to `\s*` any more. `(.+?)\s*\(` and `([^|<]+?)\s*\|`
-# backtracked quadratically on a long forum line (4000 characters: 27 ms, a forum full of
-# them: seconds of the panel's event loop on every List 7.62 request).
+# No lazy group next to `\s*`: `(.+?)\s*\(` and `([^|<]+?)\s*\|` backtrack quadratically on a
+# long forum line (4000 characters: 27 ms), and a forum full of them would hold up the
+# panel's event loop for seconds on every List 7.62 request.
 PACK_START = re.compile(r"##\s*Pack\s")
 PACK_COUNT = re.compile(r"\(\d+ accounts?\)")
 PACK_CORP = re.compile(r"^([^|<]+)\|")
@@ -897,7 +897,7 @@ def read_market(path: Path) -> dict | None:
 # Intel ---------------------------------------------------------------------
 
 INTEL_PERIODS = {"7d": 7, "30d": 30, "all": None}
-# Or one calendar month in EVE time, "2026-11" (1.26.1).
+# Or one calendar month in EVE time, "2026-11".
 INTEL_MONTH = re.compile(r"(20\d\d)-(0[1-9]|1[0-2])")
 # A run longer than this is a forgotten Done click, not a real run time.
 MAX_RUN_SECONDS = 3 * 60 * 60
@@ -953,7 +953,7 @@ def intel(
         [row["payout_at"] for row in timers] + [row["found_at"] for row in sites], default=None
     )
     # Days covered: the whole period, or less when the bot's first record ever is newer
-    # (audit 2: a bot that has run for three days does not divide by seven).
+    # (a bot that has run for three days does not divide by seven).
     ever = db.execute(
         "SELECT MIN(t) FROM (SELECT MIN(payout_at) AS t FROM timers WHERE guild_id = ? "
         f"{REAL} UNION ALL SELECT MIN(found_at) FROM board_sites WHERE guild_id = ?)",
@@ -1011,8 +1011,8 @@ def intel(
     # How fast a respawned site is reported: from the respawn time to the next report.
     # The three systems share one site, so the respawn may come from any of them.
     pickups: dict[str, list[float]] = {system: [] for system in SYSTEMS}
-    # All respawn times once, then a binary search per site (audit 2: one query per site
-    # took 93 s on a year of data).
+    # All respawn times once, then a binary search per site: one query per site takes 93 s
+    # on a year of data.
     respawns = [
         row[0]
         for row in db.execute(
@@ -1035,7 +1035,7 @@ def intel(
         hours[datetime.fromtimestamp(row["payout_at"], UTC).hour] += 1
 
     daily: dict[str, int] = {}
-    # 7d and 30d reach into one more calendar day: that first part day shows too (audit 2).
+    # 7d and 30d reach into one more calendar day: that first part day shows too.
     day_start = first_day if month else None
     while day_start and day_start.timestamp() < end:  # every day of the month so far
         daily[day_start.strftime("%Y-%m-%d")] = 0
@@ -1079,7 +1079,7 @@ def intel(
             pilot(row["claimer_id"], claimer)["runs"].append(row["payout_at"] - row["claimed_at"])
     table = []
     for entry in pilots.values():
-        # Never an empty row (audit 2), nor a bare Discord ID (audit 3).
+        # Never an empty row, nor a bare Discord ID.
         entry["pilot"] = entry["pilot"] or UNKNOWN_PILOT
         runs = entry.pop("runs")
         entry["avg_run"] = _average(runs)

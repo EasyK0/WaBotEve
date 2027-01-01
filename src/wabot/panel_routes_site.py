@@ -29,7 +29,7 @@ from wabot.panel_core import (
 
 MAX_LINK_CODES = 50
 ACTIONS_PER_MINUTE = 12
-LINK_CODES_PER_MINUTE = 5  # Discord link codes one account may make (audit 3)
+LINK_CODES_PER_MINUTE = 5  # Discord link codes one account may make
 
 
 class SiteRoutes:
@@ -53,7 +53,7 @@ class SiteRoutes:
         if self.link_folder is None or not self.link_folder.is_dir():
             return
         # Accounts and roles are in the panel database: nothing to do until it changed
-        # (every Live overview asks; load test 2026-12-18).
+        # (every Live overview asks).
         generation = self.store.generation()
         if generation == self._bug_rights_generation:
             return
@@ -67,7 +67,7 @@ class SiteRoutes:
 
     def bugged_notice(self, guild: str, site: dict) -> dict | None:
         """The latest site marked bugged on this server, while it is still news: for
-        3 hours, and not once a newer site was reported or finished (2026-12-03)."""
+        3 hours, and not once a newer site was reported or finished."""
         if self.link_folder is None:
             return None
         entry = panel_link.read_json(self.link_folder / panel_link.BUGS_FILE).get(str(guild))
@@ -173,7 +173,7 @@ class SiteRoutes:
         if name not in users:
             return error("No such account.", 404)
         if (value or name) == shown_name(users, name):
-            return await self.discord_status(request)  # no change: no write, no audit (5A-3)
+            return await self.discord_status(request)  # no change: no write, no audit
         if not self._spend("profile", name, PROFILE_CHANGES_PER_HOUR, 3600):
             return error("Slow down a little and try again.", 429)
         refused = self._set_shown_name(users, name, value)
@@ -202,7 +202,7 @@ class SiteRoutes:
             }
             for other, entry in users.items()
         ):
-            # One name, one person: nobody signs as the FC (package 4).
+            # One name, one person: nobody signs as the FC.
             return error("Someone else already uses this name. Choose another one.", 409)
         else:
             users[name]["board_name"] = value
@@ -245,7 +245,7 @@ class SiteRoutes:
     def _queue(self, request: web.Request, action: dict) -> web.Response:
         name = request[PANEL_USER]
         now = self.clock()
-        if not self.bot_alive():  # nothing piles up for a bot that is off (audit B14)
+        if not self.bot_alive():  # nothing piles up for a bot that is off
             return error("The bot is not running right now. Try again when it is back.", 503)
         recent = [t for t in self.action_times.get(name, []) if now - t < 60]
         if len(recent) >= ACTIONS_PER_MINUTE:

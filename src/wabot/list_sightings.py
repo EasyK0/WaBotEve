@@ -1,4 +1,4 @@
-"""7.62 list pilots on a Pochven killmail: one short post in the 7.62 list alerts channel (2.4.0).
+"""7.62 list pilots on a Pochven killmail: one short post in the 7.62 list alerts channel.
 
 At most one post per pack and system per 30 minutes (the admin alerts' cooldown), so a fight
 does not flood the channel. Nothing here may slow or stop the killfeed: the list is read from the

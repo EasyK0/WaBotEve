@@ -721,7 +721,7 @@ class Repository:
         expected_count: int,
     ) -> None:
         # Pilots who use the site buttons on the web page without Discord have the ID
-        # "web:<login>"; their counts can be corrected too (audit B10).
+        # "web:<login>"; their counts can be corrected too.
         web_pilot = (
             isinstance(author_id, str)
             and re.fullmatch(r"web:[A-Za-z0-9][A-Za-z0-9._-]{1,63}", author_id) is not None

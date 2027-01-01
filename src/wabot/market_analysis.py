@@ -11,7 +11,7 @@ from wabot.market_esi import HistoryDay
 
 WINDOW_DAYS = 30
 # Trading days needed in the window. ESI lists only days with trades, so a quiet item has
-# fewer days than the window has calendar days (2.9.3 report: 6 days in a 7-day window).
+# fewer days than the window has calendar days (6 days in a 7-day window, say).
 MIN_DAYS = 3
 STALE_DAYS = 7  # history that stopped longer ago than this is not a current market
 RECENT_DAYS = 7  # the "recent" average and the trend compare these last days to the window

@@ -51,9 +51,9 @@ class Settings:
         )
 
     def chat_channels(self) -> dict[int, str]:
-        """Discord channel -> the web panel chat it shares: "live" or "map" (1.17.1)."""
+        """Discord channel -> the web panel chat it shares: "live" or "map"."""
         channels = {}
-        # Any server of this bot, also one without a site board (1.17.2).
+        # Any server of this bot, also one without a site board.
         for server in self.server_settings:
             if server.guild_id not in self.guild_ids:
                 continue

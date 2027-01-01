@@ -28,16 +28,16 @@ log = logging.getLogger(__name__)
 # A second click on the same system within this window does not ping again.
 REPORT_COOLDOWN_SECONDS = 5 * 60
 # Release on a site you reported yourself, before anyone runs it: the report is taken back
-# as if it was never clicked (2026-12-01, for misclicks).
+# as if it was never clicked (for misclicks).
 UNDO_REPORT_SECONDS = 10 * 60
-# Audit 6 (6D-1): a take-back deletes the report and its cooldown, so report -> Release ->
-# report could ping a role again and again. A pilot can take back one report in this window.
+# A take-back deletes the report and its cooldown. One take-back per pilot in this window, or
+# report -> Release -> report could ping a role again and again.
 UNDO_LIMIT_SECONDS = REPORT_COOLDOWN_SECONDS
 # How old an unclaimed report is when it expires, or None: it stays until someone
-# clicks (2026-11-12: a reported site stays until Claim, Gone or Done).
+# clicks Claim, Gone or Done.
 OPEN_SITE_SECONDS = None
 # A claim ends this long after "I'm running it", so a forgotten one does not block the
-# shared site (2026-12-20). Its pilot can still press Done.
+# shared site. Its pilot can still press Done.
 CLAIM_SECONDS = 60 * 60
 SWEEP_SECONDS = 60
 # A payout time can be corrected this long after the completion was reported.
@@ -94,7 +94,7 @@ def site_view(site: BoardSite) -> discord.ui.View:
     view = discord.ui.View(timeout=None)
     for action in ("claim", "release", "done", "gone"):
         view.add_item(BoardButton(action, str(site.id)))
-    # Its own row, away from the others, and it asks before doing anything (2026-12-03).
+    # Its own row, away from the others, and it asks before doing anything.
     view.add_item(BoardButton("bugged", str(site.id)))
     return view
 
@@ -263,7 +263,7 @@ class SiteBoard:
         # `trusted(discord_user_id) -> bool`: may mark a site bugged on the web panel (the panel
         # bridge sets it). Without a panel only moderators can mark a site bugged.
         self.trusted = None
-        # (guild, user) -> when that user last took a report back (6D-1).
+        # (guild, user) -> when that user last took a report back.
         self._undos: dict[tuple[str, str], float] = {}
 
     def stop(self) -> None:
@@ -566,7 +566,7 @@ class SiteBoard:
             await self.repository.drop_board_site(site.id)
             return
         # The ping is out: from here on the site stays on the board, so its cooldown
-        # keeps a second report from pinging again (audit 5, 5B-3).
+        # keeps a second report from pinging again.
         message_id = getattr(sent, "message_id", None)
         if not isinstance(message_id, int):
             try:
@@ -672,7 +672,7 @@ class SiteBoard:
             undone, ok, text = await self._take_back(
                 site, str(interaction.user.id), admin=moderator
             )
-            # Answer within Discord's 3 seconds first; the ping is removed after (6D-2).
+            # Answer within Discord's 3 seconds first; the ping is removed after.
             await interaction.response.send_message(text, ephemeral=True)
             if ok:
                 await self._delete_ping(undone)
@@ -753,8 +753,8 @@ class SiteBoard:
             admin=is_moderator(interaction),
             trusted=self._is_trusted(str(interaction.user.id)),
         )
-        # Audit 6 (6D-2): the interaction is answered first. Removing the ping and posting
-        # the notice can take longer than Discord's 3 seconds for an answer.
+        # The interaction is answered first. Removing the ping and posting the notice can take
+        # longer than Discord's 3 seconds for an answer.
         try:
             await interaction.response.edit_message(content=text, view=None)
         except discord.HTTPException as exc:
@@ -766,7 +766,7 @@ class SiteBoard:
     def _bug_refusal(
         site: BoardSite | None, user_id: str, admin: bool, *, trusted: bool
     ) -> str | None:
-        # Only with that right on the panel, or moderators (2026-12-03).
+        # Only with that right on the panel, or moderators.
         if not trusted and not admin:
             return (
                 "Marking a site bugged needs the Live role on the panel. If you have it, link "

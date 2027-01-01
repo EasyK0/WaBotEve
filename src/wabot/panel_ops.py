@@ -63,7 +63,7 @@ def read_memory() -> int | None:
 
 def read_disk(path: str = "/") -> int | None:
     try:
-        usage = shutil.disk_usage(path)  # also on Windows (the desktop panel)
+        usage = shutil.disk_usage(path)  # also on Windows (where the tests run)
         return round(100 * usage.used / (usage.used + usage.free))  # like df
     except (OSError, ZeroDivisionError):
         return None

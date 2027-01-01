@@ -1,13 +1,13 @@
-"""Web push for the panel chat (2026-12-01).
+"""Web push for the panel chat.
 
 Someone writes @your name, or a Fight / Need help ping lands on the map: the phone or PC
 gets a notification with a sound even when the page is minimized or closed.
 
-Fix plan 2026-12-01: each push carries what happened, encrypted for that browser only
-(RFC 8291, aes128gcm), so the push service never reads it and every push shows something.
-A browser that did not send its keys (signed up before) gets an empty push and asks
-/api/push/pending with the login cookie, as before. Subscriptions go only to the known
-browser push services, so the panel never posts to an address someone typed.
+Each push carries what happened, encrypted for that browser only (RFC 8291, aes128gcm), so
+the push service never reads it and every push shows something. A browser that did not send
+its keys gets an empty push and asks /api/push/pending with the login cookie. Subscriptions
+go only to the known browser push services, so the panel never posts to an address someone
+typed.
 """
 
 from __future__ import annotations
@@ -44,7 +44,7 @@ MAX_SUBSCRIPTIONS = 6  # browsers per account
 PENDING_KEEP = 6
 PENDING_SECONDS = 15 * 60
 SEND_TIMEOUT = 10
-REFUSALS_BEFORE_GONE = 3  # 403 answers in a row before a subscription is dropped (audit 3)
+REFUSALS_BEFORE_GONE = 3  # 403 answers in a row before a subscription is dropped
 # Pings that wake people up; other pings only sound while the page is open.
 PUSH_PINGS = frozenset({"fight", "help", "tackled", "reinforce"})
 RECORD_SIZE = 4096
@@ -59,8 +59,8 @@ def unb64url(text: str) -> bytes:
 
 
 def keys_ok(p256dh, auth) -> bool:
-    """A browser's keys: a point on P-256 and a 16 byte secret (audit 4: a key off the
-    curve made encrypt() fail for the whole batch)."""
+    """A browser's keys: a point on P-256 and a 16 byte secret. A key off the curve would
+    make encrypt() fail."""
     try:
         raw = unb64url(p256dh)
         if len(raw) != 65 or len(unb64url(auth)) != 16:
@@ -136,7 +136,7 @@ async def http_post(endpoint: str, headers: dict, body: bytes = b"", session=Non
         timeout = aiohttp.ClientTimeout(total=SEND_TIMEOUT)
         async with aiohttp.ClientSession(timeout=timeout) as own:
             return await http_post(endpoint, headers, body, own)
-    # Never follow a redirect: the push service list holds for every hop (audit 4).
+    # Never follow a redirect: the push service list holds for every hop.
     async with session.post(
         endpoint, data=body, headers=headers, allow_redirects=False
     ) as response:
@@ -159,7 +159,7 @@ class PushCenter:
         self.lang_of = lambda user: "en"
         self.pending: dict[str, list[dict]] = {}
         self.delivered: dict[str, int] = {}  # endpoint -> last item it showed
-        self.refusals: dict[str, int] = {}  # endpoint -> 403 answers in a row (audit 3)
+        self.refusals: dict[str, int] = {}  # endpoint -> 403 answers in a row
         self._seq = 0
         self._key = None
         self._tasks: set = set()
@@ -234,8 +234,8 @@ class PushCenter:
         return self.store
 
     def _read(self, quiet: bool = True) -> dict:
-        """The subscriptions: the store keeps them parsed (audit 3: one chat message read
-        them once per subscribed account), each caller gets its own copy. Only to look at
+        """The subscriptions: the store keeps them parsed, because one chat message looks at
+        them several times, and each caller gets its own copy. Only to look at
         is a database error "none"; before a change (quiet False) it is raised, so nobody's
         subscriptions are saved over."""
         if self.folder is None:
@@ -311,8 +311,8 @@ class PushCenter:
         mine = {s.get("endpoint") for s in self._read()["users"].get(user) or []}
         if endpoint not in mine:
             return []
-        # Read once (audit 6, 6C-7): the comprehension parsed push.json again for every
-        # browser in `delivered`, quadratic in the number of subscriptions.
+        # Read once, not again for every browser in `delivered`: that would be quadratic in the
+        # number of subscriptions.
         endpoints = self._all_endpoints()
         for gone in [e for e in self.delivered if e not in endpoints]:
             del self.delivered[gone]
@@ -331,7 +331,7 @@ class PushCenter:
         """Queue `item` for each account and wake its browsers."""
         if not self.enabled:
             return
-        subscribed = self.subscribed()  # once, not once per account (audit 3)
+        subscribed = self.subscribed()  # once, not once per account
         users = [u for u in users if u in subscribed]
         if not users:
             return
@@ -344,7 +344,7 @@ class PushCenter:
             loop = asyncio.get_running_loop()
         except RuntimeError:
             return
-        # A red ping is urgent; an answer to one is not (audit 2).
+        # A red ping is urgent; an answer to one is not.
         urgent = bool(item.get("ping")) and not item.get("answer")
         task = loop.create_task(self.send(users, urgent=urgent, item=item))
         self._tasks.add(task)
@@ -384,7 +384,7 @@ class PushCenter:
                             sub["auth"],
                         )
                     except ValueError:
-                        # One browser's broken keys must not stop the others (audit 4).
+                        # One browser's broken keys must not stop the others.
                         log.info("Push keys of one browser cannot be used; skipped")
                         continue
                     headers["Content-Encoding"] = "aes128gcm"
@@ -394,12 +394,11 @@ class PushCenter:
             return
         statuses = await self._post_all(jobs)
         # 403 from every push service at once means our own key or token is refused (a
-        # wrong clock, say), not that every browser changed its key: keep them (audit 2).
+        # wrong clock, say), not that every browser changed its key: keep them.
         refused_all = len(statuses) >= 2 and all(s == 403 for s in statuses)
         for (user, endpoint, _, _), status in zip(jobs, statuses, strict=True):
             # 404/410: the browser dropped it. 403: made for another key, but one 403 can
-            # also be a push service having a bad minute: gone only after a few in a row
-            # (audit 3).
+            # also be a push service having a bad minute: gone only after a few in a row.
             if status in (404, 410):
                 gone.append((user, endpoint))
             elif status == 403 and not refused_all:

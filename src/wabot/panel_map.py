@@ -148,10 +148,9 @@ NAMES = {name.lower(): name for _, name, *_ in SYSTEMS}
 # Notes ---------------------------------------------------------------------------
 
 NOTE_KINDS = ("hostile", "caution", "friendly", "info")
-# Intel pings in the map chat (2026-12-01): a fixed list, so every reader sees the ping in
-# their own page language. A ping can name a system and how many there are.
-# Pochven rules (2026-12-01): no cynos, no capitals, so no hot drops; people come in through
-# filaments and wormholes instead.
+# Intel pings in the map chat: a fixed list, so every reader sees the ping in their own page
+# language. A ping can name a system and how many there are. Pochven rules: no cynos, no capitals,
+# so no hot drops; people come in through filaments and wormholes instead.
 PINGS = (
     "fight",
     "hostiles",
@@ -179,7 +178,7 @@ PINGS = (
     "pingfc",
 )
 GENERAL_PINGS = ("forming", "undock", "comms", "reship", "standdown", "pingfc")
-# How a ping reads on Discord (1.17.1); the page has the same words in app.js PINGS.
+# How a ping reads on Discord; the page has the same words in tabs/chat/pings.js PINGS.
 PING_TEXT = {
     "fight": "⚔️ Fight",
     "hostiles": "🔴 Hostiles",
@@ -221,7 +220,7 @@ def ping_text(ping: dict) -> str:
 
 
 # The red ones: the same one about the same system at most once per person every
-# LOUD_PING_SECONDS (fix plan 2026-12-01).
+# LOUD_PING_SECONDS.
 LOUD_PINGS = frozenset(
     {"fight", "hostiles", "gatecamp", "bubbles", "tackled", "help", "reinforce", "sitetaken"}
 )
@@ -229,10 +228,10 @@ LOUD_PING_SECONDS = 10
 # The other pings (scout, our fleet, clear...): the same one about the same system (and gate)
 # from the same person once every QUIET_PING_SECONDS, so it is one card on Discord, not three.
 QUIET_PING_SECONDS = 120
-# These pings reach everyone on Discord with @everyone (2026-12-18:
-# map pings do, the site reminder does not; Need help since 2026-12-23); the rest stay quiet.
+# These pings reach everyone on Discord with @everyone. The other pings and the site
+# reminder stay quiet.
 EVERYONE_PINGS = frozenset({"fight", "help"})
-# The colour of a ping card on Discord (2026-12-20): red alarms, amber calls, green all-clear,
+# The colour of a ping card on Discord: red alarms, amber calls, green all-clear,
 # Discord's blurple for the general alerts.
 PING_COLOURS = {
     **dict.fromkeys(LOUD_PINGS, 0xE0262E),
@@ -240,8 +239,8 @@ PING_COLOURS = {
     **dict.fromkeys(("clear", "left", "kill"), 0x23A55A),
     **dict.fromkeys(GENERAL_PINGS, 0x5865F2),
 }
-# Quick answers under a ping (2026-12-02), fitted to the ping: "Need a scout" gets
-# "Sending scout", "Site here" gets "Taking the site" / "Coming to help". One per person.
+# Quick answers under a ping, fitted to the ping: "Need a scout" gets "Sending scout",
+# "Site here" gets "Taking the site" / "Coming to help". One per person.
 ANSWERS_BY_KIND = {
     "fight": ("omw", "tackle", "cant"),
     "hostiles": ("omw", "checking", "cant"),
@@ -271,7 +270,7 @@ ANSWERS_BY_KIND = {
 ALL_ANSWERS = tuple(dict.fromkeys(a for answers in ANSWERS_BY_KIND.values() for a in answers))
 
 
-# The same answers as reactions on Discord (1.29.0): a reaction there is an answer here.
+# The same answers as reactions on Discord: a reaction there is an answer here.
 ANSWER_EMOJI = {
     "omw": "🚀",
     "checking": "👀",
@@ -315,8 +314,8 @@ def answers_for(ping: dict | None) -> tuple:
     return ANSWERS_BY_KIND.get((ping or {}).get("kind"), ("omw", "checking", "cant"))
 
 
-# Pings that can sit on one gate of a system (2026-12-01): "gate camp in Kino on the
-# Otela gate" instead of the whole system.
+# Pings that can sit on one gate of a system: "gate camp in Kino on the Otela gate" instead of the
+# whole system.
 GATE_PINGS = ("gatecamp", "bubbles")
 GATE_PAIRS = frozenset(frozenset(pair) for pair in GATES)
 PING_MAX_COUNT = 999
@@ -325,7 +324,7 @@ NOTE_DEFAULT_HOURS = 6
 NOTE_MAX_TEXT = 200
 NOTE_KEEP = 300
 NOTES_PER_SYSTEM = 20
-NOTES_PER_USER = 30  # notes one account keeps on the map; admins are not capped (audit 5, 5A-2)
+NOTES_PER_USER = 30  # notes one account keeps on the map; admins are not capped
 
 
 def layout() -> dict:
@@ -370,7 +369,7 @@ def valid_notes(data: dict) -> list[dict]:
 
 def trim_notes(notes: list[dict], keep: int) -> list[dict]:
     """At most `keep` notes: the oldest notes that end anyway go first, permanent ones
-    (no `until`) only when nothing else is left (audit 2)."""
+    (no `until`) only when nothing else is left."""
     extra = len(notes) - keep
     if extra <= 0:
         return notes

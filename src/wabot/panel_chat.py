@@ -1,4 +1,4 @@
-"""The web panel's Live chat shared with Discord channels (1.17.0).
+"""The web panel's Live chat shared with Discord channels.
 
 Like the other panel <-> bot work, it goes through files in the panel folder:
 
@@ -10,10 +10,9 @@ Like the other panel <-> bot work, it goes through files in the panel folder:
 - `discord-chat-map.json` (bot only): panel message ID ("map:<id>" in the Map chat) -> its
   Discord messages, so edits, removals and Discord replies find each other.
 
-Each event names its `room`: "live" (1.17.0) or "map" (1.17.1); a chat channel belongs to
-one of them. A map ping goes to Discord as an English card (2026-12-20; one line before)
-with a button per quick answer; a click comes back as an "answer" event and the panel
-sends the card again with the answers on it as an "edit".
+Each event names its `room`: "live" or "map"; a chat channel belongs to one of them. A map
+ping goes to Discord as an English card with a button per quick answer; a click comes back
+as an "answer" event and the panel sends the card again with the answers on it as an "edit".
 
 A message written on Discord comes back out of the panel with `origin`, so the bot copies
 it to the other chat channels too, never to the one it came from. Messages from webhooks
@@ -54,9 +53,9 @@ CARD_KEEP = 500
 TEXT_MAX = 500  # the panel's own limit for a chat message
 IMAGE_MAX_BYTES = 2 * 1024 * 1024
 IMAGE_TYPES = ("image/png", "image/jpeg", "image/webp")
-# GIFs (2026-12-15): a GIF file, or a GIF link from these sites, is downloaded by the bot and
-# kept by the panel like a photo. A GIF from Klipy is never copied (its rules forbid that): only
-# its address goes to the panel and the page loads it from Klipy, whatever its size.
+# GIFs: a GIF file, or a GIF link from these sites, is downloaded by the bot and kept by the panel
+# like a photo. A GIF from Klipy is never copied (its rules forbid that): only its address goes to
+# the panel and the page loads it from Klipy, whatever its size.
 GIF_MAX_BYTES = 6 * 1024 * 1024
 GIF_HOSTS = re.compile(
     r"(cdn\.discordapp\.com|media\.discordapp\.net|tenor\.com|[a-z0-9-]+\.tenor\.com"
@@ -153,7 +152,7 @@ def waiting_events(folder: Path, clock=time.time, read=True) -> list[tuple[Path,
             break
     for path in folder.glob("*.img"):  # a photo whose message is gone
         # The writer saves the photo a moment before its message: only a photo that has
-        # waited a minute alone is an orphan (audit 2026-12-16, photos went missing).
+        # waited a minute alone is an orphan.
         try:
             orphan = clock() - int(path.name[:15]) / 1000 > ORPHAN_SECONDS
         except ValueError:
@@ -180,7 +179,7 @@ def short_isk(value) -> str:
 
 
 def kill_embed(card: dict, map_url: str | None, now: float) -> discord.Embed:
-    """A kill card shared in the map chat (1.29.0), as it shows on Discord."""
+    """A kill card shared in the map chat, as it shows on Discord."""
     ago = max(0, int((now - card["last"]) // 60))
     fight = max(1, round((card["last"] - card["first"]) / 60))
     line = (
@@ -226,7 +225,7 @@ COMING_ANSWERS = ("omw", "joining", "scouting", "taking", "oncomms", "reshipping
 
 
 def ping_embed(card: dict) -> discord.Embed:
-    """A map ping as a card on Discord (2026-12-20): who answered what, under it."""
+    """A map ping as a card on Discord: who answered what, under it."""
     ping = card["ping"]
     kind = ping.get("kind")
     emoji, _, label = panel_map.PING_TEXT.get(kind, "📡 Ping").partition(" ")
@@ -318,7 +317,7 @@ def ping_view(room: str, panel_id: int, ping: dict, map_url) -> discord.ui.View:
 
 def webhook_name(name: str) -> str:
     """Discord refuses webhook names with "discord" or "clyde" in them. No "(web)" tag:
-    everyone shows under the plain name (since 1.17.6)."""
+    everyone shows under the plain name."""
     return (re.sub(r"(?i)discord|clyde", "", name).strip() or "pilot")[:80]
 
 
@@ -327,7 +326,7 @@ MASKED_LINK = re.compile(r"\[([^\]\n]*)\]\(\s*<?([^)\s>]+)>?\s*\)")
 
 def plain_links(text: str) -> str:
     """[text](address) shows only "text" on Discord, so a web message could hide where a
-    link goes: it is sent as "text address" instead (audit 2026-12-16)."""
+    link goes: it is sent as "text address" instead."""
     return MASKED_LINK.sub(lambda m: f"{m.group(1)} {m.group(2)}".strip(), text)
 
 
@@ -603,7 +602,7 @@ class DiscordChat:
         if not str(discord_id).isdigit():
             return None
         # The bot keeps no member list, so someone who has not written lately is not in
-        # its cache (1.17.5): ask Discord once a day.
+        # its cache: ask Discord once a day.
         url, at = self.avatars.get(int(discord_id), (None, -1e9))
         if self.clock() - at > 86400:
             member = self.client.get_user(int(discord_id))
@@ -696,10 +695,8 @@ class DiscordChat:
                 log.warning("Chat message not copied to channel %s (%s)", key, type(exc).__name__)
 
     async def _to_channel(self, channel_id, key, event, sent, links, allowed) -> None:
-        """Sends one event to one channel. A webhook someone deleted in Discord stayed
-        cached until the bot restarted, so every web message failed (audit 2026-12-16):
-        now the bot makes a new one and tries again, and a Discord server error gets
-        one more try."""
+        """Sends one event to one channel. When someone deleted the webhook in Discord, the
+        bot makes a new one and tries again; a Discord server error gets one more try."""
         for attempt in range(3):
             try:
                 await self._through_hook(channel_id, key, event, sent, links, allowed)
@@ -720,7 +717,7 @@ class DiscordChat:
             return
         if event.get("op") == "send":
             avatar = await self._avatar(event, links)
-            own = event.get("avatar_url")  # the picture from the web panel (1.17.3)
+            own = event.get("avatar_url")  # the picture from the web panel
             if isinstance(own, str) and own.startswith("https://"):
                 avatar = own
             kwargs = {}
@@ -771,7 +768,7 @@ class DiscordChat:
 
     @staticmethod
     def _ping_card(event: dict, room: str) -> dict:
-        """The embed and buttons of a ping card (2026-12-20); nothing for other messages."""
+        """The embed and buttons of a ping card; nothing for other messages."""
         card = event.get("card")
         if room != "map" or not isinstance(card, dict):
             return {}

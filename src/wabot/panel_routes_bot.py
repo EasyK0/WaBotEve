@@ -23,9 +23,9 @@ from wabot.servers import FEATURES, ServerSettings, SiteBoardSettings
 
 CONTROL_SECONDS = 10  # start / stop / restart: one request at a time, 10 s apart
 # A request the root helper has not taken after this long is stale (helper stopped or broken):
-# it no longer blocks new requests and admins see it (audit 3).
+# it no longer blocks new requests and admins see it.
 CONTROL_STALE_SECONDS = 60
-STATUS_CACHE_SECONDS = 5  # systemctl show: one call every 5 s for everyone (audit 3, M11)
+STATUS_CACHE_SECONDS = 5  # systemctl show: one call every 5 s for everyone
 LOG_TAIL_BYTES = 64 * 1024
 LOG_CHUNK_BYTES = 256 * 1024
 CONTROL_ACTIONS = ("start", "stop", "restart")
@@ -119,7 +119,7 @@ def apply_server(config: dict, guild_id: str, changes: dict) -> dict:
         channel = _id(board.get("channel_id"))
         old_channel = (item.get("site_board") or {}).get("channel_id")
         # The board runs only with Respawn timers on: a new board channel without them
-        # would be saved and do nothing (tester report 2026-12-21).
+        # would be saved and do nothing.
         if channel and channel != old_channel and not item.get("features", {}).get("timers"):
             raise ValueError(
                 "The site board needs Respawn timers on: tick them or leave the board "
@@ -173,7 +173,7 @@ async def systemctl_show(service: str) -> dict:
     try:
         output, _ = await asyncio.wait_for(process.communicate(), timeout=10)
     except (TimeoutError, asyncio.CancelledError):
-        # A hung systemctl must not stay behind, one per status call (audit 3, M11).
+        # A hung systemctl must not stay behind, one per status call.
         with contextlib.suppress(ProcessLookupError):
             process.kill()
         with contextlib.suppress(Exception):
@@ -218,7 +218,7 @@ class BotRoutes:
 
     async def _service_status(self) -> dict:
         """systemctl show, at most once every STATUS_CACHE_SECONDS for everyone together;
-        requests that come while it runs wait for the same call (audit 3, M11)."""
+        requests that come while it runs wait for the same call."""
         cached = getattr(self, "_status_cache", None)
         if cached is not None and self.clock() - cached[0] < STATUS_CACHE_SECONDS:
             return cached[1]
@@ -255,7 +255,7 @@ class BotRoutes:
             "state": values.get("ActiveState", "unknown"),
             "mine": self.own_state(request),
         }
-        if request[PANEL_ACCESS][0] is None:  # the service details are for admins (audit 2)
+        if request[PANEL_ACCESS][0] is None:  # the service details are for admins
             body.update(
                 substate=values.get("SubState", ""),
                 since=values.get("ActiveEnterTimestamp", ""),
@@ -281,8 +281,8 @@ class BotRoutes:
         if action not in CONTROL_ACTIONS:
             return error("Unknown action.", 400)
         # One at a time: a request still waiting, or one sent seconds ago, is not
-        # overwritten by quick clicks (audit 2; systemd stops after 5 starts in 10 s).
-        # A request nobody took for a minute is stale: it is replaced, not a 429 forever.
+        # overwritten by quick clicks. A request nobody took for a minute is stale: it is replaced,
+        # not a 429 forever.
         waiting, stale = self._control_request()
         if waiting is not None and stale:
             self.audit(request, f"dropped a stale bot {waiting} request (not taken in time)")
@@ -326,7 +326,7 @@ class BotRoutes:
 
     async def save_server(self, request: web.Request) -> web.Response:
         changes = await json_body(request)
-        # Empty or broken JSON changed nothing but said "saved" in the audit (tester report).
+        # Empty or broken JSON changes nothing, so the audit log must not say "saved".
         if not set(changes) & {"name", "features", "site_board"}:
             return error("Invalid request.", 400)
         try:

@@ -16,7 +16,7 @@ from wabot.panel_core import PANEL_ACCESS, PANEL_USER, WEB_ID_PREFIX, error
 SHARED_DATA_SECONDS = 5  # Ranking and History answers are shared this long
 INTEL_CACHE_SECONDS = 60
 # What one finished site pays, the same in Kino, Niarja and Archee, measured from a wallet
-# before and after (2026-11-12). Fixed: it cannot be changed from the page.
+# before and after. Fixed: it cannot be changed from the page.
 PAYOUT = {"isk_per_site": 1_608_750_000, "lp_per_site": 128_704}
 
 
@@ -111,14 +111,14 @@ class StatsRoutes:
 
     async def _shared_data(self, request: web.Request, key: tuple, function, *args):
         """Ranking and History are the same for everyone: one answer per guild every few
-        seconds, not one database scan per viewer every 5 s (load test 2026-12-16)."""
+        seconds, not one database scan per viewer every 5 s."""
         guild = self._guild(request)
         cache = self.__dict__.setdefault("_shared_cache", {})
         hit = cache.get((guild, *key))
         if hit is not None and 0 <= self.clock() - hit[0] < SHARED_DATA_SECONDS:
             return web.json_response(hit[1])
         # One database read at a time per answer: the viewers who ask while it runs get the
-        # same one (600 pages opened at once each read the ranking, load test 2026-12-18).
+        # same one, also when 600 pages are opened at once.
         running = self.__dict__.setdefault("_shared_running", {})
         if (guild, *key) not in running:
 
@@ -146,7 +146,7 @@ class StatsRoutes:
         if period not in panel_data.INTEL_PERIODS and not panel_data.INTEL_MONTH.fullmatch(period):
             return error("There are no statistics for that period.", 400)
         # The same numbers for everyone for a minute: many open Intel tabs ask the
-        # database once (audit 2).
+        # database once.
         guild = self._guild(request)
         isk, lp = self.isk_per_site(), self.isk_per_site("lp_per_site")
         key = (guild, period, json.dumps([isk, lp], sort_keys=True))
@@ -218,7 +218,7 @@ class StatsRoutes:
         ours = set(self.watched_alliances())
         pilots = set()
         # Reading the forum's 2000 pilots takes tens of ms: off the event loop, like the
-        # rest of the 7.62 work (audit 6, 6A-5).
+        # rest of the 7.62 work.
         roster = await asyncio.to_thread(self.roster_names)
         if roster and self.names is not None:
             pilots = set((await self.names.character_ids(roster)).values())

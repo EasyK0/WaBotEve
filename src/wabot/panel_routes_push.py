@@ -18,15 +18,14 @@ from wabot.panel_core import (
 )
 from wabot.panel_push import PUSH_PINGS, PushCenter, endpoint_ok, keys_ok
 
-MENTION_PUSHES_PER_MINUTE = 2  # @name pushes from one author to one person (audit 3)
+MENTION_PUSHES_PER_MINUTE = 2  # @name pushes from one author to one person
 SESSION_TAG = 24  # characters of a login's key kept with a push subscription
 
 
 class PushRoutes:
     """Mixed into Panel (wabot.panel), which holds the state these methods use."""
 
-    # Web push (2026-12-01): @name and Fight / Need help pings reach people whose
-    # page is minimized or closed.
+    # Web push: @name and Fight / Need help pings reach people whose page is minimized or closed.
 
     def push_center(self) -> PushCenter:
         if self.push is None:
@@ -101,20 +100,20 @@ class PushRoutes:
         if not endpoint_ok(endpoint):
             return error("This browser's notification service is not supported.", 400)
         origin = request.headers.get("Origin", "")
-        # 6A-6 (audit 7): install.sh sets the public address, so the VAPID `sub`
-        # does not depend on request headers when it is known.
+        # install.sh sets the public address, so the VAPID `sub` does not depend on request
+        # headers when it is known.
         fixed = os.environ.get("PANEL_ORIGIN", "")
         if re.fullmatch(r"https://[\w.-]+(:\d+)?", fixed):
             origin = fixed
         keys = body.get("keys") if isinstance(body.get("keys"), dict) else None
-        # Keys that cannot encrypt a message are refused now, not at every ping (audit 4).
+        # Keys that cannot encrypt a message are refused now, not at every ping.
         if keys is not None and not keys_ok(keys.get("p256dh"), keys.get("auth")):
             return error("This browser's notification service is not supported.", 400)
         token = request.cookies.get(SESSION_COOKIE, "")
         center.subscribe(
             request[PANEL_USER],
             endpoint,
-            # Only the panel's own address: the proxy serves just that one (audit 2).
+            # Only the panel's own address: the proxy serves just that one.
             origin
             if re.fullmatch(r"https://[\w.-]+(:\d+)?", origin)
             and (origin == fixed or origin == "https://" + request.host)

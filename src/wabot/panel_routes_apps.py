@@ -1,4 +1,4 @@
-"""EVE apps: the public /apps page and its Settings card (2.6.0)."""
+"""EVE apps: the public /apps page and its Settings card."""
 
 from __future__ import annotations
 

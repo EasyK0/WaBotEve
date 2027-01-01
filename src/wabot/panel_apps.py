@@ -1,4 +1,4 @@
-"""EVE apps: the public page at /apps with a fixed set of apps (2.6.0).
+"""EVE apps: the public page at /apps with a fixed set of apps.
 
 The list is fixed here; Settings can only hide an app and show it again. The page is
 built on the server (no script), in English, Russian or Chinese.

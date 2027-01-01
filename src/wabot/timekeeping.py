@@ -29,8 +29,8 @@ def resolve_payout_allow_late(value: str, now: datetime) -> tuple[int, int, bool
     now = now.astimezone(UTC)
     hour, minute = map(int, value.split(":"))
     payout = now.replace(hour=hour, minute=minute, second=0, microsecond=0)
-    # A minute or two ahead is the PC clock running ahead of Discord's, not yesterday
-    # (audit 2026-12-16): only a time more than CLOCK_SLACK ahead means the day before.
+    # A minute or two ahead is the PC clock running ahead of Discord's, not yesterday:
+    # only a time more than CLOCK_SLACK ahead means the day before.
     if payout > now + CLOCK_SLACK:
         payout -= timedelta(days=1)
     elif payout + timedelta(days=1) <= now + CLOCK_SLACK:  # 00:01 typed at 23:59

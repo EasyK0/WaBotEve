@@ -72,7 +72,7 @@ class RosterRoutes:
         if not isinstance(data.get("ignored"), list):
             data["ignored"] = []
         # Characters taken back from a pack ("Undo"), waiting for a decision again, and
-        # empty packs an admin or editor removed from the site (2026-12-04).
+        # empty packs an admin or editor removed from the site.
         if not isinstance(data.get("returned"), dict):
             data["returned"] = {}
         if not isinstance(data.get("hidden_packs"), list):
@@ -175,7 +175,7 @@ class RosterRoutes:
         if moves is None:
             moves = self.roster_review().get("moved")
         rows = panel_data.apply_moves(rows, moves)
-        # Packs an admin or editor marked banned on the site (2026-12-04); the forum stays.
+        # Packs an admin or editor marked banned on the site; the forum stays.
         review = self.roster_review()
         banned = {str(k) for k in review["banned_packs"]}
         owners = {str(k) for k in review["banned_owners"]}  # the whole player, every pack
@@ -187,7 +187,7 @@ class RosterRoutes:
         return rows
 
     async def roster(self, request: web.Request) -> web.Response:
-        names = await asyncio.to_thread(self.roster_names)  # audit 6, 6A-5
+        names = await asyncio.to_thread(self.roster_names)
         # The count of names not in EVE is over the 7.62 list's own rows: its parser skips
         # free-form forum lines (headings, notes) that roster_names still reads as names.
         listed = [row["name"] for row in await asyncio.to_thread(self.list_rows)]
@@ -249,7 +249,7 @@ class RosterRoutes:
     async def list762(self, request: web.Request) -> web.Response:
         """Every character of the multibox forum with owner, pack, corporation and ship."""
         forum = self.forum_roster()
-        rows = await asyncio.to_thread(self.list_rows)  # audit 6, 6A-5
+        rows = await asyncio.to_thread(self.list_rows)
         names = [row["name"] for row in rows]
         ids = await self.names.character_ids(names) if names and self.names is not None else {}
         watch = self.roster_watch()
@@ -368,7 +368,7 @@ class RosterRoutes:
             if key not in done
         ]
         profiles = await self.named_profiles()
-        rows = await asyncio.to_thread(self.list_rows)  # audit 6, 6A-5
+        rows = await asyncio.to_thread(self.list_rows)
         packs = watch.get("packs") or {}
         pack_peaks = {}
         for row in rows:
@@ -386,7 +386,7 @@ class RosterRoutes:
             item["peak_fits"] = peaks_fit(item["peak"], item["pack_peak"])
         for item in new:
             # A possible new pack is never "likely" for the pack it was guessed for: adding
-            # all likely alts would put it into the owner's old pack (2026-12-04).
+            # all likely alts would put it into the owner's old pack.
             item["likely"] = item["same"] >= LIKELY_KILLS and not item["new_pack"]
         new.sort(key=lambda item: (-item["same"], -item["together"], -(item["last_seen"] or 0)))
         groups = self.new_pack_groups(waiting, {item["id"] for item in new if item["new_pack"]})
@@ -411,7 +411,7 @@ class RosterRoutes:
                 key = (row["owner"], row["pack"])
                 pack_corps[key] = pack_corps.get(key) or row.get("corp_id")
         packs = sorted(pack_corps)
-        # Added by hand, newest first: a wrong pack can be taken back (2026-12-04).
+        # Added by hand, newest first: a wrong pack can be taken back.
         added = [
             {
                 "id": key,
@@ -494,7 +494,7 @@ class RosterRoutes:
 
     def _added_entry(self, entry: dict, name: str, owner: str, pack: str, corp_names) -> dict:
         """One character put into a pack on the panel. `from` keeps what the check knew,
-        so "Undo" puts it back on the waiting list as it was (2026-12-04)."""
+        so "Undo" puts it back on the waiting list as it was."""
         keep = ("name", "corp", "kills", "with", "same", "guess", "own", "crew")
         keep += ("first_seen", "last_seen", "kill", "ship")
         if "owner" in entry:  # one the bot added by itself: it has the corporation's name
@@ -514,7 +514,7 @@ class RosterRoutes:
 
     async def _roster_undo(self, request: web.Request, char: str, review: dict) -> web.Response:
         """Take a character added on the site (by hand or by the bot) back out of its pack:
-        it waits for a decision again, with what the check knew about it (2026-12-04)."""
+        it waits for a decision again, with what the check knew about it."""
         if not plain_number(char):
             return error("That character was not added on the site.", 404)
         if isinstance(review["added"].get(char), dict):
@@ -602,7 +602,7 @@ class RosterRoutes:
         return await self.roster_new(request)
 
     async def _roster_ban(self, request: web.Request, body: dict, review: dict) -> web.Response:
-        """Mark a pack banned on the site, or take the mark off again (2026-12-04). Its
+        """Mark a pack banned on the site, or take the mark off again. Its
         pilots show as banned on the list; the forum is not edited."""
         owner, pack = str(body.get("owner") or ""), str(body.get("pack") or "")
         if not any(r["owner"] == owner and r["pack"] == pack for r in self.list_rows()):
@@ -622,7 +622,7 @@ class RosterRoutes:
         self, request: web.Request, body: dict, review: dict
     ) -> web.Response:
         """Remove an empty pack from the site, or show the removed ones again. The forum
-        is not edited; a removed pack that gets pilots again shows again (2026-12-04)."""
+        is not edited; a removed pack that gets pilots again shows again."""
         owner, pack = str(body.get("owner") or ""), str(body.get("pack") or "")
         if not owner or len(owner) > 60 or len(pack) > 60:
             return error("Bad request.", 400)
@@ -715,7 +715,7 @@ class RosterRoutes:
                 and isinstance(asked, (int, float))
                 and self.clock() - asked < ROSTER_CHECK_SECONDS
             ):
-                # A full check reads many killmails: others ask at most every 30 min (audit 2).
+                # A full check reads many killmails: others ask at most every 30 min.
                 return error("A check was asked for a moment ago. Try again later.", 429)
             review["check_at"] = int(self.clock())
             panel_link.write_json(self.link_folder / REVIEW_FILE, review)
@@ -824,7 +824,7 @@ class RosterRoutes:
 
     @staticmethod
     def _cap_added(review: dict) -> None:
-        """Like the other lists (audit 2); also after adding many at once (audit 7, 7A-1)."""
+        """Like the other lists; also after adding many at once."""
         if len(review["added"]) > 5000:
             newest = sorted(review["added"].items(), key=lambda kv: -(kv[1].get("at") or 0))
             review["added"] = dict(newest[:5000])

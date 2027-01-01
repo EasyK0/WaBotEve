@@ -1,4 +1,4 @@
-"""Loot from a site: what a cargo hold gained between two copies of it (2.19.0).
+"""Loot from a site: what a cargo hold gained between two copies of it.
 
 A pilot copies the cargo window before the site and again after it; only what grew is loot.
 Nothing here reads a file, a database or the network.

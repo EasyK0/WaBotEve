@@ -1,4 +1,4 @@
-"""The bot's side of Discord linking and web-panel site actions (1.14.0).
+"""The bot's side of Discord linking and web-panel site actions.
 
 See `wabot.panel_link` for the files. Only the bot adds entries to
 `discord-links.json`, and only for the Discord user who typed `/link` with a valid
@@ -93,8 +93,8 @@ class PanelBridge:
             count, since = 0, self.clock()
         if count >= LINK_TRIES:
             return "Too many wrong codes. Try again in 15 minutes."
-        # Audit 6 (6C-5): every Discord user who once typed a wrong code stayed here for
-        # good. Entries whose lock ran out mean nothing any more.
+        # Entries whose lock ran out mean nothing any more: they go, so the list does not
+        # grow with every Discord user who once typed a wrong code.
         if len(self._tries) >= MAX_TRIES_KEPT:
             self._tries = {
                 user: entry
@@ -133,7 +133,7 @@ class PanelBridge:
             "code": wanted,
         }
         write_json(self.folder / LINKS_FILE, links)
-        # A code links once: after an Unlink it does not work again (audit B8).
+        # A code links once: after an Unlink it does not work again.
         codes = read_json(self.folder / CODES_FILE)
         if codes.pop(wanted, None) is not None:
             write_json(self.folder / CODES_FILE, codes)
@@ -155,8 +155,8 @@ class PanelBridge:
             log.warning("Panel heartbeat not written (%s)", type(exc).__name__)
 
     async def _heartbeat_loop(self) -> None:
-        """The heartbeat on its own (audit 3): a slow forum sync or avatar download in the
-        loop below no longer makes the panel think the bot is off."""
+        """The heartbeat on its own, so a slow forum sync or avatar download in the loop
+        below does not make the panel think the bot is off."""
         while not self._stop.is_set():
             self.heartbeat()
             try:
@@ -216,8 +216,8 @@ class PanelBridge:
         for name in due:
             discord_id = int(links[name]["discord_id"])
             data = None
-            # Audit 6 (6C-4): Discord having a bad minute (5xx, 429) kept no picture at all
-            # for a day; now the old one stays. A user Discord no longer knows loses it.
+            # The old picture stays when Discord has a bad minute (5xx, 429). Only a user
+            # Discord does not know any more loses it.
             kept = links[name].get("avatar")
             file_name = kept if isinstance(kept, str) else None
             try:
@@ -241,7 +241,7 @@ class PanelBridge:
                 file_name = f"{secrets.token_hex(16)}.png"
                 folder.mkdir(parents=True, exist_ok=True)
                 atomic_write(folder / file_name, data)
-            # The file lock waits up to 5 s: off the event loop (audit 5, 5B-4).
+            # The file lock waits up to 5 s: off the event loop.
             fresh = await asyncio.to_thread(
                 self._store_avatar, name, discord_id, file_name, int(now)
             )
@@ -342,7 +342,7 @@ class PanelBridge:
                 ok, message = await self.handle(data)
             except Exception:
                 # The request file is gone already: answer it, and go on with the rest
-                # of the batch and the clean-up (audit 5, 5B-5).
+                # of the batch and the clean-up.
                 log.exception("Panel action %s failed", data.get("action"))
                 ok, message = False, "Server error. Try again in a moment."
             self._answer(request_id, ok, message)
@@ -505,9 +505,8 @@ async def read_forum(client, channel_id: int, now: float) -> dict:
                 kind = getattr(message, "type", discord.MessageType.default)
                 if kind not in (discord.MessageType.default, discord.MessageType.reply):
                     continue
-                # Only the post's author (2026-12-04): a pilot's "yooo its me" with a GIF
-                # link under a forum post showed up on the site as part of the pack list.
-                # A plain text channel is a list many people write in: all of it counts.
+                # Only the post's author: what others write under a forum post is no part of the
+                # pack list. A plain text channel is a list many people write in: all of it counts.
                 author = getattr(getattr(message, "author", None), "id", None)
                 if writer is None and not isinstance(source, discord.TextChannel):
                     owner = getattr(source, "owner_id", None)
@@ -540,7 +539,7 @@ def register_link_command(tree: app_commands.CommandTree, bridge: PanelBridge, g
     @app_commands.describe(code="The code from the web panel (Account → Discord)")
     async def link(interaction: discord.Interaction, code: str) -> None:
         # The file locks may wait up to 5 s each: answer Discord first and wait for
-        # them off the event loop (audit 5, 5B-4).
+        # them off the event loop.
         await interaction.response.defer(ephemeral=True, thinking=True)
         text = await asyncio.to_thread(
             bridge.link,

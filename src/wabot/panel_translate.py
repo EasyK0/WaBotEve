@@ -1,4 +1,4 @@
-"""Chat translation through the DeepL API (2.5.0).
+"""Chat translation through the DeepL API.
 
 Nothing is translated by itself: a reader presses Translate on one message and the server
 asks DeepL once per message and language, then keeps the answer in the message. The admin

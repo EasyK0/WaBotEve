@@ -20,7 +20,7 @@ BUNDLED_CATALOG = Path(__file__).with_name("assets") / "eve-items.json.gz"
 MAX_DOWNLOAD_BYTES = 256 * 1024 * 1024
 # Phone keyboards type a curly apostrophe; item names use the plain one ("Zorya's").
 APOSTROPHES = str.maketrans({"\u2019": "'", "\u2018": "'", "\u02bc": "'"})
-# What the loot page must know about an item (2.19.0), from its EVE category or group:
+# What the loot page must know about an item, from its EVE category or group:
 # blueprints are never loot, charges are used up in a fight, salvage needs a salvager.
 KIND_BY_CATEGORY = {9: "blueprint", 8: "charge"}
 KIND_BY_GROUP = {754: "salvage", 966: "salvage"}
@@ -58,7 +58,7 @@ class ItemCatalog:
 
     def search(self, query: str, limit: int = 200) -> tuple[list[CatalogItem], int]:
         """Exact name first, then names starting with the query, then the rest (A to Z in
-        each group): "Hel" or "Thor" were lost behind 25 longer names before (2.9.3)."""
+        each group), so "Hel" or "Thor" is not lost behind 25 longer names."""
         words = _fold(query).split()
         whole = " ".join(words)
         matches = [

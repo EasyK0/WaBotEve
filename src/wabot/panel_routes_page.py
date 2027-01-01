@@ -15,7 +15,7 @@ from wabot import panel_apps, panel_map
 from wabot.panel_core import DEFAULT_LANG, LANGUAGES, PANEL_USER, error
 
 PANEL_STATIC = Path(__file__).with_name("panel_static")
-# The page's own scripts and styles (1.28.0): one folder per tab, shared code in core/.
+# The page's own scripts and styles: one folder per tab, shared code in core/.
 PAGE_FILE = re.compile(
     r"main\.js|core/[a-z0-9-]{1,40}\.(?:js|css)|tabs/[a-z0-9]{1,20}/[a-z0-9-]{1,40}\.(?:js|css)"
 )
@@ -48,7 +48,7 @@ def page_files() -> list[str]:
 
 def page_build() -> str:
     """A short fingerprint of the page this server serves: open pages compare it and
-    reload themselves after an update (2026-12-02)."""
+    reload themselves after an update."""
     if not _PAGE_BUILD:
         digest = hashlib.sha256()
         for name in ("index.html", "sw.js", "i18n/ru.json", "i18n/zh.json", *page_files()):
@@ -74,7 +74,7 @@ def page_import_map() -> tuple[str, str]:
     return _PAGE_IMPORT_MAP[0]
 
 
-# The page for an address that does not exist, in the visitor's language (2.7.2).
+# The page for an address that does not exist, in the visitor's language.
 NOT_FOUND_TEXT = {
     "en": {
         "title": "Page not found",
@@ -169,7 +169,7 @@ class PageRoutes:
     async def ops_page(self, request: web.Request) -> web.Response:
         """The Ops dashboard page (panel_static/ops, the OpsBoard build): admins only."""
         name = self.user(request)
-        if name is None:  # back to /ops after the login (tester report 2026-12-21)
+        if name is None:  # back to /ops after the login
             raise web.HTTPFound("/?next=/ops/")
         if self.access(request, name)[0] is not None:
             raise web.HTTPFound("/")
@@ -199,8 +199,8 @@ class PageRoutes:
             self.ops.count_visit()
         page = PANEL_STATIC / "index.html"
         # Scripts and styles are files of their own (no inline script, so the page's CSP can
-        # forbid them, audit 2); their addresses carry the build, so a browser keeps them
-        # until the next update.
+        # forbid them); their addresses carry the build, so a browser keeps them until the next
+        # update.
         text = PAGE_LINK.sub(
             lambda m: f'{m[1]}="/{m[2]}?v={page_build()}"', page.read_text(encoding="utf-8")
         )
@@ -214,7 +214,7 @@ class PageRoutes:
         return web.Response(text=text, content_type="text/html")
 
     async def page_file(self, request: web.Request) -> web.Response:
-        """One script or style of the page: main.js, core/*, tabs/<tab>/* (1.28.0)."""
+        """One script or style of the page: main.js, core/*, tabs/<tab>/*."""
         name = request.path.lstrip("/")
         path = PANEL_STATIC / name
         if not PAGE_FILE.fullmatch(name) or not path.is_file():

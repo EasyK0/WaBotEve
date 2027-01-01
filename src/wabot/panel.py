@@ -1,4 +1,4 @@
-"""Web panel for a bot running on a Linux server (1.13.0).
+"""Web panel for a bot running on a Linux server.
 
 By default the panel is reached only through Tailscale: requests from other
 addresses are refused. In public mode (PANEL_PUBLIC=1) it sits behind an HTTPS
@@ -75,7 +75,7 @@ RENEW_BELOW_SECONDS = 15 * 24 * 60 * 60
 AVATAR_CSP = "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; sandbox"
 AUDIT_MAX_BYTES = 2 * 1024 * 1024
 # Old audit files kept: audit.log.1 … audit.log.5, so one busy account does not push an
-# admin's entries out of the files within an evening (audit 5, 5A-3).
+# admin's entries out of the files within an evening.
 AUDIT_FILES = 5
 PICTURE_PATHS = ("/api/chat/image", "/api/map-chat/image", "/api/me/avatar")
 # Tailscale addresses and the server itself; every other address is refused.
@@ -125,12 +125,12 @@ TAB_PATHS = {
         "/api/discord/",
         "/api/chat",
         "/api/chat/",
-        # A pilot's own loot from the sites (2.19.0).
+        # A pilot's own loot from the sites.
         "/api/loot",
         "/api/loot/",
     ),
-    # The Pochven map and the notes people pin on its systems (2026-12-01).
-    # The map chat needs the map too (audit 2), not only the map notes right.
+    # The Pochven map and the notes people pin on its systems. The map chat needs the map too, not
+    # only the map notes right.
     "map": ("/api/map", "/api/map/", "/api/map-chat", "/api/map-chat/", "/api/players"),
     # The chat on the map with its intel pings goes with the map notes.
     "mapnotes": ("/api/map-chat", "/api/map-chat/"),
@@ -189,8 +189,8 @@ class Panel(
     names: object = None
     service: str = "wabot"
     public: bool = False
-    # "https://<domain>" of the public panel, from the requests it gets (1.17.3): Discord
-    # loads the pictures of web pilots from here.
+    # "https://<domain>" of the public panel, from PANEL_ORIGIN or else from a logged-in
+    # request (guard): Discord loads the pictures of web pilots from here.
     public_base: str | None = None
     show_status: object = systemctl_show
     clock: object = time.time
@@ -209,7 +209,7 @@ class Panel(
     _chats: dict = field(default_factory=dict)
     _chat_saved: dict = field(default_factory=dict)  # room -> {id: JSON text in the database}
     _store: PanelStore | None = field(default=None, repr=False)
-    chat_seen: dict = field(default_factory=dict)  # room -> {login: (seen at, shown name)}
+    chat_seen: dict = field(default_factory=dict)  # "page" -> {login: (seen at, shown name)}
     _map: dict | None = None
     avatar_times: dict = field(default_factory=dict)  # login -> recent avatar changes
     push: object = None  # PushCenter, made on first use
@@ -232,8 +232,8 @@ class Panel(
     def __post_init__(self) -> None:
         self.esi = Esi(self)
 
-    # The panel's own database (2.0.0, ADR 0002): data/panel/panel.sqlite3 on a server.
-    # The accounts file older versions kept is read in when it is first opened.
+    # The panel's own database (ADR 0002): data/panel/panel.sqlite3 on a server. The accounts file
+    # older versions kept is read in when it is first opened.
 
     @property
     def store(self) -> PanelStore:
@@ -313,7 +313,7 @@ class Panel(
         """Push a remembered login another 30 days out once half of it has passed."""
         if SESSION_COOKIE in response.cookies:
             # The answer already sets a new login (or ends one): the old cookie the browser
-            # sent must not overwrite it (audit 5, 5A-6).
+            # sent must not overwrite it.
             return
         token = request.cookies.get(SESSION_COOKIE, "")
         key = self._key(token)
@@ -368,7 +368,7 @@ class Panel(
         try:
             self.audit_path.parent.mkdir(parents=True, exist_ok=True)
             if self.audit_path.exists() and self.audit_path.stat().st_size > AUDIT_MAX_BYTES:
-                # .4 -> .5, …, the file itself -> .1 (audit 5, 5A-3).
+                # .4 -> .5, …, the file itself -> .1.
                 for number in range(AUDIT_FILES, 0, -1):
                     older = self.audit_path.with_name(f"{self.audit_path.name}.{number - 1}")
                     if number == 1:
@@ -459,8 +459,8 @@ class Panel(
         return True
 
     def options(self) -> dict:
-        """Panel-only settings the bot does not use, such as ISK per site. In the panel
-        database since 2.0.0; `options_path` is the file they were kept in before. A
+        """Panel-only settings the bot does not use, such as the admin's own roles. They are
+        in the panel database; `options_path` is the file they were in before 2.0.0. A
         database error is raised, never {}: the caller may change one setting and save."""
         if self.options_path is None:
             return {}
@@ -501,9 +501,9 @@ async def guard(request: web.Request, handler):
     # Public mode: the HTTPS proxy on this server connects from loopback.
     if not panel.public and not allowed_address(request.remote):
         return web.Response(status=403, text="Forbidden")
-    # The site's own address comes from install.sh (PANEL_ORIGIN). Only without it is
-    # the Host header used, and then only after a login: before, any request could set
-    # the address used for Discord pictures and the Ops checks (audit 2026-12-16).
+    # The site's own address comes from install.sh (PANEL_ORIGIN). Only without it is the
+    # Host header used, and then only after a login, so a stranger's request cannot set the
+    # address used for Discord pictures and the Ops checks.
     if panel.public and not panel.public_base:
         fixed = os.environ.get("PANEL_ORIGIN", "")
         if re.fullmatch(r"https://[A-Za-z0-9.-]{1,253}", fixed):
@@ -567,12 +567,12 @@ async def guard(request: web.Request, handler):
             return not_found_page(request)
         raise
     except web.HTTPRequestEntityTooLarge:
-        # The page showed a bare "Error 413" (tester report 2026-12-21).
+        # Said in words: a bare "Error 413" on the page helps nobody.
         return error("Too much text at once (at most 64 KB). Make it shorter.", 413)
     except web.HTTPException:
         raise  # 404, 405…: their headers come from secure_headers below
     except Exception:
-        # Never a stack trace for the visitor; the log has it (audit 2, package 6).
+        # Never a stack trace for the visitor; the log has it.
         LOG.exception("panel request %s %s failed", request.method, path)
         if panel.ops is not None:
             panel.ops.count_error()
@@ -583,7 +583,7 @@ async def guard(request: web.Request, handler):
 
 
 async def secure_headers(request: web.Request, response: web.StreamResponse) -> None:
-    """On every answer, errors from the framework too (audit 2, package 6)."""
+    """On every answer, errors from the framework too."""
     response.headers.setdefault("Cache-Control", "no-store")
     response.headers["X-Frame-Options"] = "DENY"
     response.headers["X-Content-Type-Options"] = "nosniff"

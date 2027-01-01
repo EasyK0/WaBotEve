@@ -11,7 +11,7 @@ from wabot import panel_data
 from wabot.panel_core import LOG, PANEL, PANEL_USER, error, json_body
 
 # ESI lookups per person (the page asks one per item, 30 at most). Answers from the server's
-# cache are not counted (2.9.3 report: three visits to the tab with 30 items blocked it).
+# cache are not counted: three visits to the tab with 30 items would reach the limit.
 WATCH_PER_MINUTE = 90
 
 

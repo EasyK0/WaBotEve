@@ -38,8 +38,8 @@ class Wabot(discord.Client):
     def __init__(self, settings: Settings, repository: Repository, *, unclean_start: bool = False):
         board_servers = settings.board_servers()
         # Message events keep the site board channel clean. Their content is read only
-        # in the Live chat channels (1.17.0): that needs Message Content Intent switched
-        # on for the bot in the Discord Developer Portal.
+        # in the Live chat channels: that needs Message Content Intent switched on for the bot in
+        # the Discord Developer Portal.
         chat_channels = settings.chat_channels()
         super().__init__(
             intents=discord.Intents(
@@ -121,7 +121,7 @@ class Wabot(discord.Client):
         self.roster_watch = (
             RosterWatch(panel_folder, alerts=self.alerts) if panel_folder.is_dir() else None
         )
-        # Listed 7.62 pilots on a Pochven killmail, when switched on (2.4.0).
+        # Listed 7.62 pilots on a Pochven killmail, when switched on.
         if self.pvp is not None and panel_folder.is_dir() and settings.alerts_list_pochven:
             self.pvp.sightings = ListSightings(panel_folder, self.alerts, self.pvp._name)
         if self.panel_bridge is not None:

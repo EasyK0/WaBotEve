@@ -46,31 +46,31 @@ from wabot.panel_core import (
 
 SESSION_SECONDS = 12 * 60 * 60
 # Each account keeps at most this many logins (its oldest go first), so nobody can push
-# other people out by logging in again and again (audit 2026-12-01).
+# other people out by logging in again and again.
 MAX_USER_SESSIONS = 20
 MAX_SESSIONS = 200 * MAX_USER_SESSIONS
 LOGIN_FAILURES = 5
 USER_LOGIN_FAILURES = 10
 # Sign-ups per address are counted in this window.
 LOCKOUT_SECONDS = 60 * 60
-# Wrong passwords (2026-12-01): the first few are free; then each one makes the address
-# (or the account) wait longer: 30 s, 1, 3, 5, 10, 15 min. After that an address is blocked
-# for a day (the admin gets a Discord message); an account only ever waits 15 minutes, so
-# nobody can lock someone else out (fix plan, 2026-12-01). A browser that logged in to the
-# account before skips the account's waits. A login that works resets it.
+# Wrong passwords: the first few are free; then each one makes the address (or the account) wait
+# longer: 30 s, 1, 3, 5, 10, 15 min. After that an address is blocked for a day (the admin gets a
+# Discord message); an account only ever waits 15 minutes, so nobody can lock someone else out. A
+# browser that logged in to the account before skips the account's waits. A login that works resets
+# it.
 LOGIN_STEPS = (30, 60, 3 * 60, 5 * 60, 10 * 60, 15 * 60)
 ADDRESS_BLOCK_SECONDS = 24 * 60 * 60
 DEVICE_COOKIE = "wabot_device"
 MAX_DEVICES = 10
 PASSWORD_CHECKS = 2  # at once; scrypt runs off the event loop (64 MiB each)
-PASSWORD_QUEUE = 16  # more checks than this waiting: "busy, try again" (audit 2, M1)
+PASSWORD_QUEUE = 16  # more checks than this waiting: "busy, try again"
 LOGIN_FORGET_SECONDS = 24 * 60 * 60  # a day without a wrong password starts over
 # An account's wrong passwords are forgotten sooner, so a stranger cannot keep it waiting
-# for days with one guess now and then (audit 2, M2).
+# for days with one guess now and then.
 USER_FORGET_SECONDS = 60 * 60
 ALERT_EVERY_SECONDS = 60 * 60  # login alerts to the admin: one an hour per kind and account
 # Counters of wrong passwords and sign-ups live in memory: old entries are swept away and
-# there is a hard cap, so a flood of addresses cannot grow them without end (audit 3).
+# there is a hard cap, so a flood of addresses cannot grow them without end.
 MAX_LIMIT_ENTRIES = 5000
 LIMIT_SWEEP_SECONDS = 60
 MAX_PLACES = 10  # address groups an account logged in from (they skip the account's waits)
@@ -78,14 +78,14 @@ BLOCKS_FILE = "login-blocks.json"
 DEFAULT_SIGNUP = "approval"
 MAX_PENDING = 20
 SIGNUPS_PER_ADDRESS = 3
-SIGNUPS_PER_HOUR = 20  # from all addresses together (audit 2, M3)
+SIGNUPS_PER_HOUR = 20  # from all addresses together
 # Sign-ups refused for a taken login, per address per hour: nobody lists the accounts
-# by trying names (audit 4, A-2).
+# by trying names.
 TAKEN_NAMES_PER_ADDRESS = 20
 # ...and from all addresses together: many small networks do not add up to a list of the
-# accounts either (audit 5, 5A-5).
+# accounts either.
 TAKEN_NAMES_PER_HOUR = 100
-WRONG_CODES_PER_HOUR = 50  # then codes are refused for the hour and the admin is told (M4)
+WRONG_CODES_PER_HOUR = 50  # then codes are refused for the hour and the admin is told
 SIGNUP_WINDOW_SECONDS = 60 * 60
 
 
@@ -118,7 +118,7 @@ class AuthRoutes:
 
     def _sweep_limits(self, force: bool = False) -> None:
         """Forget old wrong-password and sign-up counters; never keep more than
-        MAX_LIMIT_ENTRIES of each (audit 3)."""
+        MAX_LIMIT_ENTRIES of each."""
         now = self.clock()
         if not force and now - getattr(self, "_swept_at", -1e9) < LIMIT_SWEEP_SECONDS:
             if max(len(self.login_tries), len(self.failures)) <= MAX_LIMIT_ENTRIES:
@@ -276,7 +276,7 @@ class AuthRoutes:
 
     def _login_alert(self, text: str, kind: str = "other", who: str = "") -> None:
         """At most one alert an hour per kind and account (or address): one noisy guesser
-        does not hide the alert about another (audit 3). The next one says how many were
+        does not hide the alert about another. The next one says how many were
         held back."""
         now = self.clock()
         if not isinstance(getattr(self, "_alerted", None), dict):
@@ -323,7 +323,7 @@ class AuthRoutes:
             changed = True
         token = request.cookies.get(DEVICE_COOKIE, "")
         # One cookie per browser: a second account on the same browser adds the same one,
-        # so the first account's browser stays known (audit 2).
+        # so the first account's browser stays known.
         if not re.fullmatch(r"[A-Za-z0-9_-]{24,64}", token):
             token = secrets.token_urlsafe(24)
         if not self.known_device(request, users, name) or token != request.cookies.get(
@@ -350,7 +350,7 @@ class AuthRoutes:
         return getattr(self, "_password_waiting", 0) >= PASSWORD_QUEUE
 
     async def password_ok(self, stored: dict, password: str) -> bool:
-        """scrypt takes ~40 ms: run it in a thread so the page stays quick for everyone."""
+        """scrypt is slow on purpose: in a thread, so the page stays quick for everyone."""
         if not hasattr(self, "_password_checks"):
             self._password_checks = asyncio.Semaphore(PASSWORD_CHECKS)
         self._password_waiting = getattr(self, "_password_waiting", 0) + 1
@@ -380,7 +380,7 @@ class AuthRoutes:
         now = self.clock()
         for key, (wrong, until, last) in sorted(self.login_tries.items()):
             # An account someone is guessing: new browsers wait. The admin can end that.
-            # "pw:": wrong current passwords when changing it (audit 3).
+            # "pw:": wrong current passwords when changing it.
             if key.startswith(("user:", "pw:")) and until > now:
                 rows.append({"key": key, "at": int(last), "wrong": wrong, "until": int(until)})
         # A typed login with no account waits too (so the login form does not tell which
@@ -436,7 +436,7 @@ class AuthRoutes:
         stored = users.get(name)
         ip_key, user_key = "ip:" + address_group(address), "user:" + name.lower()
         # One check at a time per address and per account: a burst of parallel requests
-        # cannot slip past the counter while scrypt runs (audit 2, H1).
+        # cannot slip past the counter while scrypt runs.
         keys = {ip_key, user_key}
         if keys & self.checking:
             return error("Too many tries at once. Try again in a second.", 429)
@@ -445,7 +445,7 @@ class AuthRoutes:
         self.checking |= keys
         try:
             # An unknown login runs scrypt too (against a hash nobody knows): the time of
-            # the answer does not tell which logins exist (audit 6, 6A-1).
+            # the answer does not tell which logins exist.
             right = (
                 isinstance(password, str)
                 and await self.password_ok(stored if stored is not None else dummy_hash(), password)
@@ -464,8 +464,7 @@ class AuthRoutes:
                     self._login_wrong(request, user_key, USER_LOGIN_FAILURES)
                 elif valid_username(name):
                     # A login that does not exist waits like one that does, or a "try again
-                    # in 30 seconds" would tell which logins exist (audit 6, 6A-2). No audit
-                    # line or alert for it.
+                    # in 30 seconds" would tell which logins exist. No audit line or alert for it.
                     self._login_wrong(request, user_key, USER_LOGIN_FAILURES, quiet=True)
                 await asyncio.sleep(0.5)
                 return error("Wrong login or password.", 401)
@@ -479,7 +478,7 @@ class AuthRoutes:
         if not known:  # someone else may still be guessing from elsewhere
             self.login_tries.pop(user_key, None)
         # scrypt ran in a thread: the account may have been removed or its password changed
-        # meanwhile. Only the account as it is now counts (audit 3, M1).
+        # meanwhile. Only the account as it is now counts.
         try:
             current = load_users(self.store).get(name)
         except sqlite3.Error:
@@ -559,7 +558,7 @@ class AuthRoutes:
         body = await json_body(request)
         users = load_users(self.store)
         old, new = body.get("old_password"), body.get("new_password")
-        # Wrong current passwords count for this account, one check at a time (audit 2, M20).
+        # Wrong current passwords count for this account, one check at a time.
         key = "pw:" + name.lower()
         if key in self.checking:
             return error("Too many tries at once. Try again in a second.", 429)
@@ -623,7 +622,7 @@ class AuthRoutes:
         if self._locked("taken:*", TAKEN_NAMES_PER_HOUR):
             return error("Too many sign-ups right now. Try again in an hour.", 429)
         # A one-time code an admin made still works while wrong codes pause the shared
-        # code for everyone: one guesser does not stop real invites (audit 3, M2).
+        # code for everyone: one guesser does not stop real invites.
         if (
             isinstance(given, str)
             and given.strip()
@@ -652,7 +651,7 @@ class AuthRoutes:
         )
         users = load_users(self.store)
         # Without a working code the answer is the same for any login: a taken one is
-        # not told apart (audit 4, A-2). The code is only looked at here, not spent.
+        # not told apart. The code is only looked at here, not spent.
         found = self._find_invite(given) is not None
         if mode == "off" and not found:
             self._wrong_code(key, given)
@@ -697,10 +696,10 @@ class AuthRoutes:
         if not users:
             return error("The panel has no admin yet.", 503)
         self._fail(key)  # counts sign-ups per address, before anything is written
-        if not pending:  # waiting accounts have their own limit (MAX_PENDING), audit 3 M2
+        if not pending:  # waiting accounts have their own limit (MAX_PENDING)
             self._fail("signup:*")
         try:
-            # create=True: two sign-ups with one login at once make one account (audit 3).
+            # create=True: two sign-ups with one login at once make one account.
             await set_user_async(
                 self.store, name, password, admin=False, pending=pending, create=True
             )

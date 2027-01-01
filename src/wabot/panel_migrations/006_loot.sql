@@ -1,4 +1,4 @@
--- A pilot's own loot from the sites (2.19.0): what the cargo hold gained, with the Jita
+-- A pilot's own loot from the sites: what the cargo hold gained, with the Jita
 -- prices of that moment. Private: only the account itself reads its rows. The pasted cargo
 -- is not kept. `items` is a JSON list of [type ID, amount, unit sell, unit buy].
 CREATE TABLE loot_runs (

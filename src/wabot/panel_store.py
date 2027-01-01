@@ -1,6 +1,6 @@
 """The web panel's own SQLite database, data/panel/panel.sqlite3 (ADR 0002).
 
-The panel keeps what only it uses here (2.0.0): accounts, logins, the chat rooms and
+The panel keeps what only it uses here: accounts, logins, the chat rooms and
 its small settings files. The bot's database stays the bot's; the files the panel and the
 bot exchange stay files. The JSON files of 1.29.0 and older are read in once and left as
 they were (table `imports`), so a downgrade to 1.29.0 still finds them.
@@ -250,8 +250,8 @@ class PanelStore:
         return self._cache["account_rows"]
 
     def accounts(self) -> Accounts:
-        """{login: account}. Asked for up to 9 times per request (load test 2026-12-16),
-        so it is kept in memory; every caller gets its own copy to change."""
+        """{login: account}. Asked for several times per request, so it is kept in memory;
+        every caller gets its own copy to change."""
         with self.lock:
             rows = self._account_rows()
             if "accounts" not in self._cache:
@@ -263,8 +263,7 @@ class PanelStore:
 
     def account(self, name: str) -> dict | None:
         """One account, the caller's own copy. The checks on every request need only the
-        one: copying all of them three to nine times per request was half of the panel's
-        time at 200 users (load test 2026-12-18)."""
+        one: copying all of them each time takes half of the panel's time at 200 users."""
         with self.lock:
             data = self._account_rows().get(name)
         return None if data is None else json.loads(data)

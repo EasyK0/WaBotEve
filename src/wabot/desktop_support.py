@@ -94,7 +94,7 @@ _FILE_CACHE: dict[tuple, tuple[tuple, bytes]] = {}
 def cached_file(path: Path, parse, kind: str = ""):
     """Parse a small file once and hand out fresh copies until it changes on disk.
 
-    The panel read the accounts file up to 9 times per request (load test 2026-12-16).
+    A request of the panel may read the same file several times.
     The key is the file's inode, size and change time, so a write by the bot, the CLI
     or an atomic replace is seen at once. Each caller gets its own copy (pickle is much
     faster than parsing JSON again), so changing the result never touches the cache.

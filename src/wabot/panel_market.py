@@ -1,4 +1,4 @@
-"""Personal market watchlists for the web panel (1.13.0).
+"""Personal market watchlists for the web panel.
 
 Every panel account picks its own items and the history window (7 to 365 days)
 for the "is it a good time to sell" analysis. The panel asks ESI itself, with
@@ -31,7 +31,7 @@ FAILED_SECONDS = 60  # a failed ESI answer is kept this long
 
 @dataclass(frozen=True)
 class Failed:
-    """A lookup that failed: its kind and message only, no traceback or frames (audit 3)."""
+    """A lookup that failed: its kind and message only, no traceback or frames."""
 
     kind: type
     message: str
@@ -44,8 +44,8 @@ class Failed:
 
 
 SEARCH_LIMIT = 25
-# Audit 7 (7C-1): longer than any item name. A query of 3000 one-letter words took the
-# catalog search about 2 s of CPU per request, with no limit on the requests.
+# Longer than any item name. A query of 3000 one-letter words would take the catalog search
+# about 2 s of CPU per request.
 SEARCH_MAX_QUERY = 100
 ORDER_SECONDS = 5 * 60
 HISTORY_SECONDS = 60 * 60
@@ -145,7 +145,7 @@ class MarketWatch:
             item = catalog.by_id.get(type_id)
             if item is None or not item.marketable:
                 raise ValueError(f"Item {type_id} cannot be traded on the market.")
-        with STORE_LOCK:  # two people saving at once both keep their list (audit B7)
+        with STORE_LOCK:  # two people saving at once both keep their list
             data = self._all(quiet=False)
             data[user] = {"items": unique, "window": window}
             self._lists().save_document("watchlists", data)
@@ -172,8 +172,8 @@ class MarketWatch:
         hit = store.get(key)
         if self._fresh(store, key, seconds):
             if isinstance(hit[1], Failed):
-                # ESI failed a moment ago: do not ask again at once (audit 2). A new exception
-                # each time: raising the kept one again grew its traceback (audit 3).
+                # ESI failed a moment ago: do not ask again at once. A new exception each time:
+                # raising the kept one again would grow its traceback.
                 raise hit[1].again() from None
             return hit[1]
         try:
@@ -193,16 +193,15 @@ class MarketWatch:
         )
 
     def cached(self, type_id: int) -> bool:
-        """True when item() answers from memory, without asking ESI (2.9.3: cached answers
-        no longer count against the per-person lookup limit)."""
+        """True when item() answers from memory, without asking ESI: such answers do not count
+        against the per-person lookup limit."""
         return self._fresh(self._orders, type_id, ORDER_SECONDS) and self._fresh(
             self._history, type_id, HISTORY_SECONDS
         )
 
     @staticmethod
     def _trim(store: dict) -> None:
-        """At most CACHE_KEPT entries, the oldest go first. Audit 6 (6C-6): failures were
-        never counted, and one pop per success never brought the cache back down."""
+        """At most CACHE_KEPT entries, failures included; the oldest go first."""
         while len(store) > CACHE_KEPT:
             store.pop(next(iter(store)))
 

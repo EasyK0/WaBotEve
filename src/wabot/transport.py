@@ -126,7 +126,7 @@ class DiscordReminderSender:
         # it): their reminder is a card with the board's system buttons.
         self.board_channels: dict[str, str] = {}
         # A global 429 pauses every send; any other 429 pauses only that channel's
-        # route, so one busy channel does not hold back reminders elsewhere (audit 5, 5B-1).
+        # route, so one busy channel does not hold back reminders elsewhere.
         self._rate_limited_until = 0.0
         self._channel_limited_until: dict[str, float] = {}
 

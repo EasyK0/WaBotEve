@@ -1,4 +1,4 @@
-"""The one role per account of 2.15.0 and older, turned into roles that add up (2.16.0).
+"""The one role per account of 2.15.0 and older, turned into roles that add up.
 
 Runs once, when the panel first opens its database (Panel.store). Nobody loses a page: an
 account gets the built-in roles that fit into its old role, and what is left over becomes a

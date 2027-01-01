@@ -1,4 +1,4 @@
-"""Discord accounts for the web panel and site-board actions from the panel (1.14.0).
+"""Discord accounts for the web panel and site-board actions from the panel.
 
 The panel cannot reach Discord, and the bot cannot read panel passwords, so
 they meet in files of the panel folder (`/var/lib/wabot/panel`):
@@ -8,7 +8,7 @@ they meet in files of the panel folder (`/var/lib/wabot/panel`):
   typed it, so nobody can claim another pilot's Discord account.
 - `discord-links.json`: panel account -> Discord user. The bot adds an entry (/link),
   refreshes avatars and unlinks; the panel moves or drops an entry when an account is
-  renamed or removed. Both sides change it only under `links_lock` (audit 4).
+  renamed or removed. Both sides change it only under `links_lock`.
 - `actions/<id>.json` (panel writes, bot deletes): a board button pressed on the
   web page. The bot looks the Discord user up in its own links file and does
   exactly what the Discord button does.
@@ -42,7 +42,7 @@ ALERTS_DIR = "admin-alerts"
 AVATARS_DIR = "avatars"
 DISCORD_AVATARS_DIR = "discord-avatars"
 DISCORD_AVATAR_SECONDS = 24 * 3600
-# Avatars of people who write in a Discord chat channel without a panel account (1.17.3):
+# Avatars of people who write in a Discord chat channel without a panel account:
 # `<Discord user ID>.png`, saved by the bot at most once a day, gone after 30 days unused.
 CHAT_AVATARS_DIR = "discord-chat-avatars"
 CODE_SECONDS = 10 * 60
@@ -58,16 +58,16 @@ ACTION_ID = re.compile(r"[0-9a-f]{16}")
 BOARD_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9 '._-]{1,36}")
 WEB_ID_PREFIX = "web:"
 ACTIONS = ("report", "claim", "release", "done", "gone", "bugged", "unlink")
-# The latest site marked bugged, per server (2026-12-03): {guild_id: {"site_id", "system",
-# "by", "at"}}. Only the bot writes it.
+# The latest site marked bugged, per server: {guild_id: {"site_id", "system", "by", "at"}}. Only
+# the bot writes it.
 BUGS_FILE = "site-bugs.json"
 BUG_RIGHTS_FILE = "site-bug-rights.json"
 # The Live tab shows the notice this long (or until the next site is reported or done).
 BUG_NOTICE_SECONDS = 3 * 3600
 # A request the bot has not picked up by then is dropped (the bot is off).
 ACTION_SECONDS = 2 * 60
-# The bot writes this file while it runs (fix plan, package 5): the panel sends no site
-# action to a bot that stopped, and a "checking now" from a bot that died is not shown.
+# The bot writes this file while it runs: the panel sends no site action to a bot that stopped, and
+# a "checking now" from a bot that died is not shown.
 HEARTBEAT_FILE = "bot-alive.json"
 HEARTBEAT_SECONDS = 30
 HEARTBEAT_STALE_SECONDS = 120
@@ -76,13 +76,13 @@ RESULT_SECONDS = 10 * 60
 
 def codes_lock(folder: Path) -> FileLock:
     """The panel (new codes) and the bot (/link) both rewrite link-codes.json: an flock
-    around each read-change-write, so neither loses the other's change (audit 3)."""
+    around each read-change-write, so neither loses the other's change."""
     return FileLock(str(folder / (CODES_FILE + ".lock")), timeout=5)
 
 
 def links_lock(folder: Path) -> FileLock:
     """The bot (/link, avatars, unlink) and the panel (rename, remove an account) both
-    rewrite discord-links.json: the same kind of flock as `codes_lock` (audit 4, B-2).
+    rewrite discord-links.json: the same kind of flock as `codes_lock`.
     Taken after `codes_lock` when both are needed, never the other way round."""
     return FileLock(str(folder / (LINKS_FILE + ".lock")), timeout=5)
 
@@ -115,7 +115,7 @@ def backup_path(path: Path) -> Path:
 def read_json(path: Path) -> dict:
     """The file's object; {} when it does not exist. A damaged or unreadable file falls
     back to its last good copy (`.bak`), so one bad write does not wipe the map notes or
-    the 7.62 check's own list (audit 2)."""
+    the 7.62 check's own list."""
     try:
         return _load(path)
     except FileNotFoundError:

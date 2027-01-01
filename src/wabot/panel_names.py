@@ -1,4 +1,4 @@
-"""Names for the IDs on the panel's killboard (1.14.0).
+"""Names for the IDs on the panel's killboard.
 
 Killmails carry only IDs. Ships and weapons come from the local EVE item
 catalog; pilots, corporations, alliances and systems from ESI's bulk
@@ -29,10 +29,10 @@ MAX_CACHED = 50_000
 RETRY_SECONDS = 60
 CURRENT_MAX_AGE = 6 * 3600  # how old a "current name" may get before ESI is asked again
 UNKNOWN_ID_SECONDS = 3600  # an ID ESI does not know is asked again after this
-UNKNOWN_KEPT = 20_000  # audit 7 (7C-2): past this, entries whose hour ran out go
+UNKNOWN_KEPT = 20_000  # past this, entries whose hour ran out go
 # ID ranges that never hold characters (factions, NPC corporations, map, player
 # corporations and alliances). Used for names.json entries cached before the
-# category was kept (audit 5, 5B-2).
+# category was kept.
 NOT_CHARACTER_RANGES = (
     (500_000, 2_000_000),
     (10_000_000, 90_000_000),
@@ -186,8 +186,8 @@ class NameCache:
             return {i: names[i] for i in wanted if i in names}
 
     def _forget_unknown(self) -> None:
-        """Audit 7 (7C-2): every name or ID ESI did not know stayed here until a restart;
-        a forum post rewritten with new made-up names added up to 2000 each time."""
+        """Names and IDs ESI does not know must not pile up until a restart: a forum post
+        rewritten with new made-up names adds up to 2000 each time."""
         if len(self._unknown) >= UNKNOWN_KEPT:
             now = self.clock()
             self._unknown = {
@@ -196,7 +196,7 @@ class NameCache:
 
     async def _fetch_split(self, ids: list[int]) -> dict[int, str]:
         """One bad ID (a wrong alliance ID in the config) makes ESI answer 404 for the
-        whole call: halve the call until that ID is alone and remember it (audit 4)."""
+        whole call: halve the call until that ID is alone and remember it."""
         try:
             found = await self.fetch(ids)
             self._note_categories(found)
@@ -219,7 +219,7 @@ class NameCache:
         """IDs of character names; asks ESI once per unknown name (again after an hour)."""
         async with self._lock:
             # Only characters: a corporation, alliance or system named like the
-            # pilot must not answer for it (audit 5, 5B-2).
+            # pilot must not answer for it.
             known = {
                 value.casefold(): key
                 for key, value in self._load().items()
@@ -295,9 +295,9 @@ class NameCache:
             if stale and now >= self._retry_at:
                 found = {}
                 try:
-                    # Split like resolve() (audit 6, 6C-2): one ID ESI does not know made
-                    # every call fail, and the shared retry pause then also stopped the
-                    # killboard names and the 7.62 character IDs.
+                    # Split like resolve(): one ID ESI does not know makes the whole call fail, and
+                    # the shared retry pause then also stops the killboard names and the 7.62
+                    # character IDs.
                     for start in range(0, len(stale), CHUNK):
                         found.update(await self._fetch_split(stale[start : start + CHUNK]))
                 except Exception as exc:

@@ -1,4 +1,4 @@
-# Pinned runtime dependencies, Python 3.11/3.12.
+# Pinned runtime dependencies, Python 3.11 to 3.13.
 discord.py==2.7.1
 aiosqlite==0.22.1
 filelock==4.7.0

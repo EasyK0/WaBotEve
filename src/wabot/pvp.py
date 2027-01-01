@@ -75,7 +75,7 @@ def _marker(channel_id, status, at, kill_time):
 
 
 def empty_pod(packet):
-    """An empty capsule (10k ISK or less): no Discord alert, not on the killboard (2.2.3)."""
+    """An empty capsule (10k ISK or less): no Discord alert, not on the killboard."""
     data = packet.get("esi", packet)
     victim = data.get("victim") if isinstance(data, dict) else None
     zkb = packet.get("zkb") if isinstance(packet.get("zkb"), dict) else {}
@@ -446,7 +446,7 @@ class PvpMonitor:
             }
         plan = store["backfill"]
         if plan["page"] == 1:
-            # Plans made by 2.1.0's first build went oldest month first.
+            # A plan saved by an early 2.1.0 build is oldest month first.
             plan["todo"].sort(key=lambda item: item[1], reverse=True)
         for _ in range(ISK_BACKFILL_PAGES):
             if not plan["todo"]:

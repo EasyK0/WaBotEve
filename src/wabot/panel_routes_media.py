@@ -31,10 +31,10 @@ from wabot.panel_core import (
 )
 
 IMAGE_BYTES_PER_DAY = 100 * 1024 * 1024  # photos one account sends a day
-CHAT_IMAGE_MAX_SIDE = 8000  # pixels: a small file can still claim a huge picture (audit 3)
-# Photos in the chat (2026-12-01): the browser shrinks them first (about 1600 px,
-# 150-400 KB); the server only checks and stores the file. Old photos go after 30 days,
-# and the folder never grows past CHAT_IMAGES_MAX_BYTES (the oldest go first).
+CHAT_IMAGE_MAX_SIDE = 8000  # pixels: a small file can still claim a huge picture
+# Photos in the chat: the browser shrinks them first (about 1600 px, 150-400 KB); the server only
+# checks and stores the file. Old photos go after 30 days, and the folder never grows past
+# CHAT_IMAGES_MAX_BYTES (the oldest go first).
 CHAT_IMAGE_MAX_BYTES = 2 * 1024 * 1024
 CHAT_IMAGE_DAYS = 30
 CHAT_IMAGES_MAX_BYTES = 2 * 1024 * 1024 * 1024
@@ -46,14 +46,14 @@ CHAT_IMAGE_TYPES = {
     "gif": "image/gif",
 }
 CHAT_GIF_MAX_BYTES = 6 * 1024 * 1024  # GIFs from Discord (panel_chat.GIF_MAX_BYTES)
-# GIF picker (1.26.0): the search goes through the panel, the key never reaches a browser.
+# GIF picker: the search goes through the panel, the key never reaches a browser.
 KLIPY_API = "https://api.klipy.com/api/v1"
 KLIPY_KEY = re.compile(r"[A-Za-z0-9_-]{8,200}")
 GIF_CACHE_SECONDS = 600
 GIF_FAVOURITES_MAX = 100
 GIF_FAVOURITES_FILE = "gif-favourites.json"
-# Avatars (2026-12-01): an uploaded picture, else the Discord avatar the bot saved, else
-# one of the AUTO_AVATARS pictures in panel_static/avatars, always the same per account.
+# Avatars: an uploaded picture, else the Discord avatar the bot saved, else one of the AUTO_AVATARS
+# pictures in panel_static/avatars, always the same per account.
 AVATAR_MAX_BYTES = 512 * 1024
 AVATAR_MAX_SIDE = 1024
 AVATAR_CHANGES_PER_HOUR = 10
@@ -242,8 +242,8 @@ def _strip_jpeg(data: bytes) -> bytes | None:
             continue
         if marker == 0xDA:  # start of scan: the picture itself follows
             # Cut after the first end-of-image marker: bytes hidden behind the picture
-            # (a second file, a page) are not kept (audit 3). Inside the scan 0xFF is
-            # always followed by 0x00 or a restart marker, so the first FF D9 is the end.
+            # (a second file, a page) are not kept. Inside the scan 0xFF is always followed by 0x00
+            # or a restart marker, so the first FF D9 is the end.
             length = int.from_bytes(data[pos + 2 : pos + 4], "big")
             end = data.find(b"\xff\xd9", pos + 2 + length)
             out.append(data[pos : end + 2] if end >= 0 else data[pos:])
@@ -508,7 +508,7 @@ class MediaRoutes:
         return response
 
     async def public_avatar(self, request: web.Request) -> web.StreamResponse:
-        """An uploaded picture without login, for Discord's copy of a chat message (1.17.3).
+        """An uploaded picture without login, for Discord's copy of a chat message.
         Only by its random name, which the panel gives out in chat messages on Discord."""
         file_name = request.match_info["name"]
         folder = self._avatar_folder("u")
@@ -653,10 +653,10 @@ class MediaRoutes:
         sent = [(t, n) for t, n in self.image_bytes.get(name, []) if now - t < 86400]
         if sum(n for _, n in sent) >= IMAGE_BYTES_PER_DAY:
             return error("You sent many photos today. Try again tomorrow.", 429)
-        if not self._chat_slot(name):  # photos count with the messages (audit 2)
+        if not self._chat_slot(name):  # photos count with the messages
             return error("Slow down a little: at most 20 messages a minute.", 429)
         # 2 MB are booked in the live list before the first wait, so photos sent at the same
-        # time cannot all pass the daily check (audit 3, M7); the real size replaces it.
+        # time cannot all pass the daily check; the real size replaces it.
         booked = [now, CHAT_IMAGE_MAX_BYTES]
         self.image_bytes[name] = [*sent, booked]
         try:
@@ -690,7 +690,7 @@ class MediaRoutes:
         self._add_chat(name, text, file_name, reply_to=reply_to, room=room)
         return web.json_response(self._chat_view(request))
 
-    # GIF picker (1.26.0) ------------------------------------------------------
+    # GIF picker ------------------------------------------------------
 
     def gif_key(self) -> str:
         key = self.options().get("klipy_key")
@@ -746,7 +746,7 @@ class MediaRoutes:
         return web.json_response(self._chat_view(request))
 
     def _all_gif_favourites(self) -> dict:
-        """{login: [GIF]}, in the database since 2.0.0 (gif-favourites.json before)."""
+        """{login: [GIF]} from the database (gif-favourites.json before 2.0.0)."""
         path = self.link_folder / GIF_FAVOURITES_FILE
         found = self.store.document("gif-favourites", path, backup=True)
         return found if isinstance(found, dict) else {}
@@ -759,7 +759,7 @@ class MediaRoutes:
 
     def _forget_gif_favourites(self, name: str) -> None:
         """Favourites go with a removed account, so a later account with the login does not
-        get someone else's (audit 2026-12-16)."""
+        get someone else's."""
         if self.link_folder is None:
             return
         everyone = self._all_gif_favourites()
@@ -795,9 +795,8 @@ class MediaRoutes:
         return web.json_response({"set": bool(self.gif_key())})
 
     async def gif_key_put(self, request: web.Request) -> web.Response:
-        """The Klipy API key for the GIF picker. An empty field keeps the saved key (a second
-        Save click turned the picker off, tester report 2026-12-21); {"remove": true} turns
-        the picker off."""
+        """The Klipy API key for the GIF picker. An empty field keeps the saved key, so a second
+        Save click does not turn the picker off; {"remove": true} does."""
         body = await json_body(request)
         remove = body.get("remove") is True
         key = "" if remove else body.get("key")

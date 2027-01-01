@@ -1,4 +1,4 @@
-"""The Translate button in Live chat and Map chat, and its Settings card (2.5.0)."""
+"""The Translate button in Live chat and Map chat, and its Settings card."""
 
 from __future__ import annotations
 
@@ -13,13 +13,13 @@ from wabot.panel_core import PANEL_USER, error, json_body
 
 DEFAULT_SHORTCUTS = Path(__file__).parent / "assets" / "chat-shortcuts.txt"
 # The request body may be 64 KB (create_app): 20,000 characters fit even in Chinese
-# (3 bytes each). 100,000 could never arrive (tester report 2026-12-21).
+# (3 bytes each). 100,000 could never arrive.
 GLOSSARY_MAX_CHARS = 20_000
 
 
 def skipped_lines(text: str) -> int:
     """Lines of the shortcut list that are not used (wrong form, too long, a shortcut
-    again): the save said nothing about them (tester report 2026-12-21)."""
+    again), to tell the admin about them after a save."""
     lines = [
         line
         for line in (text or "").splitlines()
@@ -107,7 +107,7 @@ class TranslateRoutes:
 
     async def translate_settings_put(self, request: web.Request) -> web.Response:
         """{"key"?, "glossary"?, "remove"?}: a new key and/or a new shortcut list. An empty
-        key keeps the saved one (tester report 2026-12-21); {"remove": true} turns the
+        key keeps the saved one; {"remove": true} turns the
         button off. Either change sends the list to DeepL again."""
         body = await json_body(request)
         if body.get("remove") is True:

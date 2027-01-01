@@ -1,7 +1,7 @@
 """Admin alerts as direct messages to one admin and, if set, to a log channel.
 
 The same alert goes out at most once per 30 minutes. The 7.62 list alerts can go to their own
-channel (2.3.0)."""
+channel."""
 
 from __future__ import annotations
 
@@ -28,11 +28,11 @@ ALERT_KEYS = {"admin_user_id", "channel_id", "log_channel_id", "list_channel_id"
 @dataclass(frozen=True, slots=True)
 class AlertSettings:
     admin_user_id: str | None = None
-    # Every admin alert also goes to this channel (2.3.0).
+    # Every admin alert also goes to this channel.
     log_channel_id: str | None = None
-    # The 7.62 list alerts go to this channel instead of the log channel (2.3.0).
+    # The 7.62 list alerts go to this channel instead of the log channel.
     list_channel_id: str | None = None
-    # A post in that channel when a listed pilot is on a Pochven killmail (2.4.0).
+    # A post in that channel when a listed pilot is on a Pochven killmail.
     list_pochven: bool = False
 
     def to_json(self) -> dict:

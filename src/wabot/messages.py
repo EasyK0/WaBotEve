@@ -137,8 +137,8 @@ class MessageSettings:
             raise ValueError("messages must be an object with known message names.")
         for key, value in self.overrides.items():
             validate_template(key, value)
-        # A text saved word for word as the default (the old desktop app wrote all of them into
-        # the config) is no change: the bot's own look, such as the reminder card, applies (2.9.1).
+        # A text saved word for word as the default (older desktop launchers wrote all of them
+        # into the config) is no change: the bot's own look, such as the reminder card, applies.
         object.__setattr__(
             self,
             "overrides",

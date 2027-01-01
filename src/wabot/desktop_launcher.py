@@ -1,4 +1,4 @@
-"""Polish Windows launcher: start/stop, configuration, logs and migration."""
+"""Windows launcher: start/stop, configuration, logs and migration."""
 
 from __future__ import annotations
 

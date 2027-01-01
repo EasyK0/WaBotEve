@@ -20,7 +20,7 @@ from wabot.panel_core import (
     shown_name,
 )
 
-# Map notes one account may add (audit 5, 5A-2).
+# Map notes one account may add.
 NOTES_PER_MINUTE = 10
 
 
@@ -98,7 +98,7 @@ class MapRoutes:
     async def map_note_post(self, request: web.Request) -> web.Response:
         if "mapnotes" not in request[PANEL_ACCESS][1]:
             return error("Your roles do not open the map notes.", 403)
-        refused = self._chat_guard(request)  # preview, and muted people (package 4)
+        refused = self._chat_guard(request)  # preview, and muted people
         if refused:
             return refused
         body = await json_body(request)
@@ -121,7 +121,7 @@ class MapRoutes:
             return error(f"{system} already has {panel_map.NOTES_PER_SYSTEM} notes.", 400)
         name, now = request[PANEL_USER], int(self.clock())
         # One account cannot fill the map: a cap per person, and a full map refuses new
-        # notes instead of cutting other people's (audit 5, 5A-2).
+        # notes instead of cutting other people's.
         if len(state["notes"]) >= panel_map.NOTE_KEEP:
             return error(f"Pochven already has {panel_map.NOTE_KEEP} notes.", 400)
         admin = request[PANEL_ACCESS][0] is None
@@ -165,8 +165,8 @@ class MapRoutes:
         note = next((n for n in state["notes"] if n["id"] == note_id), None)
         if note is None:
             return error("Unknown note.", 404)
-        # Everyone with the map notes removes any note, e.g. once the hostiles left (2026-12-01),
-        # but not when muted, and no faster than clearing pings (audit 3, M6).
+        # Everyone with the map notes removes any note, e.g. once the hostiles left,
+        # but not when muted, and no faster than clearing pings.
         if note.get("user") != request[PANEL_USER] and request[PANEL_ACCESS][0] is not None:
             refused = self._chat_guard(request)
             if refused:

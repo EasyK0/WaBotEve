@@ -1,4 +1,4 @@
-"""Loot on Live (2.19.0): Jita prices and every pilot's own, private list of runs."""
+"""Loot on Live: Jita prices and every pilot's own, private list of runs."""
 
 from __future__ import annotations
 

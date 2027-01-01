@@ -1,4 +1,4 @@
-"""Loot on Live: count what a cargo hold gained, and keep one's own runs (2.19.0)."""
+"""Loot on Live: count what a cargo hold gained, and keep one's own runs."""
 
 from __future__ import annotations
 

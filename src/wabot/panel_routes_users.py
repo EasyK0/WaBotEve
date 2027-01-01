@@ -156,8 +156,8 @@ class UsersRoutes:
         self, request: web.Request, users: dict, name: str, new_role: dict | None = None
     ) -> web.Response | None:
         """A moderator (not an admin) cannot change, rename or remove an admin account, nor
-        another moderator (themselves included), and cannot give or take an admin-only role
-        (audit 4, A-1): only an admin makes or removes moderators."""
+        another moderator (themselves included), and cannot give or take an admin-only role:
+        only an admin makes or removes moderators."""
         if request[PANEL_ACCESS][0] is None:
             return None
         if users.get(name, {}).get("admin"):
@@ -227,8 +227,8 @@ class UsersRoutes:
         return await self.users(request)
 
     async def rename_user(self, request: web.Request) -> web.Response:
-        """The name people see (2.17.0). The login and the password stay: a rename that
-        changed the login locked people out who did not know about it."""
+        """The name people see. The login and the password stay, so nobody who does not know
+        about the rename is locked out."""
         name = request.match_info["username"]
         value = (await json_body(request)).get("name")
         if not isinstance(value, str):  # a page from before 2.17.0 sends a new login
@@ -276,9 +276,9 @@ class UsersRoutes:
         return web.json_response({"password": password})
 
     def _change_links(self, change) -> None:
-        """Read-change-write of discord-links.json under the lock the bot uses too
-        (audit 4, B-2). `change` edits the dict and says whether to save it. A lock that
-        stays taken does not keep a removed account's link: it is changed anyway."""
+        """Read-change-write of discord-links.json under the lock the bot uses too. `change`
+        edits the dict and says whether to save it. A lock that stays taken does not keep a
+        removed account's link: it is changed anyway."""
         path = self.link_folder / panel_link.LINKS_FILE
         try:
             with panel_link.links_lock(self.link_folder):
@@ -338,9 +338,9 @@ class UsersRoutes:
         if changed:
             self._save_chat(room)
 
-    # Removed accounts (fix plan 2026-12-01): their login is kept from sign-ups for 30 days,
-    # and a new account with that login gets its own board ID, so it never takes over the
-    # old account's Discord link, stats or chat messages.
+    # Removed accounts: their login is kept from sign-ups for 30 days, and a new account with that
+    # login gets its own board ID, so it never takes over the old account's Discord link, stats or
+    # chat messages.
 
     def retired(self) -> dict:
         found = self.options().get("retired")
@@ -387,8 +387,8 @@ class UsersRoutes:
             if kept != codes:
                 panel_link.write_json(path, kept)
 
-    # Page language (2026-12-01): set by the invite code an account signs up with,
-    # changeable under Account; an admin can change it in the account list.
+    # Page language: set by the invite code an account signs up with, changeable under Account; an
+    # admin can change it in the account list.
 
     def user_lang(self, name: str) -> str:
         try:
@@ -416,7 +416,7 @@ class UsersRoutes:
         lang = (await json_body(request)).get("lang")
         name = request[PANEL_USER]
         if choice(lang, LANGUAGES) is not None and lang == self.user_lang(name):
-            return web.json_response({"ok": True, "lang": lang})  # no change, no audit (5A-3)
+            return web.json_response({"ok": True, "lang": lang})  # no change, no audit
         if choice(lang, LANGUAGES) is not None and not self._spend(
             "profile", name, PROFILE_CHANGES_PER_HOUR, 3600
         ):
@@ -659,8 +659,7 @@ class UsersRoutes:
 
     async def save_user(self, request: web.Request) -> web.Response:
         """Add an account, or reset its password. A reset keeps the account's admin right,
-        roles and waiting state unless "admin" is sent (tester report 2026-12-21: a reset
-        without the Admin box ticked took the right away and approved waiting accounts)."""
+        roles and waiting state unless "admin" is sent."""
         body = await json_body(request)
         name = body.get("username")
         name = name.strip() if isinstance(name, str) else name
@@ -676,7 +675,7 @@ class UsersRoutes:
         existed = name in users
         try:
             # create: a reset never brings back an account removed meanwhile, and an add
-            # never overwrites one made meanwhile (audit 3, M1).
+            # never overwrites one made meanwhile.
             await set_user_async(
                 self.store,
                 name,
@@ -729,8 +728,7 @@ class UsersRoutes:
         save_users(self.store, users)
         for seen in (self.page_seen, self.chat_seen.get("page", {})):
             seen.pop(name, None)
-        # The name is retired before anything waits: a sign-up cannot take it in between
-        # (audit 3, M1).
+        # The name is retired before anything waits: a sign-up cannot take it in between.
         self._retire(name, gone)
         self.end_sessions(name)
         self._drop_avatar_file(gone)
