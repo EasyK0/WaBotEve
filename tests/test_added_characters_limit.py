@@ -21,7 +21,7 @@ def _files(folder, waiting):
 
 
 @pytest.mark.parametrize("action", ["new_pack", "add_many"])
-async def test_7a1_added_stays_capped_when_many_are_added_at_once(tmp_path, action):
+async def test_added_stays_capped_when_many_are_added_at_once(tmp_path, action):
     """add_many and new_pack keep the 5000 cap on review["added"] too."""
     folder = tmp_path / "panel"
     folder.mkdir()
