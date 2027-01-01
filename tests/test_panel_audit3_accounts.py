@@ -1,62 +1,13 @@
 """Audit 3, package 12: accounts that change while a request waits for scrypt, look-alike
 names and the moderator's rights."""
 
-import asyncio
-import json
 
 import pytest
-from aiohttp.test_utils import TestClient, TestServer
-from panel_accounts import roles_of, set_user, store_at
+from panel_accounts import HEADERS, PASSWORD, login, set_user, start, store_at
 
 from wabot import panel_core
-from wabot.desktop_support import json_bytes
-from wabot.panel import Panel, create_app
+from wabot.panel import Panel
 from wabot.panel_core import load_users, name_in_use, save_users, squash_name
-
-HEADERS = {"X-Wabot-Panel": "1"}
-PASSWORD = "long enough password"
-
-
-async def start(tmp_path, monkeypatch, signup="open"):
-    async def no_wait(_):
-        return None
-
-    monkeypatch.setattr(asyncio, "sleep", no_wait)
-    (tmp_path / "config.json").write_bytes(json_bytes({"guild_ids": ["111111111111111111"]}))
-    auth = tmp_path / "auth.json"
-    set_user(store_at(auth), "boss", PASSWORD, admin=True)
-    for name in ("bob", "mod"):
-        set_user(store_at(auth), name, PASSWORD, admin=False)
-    users = load_users(store_at(auth))
-    users["mod"]["roles"] = roles_of("editor")
-    save_users(store_at(auth), users)
-    (tmp_path / "panel").mkdir()
-    (tmp_path / "panel" / "options.json").write_text(json.dumps({"signup": signup}))
-    clock = [1000.0]
-    panel = Panel(
-        config_path=tmp_path / "config.json",
-        log_path=tmp_path / "wabot.log",
-        auth_path=auth,
-        control_path=tmp_path / "request",
-        options_path=tmp_path / "panel" / "options.json",
-        link_folder=tmp_path / "panel",
-        chat_path=tmp_path / "panel" / "chat.json",
-        map_chat_path=tmp_path / "panel" / "map-chat.json",
-        map_path=tmp_path / "panel" / "map-notes.json",
-        audit_path=tmp_path / "panel" / "audit.log",
-        show_status=lambda service: None,
-        clock=lambda: clock[0],
-    )
-    client = TestClient(TestServer(create_app(panel)))
-    await client.start_server()
-    client.clock, client.panel, client.auth = clock, panel, auth
-    return client
-
-
-async def login(client, name, password=PASSWORD):
-    client.session.cookie_jar.clear()
-    body = {"username": name, "password": password}
-    return await client.post("/api/login", json=body, headers=HEADERS)
 
 
 def remove(auth, name):

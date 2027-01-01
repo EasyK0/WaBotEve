@@ -4,8 +4,7 @@ import json
 import re
 
 from page_source import STATIC
-from panel_accounts import store_at
-from test_panel_audit3_accounts import HEADERS, login, start
+from panel_accounts import HEADERS, login, start, store_at
 
 from wabot.panel_core import load_users, meant_accounts, save_users
 

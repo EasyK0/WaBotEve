@@ -1,7 +1,7 @@
 """Statistics, History and Ranking labels that say what they count (2026-12-19 site check)."""
 
 import pytest
-from test_audit6_frontend import HTML, SCRIPT, _function, _translate, needs_node
+from page_source import HTML, SCRIPT, _function, _translate, needs_node
 
 
 def test_home_cards_say_they_count_the_last_seven_days():

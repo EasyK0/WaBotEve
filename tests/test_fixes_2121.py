@@ -6,9 +6,8 @@ import sqlite3
 from pathlib import Path
 
 import pytest
-from page_source import STATIC
+from page_source import STATIC, _node, needs_node
 from test_panel_account_fixes import HEADERS, login, start
-from test_panel_polling import _node, needs_node
 
 from wabot import panel_map
 from wabot.repository import Repository

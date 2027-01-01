@@ -2,8 +2,8 @@ import json
 from datetime import UTC, datetime
 
 from aiohttp.test_utils import TestClient, TestServer
+from page_source import _function, _node, _translate, needs_node
 from panel_accounts import set_user, store_at
-from test_audit6_frontend import _function, _node, _translate, needs_node
 
 from wabot.desktop_support import json_bytes
 from wabot.panel import Panel, create_app

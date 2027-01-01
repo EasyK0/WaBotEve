@@ -5,8 +5,7 @@ import asyncio
 import json
 
 import pytest
-from panel_accounts import store_at
-from test_panel_audit3_accounts import PASSWORD, login, start
+from panel_accounts import PASSWORD, login, start, store_at
 from test_panel_link import login as link_login
 from test_panel_link import panel_client
 

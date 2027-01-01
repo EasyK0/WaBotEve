@@ -8,8 +8,13 @@ start-up, main.js calls in its own order (ADR 0007). The tabs' own modules main.
 afterwards with import(), each on its own (core/tabs.js).
 """
 
+import json
 import re
+import shutil
+import subprocess
 from pathlib import Path
+
+import pytest
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
 
@@ -73,3 +78,33 @@ def function_source(script: str, name: str) -> str:
     match = match or re.search(rf"^  (?:async )?{name}\([^\n]*\{{\n.*?^  \}}$", script, re.S | re.M)
     assert match, name
     return match.group(0)
+
+
+HTML = html()
+SCRIPT = page_script()
+NODE = shutil.which("node")
+needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
+
+
+def _function(name: str) -> str:
+    """The source of one function or class method of the page script."""
+    return function_source(SCRIPT, name)
+
+
+def _node(code: str):
+    done = subprocess.run(
+        [NODE], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30
+    )
+    assert done.returncode == 0, done.stderr
+    return json.loads(done.stdout.strip().splitlines()[-1])
+
+
+def _translate(lang: str, texts: list[str]) -> list[str]:
+    i18n = SCRIPT[SCRIPT.index("const LANGS") : SCRIPT.index("function i18nSkip")]
+    i18n = re.sub(r"const I18N_BUILD[^\n]*", "", i18n)
+    words = (STATIC / "i18n" / f"{lang}.json").read_text(encoding="utf-8")
+    code = (
+        i18n
+        + f";compileI18n({words});I18N.lang = '{lang}';console.log(JSON.stringify({json.dumps(texts)}.map(tr)));"
+    )
+    return _node(code)

@@ -3,30 +3,12 @@ loads (C-1..C-4), and words that were glued together before translating (F-3).""
 
 import json
 import re
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
-from page_source import function_source, page_script
+from page_source import SCRIPT, _function, _node, needs_node
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
-SCRIPT = page_script()
-NODE = shutil.which("node")
-needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
-
-
-def _function(name: str) -> str:
-    """The source of one function or class method of the page script."""
-    return function_source(SCRIPT, name)
-
-
-def _node(code: str):
-    done = subprocess.run(
-        [NODE], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30
-    )
-    assert done.returncode == 0, done.stderr
-    return json.loads(done.stdout.strip().splitlines()[-1])
 
 
 # C-1: a chat answer for the room it was asked from ----------------------------------------

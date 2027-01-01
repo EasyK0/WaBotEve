@@ -4,8 +4,7 @@ push limits and the push file."""
 import struct
 import zlib
 
-from panel_accounts import roles_of, store_at
-from test_panel_audit3_accounts import login, start
+from panel_accounts import login, roles_of, start, store_at
 
 from wabot.panel_core import CLEARS_PER_MINUTE, load_users, save_users
 from wabot.panel_push import REFUSALS_BEFORE_GONE, PushCenter

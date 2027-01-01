@@ -10,8 +10,8 @@ from unittest.mock import AsyncMock, Mock
 import discord
 import pytest
 from aiohttp.test_utils import TestClient, TestServer
+from page_source import SCRIPT, _function, _translate, needs_node
 from panel_accounts import store_at
-from test_audit6_frontend import SCRIPT, _function, _translate, needs_node
 from test_roster_watch import (
     CORP_ONE,
     DAY,

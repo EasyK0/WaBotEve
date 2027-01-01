@@ -4,29 +4,12 @@ after the view changed (5C-5)."""
 
 import json
 import re
-import shutil
-import subprocess
 from pathlib import Path
 
 import pytest
-from page_source import function_source, page_script
+from page_source import HTML, SCRIPT, _function, _node, needs_node
 
 STATIC = Path(__file__).resolve().parents[1] / "src" / "wabot" / "panel_static"
-SCRIPT = page_script()
-HTML = (STATIC / "index.html").read_text(encoding="utf-8")
-NODE = shutil.which("node")
-needs_node = pytest.mark.skipif(NODE is None, reason="node is not installed")
-
-
-def _function(name: str) -> str:
-    """The source of one function or class method of the page script."""
-    return function_source(SCRIPT, name)
-
-
-def _node(code: str):
-    done = subprocess.run([NODE], input=code, capture_output=True, text=True, encoding="utf-8", timeout=30)
-    assert done.returncode == 0, done.stderr
-    return json.loads(done.stdout.strip().splitlines()[-1])
 
 
 # 5C-1: a session that ends while the page is in use -----------------------------------------

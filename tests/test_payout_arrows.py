@@ -1,7 +1,6 @@
 """Live: the payout time follows the EVE clock and ▲ ▼ change it a minute at a time (2.8.0)."""
 
-from page_source import STATIC
-from test_audit6_frontend import _function, _node, _translate, needs_node
+from page_source import STATIC, _function, _node, _translate, needs_node
 
 
 def read(name: str) -> str:

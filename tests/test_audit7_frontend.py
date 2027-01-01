@@ -5,7 +5,7 @@ box) in the page language, maps keyed by pilot and pack names without a prototyp
 import re
 
 import pytest
-from test_audit6_frontend import HTML, SCRIPT, _function, _translate, needs_node
+from page_source import HTML, SCRIPT, _function, _translate, needs_node
 
 OPEN_POST = _function("openPost")
 

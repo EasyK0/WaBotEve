@@ -1,8 +1,7 @@
 """Page fixes from the 2026-12-19 review: EVE days, empty statistics, translations, ranking widths."""
 
 import pytest
-from page_source import STATIC
-from test_audit6_frontend import HTML, _function, _node, _translate, needs_node
+from page_source import HTML, STATIC, _function, _node, _translate, needs_node
 
 
 def read(name: str) -> str:

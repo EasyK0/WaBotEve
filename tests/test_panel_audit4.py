@@ -5,8 +5,7 @@ import base64
 import contextlib
 import re
 
-from panel_accounts import roles_of, set_user, store_at
-from test_panel_audit3_accounts import PASSWORD, login, start
+from panel_accounts import PASSWORD, login, roles_of, set_user, start, store_at
 from test_panel_link import GUILD, make_bridge, write_code
 from test_panel_push import PHONE
 from test_panel_push import login as push_login
