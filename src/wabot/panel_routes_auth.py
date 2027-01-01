@@ -192,8 +192,8 @@ class AuthRoutes:
         if self._blocks_path() is not None:
             try:
                 self.store.save_document("login-blocks", self._blocks)
-            except sqlite3.Error:
-                pass
+            except sqlite3.Error as exc:
+                LOG.warning("login blocks not saved (%s)", type(exc).__name__)
 
     def login_wait(
         self, address: str, name: str = "", known: bool = False, place: bool = False
@@ -369,8 +369,8 @@ class AuthRoutes:
             folder.mkdir(parents=True, exist_ok=True)
             body = {"text": text[:900], "created_at": int(self.clock())}
             atomic_write(folder / f"{secrets.token_hex(8)}.json", json.dumps(body).encode())
-        except OSError:
-            pass
+        except OSError as exc:
+            LOG.warning("admin alert not handed to the bot (%s)", type(exc).__name__)
 
     async def blocks_view(self, request: web.Request) -> web.Response:
         rows = [

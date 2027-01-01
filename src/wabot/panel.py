@@ -373,8 +373,8 @@ class Panel(
                         )
             with self.audit_path.open("a", encoding="utf-8") as stream:
                 stream.write(line)
-        except OSError:
-            pass
+        except OSError as exc:
+            LOG.warning("audit log not written (%s)", type(exc).__name__)
 
     # Roles: what an account may open
 
