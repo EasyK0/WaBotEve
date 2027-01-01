@@ -51,7 +51,7 @@ bash install.sh Wabot-data.wabot.zip                               # private, ov
 bash install.sh --public panel.example.com Wabot-data.wabot.zip    # or public, over HTTPS
 ```
 
-The script sets up the bot, the panel, the firewall and nightly backups, and asks for the password of the panel account `admin`. The data package contains the bot token in plain form: treat it like a password. Updates, backups and security are described in [docs/web-panel.md](docs/web-panel.md).
+The script sets up the bot, the panel, the firewall and nightly backups, and asks for the password of the panel account `admin`. Log in with it, add people or invite codes under Account, and set the Discord channels under Settings. The data package contains the bot token in plain form: treat it like a password. Updates, backups and security are described in [docs/web-panel.md](docs/web-panel.md).
 
 ### Bot only, with Docker
 

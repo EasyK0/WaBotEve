@@ -31,4 +31,10 @@ Names and other text typed by players cannot ping anybody: Discord may mention n
 - Everybody: `/timer`, `/stats`, `/rank`, `/market-analysis` and, if it is set up, the [site board](site-board.md). `/link` with the code from Account on the web panel connects a person's Discord account with their panel account.
 - Administrators: `/cancel-timer`, `/market-now`, `/market-status` and `/site-board`.
 
-A member can have one timer waiting for its reminder at a time, and a server at most three.
+`/timer time:20:20 system:Kino` records a finished site and posts the reminder 23 minutes after the payout. Times are EVE time (UTC), and a payout typed just after midnight counts as the previous day. A member can have one timer waiting for its reminder at a time, and a server at most three.
+
+## Market reports
+
+The report takes the orders of Jita 4-4, the biggest market of the game, and of Perimeter, the system next to it, as one market. For each watched item it shows the best buy and sell price, how much is on offer at those prices and the spread. Where a lowest price is set, it also counts the units that buyers take at that price or better, the *safe volume*: STOP means none, LOW DEPTH fewer than the set amount, and SAFE enough.
+
+`/market-analysis` and a button under each report judge from 30 days of public price history whether now is a good time to sell: where today's price sits in the month's range, the trend and the best weekday. `/market-now` posts a report at once, `/market-status` shows whether the data is fresh.
