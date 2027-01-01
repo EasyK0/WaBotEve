@@ -35,9 +35,7 @@ SERVICES = (
     ("wabot", "Discord bot", "🤖"),
     ("wabot-panel", "Web panel", "🌐"),
     ("caddy", "Caddy / HTTPS", "🔒"),
-    ("jobscout", "JobScout", "💼"),
 )
-OPTIONAL_SERVICES = {"jobscout"}  # shown only where installed
 LOG_LINE = re.compile(r"^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d),\d+ (ERROR|CRITICAL) (\S+) (.*)$")
 AUDIT_LINE = re.compile(r"^(\d{4}-\d\d-\d\d) (\d\d:\d\d):\d\dZ  (\S+)  \S+  (.*)$")
 
@@ -297,9 +295,7 @@ class Ops:
 
         states = await asyncio.gather(*(one(unit) for unit, _, _ in SERVICES))
         out = []
-        for (unit, name, icon), values in zip(SERVICES, states, strict=True):
-            if unit in OPTIONAL_SERVICES and values.get("LoadState") == "not-found":
-                continue  # not installed on this server (JobScout was removed 2026-12-16)
+        for (_unit, name, icon), values in zip(SERVICES, states, strict=True):
             state = values.get("ActiveState") or "unknown"
             since = values.get("ActiveEnterTimestamp") or ""
             restarts = values.get("NRestarts") or "0"
