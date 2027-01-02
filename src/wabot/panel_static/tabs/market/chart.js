@@ -53,9 +53,20 @@ function linePath(points, side, x, y) {
 }
 
 let view = null, widthWatcher = null;
+// From the lowest to the highest price. An alert line close to them fits in; a far one must not
+// flatten the chart.
+function priceScale(values, lines) {
+  let lo = Math.min(...values), hi = Math.max(...values);
+  const reach = (hi - lo || hi * .02 || 1) / 2, near = lines.map(l => l.price).filter(p => p > lo - reach && p < hi + reach);
+  lo = Math.min(lo, ...near); hi = Math.max(hi, ...near);
+  const pad = (hi - lo || hi * .02 || 1) * .07;
+  return [Math.max(0, lo - pad), hi + pad];
+}
+
 // Draws into `host` and again whenever its width changes, also when a hidden one appears.
-function priceChart(host, data, range) {
-  view = {host, range, points: chartPoints(data, range), width: 0};
+// `lines`: the alerts {price, on}; `pick`: called with the price where the chart is clicked.
+function priceChart(host, data, range, {lines, pick} = {lines: []}) {
+  view = {host, range, lines, pick, points: chartPoints(data, range), width: 0};
   if (!widthWatcher) {
     widthWatcher = new ResizeObserver(() => { if (view.host.clientWidth !== view.width) drawChart(); });
     widthWatcher.observe(host);
@@ -64,11 +75,11 @@ function priceChart(host, data, range) {
 }
 
 function drawChart() {
-  const {host, range, points} = view, live = RANGE_DAYS[range] <= 7;
+  const {host, range, points, lines, pick} = view, live = RANGE_DAYS[range] <= 7;
   const W = view.width = host.clientWidth;
   if (!W) return;
   if (points.length < 2) {
-    host.onpointermove = host.onpointerdown = host.onkeydown = host.onfocus = null;
+    host.onpointermove = host.onpointerdown = host.onkeydown = host.onfocus = host.onclick = null;
     host.replaceChildren(el('p', {class: 'empty', text: live
       ? 'Nothing to draw yet. The server saves the prices every 30 minutes, so this chart fills up by itself.'
       : 'No trades in this period.'}));
@@ -79,9 +90,7 @@ function drawChart() {
   const sorted = values => values.sort((a, b) => a - b), cut = share => Math.round((points.length - 1) * share);
   const values = live ? points.flatMap(p => [p.buy, p.sell]).filter(v => v !== null)
     : [...points.map(p => p.v), sorted(points.map(p => p.lo))[cut(.04)], sorted(points.map(p => p.hi))[cut(.96)]];
-  let lo = Math.min(...values), hi = Math.max(...values);
-  const pad = (hi - lo || hi * .02 || 1) * .07;
-  lo = Math.max(0, lo - pad); hi += pad;
+  const [lo, hi] = priceScale(values, lines);
   const first = points[0].t, span = points.at(-1).t - first, step = live ? 0 : (RANGE_DAYS[range] < 180 ? 1 : 7) * DAY_MS;
   const slot = live ? 0 : PW / (span / step + 1);
   const x = t => left + slot / 2 + (t - first) / span * (PW - slot), y = v => top + (hi - v) / (hi - lo) * (PH - top);
@@ -119,6 +128,15 @@ function drawChart() {
   }
   const cross = svgEl('line', {y1: top, y2: PH, stroke: 'var(--muted)', visibility: 'hidden'});
   svg.append(plot, cross);
+  for (const {price, on} of lines) {
+    // Out of the chart: the label waits at the edge with an arrow to where the price is.
+    const label = (price > hi ? '↑ ' : price < lo ? '↓ ' : '') + isk(price), width = label.length * 7 + 8;
+    const at = Math.max(top, Math.min(PH - 9, y(price)));
+    const mark = svgEl('g', {class: 'alertline' + (on ? '' : ' rang')});
+    if (price <= hi && price >= lo) mark.append(svgEl('line', {x1: left, x2: left + PW, y1: at, y2: at}));
+    mark.append(svgEl('rect', {x: W - width, y: at - 9, width, height: 18, rx: 4}), svgEl('text', {x: W - width / 2, y: at + 4, 'text-anchor': 'middle', text: label}));
+    svg.append(mark);
+  }
   const tip = el('div', {class: 'charttip hidden', 'aria-live': 'polite'});
   host.replaceChildren(svg, tip);
 
@@ -145,6 +163,12 @@ function drawChart() {
     show(near);
   };
   host.onpointerleave = host.onblur = hide;
+  host.classList.toggle('picking', !!pick);
+  // EVE takes prices with four digits that count, like 1,234,000.
+  host.onclick = pick && (e => {
+    const py = Math.max(top, Math.min(PH, e.clientY - host.getBoundingClientRect().top));
+    pick(Number((hi - (py - top) / (PH - top) * (hi - lo)).toPrecision(4)));
+  });
   host.onfocus = () => { if (host.matches(':focus-visible')) show(at); };
   host.onkeydown = e => {
     const move = {ArrowLeft: -1, ArrowRight: 1}[e.key];

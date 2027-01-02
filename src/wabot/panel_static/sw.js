@@ -1,4 +1,4 @@
-// Notifications for the panel: @your name and Fight / Need help pings,
+// Notifications for the panel: @your name, Fight / Need help pings and price alerts,
 // also when the page is minimized or closed. A push carries what happened, encrypted for
 // this browser; an older subscription without keys asks the panel with the login cookie.
 const ANSWERS = {omw: ['🚀', 'On my way'], checking: ['👀', 'Checking'], cant: ['❌', "Can't come"], tackle: ['🎯', 'Sending tackle'],
@@ -62,6 +62,16 @@ async function show(data) {
       });
       continue;
     }
+    if (item.alert) {
+      const isk = price => price.toLocaleString('en-US', {maximumFractionDigits: 2});
+      const text = t(item.alert.side === 'sell' ? 'Best sell is now {0} ISK. Your alert: {1} ISK.' : 'Best buy is now {0} ISK. Your alert: {1} ISK.');
+      await self.registration.showNotification('🔔 ' + item.name, {
+        body: text.replace('{0}', isk(item.alert.now)).replace('{1}', isk(item.alert.price)),
+        tag: 'wabot-alert-' + item.id, icon: '/favicon.svg', renotify: true, requireInteraction: true,
+        vibrate: [200, 100, 200], timestamp: item.alert.at * 1000, data: {url: '/#market'},
+      });
+      continue;
+    }
     const ping = item.ping && PINGS[item.ping.kind];
     const tag = ping ? 'wabot-' + item.ping.kind + '-' + (item.ping.system || 'all') + (item.ping.gate ? '-' + item.ping.gate : '') : 'wabot-' + item.room + '-' + item.id;
     const before = await self.registration.getNotifications({tag});
@@ -118,7 +128,8 @@ self.addEventListener('notificationclick', event => {
     const open = await self.clients.matchAll({type: 'window', includeUncontrolled: true});
     for (const client of open) {
       if (new URL(client.url).origin === self.location.origin && 'focus' in client) {
-        if (url.endsWith('#map') && 'navigate' in client && !client.url.endsWith('#map')) client.postMessage({open: 'map'});
+        const tab = url.match(/#(map|market)$/);
+        if (tab && 'navigate' in client && !client.url.endsWith(tab[0])) client.postMessage({open: tab[1]});
         return client.focus();
       }
     }

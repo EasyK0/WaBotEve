@@ -48,5 +48,5 @@ async function disablePush() {
 }
 
 function initPush() {
-  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', event => { if (event.data && event.data.open === 'map' && me) openTab('map'); });
+  if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', event => { if (event.data && ['map', 'market'].includes(event.data.open) && me) openTab(event.data.open); });
 }

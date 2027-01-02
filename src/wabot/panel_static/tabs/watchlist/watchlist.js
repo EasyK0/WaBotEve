@@ -2,7 +2,7 @@ import { $ } from '/core/i18n.js';
 import { api, el, isk, keepFocus, notice, svgEl } from '/core/dom.js';
 import { percentChange, units } from '/core/figures.js';
 import { tabs } from '/core/tabs.js';
-export { FAILED_MS, LIVE_MS, initWatchlist, loadWatch, lookup, refreshWatch, saveWatch, unfollow };
+export { FAILED_MS, LIVE_MS, drawRows, initWatchlist, loadWatch, lookup, refreshWatch, saveWatch, unfollow };
 
 // Watchlist -------------------------------------------------------------------
 
@@ -62,10 +62,14 @@ function row(item) {
 function fillRow(button, item) {
   const {data, error} = quotes.get(item.type_id) || {}, a = data && data.analysis;
   const second = a ? units(a.volume) + ' / day' : data ? 'Not enough history' : error || 'Loading…';
+  const bell = tabs.marketAlerts.hasAlert?.(item.type_id) ? '🔔 ' : '';
   button.replaceChildren(
-    el('span', {}, el('b', {text: item.name, title: item.name}), el('span', {class: 'muted small', text: second})),
+    el('span', {}, el('b', {text: bell + item.name, title: item.name}), el('span', {class: 'muted small', text: second})),
     a ? spark(a.days) : el('span'),
     el('span', {class: 'n small'}, el('b', {text: data ? isk(data.best_sell) : ''}), data ? percentChange(data.changes['1']) : null));
+}
+function drawRows() {
+  for (const button of $('#watch').querySelectorAll('.rowitem')) fillRow(button, watch.items.find(i => String(i.type_id) === button.dataset.type));
 }
 
 const LIVE_MS = 3 * 60000;  // the server itself asks EVE every 5 minutes

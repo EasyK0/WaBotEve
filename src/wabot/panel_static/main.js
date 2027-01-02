@@ -47,6 +47,7 @@ start(tabs.discord.initDiscord);
 start(tabs.list762.initList762);
 start(tabs.intel.initIntel);
 start(tabs.market.initMarket);
+start(tabs.marketAlerts.initAlerts);
 start(tabs.watchlist.initWatchlist);
 start(tabs.settings.initSettings);
 start(tabs.accounts.initAccounts);

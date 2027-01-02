@@ -41,14 +41,18 @@ class PushRoutes:
         self.push.lang_of = self.user_lang
         return self.push
 
-    def _sees_room(self, name: str, room: str) -> bool:
+    def _tabs_of(self, name: str) -> tuple:
+        """What an account may open now; nothing for one that is gone or not approved."""
         try:
             entry = self.store.account(name)
         except sqlite3.Error:
-            return False
+            return ()
         if not entry or entry.get("pending"):
-            return False
-        tabs = self.rights(entry, self.roles())
+            return ()
+        return self.rights(entry, self.roles())
+
+    def _sees_room(self, name: str, room: str) -> bool:
+        tabs = self._tabs_of(name)
         return ("map" in tabs and "mapnotes" in tabs) if room == "map" else "live" in tabs
 
     def _push_message(self, message: dict, room: str) -> None:

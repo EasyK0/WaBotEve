@@ -440,6 +440,19 @@
         <div class="card">
           <div class="charttop"><div id="ranges" class="chips" role="group" aria-label="Period"></div><div id="chartNote" class="muted small"></div></div>
           <div id="itemChart" class="pricechart" tabindex="0" role="group" aria-label="Price chart. The arrow keys read the values."></div>
+          <div class="alertbar">
+            <button id="alertAdd" class="btn secondary">+ Alert line</button>
+            <form id="alertForm" class="hidden">
+              <select id="alertSide" aria-label="Price"><option value="sell">Best sell</option><option value="buy">Best buy</option></select>
+              <select id="alertWhen" aria-label="Condition"><option value="above">rises to</option><option value="below">falls to</option></select>
+              <input id="alertPrice" type="text" autocomplete="off" aria-label="Alert price in ISK">
+              <button id="alertSave" class="btn">Save alert</button>
+              <button id="alertCancel" type="button" class="btn secondary">Cancel</button>
+              <p class="muted small">Click the chart or type a price, e.g. 1.25b.</p>
+            </form>
+            <div id="alertList"></div>
+            <div id="alertPush" class="muted small"></div>
+          </div>
         </div>
         <div class="card"><p class="label">Trade hubs</p><div id="itemHubs"></div></div>
       </div>

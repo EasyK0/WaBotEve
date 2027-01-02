@@ -4,6 +4,14 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.21.0] - 2027-01-02
+
+- **Price alerts on Market:** "+ Alert line" under the chart, then click the chart or type a price like 1.25b. Choose the best sell or the best buy price, and whether it rises or falls to yours. The line is drawn on the chart, and the watchlist shows a bell at the item.
+- The server looks at the prices every 5 minutes, also when the page is closed, and sends a notification with the item, the price now and your price. Each browser turns notifications on by itself, and the page says whether this one rings. A phone that was offline gets the notification up to 12 hours later.
+- An alert rings once, then its line turns grey and the page shows when it rang and at what price. "Turn on again" starts it anew.
+- Up to 20 alerts per account, seen only by their owner. Do Not Disturb keeps them quiet, and without the right to Market they wait. An item you stop following takes its alerts with it.
+- The panel database stays at version 7. Going back to 2.20.0 needs only the old zip; 2.20.0 rings no alerts and drops them when a watchlist is saved.
+
 ## [2.20.0] - 2027-01-02
 
 - **Market, new look:** your watchlist, the price chart, the order book and a sell calculator are on one screen. On a phone you see the list first, and a tap opens the item.

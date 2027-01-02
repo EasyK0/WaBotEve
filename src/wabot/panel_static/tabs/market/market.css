@@ -285,6 +285,88 @@
     opacity: 0.35;
   }
 
+  .pricechart.picking {
+    cursor: crosshair;
+  }
+
+  .pricechart .alertline {
+    --mark: var(--amber);
+  }
+
+  .pricechart .alertline.rang {
+    --mark: var(--dim);
+  }
+
+  .pricechart .alertline line {
+    stroke: var(--mark);
+    stroke-width: 1.5;
+    stroke-dasharray: 6 4;
+  }
+
+  .pricechart .alertline rect {
+    fill: var(--mark);
+  }
+
+  .pricechart .alertline text {
+    fill: var(--card);
+    font-weight: 600;
+  }
+
+  .alertbar {
+    margin-top: 10px;
+  }
+
+  #alertForm {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  #alertForm.hidden {
+    display: none;
+  }
+
+  #alertForm select {
+    width: auto;
+  }
+
+  #alertForm input {
+    flex: 1;
+    min-width: 130px;
+    max-width: 220px;
+  }
+
+  #alertForm p {
+    flex-basis: 100%;
+    margin: 0;
+  }
+
+  .alertrow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    margin-top: 8px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .alertrow span {
+    flex: 1;
+  }
+
+  .alertrow.rang b {
+    color: var(--muted);
+  }
+
+  #alertPush:not(:empty) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 12px;
+    margin-top: 10px;
+  }
+
   .charttip {
     position: absolute;
     top: 14px;

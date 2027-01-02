@@ -9,6 +9,8 @@ the account's own, the bot's until it saves some.
 from __future__ import annotations
 
 import asyncio
+import math
+import secrets
 import sqlite3
 import threading
 import time
@@ -62,6 +64,7 @@ HUBS = (("Amarr", 10000043, 60008494), ("Dodixie", 10000032, 60011866))
 PRICES_SHOWN_DAYS = 7
 PRICES_KEPT_DAYS = 90
 PRICE_FAILURES = 3  # lookups that fail one after another: ESI is down, the round ends
+MAX_ALERTS = 20  # per account
 
 
 def _changes(history: list[HistoryDay]) -> dict:
@@ -100,6 +103,15 @@ def _book(orders: list[dict], best_buy: Decimal | None) -> dict:
         ),
         "sell": [[float(price), sell[price]] for price in sorted(sell)],
     }
+
+
+def _reached(alert: dict, quotes: MarketAnalysis) -> Decimal | None:
+    """The price now, when it is at the alert's price or past it."""
+    now = quotes.best_sell if alert["side"] == "sell" else quotes.best_buy
+    wanted = Decimal(str(alert["price"]))
+    if now is None or (now < wanted if alert["above"] else now > wanted):
+        return None
+    return now
 
 
 @dataclass
@@ -202,11 +214,13 @@ class MarketWatch:
             taxes = self._taxes(taxes)
         with STORE_LOCK:  # two people saving at once both keep their list
             data = self._all(quiet=False)
-            if taxes is None and isinstance(data.get(user), dict):
-                taxes = data[user].get("taxes")
+            old = data[user] if isinstance(data.get(user), dict) else {}
             data[user] = {"items": unique, "window": window}
-            if taxes:
-                data[user]["taxes"] = taxes
+            if taxes or old.get("taxes"):
+                data[user]["taxes"] = taxes or old["taxes"]
+            # An item that is no longer followed takes its alerts with it.
+            if alerts := [a for a in old.get("alerts", []) if a["type_id"] in unique]:
+                data[user]["alerts"] = alerts
             self._lists().save_document("watchlists", data)
         return self.watchlist(user)
 
@@ -409,6 +423,116 @@ class MarketWatch:
             )
         )
 
+    # Price alerts, kept with the account's watchlist
+
+    def alerts(self, user: str) -> list[dict]:
+        entry = self._all().get(user)
+        return entry.get("alerts", []) if isinstance(entry, dict) else []
+
+    def _change_alerts(self, user: str, change) -> list[dict]:
+        """change(alerts, followed type IDs) gives the alerts to save."""
+        with STORE_LOCK:
+            data = self._all(quiet=False)
+            if not isinstance(data.get(user), dict):  # still on the list a new account starts with
+                seen = self.watchlist(user)
+                items = [item["type_id"] for item in seen["items"]]
+                data[user] = {"items": items, "window": seen["window"]}
+            entry = data[user]
+            entry["alerts"] = change(entry.get("alerts", []), entry.get("items", []))
+            self._lists().save_document("watchlists", data)
+            return entry["alerts"]
+
+    async def _not_there_yet(self, alert: dict) -> None:
+        """ValueError when the alert would ring at once."""
+        try:
+            _, quotes, _ = await self._local_orders(alert["type_id"])
+        except Exception:  # EVE does not answer: the next round looks
+            return
+        if _reached(alert, quotes) is not None:
+            raise ValueError("The price is already there. Choose one it has not reached yet.")
+
+    async def add_alert(self, user: str, type_id, side, above, price) -> list[dict]:
+        if type(type_id) is not int or side not in ("buy", "sell") or type(above) is not bool:
+            raise ValueError("Invalid alert.")
+        # The top is far above any price in EVE, and keeps a huge whole number out of isfinite().
+        if type(price) not in (int, float) or not 0 < price < 1e15 or not math.isfinite(price):
+            raise ValueError("Type a price, e.g. 1.25b or 450m.")
+        self._tradable(type_id)
+        alert = {
+            "id": secrets.token_hex(4),
+            "type_id": type_id,
+            "side": side,
+            "above": above,
+            "price": price,
+            "on": True,
+            "rang_at": None,
+            "rang_price": None,
+        }
+        await self._not_there_yet(alert)
+
+        def add(alerts: list[dict], followed: list[int]) -> list[dict]:
+            if type_id not in followed:
+                raise ValueError("Follow the item first.")
+            if len(alerts) >= MAX_ALERTS:
+                raise ValueError(f"You can have at most {MAX_ALERTS} price alerts.")
+            return [*alerts, alert]
+
+        return await asyncio.to_thread(self._change_alerts, user, add)
+
+    async def rearm_alert(self, user: str, alert_id: str) -> list[dict]:
+        """Switch an alert that rang on again."""
+        alert = next((a for a in self.alerts(user) if a["id"] == alert_id), None)
+        if alert is None:
+            raise ValueError("This alert is gone.")
+        await self._not_there_yet(alert)
+        on = {"on": True, "rang_at": None, "rang_price": None}
+        return await asyncio.to_thread(
+            self._change_alerts,
+            user,
+            lambda alerts, _: [{**a, **on} if a["id"] == alert_id else a for a in alerts],
+        )
+
+    def remove_alert(self, user: str, alert_id: str) -> list[dict]:
+        return self._change_alerts(
+            user, lambda alerts, _: [a for a in alerts if a["id"] != alert_id]
+        )
+
+    async def check_alerts(self, allowed) -> list[tuple[str, dict]]:
+        """The alerts whose price is there now, as (account, alert). Each is switched off
+        before it is given back, so it rings once. Those of accounts that are not
+        allowed(account) wait."""
+        armed = {}
+        for user, entry in (await asyncio.to_thread(self._all)).items():
+            alerts = entry.get("alerts", []) if isinstance(entry, dict) else []
+            on = [alert for alert in alerts if alert["on"]]
+            if on and allowed(user):
+                for alert in on:
+                    armed.setdefault(alert["type_id"], []).append((user, alert))
+        rang = {}
+        async for type_id, quotes, at in self._best_prices(sorted(armed)):
+            for user, alert in armed[type_id]:
+                price = _reached(alert, quotes)
+                if price is not None:
+                    rang[user, alert["id"]] = {
+                        "on": False,
+                        "rang_at": at,
+                        "rang_price": _number(price),
+                    }
+        return await asyncio.to_thread(self._switch_off, rang) if rang else []
+
+    def _switch_off(self, rang: dict) -> list[tuple[str, dict]]:
+        """Save what rang; one that was removed or switched off meanwhile does not ring."""
+        done = []
+        with STORE_LOCK:
+            data = self._all(quiet=False)
+            for (user, alert_id), change in rang.items():
+                for alert in (data.get(user) or {}).get("alerts", []):
+                    if alert["id"] == alert_id and alert["on"]:
+                        alert.update(change)
+                        done.append((user, alert))
+            self._lists().save_document("watchlists", data)
+        return done
+
     # Recorded prices
 
     def _followed(self) -> list[int]:
@@ -420,18 +544,25 @@ class MarketWatch:
         by_id = self._catalog().by_id
         return sorted(i for i in found if i in by_id and by_id[i].marketable)
 
-    async def record_prices(self) -> int:
-        """Save the best prices of every followed item now; how many were saved."""
-        rows, failures = [], 0
-        for type_id in await asyncio.to_thread(self._followed):
+    async def _best_prices(self, type_ids: list[int]):
+        """(type ID, best prices, when) of each item EVE answers for."""
+        failures = 0
+        for type_id in type_ids:
             try:
                 _, quotes, at = await self._local_orders(type_id)
-            except Exception:  # a gap in the chart, never an invented price
+            except Exception:  # left out, never an invented price
                 failures += 1
                 if failures == PRICE_FAILURES:
-                    break
+                    return
                 continue
             failures = 0
+            yield type_id, quotes, at
+
+    async def record_prices(self) -> int:
+        """Save the best prices of every followed item now; how many were saved."""
+        rows = []
+        followed = await asyncio.to_thread(self._followed)
+        async for type_id, quotes, at in self._best_prices(followed):
             if quotes.best_buy is not None or quotes.best_sell is not None:
                 rows.append((type_id, at, _number(quotes.best_buy), _number(quotes.best_sell)))
         await asyncio.to_thread(self._save_prices, rows)

@@ -58,7 +58,13 @@ from wabot.panel_routes_chat import ChatRoutes, discord_chat
 from wabot.panel_routes_esi import EsiRoutes
 from wabot.panel_routes_loot import LootRoutes
 from wabot.panel_routes_map import MapRoutes
-from wabot.panel_routes_market import MarketRoutes, close_market, item_catalog, market_prices
+from wabot.panel_routes_market import (
+    MarketRoutes,
+    close_market,
+    item_catalog,
+    market_prices,
+    price_alerts,
+)
 from wabot.panel_routes_media import MediaRoutes
 from wabot.panel_routes_page import PageRoutes, not_found_page, page_import_map
 from wabot.panel_routes_push import PushRoutes
@@ -140,7 +146,14 @@ TAB_PATHS = {
     "list762": ("/api/list762",),
     "roster": ("/api/roster-new",),
     "intel": ("/api/intel",),
-    "market": ("/api/market", "/api/items", "/api/watchlist", "/api/watch/"),
+    "market": (
+        "/api/market",
+        "/api/items",
+        "/api/watchlist",
+        "/api/watch/",
+        "/api/alerts",
+        "/api/alerts/",
+    ),
 }
 # An admin previews a role with this header; the request then gets exactly that role's rights.
 VIEW_AS_HEADER = "X-Wabot-View-As"
@@ -625,6 +638,7 @@ def create_app(panel: Panel) -> web.Application:
     if panel.market_watch is not None:
         app.cleanup_ctx.append(item_catalog)
         app.cleanup_ctx.append(market_prices)
+        app.cleanup_ctx.append(price_alerts)
     app.cleanup_ctx.append(discord_chat)
     app.cleanup_ctx.append(panel.esi.run)
     panel.ops = Ops(panel)
@@ -706,6 +720,10 @@ def create_app(panel: Panel) -> web.Application:
             web.get("/api/watch/{type_id}", panel.watch_item),
             web.get("/api/watch/{type_id}/detail", panel.watch_detail),
             web.get("/api/watch/{type_id}/hubs", panel.watch_hubs),
+            web.get("/api/alerts", panel.alerts),
+            web.post("/api/alerts", panel.alert_add),
+            web.put("/api/alerts/{alert_id}", panel.alert_rearm),
+            web.delete("/api/alerts/{alert_id}", panel.alert_remove),
             web.get("/api/loot", panel.loot_view),
             web.post("/api/loot", panel.loot_save),
             web.post("/api/loot/count", panel.loot_count),

@@ -43,6 +43,7 @@ MAX_ENDPOINT = 1024
 MAX_SUBSCRIPTIONS = 6  # browsers per account
 PENDING_KEEP = 6
 PENDING_SECONDS = 15 * 60
+ALERT_SECONDS = 12 * 3600  # a price alert also reaches a phone that was offline for hours
 SEND_TIMEOUT = 10
 REFUSALS_BEFORE_GONE = 3  # 403 answers in a row before a subscription is dropped
 # Pings that wake people up; other pings only sound while the page is open.
@@ -344,8 +345,8 @@ class PushCenter:
             loop = asyncio.get_running_loop()
         except RuntimeError:
             return
-        # A red ping is urgent; an answer to one is not.
-        urgent = bool(item.get("ping")) and not item.get("answer")
+        # A red ping and a price alert are urgent; an answer to a ping is not.
+        urgent = bool(item.get("ping") or item.get("alert")) and not item.get("answer")
         task = loop.create_task(self.send(users, urgent=urgent, item=item))
         self._tasks.add(task)
         task.add_done_callback(self._tasks.discard)
@@ -369,7 +370,7 @@ class PushCenter:
                 if not sub.get("session") and not self.user_alive(user):
                     continue  # an older subscription and the account is logged out
                 headers = {
-                    "TTL": str(PENDING_SECONDS),
+                    "TTL": str(ALERT_SECONDS if item and item.get("alert") else PENDING_SECONDS),
                     "Urgency": "high" if urgent else "normal",
                     "Authorization": f"vapid t={self._jwt(endpoint, subject)}, k={key}",
                 }

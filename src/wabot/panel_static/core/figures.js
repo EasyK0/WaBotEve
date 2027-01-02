@@ -1,5 +1,5 @@
 import { el, pad } from '/core/dom.js';
-export { bars, duration, groupText, img, killName, kpi, perDay, percentChange, systemName, units };
+export { bars, duration, full, groupText, img, killName, kpi, perDay, percentChange, systemName, units };
 
 // Numbers, charts, pictures and names that several tabs draw.
 
@@ -18,6 +18,8 @@ function units(value) {
   if (value >= 1e4) return (value / 1e3).toFixed(1) + ' k';
   return value.toLocaleString('en-US', {maximumFractionDigits: value < 100 ? 1 : 0});
 }
+// A price with all its digits, as the market window shows it.
+const full = price => price === null ? '–' : price.toLocaleString('en-US', {maximumFractionDigits: price < 1000 ? 2 : 0});
 // The arrow and the sign say what the colour says, for those who do not see it.
 function percentChange(value) {
   if (value === null || value === undefined) return el('span', {class: 'muted', text: '–'});

@@ -78,7 +78,7 @@ src/wabot/
   panel_routes_map.py       notes on the Pochven map
   panel_routes_esi.py       EVE characters, players on the map, statuses, Activity
   panel_routes_loot.py      Loot on Live and one's own runs
-  panel_routes_market.py    Market report, watchlists, recording prices, the item list update
+  panel_routes_market.py    Market report, watchlists, price alerts, recording prices, the item list update
   panel_routes_roster.py    the 7.62 list and its daily check
   panel_routes_apps.py      the public EVE apps page and its settings
   panel_routes_page.py      index.html, the page's files, i18n, sw.js, the Ops dashboard

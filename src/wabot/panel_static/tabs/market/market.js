@@ -1,8 +1,8 @@
 import { $ } from '/core/i18n.js';
 import { el, isk, keepFocus, viewApi, when } from '/core/dom.js';
-import { img, percentChange, units } from '/core/figures.js';
+import { full, img, percentChange, units } from '/core/figures.js';
 import { tabs } from '/core/tabs.js';
-export { initMarket, refreshMarket, showItem };
+export { drawItemChart, initMarket, refreshMarket, showItem };
 
 // The opened item ---------------------------------------------------------------
 
@@ -20,7 +20,6 @@ function soldPerDay(history) {
   const month = history.filter(row => age(row) < 30);
   return month.reduce((sum, row) => sum + row[4], 0) / (age(month[0]) + 1);
 }
-const full = price => price === null ? '–' : price.toLocaleString('en-US', {maximumFractionDigits: price < 1000 ? 2 : 0});
 
 // The watchlist calls this for a tapped item and after every load or save of the list.
 function showItem(item, list) {
@@ -39,6 +38,7 @@ function showItem(item, list) {
     shownItem = item; detail = null;
     for (const id of ['#itemVerdict', '#itemChart', '#itemHubs', '#itemBook', '#calcOut']) $(id).replaceChildren();
     drawHead('Loading…');
+    tabs.marketAlerts.showAlerts?.(item, null);
   }
   loadItem();
 }
@@ -52,6 +52,7 @@ async function loadItem() {
     const data = await tabs.watchlist.lookup(path + '/detail?window=' + VERDICT_DAYS[range], wanted);
     if (!wanted()) return;
     detail = data;
+    tabs.marketAlerts.showAlerts?.(shownItem, data);
     drawHead(); drawVerdict(); drawItemChart(); drawBook(); drawCalc();
   } catch (e) {
     if (!wanted()) return;
@@ -106,15 +107,16 @@ function drawRanges() {
 function chooseRange(name) {
   range = name;
   drawRanges();
-  if (detail) drawItemChart();
+  drawItemChart();
   tabs.watchlist.saveWatch(w => (w.window === VERDICT_DAYS[name] ? null : {items: w.items.map(i => i.type_id), window: VERDICT_DAYS[name]}));
 }
 function drawItemChart() {
+  if (!detail) return;
   const key = (side, text) => el('span', {class: 'key ' + side, text});
   $('#chartNote').replaceChildren(...(range === '1D' || range === '1W' ? [key('down', 'Best sell'), key('up', 'Best buy')]
     : [el('span', {text: (VERDICT_DAYS[range] < 180 ? 'One bar per day: low to high, the tick is the average.' : 'One bar per week: low to high, the tick is the average.')}),
       el('span', {text: 'Grey: units sold.'})]));
-  tabs.marketChart.priceChart?.($('#itemChart'), detail, range);
+  tabs.marketChart.priceChart?.($('#itemChart'), detail, range, tabs.marketAlerts.chartAlerts?.());
 }
 
 function drawBook() {
@@ -185,6 +187,7 @@ function initMarket() {
 
 async function refreshMarket() {
   tabs.watchlist.refreshWatch?.();
+  await tabs.marketAlerts.loadAlerts?.();
   if (shownItem && Date.now() - loadedAt > tabs.watchlist.LIVE_MS) loadItem();
   const {market} = await viewApi('/api/market');
   const root = $('#market'); root.textContent = '';
