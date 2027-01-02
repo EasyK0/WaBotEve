@@ -140,37 +140,7 @@ def test_a_get_that_never_answers_ends_as_no_connection():
     assert out == [30000, "signal", "No connection.", None, "No connection.", 30000, "No connection."]
 
 
-# Watchlist and 7.62 list ----------------------------------------------------------
-
-
-@needs_node
-def test_a_card_removed_during_a_save_does_not_come_back():
-    code = _part(read("tabs/watchlist/watchlist.js"), "let watch = null", "function spark(")
-    card = _part(read("tabs/watchlist/watchlist.js"), "function card(item) {", "function fetchCard")
-    render = _part(
-        read("tabs/watchlist/watchlist.js"), "function renderWatch() {", "function card("
-    )
-    out = _node(
-        "const node = () => { const n = {kids: [], cls: [], append(...k) { n.kids.push(...k); },"
-        " querySelector: () => null, set textContent(_) { n.kids = []; } };"
-        " n.classList = {add: c => n.cls.push(c)}; return n; };"
-        "const root = node(), $ = () => root, el = () => node(), notice = () => {}, fetchCard = () => {};"
-        "const wait = () => new Promise(r => setTimeout(r, 0));"
-        "let server = [1, 2, 3], gates = [];"
-        "const list = () => ({window: 7, windows: [], items: server.map(i => ({type_id: i, name: '' + i}))});"
-        "const api = async (path, o) => { if (o) { server = o.body.items; const answer = list();"
-        " await new Promise(r => gates.push(r)); return answer; } return list(); };"
-        + code
-        + render
-        + card
-        + "(async () => { await loadWatch();"
-        "const [one, two] = root.kids.map(k => k.kids[0]);"
-        "one.onclick(); await wait(); two.onclick();"  # the second while the first is saved
-        "gates.shift()(); await wait(); await wait(); gates.shift()(); await wait(); await wait();"
-        "console.log(JSON.stringify([server, root.kids.map(k => k.cls.includes('gone'))]));"
-        "})();"
-    )
-    assert out == [[3], [True, True, False]]
+# 7.62 list ------------------------------------------------------------------------
 
 
 def test_a_summary_post_does_not_show_the_word_null():

@@ -4,6 +4,18 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+## [2.20.0] - 2027-01-02
+
+- **Market, new look:** your watchlist, the price chart, the order book and a sell calculator are on one screen. On a phone you see the list first, and a tap opens the item.
+- **Watchlist:** each item has one row with its 30-day line, the units sold a day, the best sell price and the change since yesterday.
+- **Chart:** 1M and 3M show one bar per day from the lowest to the highest price with the average, 6M and 1Y one bar per week, with the units sold behind them. Pointing, tapping or the arrow keys show the numbers.
+- **1D and 1W:** EVE publishes one price per day, so the server now saves the best sell and buy price of every followed item every 30 minutes and keeps them for 90 days. Right after the update these two charts are empty and fill up by themselves.
+- **Sell calculator:** type how many you have, and it shows what you get from the buy orders now and what you get when you list at the best sell price. Your own sales tax and broker fee are saved to your account. Buy orders below half of the best price do not count.
+- **Trade hubs:** the best sell price in Jita, Amarr and Dodixie with the difference to Jita.
+- **PLEX** has prices again. It is traded on one market for all of EVE, and the page asked for it in Jita.
+- The verdict has its own card with the reasons. Its period follows the chart: 1D and 1W look at 7 days. The 14 days you could choose before are now 1M.
+- The prices renew by themselves every few minutes while the tab is open. The bot's report is folded at the bottom.
+- The panel database gets version 7 (the table of the prices). 2.19.2 and older cannot open it: going back needs the full backup from before the update, not only the old zip.
 - **Moving the bot:** the data package (`.wabot.zip`) no longer contains the bot token. After an import you paste the token in the launcher, and the first install on a server asks for it. Packages from before still work.
 - **Statistics:** the tab has its own script, so it still opens when the script of the 7.62 list could not be loaded.
 - **Documents:** docs/pvp-and-messages.md says which form config.example.json has, and that two market settings in .env need it.

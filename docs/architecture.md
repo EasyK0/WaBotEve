@@ -26,7 +26,7 @@ bot runs, without the panel.
   bot's database read-only and keeps its own state in `data/panel/panel.sqlite3`
   ([ADR 0002](adr/0002-separate-database-for-the-panel.md), `panel_store.py`, migrations in
   `src/wabot/panel_migrations/`): accounts, logins, both chats, and one row per small panel-only document
-  (settings, login blocks, GIF favourites, map notes, push subscriptions, watchlists, Ops day counters).
+  (settings, login blocks, GIF favourites, map notes, push subscriptions, watchlists, recorded market prices, Ops day counters).
   Each JSON file of 1.29.0 and older is read in once (recorded in the table `imports`) and left as it
   was, so a downgrade still finds it. `wabot-cli panel-user` writes the same database from another
   process; an account save writes only the accounts the caller changed.
@@ -78,7 +78,7 @@ src/wabot/
   panel_routes_map.py       notes on the Pochven map
   panel_routes_esi.py       EVE characters, players on the map, statuses, Activity
   panel_routes_loot.py      Loot on Live and one's own runs
-  panel_routes_market.py    Market report, watchlists, the item list update
+  panel_routes_market.py    Market report, watchlists, recording prices, the item list update
   panel_routes_roster.py    the 7.62 list and its daily check
   panel_routes_apps.py      the public EVE apps page and its settings
   panel_routes_page.py      index.html, the page's files, i18n, sw.js, the Ops dashboard

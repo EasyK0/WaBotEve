@@ -1,5 +1,5 @@
 import { el, pad } from '/core/dom.js';
-export { bars, duration, groupText, img, killName, kpi, perDay, systemName };
+export { bars, duration, groupText, img, killName, kpi, perDay, percentChange, systemName, units };
 
 // Numbers, charts, pictures and names that several tabs draw.
 
@@ -10,6 +10,19 @@ function duration(seconds) {
   return Math.floor(seconds / 60) + 'm ' + pad(seconds % 60) + 's';
 }
 const perDay = v => (v === null || v === undefined) ? '–' : v.toFixed(v < 10 ? 1 : 0);
+
+// Amounts of an item: 1.5, 980, 12.4 k.
+function units(value) {
+  if (value >= 1e9) return (value / 1e9).toFixed(1) + ' B';
+  if (value >= 1e6) return (value / 1e6).toFixed(1) + ' M';
+  if (value >= 1e4) return (value / 1e3).toFixed(1) + ' k';
+  return value.toLocaleString('en-US', {maximumFractionDigits: value < 100 ? 1 : 0});
+}
+// The arrow and the sign say what the colour says, for those who do not see it.
+function percentChange(value) {
+  if (value === null || value === undefined) return el('span', {class: 'muted', text: '–'});
+  return el('span', {class: value < 0 ? 'down' : 'up', text: (value < 0 ? '▼ −' : '▲ +') + Math.abs(value).toFixed(1) + '%'});
+}
 
 function kpi(label, value, hint) {
   return el('div', {class: 'kpi'}, el('div', {class: 'k', text: label}), el('div', {class: 'v', text: value}), hint ? el('div', {class: 'h', text: hint}) : null);

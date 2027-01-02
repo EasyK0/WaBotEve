@@ -13,6 +13,8 @@ from wabot.panel_core import PANEL, PANEL_USER, error, json_body, log
 # ESI lookups per person (the page asks one per item, 30 at most). Answers from the server's
 # cache are not counted: three visits to the tab with 30 items would reach the limit.
 WATCH_PER_MINUTE = 90
+PRICES_FIRST_SECONDS = 120  # not right at start: the panel is busy then
+PRICES_EVERY_SECONDS = 30 * 60
 
 
 # Background work for the app (create_app in wabot.panel adds it).
@@ -48,6 +50,26 @@ async def item_catalog(app):
     await task
 
 
+async def market_prices(app):
+    """Record the prices of all followed items, for the 1D and 1W charts."""
+    panel = app[PANEL]
+
+    async def run():
+        await asyncio.sleep(PRICES_FIRST_SECONDS)
+        while True:
+            try:
+                await panel.market_watch.record_prices()
+            except Exception as exc:  # the next round tries again
+                log.warning("Recording market prices failed: %s", type(exc).__name__)
+            await asyncio.sleep(PRICES_EVERY_SECONDS)
+
+    task = asyncio.create_task(run())
+    yield
+    task.cancel()
+    with contextlib.suppress(asyncio.CancelledError):
+        await task
+
+
 class MarketRoutes:
     """Mixed into Panel (wabot.panel), which holds the state these methods use."""
 
@@ -77,26 +99,42 @@ class MarketRoutes:
         body = await json_body(request)
         try:
             data = await asyncio.to_thread(
-                self.market_watch.save, request[PANEL_USER], body.get("items"), body.get("window")
+                self.market_watch.save,
+                request[PANEL_USER],
+                body.get("items"),
+                body.get("window"),
+                body.get("taxes"),
             )
         except ValueError as exc:
             return error(str(exc), 400)
         return web.json_response(data)
 
     async def watch_item(self, request: web.Request) -> web.Response:
-        if self.market_watch is None:
+        return await self._watch(request, "item")
+
+    async def watch_detail(self, request: web.Request) -> web.Response:
+        return await self._watch(request, "detail")
+
+    async def watch_hubs(self, request: web.Request) -> web.Response:
+        return await self._watch(request, "hubs")
+
+    async def _watch(self, request: web.Request, what: str) -> web.Response:
+        watch = self.market_watch
+        if watch is None:
             return error("Market lookups are not available.", 503)
         try:
             type_id = int(request.match_info["type_id"])
             window = int(request.query.get("window", "30"))
         except ValueError:
             return error("Invalid item or window.", 400)
-        if not self.market_watch.cached(type_id) and not self._spend(
-            "watch", request[PANEL_USER], WATCH_PER_MINUTE, 60
-        ):
+        cached = watch.hubs_cached(type_id) if what == "hubs" else watch.cached(type_id)
+        if not cached and not self._spend("watch", request[PANEL_USER], WATCH_PER_MINUTE, 60):
             return error("Slow down a little: too many market lookups.", 429)
         try:
-            data = await self.market_watch.item(type_id, window)
+            if what == "hubs":
+                data = {"hubs": await watch.hubs(type_id)}
+            else:
+                data = await getattr(watch, what)(type_id, window)
         except ValueError as exc:
             return error(str(exc), 400)
         except Exception as exc:

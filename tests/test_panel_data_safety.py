@@ -13,6 +13,7 @@ from panel_accounts import store_at
 
 from wabot import panel_routes_page
 from wabot.desktop_support import json_bytes
+from wabot.market_config import MarketSettings
 from wabot.panel import Panel, create_app
 from wabot.panel_core import load_users, set_user
 from wabot.panel_link import read_json, write_json
@@ -105,7 +106,7 @@ def test_two_watchlists_saved_at_once_are_both_kept(tmp_path):
     item = SimpleNamespace(marketable=True, name="Tritanium")
     watch._catalog = lambda: SimpleNamespace(by_id={34: item})
     watch.name = lambda type_id: "Tritanium"
-    watch.settings = SimpleNamespace(enabled_items=[])
+    watch.settings = MarketSettings.from_config(None, environ={})
     threads = [threading.Thread(target=watch.save, args=(f"user{n}", [34], 30)) for n in range(20)]
     for thread in threads:
         thread.start()

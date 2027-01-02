@@ -226,22 +226,3 @@ async def test_cached_market_answers_do_not_count_against_the_lookup_limit(clien
     for _ in range(89):
         assert (await client.get("/api/watch/2?window=7")).status == 400
     assert (await client.get("/api/watch/2?window=7")).status == 429
-
-
-def test_watchlist_page_queues_saves_keeps_cards_in_place_and_retries():
-    from page_source import STATIC, function_source
-
-    script = (STATIC / "tabs" / "watchlist" / "watchlist.js").read_text(encoding="utf-8")
-    # Each save starts from the list the previous one left, never from a stale copy.
-    assert "saving.then(job)" in script and "body = change(watch)" in function_source(
-        script, "saveWatch"
-    )
-    # A removed card keeps its place until the pointer leaves the list.
-    assert "box.classList.add('gone')" in function_source(script, "card")
-    assert "'pointerleave'" in script
-    assert ".witem.gone" in (STATIC / "tabs" / "watchlist" / "watchlist.css").read_text(
-        encoding="utf-8"
-    )
-    # A card the server asked to slow down tries again instead of staying stuck.
-    assert "RETRY_MS" in function_source(script, "fetchCard")
-    assert "'Avg ' + (a.recent_days || 7) + 'd'" in script

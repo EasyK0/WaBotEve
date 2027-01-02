@@ -58,7 +58,7 @@ from wabot.panel_routes_chat import ChatRoutes, discord_chat
 from wabot.panel_routes_esi import EsiRoutes
 from wabot.panel_routes_loot import LootRoutes
 from wabot.panel_routes_map import MapRoutes
-from wabot.panel_routes_market import MarketRoutes, close_market, item_catalog
+from wabot.panel_routes_market import MarketRoutes, close_market, item_catalog, market_prices
 from wabot.panel_routes_media import MediaRoutes
 from wabot.panel_routes_page import PageRoutes, not_found_page, page_import_map
 from wabot.panel_routes_push import PushRoutes
@@ -624,6 +624,7 @@ def create_app(panel: Panel) -> web.Application:
     app.on_cleanup.append(close_market)
     if panel.market_watch is not None:
         app.cleanup_ctx.append(item_catalog)
+        app.cleanup_ctx.append(market_prices)
     app.cleanup_ctx.append(discord_chat)
     app.cleanup_ctx.append(panel.esi.run)
     panel.ops = Ops(panel)
@@ -703,6 +704,8 @@ def create_app(panel: Panel) -> web.Application:
             web.get("/api/watchlist", panel.watchlist),
             web.put("/api/watchlist", panel.save_watchlist),
             web.get("/api/watch/{type_id}", panel.watch_item),
+            web.get("/api/watch/{type_id}/detail", panel.watch_detail),
+            web.get("/api/watch/{type_id}/hubs", panel.watch_hubs),
             web.get("/api/loot", panel.loot_view),
             web.post("/api/loot", panel.loot_save),
             web.post("/api/loot/count", panel.loot_count),

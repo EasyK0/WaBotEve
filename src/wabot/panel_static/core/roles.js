@@ -81,6 +81,7 @@ function openTab(name) {
   if (name === 'market') tabs.watchlist.loadWatch?.().catch(e => notice(e.message, 'error'));
   if (name === 'apps') tabs.apps.loadApps?.();
   document.body.classList.toggle('widemain', name === 'map');
+  document.body.classList.toggle('slimnav', name === 'map' || name === 'market');
   if (name === 'map') sizeMapToPage(); else map.leaveFull();
   if (name === 'map') requestAnimationFrame(() => { if (!map.moved) map.fit(false); });
   if (name === 'map' && roomAllowed('map')) chat.setRoom('map');

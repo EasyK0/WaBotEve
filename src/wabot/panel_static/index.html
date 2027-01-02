@@ -424,23 +424,44 @@
   </section>
 
   <section data-panel="market" class="hidden">
-    <div class="card">
-      <p class="label">My watchlist · is it a good time to sell?</p>
-      <div class="row" style="align-items:flex-start">
-        <div style="flex:1;min-width:220px;position:relative">
-          <input id="itemSearch" type="text" placeholder="Search an item to follow, e.g. Datacaster" autocomplete="off">
-          <div id="itemResults" class="results hidden"></div>
-        </div>
-        <div class="chips" id="windows" style="margin:0"></div>
+    <div class="markettop">
+      <div class="itemsearch">
+        <input id="itemSearch" type="text" placeholder="Search an item to follow, e.g. Datacaster" aria-label="Search an item to follow" autocomplete="off">
+        <div id="itemResults" class="results hidden"></div>
       </div>
-      <p class="muted small">Your items and period are saved to your account. The verdict compares today's Jita + Perimeter price with the chosen period of EVE market history.</p>
-      <div id="watch" class="watchgrid"></div>
+      <span id="pricesFrom" class="muted small"></span>
     </div>
-    <div class="card">
-      <p class="label">Bot report · Jita 4-4 and Perimeter</p>
+    <div id="terminal" class="terminal none">
+      <div class="card listcol"><p class="label">My watchlist</p><div id="watch"></div></div>
+      <button id="allItems" class="btn secondary">← All items</button>
+      <div class="itemcol">
+        <div id="itemHead" class="card"></div>
+        <div id="itemVerdict" class="card verdict"></div>
+        <div class="card">
+          <div class="charttop"><div id="ranges" class="chips" role="group" aria-label="Period"></div><div id="chartNote" class="muted small"></div></div>
+          <div id="itemChart" class="pricechart" tabindex="0" role="group" aria-label="Price chart. The arrow keys read the values."></div>
+        </div>
+        <div class="card"><p class="label">Trade hubs</p><div id="itemHubs"></div></div>
+      </div>
+      <div class="sidecol">
+        <div class="card"><p class="label">Order book</p><p id="bookPlace" class="muted small"></p><div id="itemBook" class="book"></div></div>
+        <div class="card">
+          <p class="label">Sell calculator</p>
+          <div class="calcform">
+            <label for="calcUnits">Units</label><label for="calcTax">Sales tax %</label><label for="calcFee">Broker fee %</label>
+            <input id="calcUnits" type="text" inputmode="numeric" autocomplete="off">
+            <input id="calcTax" type="text" inputmode="decimal" autocomplete="off">
+            <input id="calcFee" type="text" inputmode="decimal" autocomplete="off">
+          </div>
+          <div id="calcOut"></div>
+        </div>
+      </div>
+    </div>
+    <details class="card botreport">
+      <summary>Bot report · Jita 4-4 and Perimeter</summary>
       <p id="marketUpdated" class="muted small"></p>
       <div id="market"></div>
-    </div>
+    </details>
   </section>
 
   <section data-panel="bot" class="hidden">

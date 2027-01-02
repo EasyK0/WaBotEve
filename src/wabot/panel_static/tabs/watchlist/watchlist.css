@@ -1,87 +1,53 @@
-/* My watchlist: one card per item with its price line. */
+/* My watchlist: one row per item with its 30-day line. */
 
 @layer tabs {
-  .witem {
-    background: var(--card2);
-    padding: 14px;
-    position: relative;
-    border-radius: 16px;
-    overflow: hidden;
-  }
-
-  .witem.gone {
-    visibility: hidden;
-  }
-
-  .witem:before {
-    content: "";
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: 3px;
-    background: var(--v, var(--dim));
-  }
-
-  .witem h3 {
-    margin: 0 30px 2px 0;
-    font-size: 15px;
-  }
-
-  .witem .x {
-    position: absolute;
-    top: 8px;
-    right: 8px;
+  .rowitem {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 54px 74px;
+    gap: 10px;
+    align-items: center;
+    width: calc(100% + 16px);
+    margin: 0 -8px;
+    padding: 8px;
+    text-align: left;
+    font: inherit;
+    font-size: 14px;
+    color: var(--text);
     background: none;
     border: 0;
-    color: var(--muted);
-    font-size: 18px;
+    border-radius: 10px;
     cursor: pointer;
   }
 
-  .witem dl {
-    grid-template-columns: max-content 1fr max-content 1fr;
-    font-size: 14px;
+  .rowitem:hover {
+    background: var(--card2);
+  }
+
+  .rowitem.on {
+    background: var(--raised);
+    box-shadow: inset 3px 0 0 var(--accent);
+  }
+
+  .rowitem > span {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .rowitem > .n {
+    text-align: right;
+  }
+
+  .rowitem b {
+    font-weight: 600;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .spark {
     width: 100%;
-    height: 46px;
-    margin-top: 10px;
+    height: 26px;
     display: block;
-  }
-
-  .posbar {
-    height: 6px;
-    background: var(--line2);
-    margin-top: 10px;
-    position: relative;
-  }
-
-  .posbar i {
-    position: absolute;
-    top: -3px;
-    width: 3px;
-    height: 12px;
-    background: var(--v);
-  }
-
-  .witem dd {
-    white-space: nowrap;
-  }
-
-  /* Russian labels are longer: one pair to a row where two do not fit. */
-  .witem {
-    container-type: inline-size;
-  }
-
-  @container (max-width: 420px) {
-    .witem dl:lang(ru) {
-      grid-template-columns: max-content 1fr;
-    }
-  }
-
-  @media (max-width: 480px) {
-    .witem dl {
-      grid-template-columns: max-content 1fr;
-    }
   }
 }

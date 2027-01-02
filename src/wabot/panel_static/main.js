@@ -46,6 +46,7 @@ start(tabs.gifs.initGifs);
 start(tabs.discord.initDiscord);
 start(tabs.list762.initList762);
 start(tabs.intel.initIntel);
+start(tabs.market.initMarket);
 start(tabs.watchlist.initWatchlist);
 start(tabs.settings.initSettings);
 start(tabs.accounts.initAccounts);

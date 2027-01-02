@@ -17,7 +17,7 @@ What an account sees depends on its roles ([Roles](#roles)). Home, EVE apps, Acc
 - **Ranking** (role Statistics): finished sites per pilot and system, today / this week / this month / all time (EVE time).
 - **History** and **Market** (role Statistics): the finished sites, and the last report the bot sent to Discord, written to `/var/lib/wabot/panel/market.json`.
 - **Statistics** (role Statistics): average and median run time (I'm running it → payout), wait for a runner, respawn pickup (respawn → next report), sites reported and done per day, ISK and LP per site / day / pilot from the fixed payout per site (1,608,750,000 ISK and 128,704 LP, shown under Settings), busiest hours and a daily trend.
-- **My watchlist** (on Market): each account searches EVE items, follows up to 30 and chooses 7 to 365 days of history for the sell-timing verdict. The panel reads ESI itself; lists live in the panel database, `/var/lib/wabot/panel/panel.sqlite3`.
+- **My watchlist** (on Market): each account searches EVE items and follows up to 30. The opened item shows its chart, the order book, the best prices in Jita, Amarr and Dodixie, a sell calculator with the account's own sales tax and broker fee, and the sell-timing verdict over the chart's period (7 to 365 days). The panel reads ESI itself: Jita 4-4 and Perimeter for the current prices, the whole region for the daily history, and for PLEX its own market for all of EVE. ESI has one price per day, so the panel records the best prices of all followed items every 30 minutes for the 1D and 1W charts and keeps them for 90 days. Lists, taxes and prices live in the panel database, `/var/lib/wabot/panel/panel.sqlite3`.
 
 **View as** in the header shows an admin the page as somebody with one role, or without any, sees it (the server then also applies only those rights), with an Exit preview bar.
 
@@ -239,7 +239,7 @@ The new database reads the restored files at the first start. An archive made on
 | `/etc/wabot/esi.key` | key of the stored EVE logins, made by `install.sh`; not in the nightly backup |
 | `/etc/wabot/panel-domain` | public panel address (absent = Tailscale only) |
 | `/var/lib/wabot/panel/audit.log` | panel activity log |
-| `/var/lib/wabot/panel/panel.sqlite3` | the panel's own database: accounts (password hashes), logins, chats, map notes, push subscriptions, watchlists, panel settings (mode 600). The JSON files older versions kept there and `/etc/wabot/bot/panel-auth.json` are read in once and left as they were (see the update to 2.0.0) |
+| `/var/lib/wabot/panel/panel.sqlite3` | the panel's own database: accounts (password hashes), logins, chats, map notes, push subscriptions, watchlists, recorded market prices, panel settings (mode 600). The JSON files older versions kept there and `/etc/wabot/bot/panel-auth.json` are read in once and left as they were (see the update to 2.0.0) |
 | `/var/lib/wabot/bot.sqlite3` | database; `logs/` and `backups/` next to it |
 | `/var/backups/wabot/` | full copy every night (database, panel files, settings, token), root only, newest 14 |
 

@@ -1,13 +1,15 @@
 import { $ } from '/core/i18n.js';
-import { api, el, isk, notice, svgEl, when } from '/core/dom.js';
-export { initWatchlist, loadWatch };
+import { api, el, isk, keepFocus, notice, svgEl } from '/core/dom.js';
+import { percentChange, units } from '/core/figures.js';
+import { tabs } from '/core/tabs.js';
+export { FAILED_MS, LIVE_MS, initWatchlist, loadWatch, lookup, refreshWatch, saveWatch, unfollow };
 
 // Watchlist -------------------------------------------------------------------
 
-let watch = null, searchTimer = null, searchGen = 0, saving = Promise.resolve(), cards = new Map();
-const removing = new Set();  // cards taken away whose save has not come back yet
-const VERDICT_COLOURS = {good: 'var(--ok)', neutral: 'var(--amber)', weak: 'var(--danger)'};
-const RETRY_MS = 10000, RETRIES = 6;  // a card the server asked to slow down tries again
+let watch = null, searchTimer = null, searchGen = 0, saving = Promise.resolve();
+let openedId = null;  // the item on the right (phones: on its own page)
+const quotes = new Map();  // type ID -> {at, data, error}: the last answer, kept between redraws
+const removing = new Set();  // items taken away whose save has not come back yet
 const ids = w => w.items.map(i => i.type_id);
 
 // Loads and saves run one after another, each from the list the one before left: a
@@ -18,102 +20,93 @@ function queued(job) {
   return run;
 }
 
-async function reload() { watch = await api('/api/watchlist'); drawWindows(); renderWatch(); }
+async function reload() { watch = await api('/api/watchlist'); renderWatch(); }
 function loadWatch() { return queued(reload); }
-
-function drawWindows() {
-  const chips = $('#windows'); chips.textContent = '';
-  for (const days of watch.windows) {
-    const b = el('button', {class: days === watch.window ? 'active' : '', text: days + ' days'});
-    b.onclick = () => saveWatch(w => ({items: ids(w), window: days}));
-    chips.append(b);
-  }
-}
 
 // change(list) gives the list to save, or null when nothing changes.
 function saveWatch(change) {
   return queued(async () => {
-    const before = watch.window, body = change(watch);
+    const body = change(watch);
     if (!body) return;
-    try { watch = await api('/api/watchlist', {method: 'PUT', body}); }
-    catch (e) { notice(e.message, 'error'); await reload().catch(() => {}); return; }
-    if (watch.window !== before || !watch.items.length) { drawWindows(); renderWatch(); return; }
-    // Only new cards are added and removed ones hidden; the other cards stay where they are
-    // and keep their prices.
-    const root = $('#watch');
-    root.querySelector(':scope > .empty')?.remove();
-    for (const item of watch.items) if (!cards.has(item.type_id) && !removing.has(item.type_id)) root.append(card(item));
-    for (const [id, box] of cards) if (!ids(watch).includes(id)) { box.classList.add('gone'); cards.delete(id); }
+    try { watch = await api('/api/watchlist', {method: 'PUT', body}); renderWatch(); }
+    catch (e) { notice(e.message, 'error'); await reload().catch(() => {}); }
   });
 }
 
 function spark(days) {
-  if (days.length < 2) return null;
   const values = days.map(d => d.average), lo = Math.min(...values), hi = Math.max(...values);
-  const points = values.map((v, i) => (i / (values.length - 1) * 100).toFixed(2) + ',' + (hi === lo ? 20 : 38 - (v - lo) / (hi - lo) * 36).toFixed(2)).join(' ');
-  const svg = svgEl('svg', {viewBox: '0 0 100 40', preserveAspectRatio: 'none', class: 'spark'},
+  const points = values.map((v, i) => (i / (values.length - 1) * 100).toFixed(2) + ',' + (hi === lo ? 13 : 24 - (v - lo) / (hi - lo) * 22).toFixed(2)).join(' ');
+  return svgEl('svg', {viewBox: '0 0 100 26', preserveAspectRatio: 'none', class: 'spark ' + (values.at(-1) < values[0] ? 'down' : 'up'), 'aria-hidden': 'true'},
     svgEl('polyline', {points, fill: 'none', stroke: 'currentColor', 'stroke-width': '1.5', 'vector-effect': 'non-scaling-stroke'}));
-  svg.style.color = 'var(--amber)';
-  return svg;
 }
 
 function renderWatch() {
-  const root = $('#watch'); root.textContent = ''; cards = new Map();
-  if (!watch.items.length) { root.append(el('p', {class: 'empty', text: 'Search above and add the items you want to follow.'})); return; }
-  for (const item of watch.items) root.append(card(item));
+  const items = watch.items.filter(i => !removing.has(i.type_id));
+  const rows = items.length ? items.map(row) : [el('p', {class: 'empty', text: 'Search above and add the items you want to follow.'})];
+  keepFocus($('#watch'), () => $('#watch').replaceChildren(...rows));
+  $('#terminal').classList.toggle('none', !items.length);
+  const opened = items.find(i => i.type_id === openedId);
+  if (!opened) $('#terminal').classList.remove('open');
+  openItem(opened || items[0]);
 }
 
-function card(item) {
-  const status = el('div', {class: 'muted small', text: 'Loading…'});
-  const box = el('div', {class: 'witem'}, el('h3', {text: item.name}), status);
-  const remove = el('button', {class: 'x', title: 'Stop following', text: '×'});
-  // The card keeps its place, only hidden, until the pointer leaves the list, so the next
-  // card does not slide under the cursor and get removed by a second click.
-  remove.onclick = () => {
-    box.classList.add('gone'); cards.delete(item.type_id); removing.add(item.type_id);
-    saveWatch(w => ({items: ids(w).filter(id => id !== item.type_id), window: w.window}))
-      .finally(() => removing.delete(item.type_id));
-  };
-  box.append(remove); cards.set(item.type_id, box);
-  fetchCard(box, status, remove, '/api/watch/' + item.type_id + '?window=' + watch.window, 0);
-  return box;
+// One row: 30 days as a line, units a day, the best sell price and the change since yesterday.
+function row(item) {
+  const button = el('button', {class: 'rowitem', 'data-key': 'watch' + item.type_id, 'data-type': item.type_id});
+  button.onclick = () => { openItem(item); $('#terminal').classList.add('open'); if (!$('#watch').offsetParent) window.scrollTo(0, 0); };
+  fillRow(button, item);
+  freshen(item);
+  return button;
+}
+// Filled in place: a click on a row whose price arrives at that moment still counts.
+function fillRow(button, item) {
+  const {data, error} = quotes.get(item.type_id) || {}, a = data && data.analysis;
+  const second = a ? units(a.volume) + ' / day' : data ? 'Not enough history' : error || 'Loading…';
+  button.replaceChildren(
+    el('span', {}, el('b', {text: item.name, title: item.name}), el('span', {class: 'muted small', text: second})),
+    a ? spark(a.days) : el('span'),
+    el('span', {class: 'n small'}, el('b', {text: data ? isk(data.best_sell) : ''}), data ? percentChange(data.changes['1']) : null));
 }
 
-function fetchCard(box, status, remove, path, tries) {
-  api(path).then(data => fillWatch(box, data, remove)).catch(e => {
-    if (/^Slow down/.test(e.message) && tries < RETRIES) {
-      setTimeout(() => { if (box.isConnected) fetchCard(box, status, remove, path, tries + 1); }, RETRY_MS);
-      return;
-    }
-    status.textContent = e.message;
-  });
+const LIVE_MS = 3 * 60000;  // the server itself asks EVE every 5 minutes
+const FAILED_MS = 60000;  // ...and after a failure once a minute
+function freshen(item) {
+  const known = quotes.get(item.type_id), id = item.type_id;
+  if (known && Date.now() - known.at < LIVE_MS) return;
+  quotes.set(id, {...known, at: Date.now()});
+  const wanted = () => ids(watch).includes(id);
+  lookup('/api/watch/' + id, wanted)
+    .then(data => quotes.set(id, {at: Date.now(), data}), e => quotes.set(id, {...quotes.get(id), at: Date.now() - LIVE_MS + FAILED_MS, error: e.message}))
+    .then(() => { const button = $('#watch [data-type="' + id + '"]'); if (button) fillRow(button, item); });
 }
+function refreshWatch() { if (watch) watch.items.forEach(freshen); }
 
-function fillWatch(box, data, remove) {
-  box.textContent = '';
-  const a = data.analysis;
-  box.style.setProperty('--v', a ? VERDICT_COLOURS[a.verdict] : 'var(--dim)');
-  box.append(el('h3', {text: data.name}), remove,
-    el('div', {class: 'verdict', text: a ? a.label : 'Not enough history'}));
-  const dl = el('dl');
-  const add = (k, v) => dl.append(el('dt', {text: k}), el('dd', {text: v}));
-  add('Best buy', isk(data.best_buy)); add('Best sell', isk(data.best_sell));
-  if (a) {
-    add('Avg ' + data.window + 'd', isk(a.average)); add('Avg ' + (a.recent_days || 7) + 'd', isk(a.avg7));
-    add('Low', isk(a.low)); add('High', isk(a.high));
-    add('Position', a.position.toFixed(0) + ' %'); add('Trend', (a.trend >= 0 ? '+' : '') + a.trend.toFixed(1) + ' %');
-    add('Volume / day', a.volume < 100 ? a.volume.toFixed(1) : Math.round(a.volume).toLocaleString('en-US'));
-    add('Best day', a.best_weekday || '–');
-    add('Instant sell', isk(a.instant_net)); add('Listing', isk(a.listing_net));
+// An item the server asked to slow down for is asked for again, while it is still wanted.
+const RETRY_MS = 10000, RETRIES = 6;
+async function lookup(path, wanted) {
+  for (let tries = 0; ; tries++) {
+    try { return await api(path); }
+    catch (e) { if (e.status !== 429 || tries === RETRIES || !wanted()) throw e; }
+    await new Promise(done => setTimeout(done, RETRY_MS));
   }
-  box.append(dl);
-  if (a) {
-    const bar = el('div', {class: 'posbar', title: 'Where today\'s price sits between the low and the high of the period'}, el('i', {style: 'left:calc(' + a.position + '% - 1px)'}));
-    box.append(bar);
-    const chart = spark(a.days); if (chart) box.append(chart);
-    if (a.notes.length) box.append(el('div', {class: 'muted small', text: a.notes.join(' · ')}));
+}
+
+function openItem(item) {
+  openedId = item ? item.type_id : null;
+  for (const button of $('#watch').querySelectorAll('.rowitem')) {
+    const on = button.dataset.type === String(openedId);
+    button.classList.toggle('on', on); button.setAttribute('aria-pressed', on);
   }
-  box.append(el('div', {class: 'muted small', style: 'margin-top:6px', text: 'Net per unit after tax and fees · prices ' + when(data.fetched_at)}));
+  if (item) tabs.market.showItem?.(item, watch); else $('#pricesFrom').textContent = '';
+}
+function follow(item) {
+  return saveWatch(w => (ids(w).includes(item.type_id) ? null : {items: [...ids(w), item.type_id], window: w.window}))
+    .then(() => { if (ids(watch).includes(item.type_id)) { openItem(item); $('#terminal').classList.add('open'); } });
+}
+function unfollow(id) {
+  removing.add(id); renderWatch();
+  return saveWatch(w => ({items: ids(w).filter(i => i !== id), window: w.window}))
+    .finally(() => { removing.delete(id); renderWatch(); });
 }
 
 function initWatchlist() {
@@ -131,7 +124,7 @@ function initWatchlist() {
         const b = el('button', {text: item.name});
         b.onclick = () => {
           box.classList.add('hidden'); $('#itemSearch').value = '';
-          saveWatch(w => (ids(w).includes(item.type_id) ? null : {items: [...ids(w), item.type_id], window: w.window}));
+          follow(item);
         };
         box.append(b);
       }
@@ -139,6 +132,6 @@ function initWatchlist() {
       box.classList.remove('hidden');
     }, 250);
   });
-  $('#watch').addEventListener('pointerleave', () => { for (const box of $('#watch').querySelectorAll(':scope > .gone')) box.remove(); });
+  $('#allItems').onclick = () => $('#terminal').classList.remove('open');
   document.addEventListener('click', e => { if (!e.target.closest('#itemResults') && e.target.id !== 'itemSearch') $('#itemResults').classList.add('hidden'); });
 }

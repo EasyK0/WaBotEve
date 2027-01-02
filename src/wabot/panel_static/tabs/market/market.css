@@ -1,4 +1,4 @@
-/* Market: item search and the verdict. */
+/* Market: search, the opened item with its chart, order book and calculator, the bot's report. */
 
 @layer tabs {
   .locations {
@@ -38,16 +38,390 @@
     background: var(--raised);
   }
 
-  .watchgrid {
+  .markettop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+  }
+
+  .itemsearch {
+    position: relative;
+    flex: 1;
+    min-width: 220px;
+    max-width: 420px;
+  }
+
+  [data-panel="market"] .card {
+    padding: 14px 16px;
+    margin: 0;
+    min-width: 0;
+  }
+
+  [data-panel="market"] .label {
+    font-size: 15px;
+    margin-bottom: 8px;
+  }
+
+  [data-panel="market"] p.muted {
+    margin: 8px 0 0;
+  }
+
+  /* List | item | order book and calculator */
+  .terminal {
     display: grid;
     gap: 12px;
-    margin-top: 12px;
-    grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr));
+    grid-template-columns: 270px minmax(0, 1fr) 320px;
+    align-items: start;
+  }
+
+  .itemcol,
+  .sidecol {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  #allItems,
+  .terminal.none .itemcol,
+  .terminal.none .sidecol {
+    display: none;
+  }
+
+  @media (max-width: 1340px) {
+    .terminal {
+      grid-template-columns: 240px minmax(0, 1fr);
+    }
+
+    .sidecol {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      align-items: start;
+    }
+  }
+
+  /* Phones: the list first, a tapped item opens on its own. */
+  @media (max-width: 860px) {
+    .terminal {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    .sidecol {
+      display: flex;
+      align-items: stretch;
+    }
+
+    .itemsearch {
+      flex-basis: 100%;
+      max-width: none;
+    }
+
+    .terminal:not(.open) .itemcol,
+    .terminal:not(.open) .sidecol,
+    .terminal.open .listcol {
+      display: none;
+    }
+
+    .terminal.open #allItems {
+      display: block;
+      justify-self: start;
+    }
+  }
+
+  [data-panel="market"] .up {
+    color: var(--ok);
+  }
+
+  [data-panel="market"] .down {
+    color: var(--danger);
+  }
+
+  #calcOut .warn {
+    color: var(--amber);
+  }
+
+  .itemtitle {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+  }
+
+  .itemtitle img {
+    border-radius: 8px;
+    background: var(--card2);
+  }
+
+  .itemtitle h2 {
+    flex: 1;
+    margin: 0;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.25;
+  }
+
+  .itemprice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 0 8px;
+    margin-top: 8px;
+    font-size: 14px;
+  }
+
+  .itemprice b {
+    font-size: 28px;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .itemfacts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 18px;
+    margin-top: 6px;
+    font-size: 14px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .itemfacts > span {
+    display: inline-flex;
+    gap: 5px;
+    white-space: nowrap;
   }
 
   .verdict {
+    --v: var(--dim);
+
+    border: 1px solid var(--v);
     font-size: 14px;
-    font-weight: 700;
+  }
+
+  .verdict:empty {
+    display: none;
+  }
+
+  .verdict.good {
+    --v: var(--ok);
+  }
+
+  .verdict.neutral {
+    --v: var(--amber);
+  }
+
+  .verdict.weak {
+    --v: var(--danger);
+  }
+
+  .verdictname {
+    display: flex;
+    gap: 7px;
     color: var(--v);
+    font-size: 15px;
+  }
+
+  .verdictname i {
+    font-style: normal;
+  }
+
+  .verdict ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    color: var(--muted);
+  }
+
+  .charttop {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 16px;
+    margin-bottom: 8px;
+  }
+
+  .charttop .chips {
+    margin: 0;
+  }
+
+  #chartNote {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+  }
+
+  #chartNote .key::before {
+    content: "";
+    display: inline-block;
+    width: 16px;
+    margin-right: 6px;
+    border-top: 2px solid;
+    vertical-align: middle;
+  }
+
+  .pricechart {
+    position: relative;
+    touch-action: pan-y;
+  }
+
+  .pricechart svg {
+    display: block;
+    width: 100%;
+  }
+
+  .pricechart text {
+    font: 12px "Segoe UI", system-ui, sans-serif;
+    fill: var(--dim);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .pricechart .gridline {
+    stroke: var(--line);
+  }
+
+  .pricechart .volume {
+    fill: var(--dim);
+    opacity: 0.35;
+  }
+
+  .charttip {
+    position: absolute;
+    top: 14px;
+    z-index: 3;
+    padding: 8px 11px;
+    background: var(--raised);
+    border: 1px solid var(--line2);
+    border-radius: 10px;
+    box-shadow: var(--shadow);
+    font-size: 13px;
+    white-space: nowrap;
+    pointer-events: none;
+  }
+
+  .charttip dl {
+    margin: 2px 0 0;
+    gap: 0 14px;
+    font-size: 13px;
+  }
+
+  .charttip dd {
+    text-align: right;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hubs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+
+  .hub,
+  .way {
+    display: flex;
+    flex-direction: column;
+    padding: 9px 11px;
+    background: var(--card2);
+    border-radius: 10px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .hub b {
+    font-size: 15px;
+    white-space: nowrap;
+  }
+
+  .book {
+    margin-top: 8px;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .sides {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .level {
+    position: relative;
+    z-index: 0;
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 3px 6px;
+    white-space: nowrap;
+  }
+
+  /* How much is there from the best price down to this one. */
+  .level i {
+    position: absolute;
+    z-index: -1;
+    inset: 1px 0 1px auto;
+    border-radius: 3px 0 0 3px;
+    background: currentColor;
+    opacity: 0.2;
+  }
+
+  .level span:last-child {
+    color: var(--text);
+  }
+
+  .level.muted span {
+    color: var(--muted);
+  }
+
+  .spreadline {
+    margin-top: 6px;
+    padding-top: 7px;
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+  }
+
+  .calcform {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px 8px;
+    margin-bottom: 10px;
+  }
+
+  .calcform label {
+    align-self: end;
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .ways {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .way b {
+    font-size: 18px;
+  }
+
+  .way.best {
+    box-shadow: inset 0 0 0 1px var(--ok);
+  }
+
+  #calcOut p {
+    margin: 8px 0 0;
+  }
+
+  [data-panel="market"] .botreport {
+    margin-top: 12px;
+  }
+
+  #market {
+    overflow-x: auto;
+  }
+
+  .botreport summary {
+    cursor: pointer;
+    font-weight: 600;
   }
 }
