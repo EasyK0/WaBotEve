@@ -317,6 +317,44 @@ def test_token_writer_refuses_anything_but_token_characters(tmp_path, token, ok)
         assert token.encode() not in result.stderr or not token
 
 
+@pytest.mark.parametrize(
+    ("typed", "in_package", "on_server", "expected"),
+    [
+        ("bad token\n\nMTIz.abc-DEF_9.xyz\n", None, False, "MTIz.abc-DEF_9.xyz"),
+        ("", None, False, "stopped"),
+        ("", "old.package_token.x", False, "old.package_token.x"),
+        ("", None, True, "no question"),
+    ],
+)
+def test_install_asks_for_a_token_only_when_there_is_none(
+    tmp_path, typed, in_package, on_server, expected
+):
+    shell = bash()
+    if shell is None:
+        pytest.skip("no bash")
+    credentials = tmp_path / "credentials.json"
+    if in_package:
+        credentials.write_text(json.dumps({"discord_token": in_package}), encoding="utf-8")
+    if on_server:
+        (tmp_path / "wabot.env").write_text("DISCORD_TOKEN=kept\n", encoding="utf-8")
+    ask = piece('  if [ ! -f "$TMP/credentials.json" ] && [ ! -f', "    unset token\n  fi\n")
+    result = subprocess.run(
+        [shell, "-c", f'set -euo pipefail\nTMP="{tmp_path.as_posix()}" ETC="$TMP"\n{ask}'],
+        input=typed.encode(),
+        capture_output=True,
+        timeout=30,
+        check=False,
+    )
+    if expected == "stopped":
+        assert result.returncode == 1 and not credentials.exists()
+    elif expected == "no question":
+        assert result.returncode == 0 and not credentials.exists()
+    else:
+        assert result.returncode == 0, result.stderr
+        assert json.loads(credentials.read_text(encoding="utf-8"))["discord_token"] == expected
+    assert b"MTIz" not in result.stdout + result.stderr
+
+
 def test_cli_reads_wabot_env_as_data(tmp_path):
     # No `. /etc/wabot/wabot.env` as root.
     assert ". /etc/wabot/wabot.env" not in CLI and "set -a" not in CLI

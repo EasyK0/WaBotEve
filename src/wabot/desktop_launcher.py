@@ -691,8 +691,10 @@ class Launcher:
             "Moving to another computer",
             "1. Stop the bot on the old computer and export the data.\n"
             "2. On the new computer, run the WabotSetup.exe installer.\n"
-            "3. Import the data package and click Start.\n\n"
-            "The data package can contain the bot token, so keep it private.",
+            "3. Import the data package.\n"
+            "4. Paste the bot token on the page Bot token & alerts and click Start.\n\n"
+            "The data package does not contain the bot token. It holds your settings and the "
+            "database, so keep it private.",
         )
         steps.pack(fill="x")
         buttons = ttk.Frame(steps, style="Card.TFrame", borderwidth=0)

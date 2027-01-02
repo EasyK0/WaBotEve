@@ -4,6 +4,7 @@ All notable changes to Wabot. Adding a new version at the top publishes a GitHub
 
 ## [Unreleased]
 
+- **Moving the bot:** the data package (`.wabot.zip`) no longer contains the bot token. After an import you paste the token in the launcher, and the first install on a server asks for it. Packages from before still work.
 - **Statistics:** the tab has its own script, so it still opens when the script of the 7.62 list could not be loaded.
 - **Documents:** docs/pvp-and-messages.md says which form config.example.json has, and that two market settings in .env need it.
 

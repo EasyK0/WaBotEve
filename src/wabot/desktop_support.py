@@ -360,9 +360,8 @@ class DesktopProfile:
             if self.config_path.exists():
                 backups = self.directory / "backups"
                 previous = backups / f"before-import-{time.time_ns()}.wabot.zip"
-                # No plain-text token in a copy nobody asked for; the DPAPI file stays
-                # protected beside it.
-                self._export(previous, include_token=False)
+                # A package never holds the token; its DPAPI file stays protected beside it.
+                self._export(previous)
                 if self.token_path.is_file():
                     atomic_write(
                         previous.with_name(
@@ -387,9 +386,8 @@ class DesktopProfile:
                     self.token_path.unlink(missing_ok=True)
                 (self.directory / "commands.sha256").unlink(missing_ok=True)
 
-    def _export(self, destination: Path, *, include_token: bool = True) -> None:
+    def _export(self, destination: Path) -> None:
         config = read_config(self.config_path)
-        token = self.token() if include_token else ""
         destination.parent.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="wabot-export-", dir=self.directory) as temporary:
             staging = Path(temporary)
@@ -397,8 +395,6 @@ class DesktopProfile:
             with zipfile.ZipFile(archive_path, "w", zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr("config.json", json_bytes(config))
                 archive.writestr("manifest.json", json_bytes({"format": 1, "version": APP_VERSION}))
-                if token:
-                    archive.writestr("credentials.json", json_bytes({"discord_token": token}))
                 if self.database_path.exists():
                     snapshot_database(self.database_path, staging / "bot.sqlite3")
                     archive.write(staging / "bot.sqlite3", "bot.sqlite3")
@@ -431,7 +427,7 @@ class DesktopProfile:
                 allowed = {
                     "manifest.json": 16384,
                     "config.json": 1024 * 1024,
-                    "credentials.json": 16384,
+                    "credentials.json": 16384,  # the token, in packages from before 2.20.0
                     "bot.sqlite3": MAX_DATABASE_BYTES,
                 }
                 names = [entry.filename for entry in entries]

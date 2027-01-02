@@ -120,7 +120,7 @@ def test_installer_does_not_replace_existing_database_without_config(seed, tmp_p
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows DPAPI")
-def test_token_is_protected_at_rest_and_portable_export_import_restores_it(seed, tmp_path):
+def test_token_is_protected_at_rest_and_is_not_in_the_export(seed, tmp_path):
     asyncio.run(populate_database(seed))
     profile = DesktopProfile(tmp_path / "first")
     profile.bootstrap(seed)
@@ -133,15 +133,25 @@ def test_token_is_protected_at_rest_and_portable_export_import_restores_it(seed,
         assert set(archive.namelist()) == {
             "config.json",
             "manifest.json",
-            "credentials.json",
             "bot.sqlite3",
         }
-        assert json.loads(archive.read("credentials.json"))["discord_token"] == TOKEN
+        assert all(TOKEN.encode() not in archive.read(name) for name in archive.namelist())
     migrated = DesktopProfile(tmp_path / "second")
     migrated.import_archive(destination)
-    assert migrated.token() == TOKEN
+    assert migrated.token() == ""
     assert read_config(migrated.config_path) == read_config(profile.config_path)
     assert database_rows(migrated.database_path) == [("Pilot", "skipped_expired")]
+
+
+@pytest.mark.skipif(os.name != "nt", reason="Windows DPAPI")
+def test_package_from_before_2_20_still_brings_its_token(seed, tmp_path):
+    package = tmp_path / "old.wabot.zip"
+    with zipfile.ZipFile(package, "w") as archive:
+        archive.writestr("config.json", (seed / "config.json").read_bytes())
+        archive.writestr("credentials.json", json.dumps({"discord_token": TOKEN}))
+    profile = DesktopProfile(tmp_path / "installed")
+    profile.import_archive(package)
+    assert profile.token() == TOKEN
 
 
 @pytest.mark.skipif(os.name != "nt", reason="Windows DPAPI")

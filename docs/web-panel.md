@@ -178,15 +178,15 @@ Saved settings take effect after a restart; the panel offers one right after sav
 
 1. On the server: `curl -fsSL https://tailscale.com/install.sh | sh && tailscale up --hostname=wabot-vps`, then log in with the link it prints.
 2. Install Tailscale on your PC and phone and log in with the same account.
-3. In the Windows launcher, export a package (`.wabot.zip`: settings, token and database).
+3. In the Windows launcher, export a package (`.wabot.zip`: settings and database). Have the bot token ready: it is not in the package.
 4. Copy `scripts/vps/install.sh`, a source zip of the bot (`WaBotEve-src.zip`) and the package to `/root/` and run as root:
 
    ```
    bash /root/install.sh /root/Wabot-data.wabot.zip
    ```
 
-   Add `--public` for the public panel. While the panel has no account yet, the script asks for the password of the panel account `admin` (at least 10 characters). It also asks whether the Windows bot is stopped.
-5. The script deletes the package from the server once the install went through (it contains the token in plain form). Delete it from the PC too, or keep it somewhere private.
+   Add `--public` for the public panel. The script asks for the bot token; what you paste is not shown. While the panel has no account yet, the script asks for the password of the panel account `admin` (at least 10 characters). It also asks whether the Windows bot is stopped.
+5. The script deletes the package from the server once the install went through (it holds your settings and the database). Delete it from the PC too, or keep it somewhere private. A package made before 2.20.0 also contains the token in plain form; the script takes it from there and does not ask.
 6. Open `https://<server name>` (public) or `http://wabot-vps:8787` (Tailscale) and log in as `admin`. Add other people under Accounts.
 
 ## Update

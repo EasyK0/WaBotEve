@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs or updates WaBotEve and its web panel as systemd services on Debian (run as root).
-#   bash install.sh wabot-export.wabot.zip   first install: imports settings, token and database
+#   bash install.sh wabot-export.wabot.zip   first install: imports settings and database, asks for the token
 #   bash install.sh                          update: new code only, data stays as it is
 #   bash install.sh --public [DOMAIN]        also open the panel to the internet over HTTPS
 #   bash install.sh --tailscale-only         close the public panel again (Tailscale only)
@@ -251,11 +251,22 @@ CLI
 chmod 755 /usr/local/bin/wabot-cli
 
 if [ -n "$PKG" ]; then
-  echo "== Importing settings, token and database from the package"
+  echo "== Importing settings and database from the package"
   TMP="$(mktemp -d)"  # removed by finish()
   unzip -q "$PKG" -d "$TMP"
   [ -f "$TMP/config.json" ] || { echo "This is not a Wabot export package."; exit 1; }
   install -m 640 -o wabot -g wabot "$TMP/config.json" "$SETTINGS/config.json"
+  # Packages from 2.20.0 on have no token. A token the server already has stays.
+  if [ ! -f "$TMP/credentials.json" ] && [ ! -f "$ETC/wabot.env" ]; then
+    token=""
+    until [[ $token =~ ^[A-Za-z0-9._-]+$ ]]; do
+      read -r -s -p "Bot token (Discord Developer Portal, page Bot; not shown while you paste it): " token \
+        || { echo; echo "No bot token given: run install.sh again in a terminal."; exit 1; }
+      echo
+    done
+    (umask 077; printf '{"discord_token": "%s"}' "$token" > "$TMP/credentials.json")
+    unset token
+  fi
   if [ -f "$TMP/credentials.json" ]; then
     (
       umask 077
@@ -587,11 +598,11 @@ SSHD
   fi
 fi
 
-# An export package holds the bot token in plain text: none is left lying in /root.
+# An export package from before 2.20.0 holds the bot token in plain text: none is left lying in /root.
 for old in /root/*.wabot.zip; do
   if [ -f "$old" ] && [ "$(readlink -f "$old")" != "$PKG" ]; then
     rm -f -- "$old"
-    echo "Removed the old export package $old (it held the bot token)."
+    echo "Removed the old export package $old (it can hold the bot token)."
   fi
 done
 
@@ -720,10 +731,10 @@ esac
 # The update went through: only now is the previous code removed.
 COMMITTED=1
 rm -rf "$APP/app.old" "$APP/venv.old" "$APP/db.old"
-# The export package held the bot token in plain text; the PC keeps its own copy.
+# The export package holds private data, an old one also the bot token; the PC keeps its own copy.
 if [ -n "$PKG" ] && [ -f "$PKG" ]; then
   shred -u -- "$PKG" 2>/dev/null || rm -f -- "$PKG"
-  echo "The export package was deleted from the server (it held the bot token)."
+  echo "The export package was deleted from the server (it holds private data)."
 fi
 address="$(tailscale ip -4 2>/dev/null | head -1 || true)"
 if [ -n "$DOMAIN" ]; then

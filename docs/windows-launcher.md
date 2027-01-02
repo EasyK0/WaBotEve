@@ -38,9 +38,10 @@ The catalog comes from the [official CCP Static Data Export](https://developers.
 
 1. Stop the bot on the old PC.
 2. On the **Move bot** page, click **Export data and settings** and save the `.wabot.zip` package.
-3. Install Wabot on the new PC, click **Import data package**, then **▶ Start bot**.
+3. Install Wabot on the new PC, click **Import data package**.
+4. On the **Bot token & alerts** page, paste the bot token, click **Save token**, then **▶ Start bot**. Discord shows a token only once: if you did not keep it, click **Reset Token** on the *Bot* page of your application in the Developer Portal.
 
-> **The package contains the database, the configuration and the bot token in plain form.** Treat it like a password: don't share it, and delete it after importing. The import encrypts the token again for the Windows account on the new PC. Never copy `token.dpapi` between computers, because it only works for the account that created it.
+> **The package contains the database and the configuration, but not the bot token.** Don't share it, and delete it after importing. Packages made before 2.20.0 contain the token in plain form: treat those like a password. They can still be imported. Never copy `token.dpapi` between computers, because it only works for the account that created it.
 
 **Import old bot folder** takes a folder with `config.json`, `data/bot.sqlite3` and an optional private `.env`. Before replacing an existing profile, the launcher saves `backups/before-import-*.wabot.zip`. Overdue reminders are skipped during the import, and statistics are kept. Run only one copy of the bot per database.
 

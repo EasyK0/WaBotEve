@@ -44,14 +44,14 @@ Tested on Debian 13. Build a zip of the source:
 git archive --format=zip --prefix=WaBotEve/ -o WaBotEve-src.zip HEAD
 ```
 
-Copy it to the server together with `scripts/vps/install.sh` and a data package (`.wabot.zip`: settings, token and database) exported from the [Windows launcher](docs/windows-launcher.md). Then run as root, in the folder with these files:
+Copy it to the server together with `scripts/vps/install.sh` and a data package (`.wabot.zip`: settings and database) exported from the [Windows launcher](docs/windows-launcher.md). Then run as root, in the folder with these files:
 
 ```sh
 bash install.sh Wabot-data.wabot.zip                               # private, over Tailscale
 bash install.sh --public panel.example.com Wabot-data.wabot.zip    # or public, over HTTPS
 ```
 
-The script sets up the bot, the panel, the firewall and nightly backups, and asks for the password of the panel account `admin`. Log in with it, add people or invite codes under Account, and set the Discord channels under Settings. The data package contains the bot token in plain form: treat it like a password. Updates, backups and security are described in [docs/web-panel.md](docs/web-panel.md).
+The script sets up the bot, the panel, the firewall and nightly backups, and asks for the bot token and for the password of the panel account `admin`. Log in with it, add people or invite codes under Account, and set the Discord channels under Settings. The data package does not contain the token, but keep it private: it holds your settings and the database. Updates, backups and security are described in [docs/web-panel.md](docs/web-panel.md).
 
 ### Bot only, with Docker
 
